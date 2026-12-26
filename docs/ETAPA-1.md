@@ -1,0 +1,95 @@
+# Etapa 1: O primeiro canteiro (MVP)
+
+Visão geral, estética e regras em [PLANO.md](PLANO.md). Regras de trabalho em [CLAUDE.md](../CLAUDE.md).
+
+## Ordem dos chats
+
+```
+Rodada 1:  A Fundação      B Prova de arte
+                \             |  (Diego escolhe o estilo)
+Rodada 2:  C Mundo e mão   D Regras e economia   E Tela e som   F Arte do MVP
+                \             |                     |             /
+Rodada 3:                  G Junção, medida e publicação
+```
+
+Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e usam figuras provisórias até F entregar.
+
+## A. Fundação
+
+**Donos:** raiz do projeto, `src/main.ts`, `src/contratos/`, `src/salvar/`, `.github/`, `testes/`.
+
+- Vite, TypeScript estrito, PixiJS 8, Vitest e Playwright.
+- `src/contratos/`: os tipos que todos usam (lote, quadrado, planta, ação do jogador, evento, estado, índice de figuras). É o que permite C, D, E e F trabalharem sem se esperar.
+- Estado muda só por **ação** (`plantar`, `colher`, `comprarLote`...). A mesma sequência de ações dá sempre o mesmo resultado.
+- Salvamento com versão, conversão entre versões, exportar e importar por código.
+- GitHub Actions: tipos, testes, montagem. A publicação fica pronta, mas desligada.
+- Medidor de quadros com `?fps`, mostrando média, pior momento e quantidade de desenhos por quadro.
+
+**Pronto quando:** abre no celular e no computador uma tela com chão isométrico provisório que se arrasta com o dedo; os testes passam no GitHub; um progresso salvo na versão 1 abre numa versão 2 de mentira.
+
+## B. Prova de arte
+
+**Donos:** `arte/prova/`. Não depende de A.
+
+- A mesma cena de quatro jeitos (ver "O maior risco" no plano): lote abandonado e o mesmo lote arrumado, casinha, alface, cenoura, milho, caminhonete e a mão.
+- Uma imagem só, com as quatro versões lado a lado, no tamanho real de um celular em pé. Para a versão do Google Flow, entregar as instruções prontas e deixar o espaço marcado.
+- Anotar em cada versão: tempo para fazer uma figura nova, facilidade de animar, tamanho do arquivo.
+- Comparar lado a lado com os prints de referência, que ficam fora do repositório.
+
+**Pronto quando:** o Diego escolhe uma. Aí sai `docs/ESTILO.md`, com paleta, espessura do traço, luz, tamanho do quadrado e o passo a passo para fazer uma figura nova.
+
+## C. Mundo e mão
+
+**Donos:** `src/mundo/`, `src/mao/`.
+
+- Lotes de 12 x 12 nascidos da semente, sem limite de endereço; desenha só os visíveis.
+- Arrastar, zoom com dois dedos ou roda do mouse, câmera sem movimento próprio.
+- Mão que segue o dedo e muda com a tarefa; gesto contínuo (arrastar limpa, planta ou colhe vários).
+- Distinguir arrastar o mapa de arrastar a tarefa: com ferramenta na mão, um dedo trabalha e dois movem.
+- Lote que não é seu aparece com mato alto, cerca velha e placa de preço.
+
+**Pronto quando:** dá para trabalhar 30 quadrados num gesto só sem mover o mapa sem querer, e ir a um lote a um milhão de casas de distância sem tremer.
+
+## D. Regras e economia
+
+**Donos:** `src/regras/`, `src/dados/`. Não importa nada de tela.
+
+- Limpar, preparar, plantar, regar, colher, vender, comprar lote, comprar melhoria.
+- Crescimento por horário, inclusive com o jogo fechado; proteção contra relógio do aparelho mudado.
+- Todos os números em `src/dados/`.
+- **Robô** com dois perfis (distraído e aplicado) que joga em tempo acelerado e imprime a tabela de tempos do plano.
+- Saída para quem ficar sem dinheiro e sem semente.
+
+**Pronto quando:** o robô bate os tempos do plano, nos dois perfis, com folga de 25%, e nunca fica preso.
+
+## E. Tela e som
+
+**Donos:** `src/tela/`, `src/som/`, `public/`.
+
+- Celular em pé primeiro: moedas em cima, ferramentas embaixo, ao alcance do polegar. Depois deitado e computador.
+- Botão com pelo menos 44 px; texto do jogo em português simples.
+- Ajuda por dica curta no lugar certo, sem tutorial obrigatório.
+- Compra de lote e de melhoria sem sair do mapa.
+- Sons curtos (pano, terra, colher, moeda) e um fundo de roça, com botão de desligar.
+- Instalação na tela inicial e aviso "tem versão nova".
+
+**Pronto quando:** nada se sobrepõe em 360x640, 390x844, 844x390 e 1920x1080.
+
+## F. Arte do MVP
+
+**Donos:** `arte/` (menos `prova/`), `public/figuras/`. Começa depois da escolha em B.
+
+- Terra em 4 estados, 3 culturas em 4 fases, 15 tralhas, mato, cerca, porteira, casinha, caminhonete, placa, 6 mãos.
+- Movimento mínimo em tudo que é vivo: planta que balança, galinha que passa, fumaça da chaminé.
+
+**Pronto quando:** cabe em até duas folhas de 2048 x 2048 e o Diego aprova a cena montada.
+
+## G. Junção, medida e publicação
+
+**Donos:** tudo, e só neste momento.
+
+- Junta as partes, corrige e roda todos os testes.
+- Medida no celular do Diego com `?fps`. Alvo: 60 quadros por segundo, nunca menos de 30, com 25 lotes comprados.
+- Guarda um progresso de verdade em `testes/progressos/etapa-1.json`.
+
+**Pronto quando:** o Diego joga 20 minutos no celular, ouve os sons, fecha, volta e aprova. Só então: repositório público, link no ar e marca `etapa-1`.

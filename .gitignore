@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.wt/
+.env*
+referencias/
+test-results/
+playwright-report/
