@@ -1,6 +1,6 @@
-# Roça Sem Fim: plano do jogo
+# Herdeiros: plano do jogo
 
-Nome provisório. Plano de 2026-12-26. Estado: **aprovado pelo Diego em 2026-12-26**; etapa 1 em andamento.
+Nome escolhido pelo Diego em 2026-12-26 (antes, provisório: Roça Sem Fim). Plano de 2026-12-26. Estado: **aprovado pelo Diego em 2026-12-26**; etapa 1 em andamento.
 
 ## 1. O jogo em uma frase
 
@@ -171,7 +171,6 @@ O detalhe das tarefas está em [ETAPA-1.md](ETAPA-1.md).
 
 | Decisão | Alternativa |
 |---|---|
-| Nome Roça Sem Fim | qualquer outro; trocar é barato até a etapa 1 sair |
 | Celular em pé como tela principal | deitado, como na pesca |
 | 2D | 3D com cara de desenho, se a prova de arte mostrar que fica melhor |
 | Repositório privado por enquanto | público, necessário para o link do GitHub Pages na conta gratuita |

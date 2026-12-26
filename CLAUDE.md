@@ -1,4 +1,4 @@
-# Roça Sem Fim: regras para quem trabalha aqui
+# Herdeiros: regras para quem trabalha aqui
 
 Jogo de crescer uma fazenda sem limite, no navegador, com celular em primeiro lugar.
 Antes de começar, ler `docs/PLANO.md` e o arquivo da etapa atual (`docs/ETAPA-1.md`).
