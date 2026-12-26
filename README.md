@@ -1,4 +1,4 @@
-# Roça Sem Fim
+# Herdeiros
 
 Jogo de fazenda para celular e computador, direto no navegador. Começa num terreno abandonado que você arruma com a mão e cresce sem limite, lote por lote.
 
