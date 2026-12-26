@@ -1,6 +1,6 @@
 # Roça Sem Fim: plano do jogo
 
-Nome provisório. Plano de 2026-12-26. Estado: **aguardando aprovação do Diego**.
+Nome provisório. Plano de 2026-12-26. Estado: **aprovado pelo Diego em 2026-12-26**; etapa 1 em andamento.
 
 ## 1. O jogo em uma frase
 
