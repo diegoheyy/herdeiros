@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>prova de arte</title><style>body{margin:0;background:#f8edd8}canvas{display:block;max-width:100%}</style>
+<script src="comum/three.min.js"></script><script src="comum/cena.js"></script><script src="comum/traco.js"></script><script src="v1-vetor/figuras.js"></script><script src="v1-vetor/cena.js"></script>
+<script src="v2-modelo3d/modelos.js"></script><script src="v2-modelo3d/foto.js"></script><script src="v4-mistura/cena.js"></script>
+<script>
+// ?v=1&e=antes  -> desenha na tela. O fotografar.mjs chama desenha() e guarda o PNG.
+const TAM = { W: 1080, H: 860, k: 1.12, ox: 482, oy: 232 };
+function desenha(v, estado, k = 1) { const c = document.createElement('canvas'); c.width = TAM.W * k; c.height = TAM.H * k; const velha = estado === 'antes'; const o = { velha, W: c.width, H: c.height, ox: TAM.ox, oy: TAM.oy, k: TAM.k * k };
+  if (v == 1) CENA1.cena(c.getContext('2d', { willReadFrequently: true }), o); if (v == 2) FOTO.cena(c, o); if (v == 4) CENA4.cena(c, o); return c; }
+const q = new URLSearchParams(location.search); if (q.get('v')) document.body.append(desenha(q.get('v'), q.get('e') || 'depois', +q.get('k') || 1));
+</script>
