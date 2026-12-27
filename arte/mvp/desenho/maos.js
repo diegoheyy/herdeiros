@@ -93,7 +93,15 @@
     // beiço da pá, por cima do milho: é ele que mostra que isto é uma pá
     t.forma([[-L - 1, yb - 14], [-L + 8, yb - 12], [-L + 13, yb - 5], [0, yb + 1], [L - 13, yb - 5], [L - 8, yb - 12], [L + 1, yb - 14], [L - 2, yb + 1], [0, yb + 9], [-L + 2, yb + 1]], { cor: '#d3e0e0', r: 3, w: 2.1 }); }
 
-  // ---------- as sete ferramentas ----------
+  /** Foice de mão: cabo na vertical x = 0, lâmina em gancho embaixo, com o fio por dentro da curva. */
+  function foice(t, y0, y1) { t.forma([[-7, y0 + 6], [-5, y0 - 1], [5, y0 - 1], [7, y0 + 6], [5.6, y0 + 22], [6.4, y1 - 4], [-6.4, y1 - 4], [-5.4, y0 + 22]], { cor: C.madeira, r: 3, w: W, trem: .3, sombra: [[[2, y0 - 5], [12, y0 - 5], [12, y1], [2, y1]]], curvaS: false }); t.linha([[-3, y0 + 8], [-2.6, y1 - 12]], { w: 2.4, cor: C.madeiraClara, trem: .2 });
+    // por fora, um arco grande; por dentro, um arco menor e deslocado: a lâmina engorda no meio e acaba em ponta
+    const cx = 41, cy = y1 + 32, a0 = PI * 1.17, a1 = -PI * .13, n = 26, fora = [], dentro = []; for (let i = 0; i <= n; i++) { const k = i / n, a = a0 + (a1 - a0) * k, g = 8 + 14 * Math.sin(PI * Math.min(1, k * .8 + .12)) * (1 - k ** 5) - 8 * k ** 2, R = 50 + 3 * Math.sin(PI * k); fora.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); dentro.push([cx + Math.cos(a) * (R - Math.max(.5, g)), cy + Math.sin(a) * (R - Math.max(.5, g))]); }
+    const meio = k => fora.map((p, i) => [p[0] + (dentro[i][0] - p[0]) * k, p[1] + (dentro[i][1] - p[1]) * k]);
+    t.forma([...fora, ...dentro.slice().reverse()], { cor: '#b4bfc2', r: 0, w: W, trem: .3, dentro: () => { t.mancha([...meio(.66), ...meio(1.2).reverse()], '#eef2ee', chapa); t.mancha([...meio(-.1), ...meio(.24).reverse()], '#8e9aa3', chapa); const m = meio(.45); t.linha(m.slice(6, 12), { w: 2.6, cor: '#dfe6e4', trem: .1 }); t.mancha(bolha(t.r, ...m[17], 5, 3.4), '#b98a6c', { trem: .1 }); } });
+    t.forma([[-8, y1 - 10], [8, y1 - 10], [9, y1 + 8], [-9, y1 + 8]], { cor: '#8f979c', r: 3, w: 2.2 }); }
+
+  // ---------- as oito ferramentas ----------
   const GOTAS = [[0, 0, 12], [-13, 14, 12], [11, 22, 11], [-4, 36, 12], [-20, 44, 10], [12, 50, 10], [-10, 64, 10]];
   const area = [540, 480, 230, 320];
   const FER = {
@@ -106,5 +114,7 @@
   };
   // dar comida: não é ferramenta da barra, é o gesto de alimentar a galinha
   FER.racao = t => { semente(t, 1, 0, .5, 1.35); semente(t, 14, -7, -.7, 1.3); semente(t, -10, -11, 1.1, 1.3); em(t, 101, -106, .93, () => { paDeRacao(t, -56, 38); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); semente(t, 5, -21, 1.3, 1.4); semente(t, -6, -30, .2, 1.35); };
-  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(n === 'racao' ? { novo: true } : {}) };
+  // cortar o mato: entra no lugar do pano. O apoio fica na barriga da lâmina, onde o capim é cortado
+  FER.foice = t => { for (const [x, y, a, l, c] of [[-58, -12, -2.3, 26, '#a8b272'], [-44, 4, 2.8, 22, '#c9bd7c'], [48, 2, -.4, 24, '#94a868'], [-62, -44, -1.9, 20, '#b9ba83']]) t.folha(x, y, a, l, 4, c, { k: .3, w: 1.6, nervura: false }); em(t, 40, -133, .8, () => { foice(t, -58, 42); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); };
+  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(['racao', 'foice'].includes(n) ? { novo: true } : {}) };
 })(window);

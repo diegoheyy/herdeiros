@@ -36,9 +36,9 @@ describe('figuras da etapa 1', () => {
     expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO])).toEqual([]);
   });
 
-  it('cabe em três folhas de 2048 x 2048 e 1,4 MB, e o índice diz o tamanho certo delas', () => {
-    expect(indice.folhas.length).toBeLessThanOrEqual(3);
-    expect(readdirSync(pasta).reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0)).toBeLessThanOrEqual(1_400_000);
+  it('cabe em quatro folhas de 2048 x 2048 e 1,6 MB, e o índice diz o tamanho certo delas', () => {
+    expect(indice.folhas.length).toBeLessThanOrEqual(4);
+    expect(readdirSync(pasta).reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0)).toBeLessThanOrEqual(1_600_000);
     for (const { arquivo, largura, altura, pixelsPorQuadrado } of indice.folhas) {
       expect(existsSync(join(pasta, arquivo))).toBe(true);
       expect(medidaDoWebp(join(pasta, arquivo))).toEqual({ largura, altura });
@@ -68,7 +68,7 @@ describe('figuras da etapa 1', () => {
   });
 
   it('a luva fica acima do ponto do dedo, para o dedo não tapar', () => {
-    for (const ferramenta of [...FERRAMENTAS, 'racao'] as const) {
+    for (const ferramenta of [...FERRAMENTAS, 'racao', 'foice'] as const) {
       const { altura, apoio } = quadrosFixos(`mao/${ferramenta}`)[0]!;
       expect(altura - apoio.y, ferramenta).toBeLessThan(altura * 0.2);
     }
@@ -80,7 +80,7 @@ describe('figuras da etapa 1', () => {
       expect(quadrosFixos(nome)[0]!.sombra).toBeDefined();
     }
     for (const nome of FIGURAS_DO_COMECO_NOVO) {
-      if (nome !== 'mao/racao') expect(quadrosFixos(nome)[0]!.sombra, nome).toBeDefined();
+      if (!nome.startsWith('mao/') && nome !== 'cenario/porteiraFrente') expect(quadrosFixos(nome)[0]!.sombra, nome).toBeDefined();
     }
   });
 
@@ -99,6 +99,23 @@ describe('figuras da etapa 1', () => {
       expect(apoio.x, nome).toBeGreaterThan(43 * 2);
       expect(apoio.y, nome).toBeGreaterThanOrEqual(268 * 2);
     }
+  });
+
+  it('a caminhonete anda e fica vazia nas quatro direções: só a roda e o balanço mudam', () => {
+    const carro = indice.figuras['movel/caminhonete']!;
+    const lugar = (r: { x: number; y: number }) => `${r.x},${r.y}`;
+    for (const [parada, andando] of [['parada', 'andando'], ['vazia', 'andandoVazia']] as const) {
+      for (const direcao of DIRECOES_DO_CHAO) {
+        const quieta = escolherQuadro(carro, { ms: 0, sequencia: parada, direcao });
+        const passos = Array.from({ length: 4 }, (_, i) => escolherQuadro(carro, { ms: i * 70, sequencia: andando, direcao }));
+        expect(quieta.sobre).toBeUndefined();
+        for (const q of passos) expect(lugar(q)).toBe(lugar(quieta));
+        for (const roda of [0, 1]) expect(new Set(passos.map((q) => lugar(q.sobre![roda]!))).size, `${andando} ${direcao}`).toBe(4);
+        expect(new Set(passos.map((q) => q.apoio.y)).size).toBeGreaterThan(1);
+      }
+    }
+    const [cheia, vazia] = (['parada', 'vazia'] as const).map((sequencia) => escolherQuadro(carro, { ms: 0, sequencia }));
+    expect(lugar(cheia!)).not.toBe(lugar(vazia!));
   });
 
   it('o que é vivo se mexe', () => {

@@ -91,6 +91,11 @@ export interface Quadro extends Recorte {
    * figuras e com a cor e a transparência do estilo, para duas sombras não somarem.
    */
   readonly sombra?: Recorte;
+  /**
+   * Pedaços desenhados por cima deste quadro, na ordem, cada um com o seu apoio no mesmo ponto. É assim que
+   * a roda da caminhonete gira sem repetir o carro inteiro na folha. Quem não os desenhar vê a figura parada.
+   */
+  readonly sobre?: readonly Recorte[];
 }
 
 export type Figura = FiguraFixa | FiguraMovel;
@@ -123,8 +128,11 @@ export interface Sequencia {
   readonly direcoes: Readonly<Partial<Record<Direcao, readonly Quadro[]>>>;
 }
 
-/** Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`. */
-export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome'] as const;
+/**
+ * Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`.
+ * `vazia` e `andandoVazia` são a caminhonete sem carga; `parada` e `andando`, com ela.
+ */
+export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'vazia', 'andandoVazia'] as const;
 export type NomeDaSequencia = (typeof SEQUENCIAS)[number];
 
 /** Para onde a figura olha NA TELA, em volta do relógio. L é leste, direita; S é para baixo. */
@@ -207,6 +215,10 @@ export const CENARIO_DO_COMECO_NOVO = [
   'comedouroCheio',
   /** Um ovo sozinho, grande: para o botão e o efeito de recolher. No mapa, usar menor (o do ninho tem 0,63 dele). */
   'ovo',
+  /** O que cai a cada golpe da foice, deitado para a direita. Para o outro lado, espelhar em x. */
+  'capimCortado',
+  /** Só o mourão da frente, no mesmo apoio da `porteira`: por cima da caminhonete, com a porteira inteira por baixo. */
+  'porteiraFrente',
 ] as const;
 
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
@@ -215,7 +227,7 @@ export type NomeDaFigura =
   | `terra/${TerraDesenhada}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
-  | `mao/${IdFerramenta | 'racao'}`
+  | `mao/${IdFerramenta | 'racao' | 'foice'}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number]}`
   | `movel/${(typeof MOVEIS)[number]}`;
 
@@ -233,6 +245,7 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
 export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   ...CENARIO_DO_COMECO_NOVO.map((c) => `cenario/${c}` as const),
   'mao/racao',
+  'mao/foice',
 ];
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */
@@ -254,6 +267,7 @@ export function conferirIndice(
       quadros.forEach((quadro, i) => {
         if (!cabe(quadro, folha)) problemas.push(`${onde}: o quadro ${i} sai da folha`);
         if (quadro.sombra && !cabe(quadro.sombra, folha)) problemas.push(`${onde}: a sombra do quadro ${i} sai da folha`);
+        if (quadro.sobre?.some((r) => !cabe(r, folha))) problemas.push(`${onde}: um pedaço por cima do quadro ${i} sai da folha`);
       });
     };
 

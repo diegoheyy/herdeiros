@@ -101,5 +101,18 @@
     const mato = v ? [[X0 + .02, YF + .06, 1.15, '#a8b272'], [X1 + .1, YF + .14, 1.2, '#a3b077'], [.8, .2, 1.25, '#cdb978'], [1.2, -.5, 1.05, '#a8b272'], [CX + .02, .2, .9, '#a3b077'], [.35, CF, .9, '#a8b272']] : [[X0 + .06, YF + .06, .75, '#a3b077'], [CX + .02, CF + .06, .7, '#a3b077']]; for (const [x, y, k, c] of mato) em(t, ...P(x, y), 0, () => capim(t, 0, 2, k, c, v ? 5 : 3)); }
   const MADEIRA_CLARA = '#dfc29a'; const cx = (-1.38 + .22) / 2, alto = [[cx, -.84, 1.78], [cx, .62, 1.78]].map(([x, y, z]) => P(x + z * SOMBRA[0], y + z * SOMBRA[1]));
   for (const [n, velho] of [['galinheiroVelho', true], ['galinheiro', false]]) LISTA['cenario/' + n] = { modo: 'parada', novo: true, soSombraVisivel: true, area: [560, 440, 270, 270], quadros: [{ semente: 9, d: t => galinheiro(t, velho) }], s: sombras(casco([...sCaixa(-1.38, -.72, 1.6, 1.14, 1.2), ...alto]), ...(velho ? [] : [sCaixa(1.43, -.9, .04, 1.74, .08, .52), sCaixa(.28, .82, 1.17, .04, .08, .52)]), ...[[1.45, -.9], [1.45, .84]].map(([x, y]) => sCaixa(x - .04, y - .04, .08, .08, .6))) };
+
+  // ---------- capim cortado: o feixe que cai para a direita e as folhas soltas ----------
+  function capimCortado(t, v) { const VERDE = ['#a8b272', '#94a868', '#b9ba83', '#c9bd7c'], n = v ? 9 : 12;
+    // toco que fica: a moita rente, de ponta reta
+    for (const u of [-1, 1, -.62, .62, -.25, .3]) { const x = -30 + u * 7, a = u * .75, h = 17 - Math.abs(u) * 4 + t.r() * 3, X = x + Math.sin(a) * h, Y = 3 - Math.cos(a) * h; t.forma([[x - 2, 3], [X - 2.7, Y + 1.5], [X + 2.7, Y - 1.5], [x + 2, 3]], { cor: VERDE[Math.round(Math.abs(u) * 4) % 3], r: .5, w: 1.4 }); }
+    // o que caiu: folhas soltas umas das outras, quase todas para o lado do corte
+    for (let i = 0; i < n; i++) { const y = -15 + i / (n - 1) * 31, x = -16 + t.r() * 22, a = -.05 + y * .012 + (t.r() - .5) * .5, l = 42 + t.r() * 20; t.folha(x, y, a, l, 3.7, varia(VERDE[(i * 3 + v) % 4], t.r, 8), { k: (t.r() - .5) * .5, w: 1.4, nervura: false }); }
+    if (v) for (const [y, a] of [[-11, -.22], [5, .12]]) { const x = -6, ex = x + Math.cos(a) * 56, ey = y + Math.sin(a) * 56; t.linha([[x, y], [ex, ey]], { w: 1.6 }); em(t, ex, ey, a + PI / 2, () => t.forma(elipse(0, -7, 3.6, 10), { cor: '#e6d29c', r: 0, w: 1.4 })); }
+    for (const [x, y, a, l, c] of v ? [[-46, 12, 2.6, 17, 0], [8, 20, .5, 18, 2], [30, -26, -.7, 15, 1]] : [[-52, -6, 3.5, 18, 1], [-20, 18, .25, 19, 3], [38, 17, -.3, 17, 0], [16, -27, -1.0, 15, 2]]) t.folha(x, y, a, l, 4, VERDE[c], { k: .35, w: 1.4, nervura: false }); }
+  LISTA['cenario/capimCortado'] = { modo: 'variada', novo: true, area: [190, 120, 85, 65], s: sombras(elipse(14, 3, 46, 13)), quadros: [0, 1].map(v => ({ semente: 14 + v, d: t => capimCortado(t, v) })) };
+
+  // ---------- mourão da frente da porteira: o mesmo desenho, recortado. A caminhonete passa entre os dois ----------
+  { const p = LISTA['cenario/porteira'], q = p.quadros[0]; LISTA['cenario/porteiraFrente'] = { modo: 'parada', novo: true, area: p.area, quadros: [{ semente: q.semente, d: t => { t.c.beginPath(); t.c.rect(-140, -180, 118, 360); t.c.clip(); q.d(t); } }] }; }
   g.QUINTAL = { ovo };
 })(window);

@@ -15,7 +15,7 @@
     for (const i of terra) { const d = doItem(i); if (d) poe(x, d.q, i, d.im, d.esc); }
     const s = tela(c.width, c.height), sx = s.getContext('2d'); sx.imageSmoothingQuality = 'high'; for (const i of resto) { const d = doItem(i); if (d?.q.sombra) poe(sx, d.q.sombra, i, d.im, d.esc); }
     x.globalAlpha = .27; x.globalCompositeOperation = 'multiply'; x.drawImage(s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    for (const i of resto) { const d = doItem(i); if (d) poe(x, d.q, i, d.im, d.esc); }
+    for (const i of resto) { const d = doItem(i); if (d) for (const r of [d.q, ...(d.q.sobre || [])]) poe(x, r, i, d.im, d.esc); }
     return c;
   }
   // só as terras, para procurar costura
@@ -65,6 +65,16 @@
   VISTAS['sede-3-casas'] = () => pilha(NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 290, zoom: .345, centro: [5.0, -6.6] })), 390, 3);
   VISTAS['sede-de-perto'] = () => pilha([...NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 236, zoom: .55, centro: [1.3, -6] })), { titulo: 'Quintal no começo', itens: sede(0), h: 236, zoom: .55, centro: [8.2, -8.1] }, { titulo: 'Quintal arrumado', itens: sede(2), h: 236, zoom: .55, centro: [8.2, -8.1] }], 390, 3);
   VISTAS['ao-abrir'] = () => monta({ ...CEL, zoom: .55, centro: [4.5, 1.5], itens: sede(0) });
+
+  // ---------- a foice no mato e a viagem da caminhonete ----------
+  const ESTRADA = -12 + 10; const viagem = (x, dir, seq, quadro) => sede(2).filter(i => i.nome !== 'movel/caminhonete').map(i => i.nome === 'cenario/porteira' ? { ...i, z: -20 } : i).concat({ nome: 'cenario/porteiraFrente', x: 12, y: ESTRADA, z: 11 }, x === null ? [] : [{ nome: 'movel/caminhonete', x, y: ESTRADA, dir, seq, quadro, v: 0 }]);
+  /** Um lote de mato com uma faixa já cortada, 2 x 2 por golpe. */
+  function rocado() { const r = rng(41), l = [], add = (nome, x, y, o = {}) => l.push({ nome, x, y, v: r(), ...o }); const feito = (x, y) => (y >= 2 && y < 4 && x < 6) || (y >= 4 && y < 6 && x >= 2 && x < 6);
+    for (let y = -10; y < 18; y++) for (let x = -10; x < 18; x++) { const f = x >= -4 && feito(x, y); add('terra/' + (f ? 'limpo' : 'seco'), x + .5, y + .5); if (f) continue; add('terra/mato', x + .5, y + .5, { v: Math.min(.999, .35 + r() * .6) }); if (r() < .1) add('tralha/' + TRALHAS[Math.floor(r() * 15)], x + .5, y + .5); }
+    for (const [x, y, q] of [[3.1, 4.9, 0], [4.3, 5.4, 1], [2.6, 5.7, 0]]) add('cenario/capimCortado', x, y, { quadro: q }); add('mao/foice', 2.3, 5.2, { z: 99, k: 1 / .55 * .62 }); return l; }
+  VISTAS['foice-e-caminhonete'] = () => pilha([{ titulo: 'Foice no mato', itens: rocado(), h: 300, zoom: .55, centro: [2.6, 4.4] }, { titulo: '1. Sai carregada', itens: viagem(11.6, 'SE', 'andando', 1), h: 200, zoom: .5, centro: [10.6, -2.6] }, { titulo: '2. Volta vazia', itens: viagem(12.6, 'NO', 'andandoVazia', 2), h: 200, zoom: .5, centro: [10.6, -2.6] }], 390, 3);
+  // em movimento: 8 s de viagem, a 12 quadros por segundo
+  VISTAS['viagem'] = async () => { const l = []; for (let i = 0; i < 96; i++) { const s = i / 12, macio = k => k * k * (3 - 2 * k), vai = 7.6 + 13 * Math.min(1, s / 2.6) ** 1.8, volta = 20.6 - 13 * (1 - (1 - Math.min(1, Math.max(0, s - 3.6) / 2.8)) ** 1.8); const q = Math.floor(s * 1000 / 70) % 4; const [x, d, e] = s < 2.6 ? [vai, 'SE', s < .1 ? 'parada' : 'andando'] : s < 3.6 ? [null] : s < 6.4 ? [volta, 'NO', 'andandoVazia'] : s < 6.6 ? [7.6, 'SO', 'vazia'] : [7.6, 'SE', 'vazia']; l.push(await monta({ w: 390, h: 330, dpr: 1.5, zoom: .42, centro: [9.4, -3], fundo: '#eee5cf', itens: viagem(x, d, e, e?.startsWith('andando') ? q : 0) })); } return l; };
 
   // ---------- só as figuras da segunda volta ----------
   VISTAS['figuras-novas'] = async () => { const { indice, im } = await folhas(), L = 1080, c = tela(L, 5000), x = c.getContext('2d'); x.fillStyle = '#fbf3e2'; x.fillRect(0, 0, L, 5000); x.imageSmoothingQuality = 'high'; let y = 16;
