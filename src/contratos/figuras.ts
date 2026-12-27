@@ -74,6 +74,8 @@ export interface Folha {
   readonly depois?: true;
   /** Os ajudantes: só se baixa quando há algum. */
   readonly gente?: true;
+  /** Vaca, porco, abelha e o que é deles: só se baixa quando há bicho. */
+  readonly bichos?: true;
 }
 
 /** Um pedaço da folha, em pixels dela. */
