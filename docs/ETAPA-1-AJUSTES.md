@@ -90,6 +90,14 @@ O Diego testou a versão de H: o deslize e a luva ficaram bons e não mudam. Lim
 - Desfazer a venda no meio da viagem traz a carga de volta para o cesto.
 - Figura: `movel/caminhonete` ganha a sequência `andando` e a versão vazia, nas quatro direções.
 
+### Estrada sem fim
+O Diego aprovou a caminhonete, mas "ela sumindo não é tão legal, entrando num mato fechado": o caminho tem de continuar para sempre.
+- A estrada sai da porteira e segue em linha reta, sem fim, para o lado de x crescente: linhas 9 e 10 dos lotes (n, -1), com n de 1 em diante.
+- É estrada de verdade no mundo: sem mato, sem tralha e sem cerca atravessada, não se planta nela, e o lote por onde passa vem com esses 24 quadrados a menos (o preço ou a placa dizem isso).
+- A caminhonete **nunca some na frente do jogador**. Ela anda até sair da tela. Com o mapa afastado, vai até longe na estrada, dá a volta e retorna à vista.
+- Quem já tinha planta ou canteiro nessa faixa recebe de volta o que gastou, na conversão do progresso.
+- A estrada é a semente das Etapas 5 e 8 (estradas e vila): deixar fácil de continuar, sem construir nada disso agora.
+
 ### Números
 - Alface pronta em 17 s. Alvo do 5º lote: 24 min.
 
@@ -127,4 +135,12 @@ Valem para os três chats. Precisa mudar um? Avisar no relatório.
 
 ## K. Tutorial e junção (rodada 5)
 
-Liga `comecoNovo`, põe quartos, casa e galinhas no mapa e na tela, faz o mini tutorial, junta tudo, testa e entrega para o Diego jogar no celular. Detalhar depois que H, I e J terminarem.
+**Donos:** tudo, no ramo `e1-final`, que sai de `e1-juncao` e recebe `e1-desenhos`, `e1-comeco` e `e1-gesto`.
+
+1. Junta os três ramos e liga `comecoNovo`: quartos, casa em 3 tamanhos, galinheiro, galinhas, ninho, foice e viagem com a moeda na volta.
+2. Estrada sem fim.
+3. Ao abrir no celular em pé, cabem na tela a horta de 6 x 6 e a caminhonete inteira.
+4. Mini tutorial, como na seção "Mini tutorial".
+5. Limpeza: `pano` vira `foice` por dentro, o começo antigo sai do código, e saem as figuras que ninguém usa.
+
+**Pronto quando:** alguém que nunca viu o jogo consegue vender a primeira colheita e recolher o primeiro ovo só com o tutorial; uma fazenda da versão 1 abre sem perder nada; os testes passam no GitHub; e o Diego tem o endereço para jogar no celular.
