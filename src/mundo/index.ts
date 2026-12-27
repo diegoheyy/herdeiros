@@ -283,7 +283,18 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   /** Ovo, fome e fim da refeição chegam só com o tempo, sem ação nenhuma. */
   function mostrarSede(): void {
-    if (desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede?.mostrar(vidaNaSede())) sujo = true;
+    const item = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
+    if (item?.sede?.mostrar(vidaNaSede())) sujo = item.avisosVelhos = true;
+  }
+
+  /** Os avisos de colher desviam das placas e construções de todos os lotes na tela. */
+  function porAvisos(): void {
+    const itens = [...desenhados.values()];
+    if (!itens.some((i) => i.avisosVelhos)) return;
+    const todos = itens.flatMap((i) => i.obstaculos().map((o) => ({ o, canto: i.canto })));
+    for (const item of itens) {
+      item.avisar(todos.map(({ o, canto }) => new Rectangle(o.x + canto.x - item.canto.x, o.y + canto.y - item.canto.y, o.width, o.height)));
+    }
   }
 
   /** A viagem que o desfazer tirou da fazenda continua só no desenho, até a caminhonete chegar. */
@@ -404,6 +415,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       if (custo > SEM_FOLEGO_MS && t - desenhouEm < custo * 2) return;
     }
     arrumarLotes();
+    porAvisos();
     dirigir(); // se a sede acabou de entrar na tela, a caminhonete já entra no lugar certo
     efeitos.avancar();
     luva.avancar();
