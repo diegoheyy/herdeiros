@@ -440,6 +440,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (e.pointerType === 'mouse' && e.button > 2) return;
     tela.setPointerCapture(e.pointerId);
     const mouse = e.pointerType === 'mouse';
+    deslize.encostar(e.timeStamp);
     gesto.encostar(e.pointerId, lugarDoEvento(e), { espera: !mouse, soMapa: mouse && e.button !== 0 });
     mostrarCursor();
   }

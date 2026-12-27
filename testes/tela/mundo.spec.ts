@@ -119,7 +119,7 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
  * Joga o mapa: o dedo solta ainda em movimento. A hora de cada aviso vai escrita, de 16 em 16 ms, porque a placa
  * simulada é lenta e o teste não consegue mandar os avisos no ritmo de um dedo.
  */
-async function jogar(page: Page, comDedo: boolean, de: Ponto, dx: number, passos = 8): Promise<void> {
+async function jogar(page: Page, comDedo: boolean, de: Ponto, dx: number, passos = 8, semEsperar = false): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   const comeco = Date.now();
   const mandar = (qual: 'Start' | 'Move' | 'End', i: number) => {
@@ -128,9 +128,16 @@ async function jogar(page: Page, comDedo: boolean, de: Ponto, dx: number, passos
     const type = ({ Start: 'mousePressed', Move: 'mouseMoved', End: 'mouseReleased' } as const)[qual];
     return cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: qual === 'End' ? 0 : 1, clickCount: 1, timestamp });
   };
-  await mandar('Start', 0);
-  for (let i = 1; i <= passos; i++) await mandar('Move', i);
-  await mandar('End', passos);
+  const mandados: Promise<unknown>[] = [];
+  const mandarEsperando = async (qual: 'Start' | 'Move' | 'End', i: number) => {
+    const mandado = mandar(qual, i);
+    mandados.push(mandado);
+    if (!semEsperar) await mandado;
+  };
+  await mandarEsperando('Start', 0);
+  for (let i = 1; i <= passos; i++) await mandarEsperando('Move', i);
+  await mandarEsperando('End', passos);
+  await Promise.all(mandados);
 }
 
 test('solto em movimento, o mapa desliza um pouco e para; encostar o dedo para na hora', async ({ page, viewport, hasTouch }) => {
@@ -157,6 +164,31 @@ test('solto em movimento, o mapa desliza um pouco e para; encostar o dedo para n
     return [logo, mundo.pontoNaTela({ x: 3, y: 4 })];
   });
   expect(depois).toEqual(logo);
+});
+
+test('com a tela travada, o arrasto que chega num aviso só também desliza', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  await page.evaluate(() => {
+    const tela = document.querySelector('canvas')!;
+    Object.assign(window, { avisos: 0 });
+    tela.addEventListener('pointermove', () => (window as unknown as { avisos: number }).avisos++);
+    // O dedo encosta e o aparelho engasga: quando volta, o arrasto inteiro já aconteceu.
+    tela.addEventListener('pointerdown', () => { const fim = performance.now() + 500; while (performance.now() < fim); });
+  });
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 120, 8, true);
+  await page.waitForTimeout(1000);
+  const andou = (await ondeEsta(page, 3, 4)).x - antes.x;
+  console.log(`avisos: ${await page.evaluate(() => (window as unknown as { avisos: number }).avisos)}, andou ${andou.toFixed(0)} px`);
+  expect(andou).toBeGreaterThan(160);
+});
+
+test('arrasto rápido que chega num passo só, sem nada no meio, também desliza', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 60, 1);
+  await page.waitForTimeout(1000);
+  expect((await ondeEsta(page, 3, 4)).x - antes.x).toBeGreaterThan(100);
 });
 
 test('com menos movimento pedido, o mapa fica onde o dedo soltou', async ({ page, viewport, hasTouch }) => {

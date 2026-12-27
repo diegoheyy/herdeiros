@@ -24,18 +24,28 @@ export function perseguir(lugar: number, alvoAntes: number, alvo: number, ms: nu
  * Continuação do gesto do jogador: só existe se o dedo soltou o mapa em movimento, é curto e para sozinho.
  */
 export class Deslize {
-  #passos: { quando: number; x: number; y: number; zoom: number }[] = [];
+  /** Cada passo vale de `desde` até `quando`. Num aparelho lento, o arrasto inteiro pode ser um passo só. */
+  #passos: { desde: number; quando: number; x: number; y: number; zoom: number }[] = [];
   #vx = 0;
   #vy = 0;
   #ultimo = 0;
+  /** Hora do último sinal do dedo: encostou ou andou. */
+  #sinal = -Infinity;
 
   get ativo(): boolean {
     return this.#vx !== 0 || this.#vy !== 0;
   }
 
+  /** Um dedo encostou: é daqui que se conta o tempo do primeiro passo. */
+  encostar(quando: number): void {
+    this.parar();
+    this.#sinal = quando;
+  }
+
   /** O dedo levou o mapa de `de` para `para`, crescendo `fator` vezes. */
   anotar(de: Ponto, para: Ponto, fator: number, quando: number): void {
-    this.#passos.push({ quando, x: para.x - de.x, y: para.y - de.y, zoom: Math.log(fator) });
+    this.#passos.push({ desde: this.#sinal, quando, x: para.x - de.x, y: para.y - de.y, zoom: Math.log(fator) });
+    this.#sinal = quando;
     while (this.#passos[0] && quando - this.#passos[0].quando > DESLIZE.janela) this.#passos.shift();
   }
 
@@ -45,12 +55,14 @@ export class Deslize {
     this.parar();
     const [primeiro, ultimo] = [passos[0], passos.at(-1)];
     if (!primeiro || !ultimo || quando - ultimo.quando > DESLIZE.descanso) return;
-    // O primeiro passo aconteceu antes de `primeiro.quando`: conta a duração, e não a distância dele.
-    const tempo = ultimo.quando - primeiro.quando;
+    // Dedo que parou no meio e depois jogou: o passo que atravessa a parada fica de fora, senão a média sairia lenta.
+    const parouAntes = passos.length > 1 && primeiro.quando - primeiro.desde > DESLIZE.janela;
+    const contam = parouAntes ? passos.slice(1) : passos;
+    const tempo = ultimo.quando - contam[0]!.desde;
     if (tempo <= 0) return;
     // Numa pinça um dedo sai antes do outro, e o que ficou jogaria o mapa para o lado.
     if (Math.abs(passos.reduce((s, p) => s + p.zoom, 0)) > DESLIZE.semZoom) return;
-    const soma = passos.slice(1).reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
+    const soma = contam.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
     const velocidade = Math.hypot(soma.x, soma.y) / tempo;
     if (velocidade < DESLIZE.minima) return;
     const freio = Math.min(1, DESLIZE.maxima / velocidade) / tempo;

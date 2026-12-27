@@ -179,6 +179,7 @@ describe('movimento por tempo', () => {
   /** Arrasta 10 px a cada 10 ms (1 px por ms) e solta `espera` ms depois do último passo. */
   function arrastado(espera = 0, porPasso = 10, fator = 1): Deslize {
     const d = new Deslize();
+    d.encostar(0);
     for (let t = 10; t <= 200; t += 10) d.anotar(p(0), p(porPasso), fator, t);
     d.soltar(200 + espera);
     return d;
@@ -222,14 +223,45 @@ describe('movimento por tempo', () => {
     expect(ateParar(arrastado(0, 300), 60).andou).toBeLessThanOrEqual(DESLIZE.maxima * DESLIZE.dura);
   });
 
-  it('não desliza com dedo que descansou, arrasto lento, pinça ou um passo só', () => {
+  it('não desliza com dedo que descansou, arrasto lento ou pinça', () => {
     expect(arrastado(DESLIZE.descanso + 1).ativo).toBe(false);
     expect(arrastado(0, 0.5).ativo).toBe(false);
     expect(arrastado(0, 10, 1.03).ativo).toBe(false);
+  });
+
+  it('celular lento: o arrasto que chega num passo só desliza como o que chega em muitos', () => {
+    /** 100 px em 100 ms, em tantos passos. */
+    const em = (passos: number) => {
+      const d = new Deslize();
+      d.encostar(1000);
+      for (let i = 1; i <= passos; i++) d.anotar(p(0), p(100 / passos), 1, 1000 + (i * 100) / passos);
+      d.soltar(1100);
+      return ateParar(d, 60, 1100).andou;
+    };
+    const muitos = em(20);
+    expect(muitos).toBeGreaterThan(100);
+    for (const passos of [1, 2, 5]) expect(Math.abs(em(passos) - muitos)).toBeLessThan(5);
+  });
+
+  it('um passo só depois de segurar o dedo parado é lento, e não desliza; sem tempo nenhum, também não', () => {
     const d = new Deslize();
-    d.anotar(p(0), p(50), 1, 10);
-    d.soltar(10);
+    d.encostar(0);
+    d.anotar(p(0), p(30), 1, 800);
+    d.soltar(800);
     expect(d.ativo).toBe(false);
+    d.encostar(900);
+    d.anotar(p(0), p(30), 1, 900);
+    d.soltar(900);
+    expect(d.ativo).toBe(false);
+  });
+
+  it('dedo que parou no meio e depois jogou desliza pela jogada, e não pela média com a parada', () => {
+    const d = new Deslize();
+    d.encostar(0);
+    d.anotar(p(0), p(10), 1, 10);
+    for (const t of [400, 410, 420, 430]) d.anotar(p(0), p(10), 1, t);
+    d.soltar(430);
+    expect(ateParar(d, 60, 430).andou).toBeGreaterThan(DESLIZE.dura * 0.85);
   });
 
   it('parar é na hora, e o gesto seguinte não herda a velocidade', () => {
