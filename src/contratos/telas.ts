@@ -1,3 +1,4 @@
+import type { IdLugar } from './bichos';
 import type { IndiceDeFiguras } from './figuras';
 import type { ChaveQuarto } from './gente';
 import type { Jogo } from './jogo';
@@ -53,7 +54,16 @@ export interface Mundo {
   irAteAjudante(i: number): void;
   /** Enquanto houver pintura, o dedo marca quartos em vez de trabalhar ou mover o mapa. `null` acaba. */
   pintar(pintura: Pintura | null): void;
+  /** Desenha o que se está para pôr (curral, chiqueiro ou caixa de abelha); `null` tira. */
+  previa(previa: PreviaDeBicho | null): void;
   destruir(): void;
+}
+
+/** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
+export interface PreviaDeBicho {
+  readonly o: IdLugar | 'colmeia';
+  readonly quadrado: EnderecoQuadrado;
+  readonly serve: boolean;
 }
 
 /** A área de um ajudante sendo pintada: avisa cada quarto por onde o dedo passa. */
@@ -86,6 +96,8 @@ export interface Toque {
   readonly coisa: CoisaDaSede | null;
   /** O ajudante debaixo do dedo, se houver um. */
   readonly ajudante: number | null;
+  /** O lugar de bicho ou a caixa debaixo do dedo; no lugar, `quadrado` é o canto do quarto. */
+  readonly bicho: { readonly o: IdLugar | 'colmeia'; readonly quadrado: EnderecoQuadrado } | null;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol';

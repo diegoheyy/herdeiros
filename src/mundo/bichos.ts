@@ -1,0 +1,399 @@
+import { Container, Graphics, type Sprite } from 'pixi.js';
+import {
+  LADO_DO_QUARTO,
+  direcaoDoPasso,
+  loteDoQuadrado,
+  paraMundo,
+  quadradoDoQuarto,
+  sortear,
+  type Bicho,
+  type EnderecoLote,
+  type EnderecoQuadrado,
+  type Estado,
+  type IdCriacao,
+  type IdLugar,
+  type NomeDaFigura,
+  type NomeDaSequencia,
+  type Ponto,
+  type PreviaDeBicho,
+  type TempoDeJogo,
+} from '../contratos';
+import { ALCANCE_DA_ABELHA } from '../dados';
+import type { Efeitos } from './efeitos';
+import type { Figuras } from './figuras';
+import { mourao, sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
+import { erguer } from './obras';
+
+/**
+ * OS BICHOS NO MAPA
+ *
+ * Curral e chiqueiro ocupam um quarto (6 x 6): cerca em volta, abrigo no fundo, cocho e os bichos, cada um no
+ * seu canto, para nunca passar por cima de outro nem da cerca. A caixa de abelha ocupa um quadrado. O que há e
+ * quem está com fome vem do estado; aqui é só o desenho. As folhas só baixam quando há bicho.
+ */
+type Onde = IdLugar | 'colmeia';
+
+const LUGARES = [
+  { lugar: 'curral', bicho: 'vaca', lista: 'vacas', abrigo: 'cenario/abrigoCurral', figura: 'movel/vaca', produto: 'leite' },
+  { lugar: 'chiqueiro', bicho: 'porco', lista: 'porcos', abrigo: 'cenario/abrigoChiqueiro', figura: 'movel/porco', produto: 'trufa' },
+] as const;
+type DoLugar = (typeof LUGARES)[number];
+
+const ABRIGO: Ponto = { x: 1.6, y: 1.35 };
+const COCHO: Ponto = { x: 4.3, y: 1.3 };
+const LAMA: Ponto = { x: 3.1, y: 4.1 };
+/** Três cantos por duas fileiras, na frente do abrigo. */
+const CANTO = { x: 0.5, y: 2.5, largura: 5 / 3, altura: 1.55, folga: 0.42 };
+const TURNO_MS = 7000;
+/** Quanto a refeição aparece depois de comer. */
+const MASTIGA_MS = 8000;
+
+function noCanto(i: number, u: number, v: number): Ponto {
+  const [coluna, linha] = [(i + 1) % 3, Math.floor(i / 3) % 2];
+  return {
+    x: CANTO.x + coluna * CANTO.largura + CANTO.folga + u * (CANTO.largura - 2 * CANTO.folga),
+    y: CANTO.y + linha * CANTO.altura + CANTO.folga + v * (CANTO.altura - 2 * CANTO.folga),
+  };
+}
+
+function ondeAnda(i: number, semente: number, ms: number, tempo: number, { comeu }: Bicho, calmo: boolean): { lugar: Ponto; anda: Ponto; sequencia: NomeDaSequencia } {
+  const parado = noCanto(i, 0.5, 0.5);
+  const paraFrente = { x: 0, y: 1 };
+  if (comeu === null) return { lugar: parado, anda: paraFrente, sequencia: 'comFome' };
+  if (calmo || tempo - comeu < MASTIGA_MS) return { lugar: parado, anda: { x: 1, y: 0 }, sequencia: tempo - comeu < MASTIGA_MS ? 'comendo' : 'parada' };
+  const t = ms / TURNO_MS + i * 0.41;
+  const turno = Math.floor(t);
+  const parte = t - turno;
+  const parada = (n: number) => noCanto(i, sortear(semente, n, i, 0), sortear(semente, n, i, 1));
+  const [de, ate] = [parada(turno), parada(turno + 1)];
+  const k = Math.min(1, parte / 0.4);
+  return { lugar: { x: de.x + (ate.x - de.x) * k, y: de.y + (ate.y - de.y) * k }, anda: { x: ate.x - de.x, y: ate.y - de.y }, sequencia: parte < 0.4 ? 'andando' : 'parada' };
+}
+
+export interface CenaDosBichos {
+  /** Relógio do desenho, em ms. */
+  readonly t: number;
+  readonly tempo: TempoDeJogo;
+  readonly zoom: number;
+  lote(endereco: EnderecoLote): LoteNoMapa | null;
+  naCamada(p: Ponto): Ponto;
+  /** Muda quando as camadas trocam de referência. */
+  readonly ancora: string;
+}
+
+/** Um lugar desenhado. `dono` é o lote onde os desenhos estão: refeito o lote, refaz-se o lugar. */
+interface Desenho {
+  dono: LoteNoMapa;
+  onde: string;
+  readonly casa: Container;
+  readonly sombras: Container;
+  readonly pecas: Sprite[];
+  principal: Sprite;
+  cocho: Sprite | null;
+  readonly bichos: { corpo: Sprite; sombra: Sprite }[];
+}
+
+const cantoDe = (q: EnderecoQuadrado, lote: EnderecoLote): Ponto => ({ x: q.x - lote.x * 12, y: q.y - lote.y * 12 });
+
+export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean) {
+  const desenhos = new Map<string, Desenho>();
+  const chao = new Graphics();
+  const fantasma = new Container();
+  const baloes = new Container();
+  let previa: PreviaDeBicho | null = null;
+  let previaDesenhada = '';
+  /** O que foi comprado agora e ainda não apareceu: sobe do chão. */
+  const obras = new Set<string>();
+  let ondeDoBalao: { o: Onde; quadrado: EnderecoQuadrado; em: Ponto }[] = [];
+
+  const tirar = (chave: string): boolean => {
+    const d = desenhos.get(chave);
+    if (!d) return false;
+    if (!d.casa.destroyed) d.casa.destroy({ children: true });
+    if (!d.sombras.destroyed) d.sombras.destroy({ children: true });
+    desenhos.delete(chave);
+    return true;
+  };
+
+  /** Uma figura parada dentro do lugar, com a sombra. */
+  const por = (d: Desenho, nome: NomeDaFigura, em: Ponto, fundo: number): Sprite | null => {
+    const peca = figuras.enfeite(nome);
+    if (!peca) return null;
+    const p = paraMundo(em);
+    const corpo = d.casa.addChild(sprite(peca, p));
+    corpo.zIndex = fundo;
+    if (peca.sombra) d.sombras.addChild(sprite(peca.sombra, p));
+    d.pecas.push(corpo);
+    return corpo;
+  };
+
+  function criar(item: LoteNoMapa, onde: string, canto: Ponto, fundo: number): Desenho {
+    const casa = new Container();
+    const sombras = new Container();
+    casa.sortableChildren = true;
+    casa.position.copyFrom(paraMundo(canto));
+    sombras.position.copyFrom(paraMundo(canto));
+    item.sombras.addChild(sombras);
+    item.encaixar(casa, fundo);
+    return { dono: item, onde, casa, sombras, pecas: [], principal: casa as unknown as Sprite, cocho: null, bichos: [] };
+  }
+
+  function cercado(d: Desenho): void {
+    const lado = LADO_DO_QUARTO;
+    for (let k = 0; k < lado; k++) {
+      for (const [eixo, em] of [['X', { x: k + 0.5, y: 0 }], ['X', { x: k + 0.5, y: lado }], ['Y', { x: 0, y: k + 0.5 }], ['Y', { x: lado, y: k + 0.5 }]] as const) {
+        const peca = figuras.peca(`cenario/cercaNova${eixo}`, { variacao: (k % 3) / 3 });
+        const p = paraMundo(em);
+        const tramo = d.casa.addChild(sprite(peca, p));
+        tramo.zIndex = em.x + em.y;
+        if (peca.sombra) d.sombras.addChild(sprite(peca.sombra, p));
+        d.pecas.push(tramo);
+      }
+    }
+    const ultimo = d.casa.addChild(sprite(mourao(figuras.peca('cenario/cercaNovaX'), 'X'), paraMundo({ x: lado, y: lado })));
+    ultimo.zIndex = lado * 2;
+  }
+
+  /** As peças novas sobem do chão, com poeira. */
+  function subir(d: Desenho, pecas: readonly Sprite[]): void {
+    if (calmo()) return;
+    for (const corpo of pecas) {
+      const em = { x: corpo.x + d.casa.x + d.dono.coisas.x, y: corpo.y + d.casa.y + d.dono.coisas.y };
+      erguer(efeitos, corpo, corpo, em);
+    }
+  }
+
+  function doLugar(estado: Estado, cena: CenaDosBichos, qual: DoLugar): boolean {
+    const bichos = estado.bichos!;
+    const quarto = bichos.lugares[qual.lugar];
+    const chave = qual.lugar;
+    if (!quarto) return tirar(chave);
+    const zero = quadradoDoQuarto(quarto, 0);
+    const lote = loteDoQuadrado(zero);
+    const item = cena.lote(lote);
+    if (!item || !figuras.enfeite(qual.abrigo)) return tirar(chave);
+    let mudou = false;
+    let d = desenhos.get(chave);
+    if (!d || d.dono !== item || d.onde !== quarto || d.casa.destroyed) {
+      tirar(chave);
+      const canto = cantoDe(zero, lote);
+      d = criar(item, quarto, canto, canto.x + canto.y + LADO_DO_QUARTO);
+      desenhos.set(chave, d);
+      if (qual.lugar === 'chiqueiro') {
+        const peca = figuras.enfeite('cenario/lama');
+        if (peca) d.sombras.addChild(sprite(peca, paraMundo(LAMA)));
+      }
+      cercado(d);
+      d.principal = por(d, qual.abrigo, ABRIGO, ABRIGO.x + ABRIGO.y)!;
+      d.cocho = por(d, 'cenario/cocho', COCHO, COCHO.x + COCHO.y);
+      if (obras.delete(chave)) subir(d, d.pecas);
+      mudou = true;
+    }
+    const lista = bichos[qual.lista];
+    const cocho = figuras.enfeite(lista.some((b) => b.comeu !== null && cena.tempo - b.comeu < MASTIGA_MS) ? 'cenario/cochoCheio' : 'cenario/cocho');
+    if (cocho && d.cocho && d.cocho.texture !== cocho.textura) {
+      vestir(d.cocho, cocho);
+      mudou = true;
+    }
+    for (const sobra of d.bichos.splice(lista.length)) {
+      sobra.corpo.destroy();
+      sobra.sombra.destroy();
+      mudou = true;
+    }
+    lista.forEach((bicho, i) => {
+      const { lugar, anda, sequencia } = ondeAnda(i, qual.lugar === 'curral' ? 31 : 32, cena.t, cena.tempo, bicho, calmo());
+      const peca = figuras.enfeite(qual.figura, { ms: cena.t + i * 311, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
+      if (!peca) return;
+      let desenho = d.bichos[i];
+      const novo = !desenho;
+      if (!desenho) {
+        desenho = d.bichos[i] = { corpo: d.casa.addChild(sprite(peca, { x: 0, y: 0 })), sombra: d.sombras.addChild(sprite(figuras.miudeza('vazio'), { x: 0, y: 0 })) };
+        mudou = true;
+      }
+      const { corpo, sombra } = desenho;
+      const p = paraMundo(lugar);
+      // Parado, o mapa descansa: só pede desenho novo quando o quadro ou o lugar muda.
+      if (corpo.texture !== peca.textura || corpo.x !== p.x || corpo.y !== p.y) mudou = true;
+      vestir(corpo, peca);
+      corpo.position.set(p.x, p.y);
+      corpo.zIndex = lugar.x + lugar.y;
+      vestir(sombra, peca.sombra ?? figuras.miudeza('vazio'));
+      sombra.position.set(p.x, p.y);
+      if (novo && obras.delete(`${qual.lugar}:${i}`)) subir(d, [corpo]);
+    });
+    return mudou;
+  }
+
+  function dasColmeias(estado: Estado, cena: CenaDosBichos): boolean {
+    const { colmeias } = estado.bichos!;
+    let mudou = false;
+    const vivas = new Set<string>();
+    for (const q of colmeias) {
+      const chave = `colmeia:${q.x},${q.y}`;
+      const lote = loteDoQuadrado(q);
+      const item = cena.lote(lote);
+      if (!item || !figuras.enfeite('cenario/colmeia')) continue;
+      vivas.add(chave);
+      let d = desenhos.get(chave);
+      if (!d || d.dono !== item || d.casa.destroyed) {
+        tirar(chave);
+        const canto = cantoDe(q, lote);
+        d = criar(item, chave, canto, canto.x + canto.y + 1);
+        desenhos.set(chave, d);
+        d.principal = por(d, 'cenario/colmeia', { x: 0.5, y: 0.5 }, 1)!;
+        if (obras.delete(chave)) subir(d, d.pecas);
+        mudou = true;
+      }
+      for (let i = 0; i < 3; i++) {
+        const volta = (calmo() ? 0 : cena.t / 900) + i * 2.1 + q.x;
+        const peca = figuras.enfeite('movel/abelha', { ms: cena.t + i * 97, sequencia: 'parada', direcao: direcaoDoPasso(-Math.sin(volta), Math.cos(volta)) });
+        if (!peca) break;
+        const abelha = (d.bichos[i] ??= { corpo: d.casa.addChild(sprite(peca, { x: 0, y: 0 })), sombra: d.sombras.addChild(sprite(figuras.miudeza('vazio'), { x: 0, y: 0 })) }).corpo;
+        const p = paraMundo({ x: 0.5 + 0.55 * Math.cos(volta), y: 0.5 + 0.55 * Math.sin(volta) });
+        const alto = p.y - 62 - 14 * Math.sin(volta * 2.7);
+        if (abelha.texture !== peca.textura || abelha.x !== p.x || abelha.y !== alto) mudou = true;
+        vestir(abelha, peca);
+        abelha.position.set(p.x, alto);
+        abelha.zIndex = 2;
+      }
+    }
+    for (const chave of [...desenhos.keys()]) if (chave.startsWith('colmeia:') && !vivas.has(chave)) mudou = tirar(chave) || mudou;
+    return mudou;
+  }
+
+  /** O que está pronto para recolher aparece num balão por cima do lugar. */
+  function avisar(estado: Estado, cena: CenaDosBichos): boolean {
+    const b = estado.bichos!;
+    ondeDoBalao = [];
+    for (const { lugar, produto } of LUGARES) {
+      const quarto = b.lugares[lugar];
+      if (!quarto || !b.pronto[produto]) continue;
+      const q = quadradoDoQuarto(quarto, 0);
+      ondeDoBalao.push({ o: lugar, quadrado: q, em: paraMundo({ x: q.x + ABRIGO.x, y: q.y + ABRIGO.y }) });
+    }
+    if (b.pronto.mel && b.colmeias[0]) {
+      const q = b.colmeias[0];
+      ondeDoBalao.push({ o: 'colmeia', quadrado: q, em: paraMundo({ x: q.x + 0.5, y: q.y + 0.5 }) });
+    }
+    const tamanho = Math.min(2.2, Math.max(1, 0.55 / cena.zoom));
+    let mudou = false;
+    for (const sobra of baloes.children.slice(ondeDoBalao.length)) {
+      sobra.destroy({ children: true });
+      mudou = true;
+    }
+    const fundo = figuras.miudeza('vazio');
+    ondeDoBalao.forEach(({ o, em }, i) => {
+      const produto = o === 'colmeia' ? 'mel' : o === 'curral' ? 'leite' : 'trufa';
+      const peca = figuras.enfeite(`colheita/${produto}`);
+      if (!peca) return;
+      let balao = baloes.children[i] as Container | undefined;
+      if (!balao) {
+        balao = baloes.addChild(new Container());
+        balao.addChild(new Graphics().circle(0, -16, 40).fill({ color: 0xfbf5e8 }).stroke({ color: 0x4a342a, width: 4 }));
+        balao.addChild(sprite(fundo, { x: 0, y: 0 }));
+      }
+      const desenho = balao.children[1] as Sprite;
+      if (desenho.texture !== peca.textura) {
+        vestir(desenho, peca);
+        mudou = true;
+      }
+      const p = cena.naCamada(em);
+      const [x, y] = [p.x, p.y - (o === 'colmeia' ? 110 : 150)];
+      if (balao.x !== x || balao.y !== y || balao.scale.x !== tamanho) mudou = true;
+      balao.position.set(x, y);
+      balao.scale.set(tamanho);
+    });
+    return mudou;
+  }
+
+  const losango = (cena: CenaDosBichos, x: number, y: number, largura: number, altura: number) =>
+    [{ x, y }, { x: x + largura, y }, { x: x + largura, y: y + altura }, { x, y: y + altura }].flatMap((p) => {
+      const c = cena.naCamada(paraMundo(p));
+      return [c.x, c.y];
+    });
+
+  /** A prévia do que vai ser posto: o chão marcado, o desenho meio apagado e, na abelha, o alcance. */
+  function mostrarPrevia(cena: CenaDosBichos): boolean {
+    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite('cenario/colmeia')}` : '';
+    if (chave === previaDesenhada) return false;
+    previaDesenhada = chave;
+    chao.clear();
+    for (const velho of fantasma.removeChildren()) velho.destroy();
+    if (!previa) return true;
+    const { o, quadrado: q, serve } = previa;
+    const lado = o === 'colmeia' ? 1 : LADO_DO_QUARTO;
+    const cor = serve ? 0x6fa84a : 0xc4483a;
+    chao.poly(losango(cena, q.x, q.y, lado, lado)).fill({ color: cor, alpha: 0.4 }).stroke({ color: cor, width: 6 });
+    if (o === 'colmeia') {
+      const n = ALCANCE_DA_ABELHA * 2 + 1;
+      chao.poly(losango(cena, q.x - ALCANCE_DA_ABELHA, q.y - ALCANCE_DA_ABELHA, n, n)).fill({ color: 0xefc65f, alpha: 0.2 }).stroke({ color: 0xd9981c, width: 6 });
+    }
+    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : 'cenario/abrigoChiqueiro';
+    const peca = figuras.enfeite(nome);
+    if (peca) {
+      const em = o === 'colmeia' ? { x: q.x + 0.5, y: q.y + 0.5 } : { x: q.x + ABRIGO.x, y: q.y + ABRIGO.y };
+      fantasma.addChild(sprite(peca, cena.naCamada(paraMundo(em)))).alpha = 0.75;
+    }
+    return true;
+  }
+
+  return {
+    chao,
+    fantasma,
+    baloes,
+    /** Devolve se o desenho mudou. */
+    mover(estado: Estado, cena: CenaDosBichos): boolean {
+      let mudou = mostrarPrevia(cena);
+      if (!estado.bichos) {
+        for (const chave of [...desenhos.keys()]) mudou = tirar(chave) || mudou;
+        for (const sobra of baloes.removeChildren()) {
+          sobra.destroy({ children: true });
+          mudou = true;
+        }
+        ondeDoBalao = [];
+        return mudou;
+      }
+      for (const qual of LUGARES) mudou = doLugar(estado, cena, qual) || mudou;
+      mudou = dasColmeias(estado, cena) || mudou;
+      return avisar(estado, cena) || mudou;
+    },
+    previa(nova: PreviaDeBicho | null): void {
+      previa = nova;
+    },
+    /** `onde`: o lugar; para a caixa, `colmeia:x,y`; para um bicho novo, `curral:numero`. */
+    construir(onde: string): void {
+      obras.add(onde);
+    },
+    bichoNovo(bicho: IdCriacao, numero: number): void {
+      obras.add(`${bicho === 'vaca' ? 'curral' : 'chiqueiro'}:${numero}`);
+    },
+    /** O que está debaixo do dedo: o balão, o quarto de um lugar ou uma caixa. */
+    quemEsta(estado: Estado, noChao: Ponto, toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): { o: Onde; quadrado: EnderecoQuadrado } | null {
+      const b = estado.bichos;
+      if (!b) return null;
+      for (const { o, quadrado, em } of ondeDoBalao) {
+        const p = naTela(em);
+        const sobe = (o === 'colmeia' ? 110 : 150) + 16 * Math.max(1, 0.55 / zoom);
+        if (Math.hypot(toque.x - p.x, toque.y - (p.y - sobe * zoom)) < Math.max(26, 50 * zoom)) return { o, quadrado };
+      }
+      const q = { x: Math.floor(noChao.x), y: Math.floor(noChao.y) };
+      for (const { lugar } of LUGARES) {
+        const quarto = b.lugares[lugar];
+        if (!quarto) continue;
+        const z = quadradoDoQuarto(quarto, 0);
+        if (q.x >= z.x && q.x < z.x + LADO_DO_QUARTO && q.y >= z.y && q.y < z.y + LADO_DO_QUARTO) return { o: lugar, quadrado: z };
+      }
+      const caixa = b.colmeias.find((c) => c.x === q.x && c.y === q.y);
+      return caixa ? { o: 'colmeia', quadrado: caixa } : null;
+    },
+    /** A figura principal, para o contorno. */
+    figura(o: Onde, quadrado: EnderecoQuadrado): Sprite | null {
+      const d = desenhos.get(o === 'colmeia' ? `colmeia:${quadrado.x},${quadrado.y}` : o);
+      return d && !d.casa.destroyed ? d.principal : null;
+    },
+    /** Os lugares com coisa esperando, para o contorno que chama. */
+    chamando(): Sprite[] {
+      return ondeDoBalao.flatMap(({ o, quadrado }) => this.figura(o, quadrado) ?? []);
+    },
+  };
+}
