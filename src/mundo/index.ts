@@ -43,7 +43,7 @@ import { quadradosNoCaminho } from '../mao/trajeto';
 import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
-import { comTom, montarBrilho, montarNuvens, TOM } from './clima';
+import { comTom, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
@@ -136,11 +136,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   sombraUnida.filters = [new AlphaFilter({ alpha: 0.27, resolution: 1, antialias: 'off' })];
   sombraUnida.filterArea = areaDaTela;
   const luva = new Luva(figuras, calmo, agora);
-  // O clima: o tom quente nas camadas do mapa (os avisos e anéis por cima ficam como são), brilho e nuvens.
+  // O clima: o tom quente nas camadas do mapa (os avisos e anéis por cima ficam como são) e nuvens.
   for (const camada of [chao, sombras, coisas]) camada.tint = TOM;
   const nuvens = montarNuvens();
-  const brilho = montarBrilho();
-  app.stage.addChild(chao, sombraUnida, coisas, nuvens.camada, brilho.figura, porCima, luva.corpo);
+  app.stage.addChild(chao, sombraUnida, coisas, nuvens.camada, porCima, luva.corpo);
   let comNuvem = false;
   const gente = montarGente(figuras, calmo);
   relogios.addChild(gente.relogios);
@@ -987,7 +986,6 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     areaDaTela.width = app.screen.width;
     areaDaTela.height = app.screen.height;
     luva.ajustar(camera.largura, camera.altura);
-    brilho.ajustar(camera.largura, camera.altura);
     sujo = true;
   }
   medir();

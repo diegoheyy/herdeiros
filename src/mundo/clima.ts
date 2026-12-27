@@ -1,14 +1,15 @@
 /**
  * CLIMA: a luz de fim de tarde e as sombras de nuvem.
  *
- * A luz é a da cena de arte aprovada, só no mapa: um tom quente nas camadas do mapa (tinta, não custa nada) e um
- * brilho fraco que vem do canto de cima. As nuvens são manchas macias presas ao mundo, que passam devagar.
+ * A luz é o tom quente da cena de arte aprovada, só no mapa: tinta nas camadas, que não custa nada. O brilho do
+ * canto, que a cena também tinha, pintava a tela inteira de novo (1 ms por quadro) e ficou de fora.
+ * As nuvens são manchas macias presas ao mundo, que passam devagar.
  */
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { Ponto } from '../contratos';
 
 /** O tom que multiplica o mapa. */
-export const TOM = 0xfffbf3;
+export const TOM = 0xfff6e6;
 
 /** `c` multiplicada pelo tom, para o fundo, que não é uma camada. */
 export function comTom(c: number): number {
@@ -30,20 +31,6 @@ function mancha(c: CanvasRenderingContext2D, x: number, y: number, raio: number,
   g.addColorStop(1, fora);
   c.fillStyle = g;
   c.fillRect(x - raio, y - raio, raio * 2, raio * 2);
-}
-
-/** O brilho que soma luz, do canto de cima para a esquerda. Fica na tela, por cima do mapa e debaixo da luva. */
-export function montarBrilho(): { readonly figura: Sprite; ajustar(largura: number, altura: number): void } {
-  const figura = new Sprite(pintar(256, 256, (c) => mancha(c, 128, 128, 128, 'rgba(255,196,60,0.05)', 'rgba(255,196,60,0)')));
-  figura.anchor.set(0.5);
-  figura.blendMode = 'add';
-  return {
-    figura,
-    ajustar(largura, altura) {
-      figura.width = figura.height = Math.max(largura, altura * 0.8) * 2.2;
-      figura.position.set(largura * 0.2, altura * 0.05);
-    },
-  };
 }
 
 /** Tamanho de uma nuvem no chão do mapa. */
