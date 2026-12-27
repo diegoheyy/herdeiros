@@ -3,6 +3,8 @@ import {
   MELHORIAS,
   QUADRADOS_NO_LOTE,
   mesmoLugar,
+  eEstrada,
+  quadradoDoIndice,
   cantoDoQuarto,
   LADO_DO_QUARTO,
   type EnderecoLote,
@@ -90,12 +92,14 @@ function linhasDaFazenda(o: OpcoesDoPainel): HTMLElement[] {
 function painelDoLote(lote: EnderecoLote, o: OpcoesDoPainel): HTMLElement | null {
   const preco = o.regras.precoDoLote(o.estado, lote);
   if (preco === null) return null;
-  const tralhas = o.regras.lote(o.estado, lote).quadrados.filter((q) => q.tralha).length;
+  const { quadrados } = o.regras.lote(o.estado, lote);
+  const tralhas = quadrados.filter((q) => q.tralha).length;
+  const daEstrada = quadrados.filter((_, i) => eEstrada(quadradoDoIndice(lote, i))).length;
   const limpar = tralhas === 0 ? 'mato' : `mato e ${tralhas} ${tralhas === 1 ? 'tralha' : 'tralhas'}`;
   return moldura(
     'Lote vizinho',
     o,
-    linha('lote', `Mais ${QUADRADOS_NO_LOTE} quadrados`, `Vem com ${limpar} para limpar`, botaoDePreco(preco, 'Comprar o lote', o, () => o.aoComprarLote(lote))),
+    linha('lote', `Mais ${QUADRADOS_NO_LOTE - daEstrada} quadrados`, `Vem com ${limpar} para limpar${daEstrada ? '. A estrada passa por ele.' : ''}`, botaoDePreco(preco, 'Comprar o lote', o, () => o.aoComprarLote(lote))),
   );
 }
 

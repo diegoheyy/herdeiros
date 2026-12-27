@@ -1,12 +1,14 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import {
   LADO_DO_LOTE,
+  LINHAS_DA_ESTRADA,
   LOTE_DA_SEDE,
   QUADRADOS_NO_LOTE,
   QUARTOS,
   LADO_DO_QUARTO,
   cantoDoQuarto,
   chaveDoLote,
+  eEstrada,
   mesmoLugar,
   paraMundo,
   quadradoDoIndice,
@@ -189,10 +191,16 @@ export class LoteNoMapa {
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
     const fundo = coluna + linha + 1;
 
-    const chao = eSede || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
+    const naEstrada = eEstrada(quadradoDoIndice(this.lote, indice));
+    const chao = eSede || naEstrada || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
     if (chao) this.chao.addChild(chao);
     if (eSede) {
       vestir(chao!, this.ctx.figuras.peca(chaoDaSede(coluna, linha), { variacao: this.#sorte(S.variacao, indice) }));
+      return null;
+    }
+    // Estrada de verdade: sem mato, sem tralha, e nada se põe nela.
+    if (naEstrada) {
+      vestir(chao!, this.ctx.figuras.peca('terra/estradaX', { variacao: this.#sorte(S.variacao, indice) }));
       return null;
     }
 
@@ -318,12 +326,13 @@ export class LoteNoMapa {
   }
 
   #cercar(por: (fundo: number, coisa: Container) => void): void {
-    const passagem = mesmoLugar({ x: this.lote.x - 1, y: this.lote.y }, LOTE_DA_SEDE); // a porteira ocupa dois tramos
+    // Nenhuma cerca atravessa a estrada, nem a porteira.
+    const passagem = eEstrada({ x: this.lote.x * LADO_DO_LOTE, y: this.lote.y * LADO_DO_LOTE + LINHAS_DA_ESTRADA[0]! });
     for (let k = 0; k < LADO_DO_LOTE; k++) {
       for (const lado of ['X', 'Y'] as const) {
         const cerca = lado === 'X' ? this.arredores.cercaX : this.arredores.cercaY;
         if (!cerca) continue;
-        if (lado === 'Y' && passagem && (k === 9 || k === 10)) continue;
+        if (lado === 'Y' && passagem && LINHAS_DA_ESTRADA.includes(k)) continue;
         this.#tramo(lado, cerca, lado === 'X' ? { x: k + 0.5, y: 0 } : { x: 0, y: k + 0.5 }, k, por);
       }
     }

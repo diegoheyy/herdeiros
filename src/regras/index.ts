@@ -4,6 +4,7 @@ import {
   PRODUTOS,
   chaveDoLote,
   comLote,
+  eEstrada,
   loteDoQuadrado,
   loteGuardado,
   mesmoLugar,
@@ -271,7 +272,8 @@ function trabalhar(
 
   // Mão grande na beirada pega um pedaço do vizinho: só reclama se NADA do que tocou é do jogador.
   // Na sede não há o que comprar, então também não reclama.
-  if (!emTerraDoJogador && acao.alvos.some((a) => !mesmoLugar(loteDoQuadrado(a), LOTE_DA_SEDE))) {
+  // Na estrada também não: ela não é de ninguém.
+  if (!emTerraDoJogador && acao.alvos.some((a) => !eEstrada(a) && !mesmoLugar(loteDoQuadrado(a), LOTE_DA_SEDE))) {
     recusa = acao.alvos.some((a) => quartoDoQuadrado(a) !== null) ? 'quartoDeOutro' : 'loteDeOutro';
   }
   if (recusa) eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: recusa });

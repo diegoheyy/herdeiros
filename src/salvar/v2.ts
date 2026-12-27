@@ -10,6 +10,8 @@ import {
   RACOES,
   TRALHAS,
   comoTempoDeJogo,
+  eEstrada,
+  quadradoDoIndice,
   type ChaveLote,
   type Estado,
   type Galinha,
@@ -20,6 +22,7 @@ import {
   type QuartosDoJogador,
   type Viagem,
 } from '../contratos';
+import { DADOS_DAS_CULTURAS } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
@@ -66,16 +69,21 @@ export const FORMATO_V2: FormatoDeProgresso = {
   versao: 2,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
-    1: ({ cabecalho, lotes }) => ({
-      cabecalho: {
-        ...(cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro' | 'viagem'>),
-        quartos: [true, true, true, true],
-        casa: 3,
-        galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
-        viagem: null,
-      } satisfies CabecalhoV2,
-      lotes,
-    }),
+    1: ({ cabecalho, lotes }) => {
+      const antes = cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro' | 'viagem'>;
+      const { livres, devolvido } = abrirAEstrada(lotes);
+      return {
+        cabecalho: {
+          ...antes,
+          moedas: antes.moedas + devolvido,
+          quartos: [true, true, true, true],
+          casa: 3,
+          galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+          viagem: null,
+        } satisfies CabecalhoV2,
+        lotes: livres,
+      };
+    },
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV2 {
@@ -137,6 +145,27 @@ export const FORMATO_V2: FormatoDeProgresso = {
     };
   },
 };
+
+/** A estrada passou a existir: o que estava na faixa dela sai, e a semente de cada planta volta em moedas. */
+function abrirAEstrada(lotes: ProgressoBruto['lotes']): { livres: ProgressoBruto['lotes']; devolvido: number } {
+  let devolvido = 0;
+  const livres = Object.fromEntries(
+    Object.entries(lotes).map(([chave, salvo]) => {
+      const [x, y] = chave.split(',').map(Number) as [number, number];
+      const faixa = Array.from({ length: QUADRADOS_NO_LOTE }, (_, i) => i).filter((i) => eEstrada(quadradoDoIndice({ x, y }, i)));
+      const lote = salvo as LoteV2;
+      if (faixa.length === 0 || !Array.isArray(lote?.mapa) || !Array.isArray(lote.tipos)) return [chave, salvo];
+      const mapa = [...lote.mapa];
+      for (const i of faixa) {
+        const cultura = lote.tipos[mapa[i]!]?.planta?.cultura;
+        if (cultura) devolvido += DADOS_DAS_CULTURAS[umDe(CULTURAS, cultura, chave)].semente;
+        mapa[i] = lote.tipos.length;
+      }
+      return [chave, { ...lote, tipos: [...lote.tipos, { chao: 'limpo' }], mapa }];
+    }),
+  );
+  return { livres, devolvido };
+}
 
 function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV2 {
   return {

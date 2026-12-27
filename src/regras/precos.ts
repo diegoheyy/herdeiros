@@ -1,6 +1,7 @@
 import {
   LOTE_DA_SEDE,
   QUARTOS,
+  eEstrada,
   loteDoQuadrado,
   loteGuardado,
   lotesDoJogador,
@@ -45,6 +46,7 @@ export function temOLote(estado: Estado, endereco: EnderecoLote): boolean {
 }
 
 export function eDoJogador(estado: Estado, quadrado: EnderecoQuadrado): boolean {
+  if (eEstrada(quadrado)) return false;
   const quarto = quartoDoQuadrado(quadrado);
   return temOLote(estado, loteDoQuadrado(quadrado)) && (quarto === null || estado.quartos[quarto]);
 }
