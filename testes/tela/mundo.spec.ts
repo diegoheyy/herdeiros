@@ -151,11 +151,12 @@ test('25 lotes comprados e plantados: poucos desenhos por quadro', async ({ page
   await montarFazenda(page, 5, 'milho');
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 2, y: 2 }));
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 1000);
+  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 1000);
   await expect.poll(async () => (await camera(page)).zoom).toBe(0.175);
   await page.locator('#medidor').click();
   await usar(page, 'cesto');
-  for (let i = 0; i < 12; i++) {
+  // São sempre os mesmos lotes: poucos quadros já dão a conta, e a placa simulada demora em cada um.
+  for (let i = 0; i < 4; i++) {
     await page.mouse.wheel(0, i % 2 ? 40 : -40);
     await doisQuadros(page);
   }
