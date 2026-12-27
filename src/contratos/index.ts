@@ -1,5 +1,6 @@
 /** Porta única dos contratos: `import { criarJogo, type Estado } from '../contratos'`. */
 export * from './acoes';
+export * from './bichos';
 export * from './casa';
 export * from './estado';
 export * from './eventos';

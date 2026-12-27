@@ -1,3 +1,4 @@
+import type { IdBicho } from './bichos';
 import type { IdCultura, IdProduto, Produtos } from './planta';
 import type { TempoDeJogo } from './tempo';
 
@@ -80,5 +81,7 @@ export interface SituacaoDoNivel {
 export interface OfertaDeLicenca {
   /** Uma ou duas para escolher. Vazio: não há nível sobrando ou já tem todas. */
   readonly culturas: readonly IdCultura[];
+  /** O bicho que se pode escolher no lugar de uma cultura (Etapa 4). */
+  readonly bicho?: IdBicho;
   readonly preco: number;
 }

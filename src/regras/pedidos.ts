@@ -32,7 +32,14 @@ import { cabeNoPaiol, estoque } from './paiol';
 const PEDIDO = 40;
 
 export function produtosDoJogador(estado: Estado): IdProduto[] {
-  return [...culturasLiberadas(estado), ...(estado.galinheiro.galinhas.length ? (['ovo'] as const) : [])];
+  const b = estado.bichos;
+  return [
+    ...culturasLiberadas(estado),
+    ...(estado.galinheiro.galinhas.length ? (['ovo'] as const) : []),
+    ...(b?.vacas.length ? (['leite'] as const) : []),
+    ...(b?.porcos.length ? (['trufa'] as const) : []),
+    ...(b?.colmeias.length ? (['mel'] as const) : []),
+  ];
 }
 
 function gerarPedido(estado: Estado, negocio: Negocio, numero: number): Pedido {
@@ -49,7 +56,7 @@ function gerarPedido(estado: Estado, negocio: Negocio, numero: number): Pedido {
     const cheio =
       (TAMANHO_DO_PEDIDO.menor + sorte(2, i) * TAMANHO_DO_PEDIDO.varia) *
       (1 + TAMANHO_DO_PEDIDO.porNivelDoPaiol * negocio.nivelDoPaiol);
-    const n = Math.max(1, Math.min(teto, Math.round(cheio * (produto === 'ovo' ? PARTE_DO_OVO_NO_PEDIDO : 1))));
+    const n = Math.max(1, Math.min(teto, Math.round(cheio * (produto === 'ovo' || produto === 'leite' || produto === 'trufa' || produto === 'mel' ? PARTE_DO_OVO_NO_PEDIDO : 1))));
     itens[produto] = n;
     unidades += n;
     valor += n * precoComum(produto);

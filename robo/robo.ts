@@ -688,7 +688,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (estado.negocio) {
       // Pedido que só sai com planta demorada é trocado.
       const chato = regras.pedidos(estado, tempo()).findIndex(
-        (p) => p.jaChegou && (Object.keys(p.falta) as IdProduto[]).some((f) => f !== 'ovo' && tempoDeCrescer(regras, f, false) > 600),
+        (p) => p.jaChegou && (Object.keys(p.falta) as IdProduto[]).some((f) => (TODAS_AS_CULTURAS as readonly string[]).includes(f) && tempoDeCrescer(regras, f as IdCultura, false) > 600),
       );
       if (chato >= 0) {
         gastar(perfil.decidir + perfil.comprar);

@@ -31,7 +31,7 @@ export interface Planta {
 }
 
 /** O que cabe no cesto e se vende: as culturas e o que a galinha bota. */
-export const PRODUTOS = [...TODAS_AS_CULTURAS, 'ovo'] as const;
+export const PRODUTOS = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
 export type IdProduto = (typeof PRODUTOS)[number];
 
 /** Quantidade por produto. Produto ausente vale zero. */

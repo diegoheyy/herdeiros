@@ -769,7 +769,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function voar(produtos: readonly IdProduto[], de: Ponto, ate: () => Ponto): void {
     for (const produto of produtos.slice(0, 6)) {
       efeitos.proximoQuadrado();
-      efeitos.colheu(de, figuras.enfeite(`colheita/${produto}`), ate);
+      efeitos.colheu(de, figuras.enfeite(`colheita/${produto}` as Parameters<typeof figuras.enfeite>[0]), ate);
     }
   }
 

@@ -26,6 +26,8 @@ export interface Quadrado {
   readonly tralha: Tralha | null;
   /** Só existe em `preparado`. */
   readonly planta: Planta | null;
+  /** Colheitas em dobro que a terra ainda dá (Etapa 4). Ausente: terra comum. */
+  readonly adubo?: number;
 }
 
 export interface Lote extends EnderecoLote {

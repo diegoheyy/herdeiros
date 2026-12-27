@@ -1,5 +1,7 @@
 import {
+  BICHOS,
   CHAOS,
+  PRODUTOS_DOS_BICHOS,
   ErroDeProgresso,
   FUNCOES,
   MELHORIAS,
@@ -14,6 +16,9 @@ import {
   eEstrada,
   quadradoDoIndice,
   type Ajudante,
+  type Bicho,
+  type Bichos,
+  type EnderecoQuadrado,
   type ChaveLote,
   type ChaveQuarto,
   type Gente,
@@ -31,13 +36,15 @@ import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 4 do progresso salvo. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 5 do progresso salvo. A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV4 {
+interface CabecalhoV5 {
+  /** Sem ele, nenhuma licença de bicho. */
+  bichos?: Bichos;
   /** Sem ela, ninguém foi contratado. */
   gente?: Gente;
   semente: number;
@@ -73,14 +80,15 @@ interface QuadradoV2 {
   chao: string;
   tralha?: string;
   planta?: { cultura: string; plantadaEm: number; regadaEm?: number };
+  adubo?: number;
 }
 
-export const FORMATO_V4: FormatoDeProgresso = {
-  versao: 4,
+export const FORMATO_V5: FormatoDeProgresso = {
+  versao: 5,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
-      const antes = cabecalho as Omit<CabecalhoV4, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente'>;
+      const antes = cabecalho as Omit<CabecalhoV5, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente' | 'bichos'>;
       const { livres, devolvido } = abrirAEstrada(lotes);
       return {
         cabecalho: {
@@ -90,18 +98,19 @@ export const FORMATO_V4: FormatoDeProgresso = {
           casa: 3,
           galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
           viagem: null,
-        } satisfies CabecalhoV4,
+        } satisfies CabecalhoV5,
         lotes: livres,
       };
     },
     // Nada muda no que já estava guardado: o que é novo nasce nas regras.
     2: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     3: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    4: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
-  guardarCabecalho(estado: Estado): CabecalhoV4 {
+  guardarCabecalho(estado: Estado): CabecalhoV5 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -121,6 +130,7 @@ export const FORMATO_V4: FormatoDeProgresso = {
       viagem: viagem && { ...viagem, itens: { ...viagem.itens } },
       ...(negocio && { negocio: structuredClone(negocio) }),
       ...(gente && { gente: structuredClone(gente) }),
+      ...(bichos && { bichos: structuredClone(bichos) }),
     };
   },
 
@@ -159,6 +169,7 @@ export const FORMATO_V4: FormatoDeProgresso = {
       lotes,
       ...(c['negocio'] !== undefined && { negocio: abrirNegocio(c['negocio']) }),
       ...(c['gente'] !== undefined && { gente: abrirGente(c['gente']) }),
+      ...(c['bichos'] !== undefined && { bichos: abrirBichos(c['bichos']) }),
     };
   },
 };
@@ -184,9 +195,10 @@ function abrirAEstrada(lotes: ProgressoBruto['lotes']): { livres: ProgressoBruto
   return { livres, devolvido };
 }
 
-function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV2 {
+function guardarQuadrado({ chao, tralha, planta, adubo }: Quadrado): QuadradoV2 {
   return {
     chao,
+    ...(adubo && { adubo }),
     ...(tralha && { tralha: tralha.tipo }),
     ...(planta && {
       planta: {
@@ -222,6 +234,7 @@ function abrirQuadrado(salvo: unknown, onde: string): Quadrado {
   const planta = q['planta'] === undefined ? null : objeto(q['planta'], onde);
   return {
     chao: umDe(CHAOS, q['chao'], onde),
+    ...(q['adubo'] !== undefined && { adubo: inteiro(q['adubo'], onde, 1) }),
     tralha: q['tralha'] === undefined ? null : { tipo: umDe(TRALHAS, q['tralha'], onde) },
     planta: planta && {
       cultura: umDe(TODAS_AS_CULTURAS, planta['cultura'], onde),
@@ -328,6 +341,40 @@ function abrirAjudante(salvo: unknown): Ajudante {
     cursor: inteiro(a['cursor'], 'ajudante'),
     feito: inteiro(a['feito'], 'ajudante'),
     contratadoEm: comoTempoDeJogo(numero(a['contratadoEm'], 'ajudante')),
+    ...(a['aduba'] !== undefined && { aduba: a['aduba'] === true }),
+  };
+}
+
+function abrirBichos(salvo: unknown): Bichos {
+  const b = objeto(salvo, 'bichos');
+  const lugares = objeto(b['lugares'], 'lugares');
+  const bicho = (v: unknown): Bicho => {
+    const { comeu } = objeto(v, 'bicho');
+    return { comeu: comeu === null ? null : comoTempoDeJogo(numero(comeu, 'bicho')) };
+  };
+  const casa = (v: unknown): EnderecoQuadrado => {
+    const c = objeto(v, 'colmeia');
+    return { x: inteiro(c['x'], 'colmeia', -Number.MAX_SAFE_INTEGER), y: inteiro(c['y'], 'colmeia', -Number.MAX_SAFE_INTEGER) };
+  };
+  const quarto = (v: unknown): ChaveQuarto =>
+    typeof v === 'string' && /^-?\d+,-?\d+:[0-3]$/.test(v) ? (v as ChaveQuarto) : falhar('lugares');
+  const reserva = objeto(b['reserva'], 'reserva');
+  const quanto = (v: unknown) => (v === null ? null : inteiro(v, 'reserva'));
+  const pronto = objeto(b['pronto'], 'pronto');
+  return {
+    licencas: lista(b['licencas'], 'licencas').map((l) => umDe(BICHOS, l, 'licencas')),
+    lugares: {
+      ...(lugares['curral'] !== undefined && { curral: quarto(lugares['curral']) }),
+      ...(lugares['chiqueiro'] !== undefined && { chiqueiro: quarto(lugares['chiqueiro']) }),
+    },
+    vacas: lista(b['vacas'], 'vacas').map(bicho),
+    porcos: lista(b['porcos'], 'porcos').map(bicho),
+    colmeias: lista(b['colmeias'], 'colmeias').map(casa),
+    reserva: { vaca: quanto(reserva['vaca']), porco: quanto(reserva['porco']) },
+    pronto: Object.fromEntries(PRODUTOS_DOS_BICHOS.map((p) => [p, inteiro(pronto[p] ?? 0, 'pronto')])) as unknown as Bichos['pronto'],
+    esterco: inteiro(b['esterco'], 'esterco'),
+    curtindoDesde: comoTempoDeJogo(numero(b['curtindoDesde'], 'curtindoDesde')),
+    adubo: inteiro(b['adubo'], 'adubo'),
   };
 }
 

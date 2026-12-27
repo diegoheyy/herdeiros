@@ -65,6 +65,10 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   faltaProduto: 'Falta produto para isso',
   licencaNaoOferecida: 'Esta licença ainda não está à venda',
   semVagaDeAjudante: 'Não cabe mais ninguém por enquanto',
+  lugarOcupado: 'Aqui não cabe: precisa ser terra sua e sem planta',
+  semVagaDeBicho: 'Não cabe mais nenhum por enquanto',
+  semAdubo: 'Acabou o adubo',
+  nadaNosBichos: 'Ainda não há nada para recolher',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {

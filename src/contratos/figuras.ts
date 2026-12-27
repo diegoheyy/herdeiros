@@ -236,7 +236,7 @@ export const CENARIO_DA_ETAPA_2 = ['quadro', 'paiol1', 'paiol2', 'paiol3'] as co
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
 
 /** O que se vê dentro do cesto. */
-export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo'] as const;
+export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 export type NomeDaFigura =
@@ -264,7 +264,7 @@ export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   'mao/racao',
   'mao/cestoFundo',
   'mao/cestoFrente',
-  ...ITENS_DO_CESTO.map((i) => `colheita/${i}` as const),
+  ...[...TODAS_AS_CULTURAS, 'ovo' as const].map((i) => `colheita/${i}` as const),
   'movel/caminhoneteGirando',
 ];
 

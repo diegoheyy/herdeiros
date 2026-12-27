@@ -15,6 +15,7 @@ import {
   PRECO_NA_PROCURA,
   UNIDADES_ATE_O_MINIMO,
   VENDA_DO_OVO,
+  VENDA_DOS_BICHOS,
 } from '../dados';
 import { produtosDoJogador } from './pedidos';
 
@@ -27,7 +28,11 @@ const DIA = 86_400_000;
 const VOLTA_POR_MS = UNIDADES_ATE_O_MINIMO / (MINUTOS_PARA_O_PRECO_VOLTAR * 60_000);
 
 export const precoComum = (produto: IdProduto): number =>
-  produto === 'ovo' ? VENDA_DO_OVO : DADOS_DAS_CULTURAS[produto].venda;
+  produto === 'ovo'
+    ? VENDA_DO_OVO
+    : produto === 'leite' || produto === 'trufa' || produto === 'mel'
+      ? VENDA_DOS_BICHOS[produto]
+      : DADOS_DAS_CULTURAS[produto].venda;
 
 export function pesoAgora(venda: VendaRecente | undefined, agora: TempoDeJogo): number {
   return venda ? Math.max(0, venda.peso - Math.max(0, agora - venda.em) * VOLTA_POR_MS) : 0;

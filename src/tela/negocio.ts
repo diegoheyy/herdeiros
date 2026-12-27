@@ -15,7 +15,8 @@ import { NOME_DA_CULTURA, numero } from './textos';
  *
  * Os painéis da Etapa 2: tocar no quadro, no paiol ou na casa. Tudo o que é conta vem das regras.
  */
-export const nomeDoProduto = (p: IdProduto): string => (p === 'ovo' ? 'Ovo' : NOME_DA_CULTURA[p]);
+const NOME_DO_QUE_NAO_E_PLANTA = { ovo: 'Ovo', leite: 'Leite', trufa: 'Trufa', mel: 'Mel' } as const;
+export const nomeDoProduto = (p: IdProduto): string => (p === 'ovo' || p === 'leite' || p === 'trufa' || p === 'mel' ? NOME_DO_QUE_NAO_E_PLANTA[p] : NOME_DA_CULTURA[p]);
 const iconeDoProduto = (p: IdProduto) => icone(p === 'ovo' ? 'galinha' : p);
 const lista = (q: Produtos) => PRODUTOS.flatMap((p) => ((q[p] ?? 0) > 0 ? [[p, q[p]!] as const] : []));
 

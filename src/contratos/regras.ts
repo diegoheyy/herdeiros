@@ -1,4 +1,5 @@
 import type { Acao } from './acoes';
+import type { SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
@@ -94,6 +95,8 @@ export interface Regras {
 
   /** `null` sem a Etapa 3. */
   situacaoDaGente(estado: Estado): SituacaoDaGente | null;
+  /** `null` sem a Etapa 4 ou sem licença de bicho. */
+  situacaoDosBichos(estado: Estado, agora: TempoDeJogo): SituacaoDosBichos | null;
   /** `null` no máximo ou sem esse ajudante. */
   precoDaVelocidade(estado: Estado, ajudante: number): number | null;
 
@@ -118,4 +121,6 @@ export type CriarRegras = (opcoes: {
   readonly etapa2?: boolean;
   /** Ajudantes. */
   readonly etapa3?: boolean;
+  /** Bichos e adubo. */
+  readonly etapa4?: boolean;
 }) => Regras;

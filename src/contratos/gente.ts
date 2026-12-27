@@ -52,6 +52,8 @@ export interface Ajudante {
   readonly feito: number;
   /** Quando entrou pela porteira. */
   readonly contratadoEm: TempoDeJogo;
+  /** Quem planta também aduba, se o jogador deixar (Etapa 4). */
+  readonly aduba?: boolean;
 }
 
 export interface Gente {
