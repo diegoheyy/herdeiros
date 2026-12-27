@@ -75,7 +75,8 @@ test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ p
   await expect.poll(async () => (await quadrado()).planta?.cultura).toBe('alface');
   await expect(page.locator('#numeros')).toContainText('16 moedas');
 
-  await expect.poll(() => page.evaluate(() => window.herdeiros.salvamento.situacao)).toBe('emDia');
+  // Leva 1 s; na placa simulada do GitHub, em tela grande, os quadros atrasam tudo.
+  await expect.poll(() => page.evaluate(() => window.herdeiros.salvamento.situacao), { timeout: 20_000 }).toBe('emDia');
   const antes = await page.evaluate(() => window.herdeiros.jogo.estado.lotes);
   await abrir(page);
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.lotes)).toEqual(antes);

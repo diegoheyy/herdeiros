@@ -131,6 +131,19 @@ test('o dedo entre os botões chega ao mapa, e no botão não', async ({ page, v
   expect(await ondeEsta(page, 3, 4)).toEqual(depois);
 });
 
+test('o vão entre duas ferramentas não chega ao mapa', async ({ page }) => {
+  await abrir(page);
+  const vazou = await page.evaluate(() => {
+    const barra = document.getElementById('ferramentas')!.getBoundingClientRect();
+    const pontos: string[] = [];
+    for (let x = barra.left + 8; x < barra.right - 8; x += 2) {
+      for (let y = barra.top + 8; y < barra.bottom - 8; y += 2) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') pontos.push(`${x},${y}`);
+    }
+    return pontos;
+  });
+  expect(vazou).toEqual([]);
+});
+
 test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mundo', async ({ page, hasTouch }) => {
   await abrir(page);
   await page.evaluate(() => {
@@ -223,15 +236,17 @@ test('um toque só no mapa nunca aperta o botão que abriu debaixo do dedo', asy
   expect((await estado(page)).moedas).toBe(640);
 });
 
-test('logo depois de uma varrida rápida no mapa, o botão responde ao primeiro toque', async ({ page, viewport, hasTouch }) => {
+test('logo depois de uma varrida rápida, no mapa ou saindo de um botão, o botão responde ao primeiro toque', async ({ page, viewport, hasTouch }) => {
   test.skip(!hasTouch, 'só o toque tem embalo');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrir(page);
   const cdp = await page.context().newCDPSession(page);
   const cesto = page.locator('[data-ferramenta=cesto]');
   const { x, y, width, height } = (await cesto.boundingBox())!;
-  const meio = { x: 60, y: viewport!.height * 0.45 };
-  for (const apertado of ['true', 'false', 'true', 'false']) {
+  const noMapa = { x: 60, y: viewport!.height * 0.45 };
+  const melhorar = (await page.locator('#melhorar').boundingBox())!;
+  const noBotao = { x: melhorar.x + 20, y: melhorar.y + 20 }; // na tela pequena, fica em cima da horta
+  for (const [meio, apertado] of [[noMapa, 'true'], [noMapa, 'false'], [noBotao, 'true'], [noBotao, 'false']] as const) {
     await tocar(cdp, 'touchStart', [meio]);
     for (let i = 1; i <= 8; i++) await tocar(cdp, 'touchMove', [{ x: meio.x + i * 28, y: meio.y }]);
     await tocar(cdp, 'touchEnd', []);

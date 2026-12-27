@@ -120,6 +120,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
     camada.addEventListener(tipo, (e) => e.stopPropagation(), { passive: true });
   }
+  // Varrida que começa em cima de um botão: sem isto, o navegador a toma por rolagem com embalo e engole o
+  // toque seguinte. O menu é o único que rola de verdade.
+  camada.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.cancelable && !(e.target instanceof Element && e.target.closest('dialog'))) e.preventDefault();
+    },
+    { passive: false },
+  );
   raiz.append(camada);
 
   const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda });

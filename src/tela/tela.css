@@ -27,6 +27,8 @@
 }
 .tela *, .tela *::before { box-sizing: border-box; }
 .tela [hidden] { display: none !important; }
+/* O vão entre dois botões da mesma barra não é mapa: dedo que erra por pouco não mexe na horta. */
+.ferramentas, .sementes { pointer-events: auto; }
 .tela button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .tela button:focus-visible, .tela textarea:focus-visible { outline: 3px solid #2f6d86; outline-offset: 2px; }
 .tela button:active:not(:disabled) { transform: translateY(2px); }
