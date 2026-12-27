@@ -5,9 +5,9 @@ import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 import { abrir, comProgresso, doisQuadros, expect, test } from './apoio';
 
 test.use({ comNovidades: true });
-// Jornadas compridas: rodam nas telas pequenas, onde é mais fácil uma coisa cair por cima da outra. Nas
-// grandes, a placa simulada do GitHub leva minutos em cada uma.
-test.beforeEach(({ viewport }) => test.skip(viewport!.width > 360 && viewport!.height > 390, 'só nas telas pequenas'));
+// Jornadas compridas: rodam só na menor tela, onde é mais fácil uma coisa cair por cima da outra. Nas
+// outras, a placa simulada do GitHub passa de 3 minutos em cada uma.
+test.beforeEach(({ viewport }) => test.skip(viewport!.width !== 360, 'só na menor tela'));
 const FOTOS = process.env['FOTOS'];
 const foto = async (page: Page, nome: string) => {
   if (FOTOS) await page.waitForTimeout(400); // os painéis entram com uma animação
