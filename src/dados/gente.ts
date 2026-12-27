@@ -27,5 +27,6 @@ export const SUBIDA_DO_ALOJAMENTO = 0.4;
 export const PRECO_DA_VELOCIDADE = 250;
 export const SUBIDA_DA_VELOCIDADE = 0.5;
 
-/** Quem vende manda a caminhonete quando o que está guardado passa desta parte. */
-export const VENDE_ACIMA_DE = 0.8;
+/** Os limites que o jogador escolhe para quem vende: só sai o que passar desta parte (em %) do paiol. */
+export const LIMITES_DE_VENDA = [25, 50, 80, 95] as const;
+export const VENDE_ACIMA_DE = 80;

@@ -59,7 +59,7 @@ export type Acao =
   /** Etapa 3. O ajudante novo vem andando pela estrada. */
   | AcaoSimples<'contratar'>
   /** De graça e na hora. `ajudante` é a posição em `estado.gente.ajudantes`; `cultura` vale para plantar. */
-  | (AcaoSimples<'darFuncao'> & { readonly ajudante: number; readonly funcao: IdFuncao; readonly cultura?: IdCultura })
+  | (AcaoSimples<'darFuncao'> & { readonly ajudante: number; readonly funcao: IdFuncao; readonly cultura?: IdCultura; readonly vendeAcimaDe?: number })
   /** Troca a área inteira. Vazia: cuida do lote mais perto da casa. */
   | (AcaoSimples<'pintarArea'> & { readonly ajudante: number; readonly area: readonly ChaveQuarto[] })
   | (AcaoSimples<'melhorarAjudante'> & { readonly ajudante: number })

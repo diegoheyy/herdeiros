@@ -16,6 +16,7 @@ import {
   type IdProduto,
   type Lote,
   type Negocio,
+  type Produtos,
   type Quadrado,
   type SituacaoDaGente,
   type TempoDeJogo,
@@ -33,6 +34,7 @@ import {
   RENDE_RACAO,
   SALARIO,
   SEGUNDOS_DA_TAREFA,
+  SEGUNDOS_ATE_NOVO_PEDIDO,
   SEGUNDOS_DA_VIAGEM,
   SEGUNDOS_DE_ESPERA,
   SUBIDA_DA_VELOCIDADE,
@@ -41,12 +43,12 @@ import {
   SUCATA,
   VAGAS_DA_CASA,
   VAGAS_POR_ALOJAMENTO,
-  VENDE_ACIMA_DE,
 } from '../dados';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { precoComum, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia } from './niveis';
 import { cabeNoPaiol, semOsItens, somar } from './paiol';
+import { comPedidoNovo } from './pedidos';
 import { tamanhoDoCesto } from './precos';
 
 /**
@@ -64,6 +66,9 @@ const VIAGEM = SEGUNDOS_DA_VIAGEM * 1000;
 /** Só o que terminou há pouco vira evento: o resto ninguém viu acontecer. */
 const RECENTE = 3000;
 const NO_QUARTO = LADO_DO_QUARTO * LADO_DO_QUARTO;
+
+/** Quem vende só leva o que passa do limite, de pouco em pouco: ele e quem colhe olham o paiol a cada tarefa. */
+const esperaDe = ({ funcao }: { readonly funcao: Ajudante['funcao'] }) => (funcao === 'vender' || funcao === 'colher' ? DURA : ESPERA);
 
 export const casasPorTarefa = ({ nivel }: Ajudante): number => QUADRADOS_POR_TAREFA + nivel;
 
@@ -200,11 +205,11 @@ class Conta {
       if (this.viagem && this.viagem.saiuEm + VIAGEM <= t) this.chegarCaminhonete(eventos);
       const fez = this.terminar(i, vivo, t, agora, eventos);
       this.comecar(vivo, t);
-      vivo.terminaEm = t + (vivo.tarefa ? DURA : ESPERA);
+      vivo.terminaEm = t + (vivo.tarefa ? DURA : esperaDe(vivo));
       this.descer();
       paradosSeguidos = !fez && !vivo.tarefa ? paradosSeguidos + 1 : 0;
       // Uma volta inteira sem ninguém ter o que fazer, e nada por vir: daqui até `agora` é igual.
-      if (paradosSeguidos >= this.vivos.length && !this.viagem && t >= this.ultimaPronta && !this.vaiBotar(t)) {
+      if (paradosSeguidos >= this.vivos.length && !this.viagem && t >= this.ultimaPronta && !this.vaiBotar(t) && !this.vaiChegarPedido(t)) {
         this.pular(agora);
         break;
       }
@@ -214,7 +219,8 @@ class Conta {
 
   private pular(agora: number): void {
     for (const vivo of this.vivos) {
-      if (vivo.terminaEm <= agora) vivo.terminaEm += (Math.floor((agora - vivo.terminaEm) / ESPERA) + 1) * ESPERA;
+      const espera = esperaDe(vivo);
+      if (vivo.terminaEm <= agora) vivo.terminaEm += (Math.floor((agora - vivo.terminaEm) / espera) + 1) * espera;
     }
   }
 
@@ -337,7 +343,7 @@ class Conta {
     vivo.pedaco = null;
     if (vivo.funcao === null) return;
     if (vivo.funcao === 'vender') {
-      if (!this.viagem && this.moedas >= PAGA && this.horaDeVender()) vivo.tarefa = { onde: 'porteira', casas: [] };
+      if (!this.viagem && this.moedas >= PAGA && this.haNaPorteira(vivo, t)) vivo.tarefa = { onde: 'porteira', casas: [] };
       return;
     }
     if (this.moedas < PAGA) return;
@@ -387,7 +393,7 @@ class Conta {
     if (!tarefa) return false;
     let fez = 0;
     let quadrados: EnderecoQuadrado[] | undefined;
-    if (tarefa.onde === 'porteira') fez = this.vender(t, eventos, agora - t <= RECENTE);
+    if (tarefa.onde === 'porteira') fez = this.despachar(vivo, t, eventos, agora - t <= RECENTE);
     else if (tarefa.onde === 'galinheiro') fez = this.cuidarDasGalinhas(t);
     else if (vivo.pedaco) {
       const { grade, indices } = vivo.pedaco;
@@ -456,37 +462,68 @@ class Conta {
     return (this.sementes[cultura] ?? 0) > 0 || this.moedas >= CULTURAS[cultura].semente + PAGA;
   }
 
-  private horaDeVender(): boolean {
-    return this.negocio
-      ? this.guardado >= this.cabeNoPaiol * VENDE_ACIMA_DE
-      : this.cestoCheio >= this.cabeNoCesto * VENDE_ACIMA_DE;
+  /** A vaga do quadro cujo pedido o paiol, sozinho, já cobre. */
+  private pedidoCoberto(t: number): number {
+    const paiol = this.negocio?.paiol;
+    return this.negocio?.quadro.findIndex((v) => v.chegaEm <= t && Object.entries(v.pedido.itens).every(([p, n]) => (paiol![p as IdProduto] ?? 0) >= n)) ?? -1;
+  }
+
+  private vaiChegarPedido(t: number): boolean {
+    return this.negocio !== undefined && this.vivos.some((v) => v.funcao === 'vender') && this.negocio.quadro.some((v) => v.chegaEm > t);
+  }
+
+  /** O que passa do limite: sai primeiro do que há mais. Sem paiol ainda, é o cesto inteiro quando enche. */
+  private sobra({ base }: Vivo): Produtos | null {
+    if (!this.negocio) return this.cestoCheio && this.cestoCheio * 100 >= this.cabeNoCesto * base.vendeAcimaDe ? { ...this.cesto } : null;
+    let falta = this.guardado - Math.floor((this.cabeNoPaiol * base.vendeAcimaDe) / 100);
+    if (falta <= 0) return null;
+    const itens: Record<string, number> = {};
+    for (const [produto, n] of Object.entries(this.negocio.paiol).sort((a, b) => b[1] - a[1])) {
+      const vai = Math.min(n, falta);
+      if (vai > 0) itens[produto] = vai;
+      falta -= vai;
+    }
+    return itens;
+  }
+
+  private haNaPorteira(vivo: Vivo, t: number): boolean {
+    return this.pedidoCoberto(t) >= 0 || this.sobra(vivo) !== null;
   }
 
   /** O estado como está no meio da conta, para as contas que já existem (mercado e estoque). */
   private vista(): Estado {
-    return { ...this.estado, cesto: this.cesto, ...(this.negocio && { negocio: this.negocio }) };
+    return { ...this.estado, cesto: this.cesto, sementes: this.sementes, galinheiro: this.galinheiro, ...(this.negocio && { negocio: this.negocio }) };
   }
 
-  private vender(t: number, eventos: Evento[], avisar: boolean): number {
-    if (this.viagem || !this.horaDeVender()) return 0;
+  /** Primeiro o pedido que o paiol cobre, que paga mais; senão, a venda do que passa do limite. */
+  private despachar(vivo: Vivo, t: number, eventos: Evento[], avisar: boolean): number {
+    if (this.viagem) return 0;
     const agora = comoTempoDeJogo(t);
-    const vista = this.vista();
-    // Com o paiol aberto, ele vende o paiol: o cesto é do jogador.
-    const itens = { ...(this.negocio ? this.negocio.paiol : this.cesto) };
+    const vaga = this.pedidoCoberto(t);
+    if (vaga >= 0) {
+      const { itens, moedas, experiencia } = this.negocio!.quadro[vaga]!.pedido;
+      const sem = semOsItens(this.vista(), itens);
+      this.negocio = sem.negocio!;
+      this.negocio = comPedidoNovo(this.vista(), vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue);
+      this.guardado = somar(this.negocio.paiol);
+      this.viagem = { saiuEm: agora, itens, moedas, experiencia, pedido: true };
+      if (avisar) eventos.push({ tipo: 'entregouPedido', vaga }, { tipo: 'caminhoneteSaiu', itens, moedas });
+      return 1;
+    }
+    const itens = this.sobra(vivo);
+    if (!itens) return 0;
     let moedas: number;
     if (this.negocio) {
-      moedas = valorDaVenda(vista, itens, agora);
-      const sem = semOsItens(vista, itens);
-      this.negocio = { ...this.negocio, paiol: { ...sem.negocio!.paiol }, vendas: vendasDepois(this.negocio.vendas, itens, agora) };
+      moedas = valorDaVenda(this.vista(), itens, agora);
+      const sem = semOsItens(this.vista(), itens);
+      this.negocio = { ...sem.negocio!, vendas: vendasDepois(this.negocio.vendas, itens, agora) };
+      this.guardado = somar(this.negocio.paiol);
       this.viagem = { saiuEm: agora, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) };
-      this.guardado = 0;
     } else {
       moedas = Object.entries(itens).reduce((s, [p, n]) => s + precoComum(p as IdProduto) * n, 0);
-      this.viagem = { saiuEm: agora, itens, moedas };
-    }
-    if (!this.negocio) {
       this.cesto = {};
       this.cestoCheio = 0;
+      this.viagem = { saiuEm: agora, itens, moedas };
     }
     if (avisar) eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
     return 1;

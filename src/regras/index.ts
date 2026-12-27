@@ -37,6 +37,7 @@ import {
   SEGUNDOS_ATE_NOVO_PEDIDO,
   SEGUNDOS_DA_VIAGEM,
   SEGUNDOS_DE_CHEGADA,
+  VENDE_ACIMA_DE,
   SUCATA,
   VIZINHA_DA,
   XP_A_CADA_COLHEITAS,
@@ -243,6 +244,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
           cultura: 'alface',
           area: [],
           nivel: 0,
+          vendeAcimaDe: VENDE_ACIMA_DE,
           tarefa: null,
           terminaEm: comoTempoDeJogo(agora + SEGUNDOS_DE_CHEGADA * 1000),
           cursor: 0,
@@ -253,10 +255,12 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       }
 
       case 'darFuncao': {
-        const { funcao, cultura } = acao;
+        const { funcao, cultura, vendeAcimaDe } = acao;
         if (cultura && !culturasLiberadas(estado).includes(cultura)) return recusar('culturaNaoLiberada');
         return comAjudante(estado, acao, (a) =>
-          a.funcao === funcao && (!cultura || a.cultura === cultura) ? a : { ...a, funcao, cultura: cultura ?? a.cultura },
+          a.funcao === funcao && (!cultura || a.cultura === cultura) && (vendeAcimaDe === undefined || a.vendeAcimaDe === vendeAcimaDe)
+            ? a
+            : { ...a, funcao, cultura: cultura ?? a.cultura, vendeAcimaDe: vendeAcimaDe ?? a.vendeAcimaDe },
         );
       }
 

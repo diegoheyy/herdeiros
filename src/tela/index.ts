@@ -508,6 +508,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           tocarSom('botao');
           fazer({ tipo: 'darFuncao', em: hora(), ajudante, funcao, ...(nova && { cultura: nova }) });
         },
+        aoLimitar: (ajudante, vendeAcimaDe) => {
+          tocarSom('botao');
+          fazer({ tipo: 'darFuncao', em: hora(), ajudante, funcao: 'vender', vendeAcimaDe });
+        },
         aoVerAjudante: (ajudante) => abrirPainel({ tipo: 'ajudante', ajudante }),
         aoPintar: (ajudante) => {
           abrirPainel(null);

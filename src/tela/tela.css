@@ -296,3 +296,5 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .escolha[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 .fazendo { margin: 0 0 3px; font-weight: 600; }
 .resumo ul { margin: 0; padding: 0; list-style: none; }
+.limites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.limites .escolha { min-height: 40px; font-size: 14px; }

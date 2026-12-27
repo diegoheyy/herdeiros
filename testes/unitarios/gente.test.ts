@@ -47,7 +47,7 @@ function fazendaComGente(ajudantes: number, lotes: number, funcoes: readonly IdF
   for (let i = 0; i < ajudantes; i++) {
     // Contratar de verdade cem vezes não cabe em número: o preço sobe metade a cada um.
     const em = comoTempoDeJogo(COMECO);
-    const novo = { funcao: null, cultura: 'alface' as const, area: [], nivel: 0, tarefa: null, terminaEm: em, cursor: 0, feito: 0, contratadoEm: em };
+    const novo = { funcao: null, cultura: 'alface' as const, area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: em, cursor: 0, feito: 0, contratadoEm: em };
     estado = { ...estado, gente: { ...estado.gente!, ajudantes: [...estado.gente!.ajudantes, novo] } };
     fazer({ tipo: 'darFuncao', em: COMECO, ajudante: i, funcao: funcoes[i % funcoes.length]!, cultura: 'alface' });
     fazer({ tipo: 'pintarArea', em: COMECO, ajudante: i, area: quartos[Math.floor(i / funcoes.length) % quartos.length]! });
@@ -142,5 +142,35 @@ describe('ajudantes', () => {
     console.log(`${_nome}: ${ms.toFixed(0)} ms, ${fim.gente!.ajudantes.reduce((s, a) => s + a.feito, 0)} feitos`);
     // O carregador de testes quase dobra o tempo: empacotado, como no navegador, são de 60 a 80 ms neste computador.
     expect(ms).toBeLessThan(600);
+  });
+
+  it('quem vende só tira do paiol o que passa do limite; sem ninguém vendendo, nada sai', () => {
+    const base = fazendaComGente(1, 1, ['vender']);
+    const cabe = regras.situacaoDoPaiol(base)!.cabe;
+    const cheio = { ...base, moedas: 1000, cesto: { milho: 3 }, negocio: { ...base.negocio!, paiol: { cenoura: cabe } } };
+    const em = base.relogio.ultimaHora + 600_000;
+
+    const depois = passar(cheio, em);
+    expect(depois.negocio!.paiol.cenoura).toBe(Math.floor(cabe * 0.8));
+    expect(depois.cesto).toEqual({ milho: 3 });
+
+    const metade = regras.aplicar(cheio, { tipo: 'darFuncao', em: base.relogio.ultimaHora, ajudante: 0, funcao: 'vender', vendeAcimaDe: 50 }).estado;
+    expect(passar(metade, em).negocio!.paiol.cenoura).toBe(Math.floor(cabe * 0.5));
+
+    const semFuncao = { ...cheio, gente: { ...cheio.gente!, ajudantes: cheio.gente!.ajudantes.map((a) => ({ ...a, funcao: null })) } };
+    expect(passar(semFuncao, em).negocio!.paiol.cenoura).toBe(cabe);
+  });
+
+  it('quem vende entrega o pedido que o paiol cobre, mesmo abaixo do limite', () => {
+    const base = fazendaComGente(1, 1, ['vender']);
+    const vaga = base.negocio!.quadro[0]!;
+    const com = { ...base, moedas: 1000, negocio: { ...base.negocio!, paiol: { ...vaga.pedido.itens } } };
+    const fim = Math.max(base.relogio.ultimaHora, vaga.chegaEm) + 120_000;
+
+    const depois = passar(com, fim);
+    expect(depois.negocio!.quadro[0]!.numero).toBeGreaterThan(vaga.numero);
+    expect(depois.moedas).toBeGreaterThanOrEqual(1000 + vaga.pedido.moedas - 5);
+    // Perto e longe, a mesma conta.
+    expect(semRelogio(deUmEmUm(com, fim, 1000))).toEqual(semRelogio(depois));
   });
 });

@@ -124,7 +124,7 @@ export const LINHAS_GENTE: readonly Linha[] = [
  * Um lote pronto para plantar, três ajudantes (colher, plantar e vender) e ninguém tocando: quanto rende
  * por minuto e em quantos minutos cada contratação se paga.
  */
-export function loteSozinho(cultura: 'alface' | 'cenoura', minutos = 30) {
+export function loteSozinho(cultura: 'alface' | 'cenoura', vendeAcimaDe = 80, minutos = 30) {
   const COMECO = Date.UTC(2026, 0, 1);
   let estado: Estado = { ...regrasGente.estadoInicial(1, COMECO), quartos: [true, true, true, true], casa: 3, moedas: 100_000 };
   const lote = estado.lotes['0,0']!;
@@ -133,7 +133,7 @@ export function loteSozinho(cultura: 'alface' | 'cenoura', minutos = 30) {
   (['colher', 'plantar', 'vender'] as const).forEach((funcao, ajudante) => {
     gasto += regrasGente.situacaoDaGente(estado)!.precoDoAjudante!;
     estado = regrasGente.aplicar(estado, { tipo: 'contratar', em: COMECO }).estado;
-    estado = regrasGente.aplicar(estado, { tipo: 'darFuncao', em: COMECO, ajudante, funcao, ...(funcao === 'plantar' && { cultura }) }).estado;
+    estado = regrasGente.aplicar(estado, { tipo: 'darFuncao', em: COMECO, ajudante, funcao, ...(funcao === 'plantar' && { cultura }), ...(funcao === 'vender' && { vendeAcimaDe }) }).estado;
   });
   const antes = estado.moedas;
   const fim = regrasGente.aplicar(estado, { tipo: 'passarTempo', em: COMECO + minutos * 60_000 }).estado;

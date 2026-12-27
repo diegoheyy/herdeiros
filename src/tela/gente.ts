@@ -1,4 +1,5 @@
 import { FUNCOES, type Ajudante, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo } from '../contratos';
+import { LIMITES_DE_VENDA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -26,7 +27,7 @@ function oQueFaz(a: Ajudante, estado: Estado): string {
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
     galinhas: 'Cuidando das galinhas',
-    vender: 'Mandando a caminhonete',
+    vender: 'Cuidando das vendas',
   }[a.funcao];
 }
 
@@ -74,6 +75,19 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
         'div',
         { class: 'escolhas', role: 'group', 'aria-label': 'O que plantar' },
         ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c))),
+      ),
+    );
+  }
+  if (a.funcao === 'vender') {
+    const onde = o.estado.negocio ? 'paiol' : 'cesto';
+    partes.push(
+      el('p', { class: 'fazendo' }, o.estado.negocio ? `Entrega os pedidos que o paiol cobre e vende só o que passar de ${a.vendeAcimaDe}% do paiol.` : `Vende o cesto quando ele passar de ${a.vendeAcimaDe}%.`),
+      el(
+        'div',
+        { class: 'escolhas limites', role: 'group', 'aria-label': `Guardar no ${onde} até` },
+        ...LIMITES_DE_VENDA.map((n) =>
+          el('button', { type: 'button', class: 'escolha', 'data-limite': String(n), 'data-foco': `limite ${n}`, 'aria-pressed': String(a.vendeAcimaDe === n), aoClicar: () => o.aoLimitar(i, n) }, `${n}%`),
+        ),
       ),
     );
   }

@@ -40,6 +40,8 @@ export interface Ajudante {
   readonly area: readonly ChaveQuarto[];
   /** Melhorias de velocidade. */
   readonly nivel: number;
+  /** Para quem vende: a parte do paiol, em %, que fica guardada. Só o que passa disso vai na caminhonete. */
+  readonly vendeAcimaDe: number;
   /** `null`: parado ou descansando. */
   readonly tarefa: Tarefa | null;
   /** Quando acaba a tarefa, ou quando volta a procurar o que fazer. */

@@ -27,7 +27,7 @@ import {
   type QuartosDoJogador,
   type Viagem,
 } from '../contratos';
-import { DADOS_DAS_CULTURAS } from '../dados';
+import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
@@ -319,6 +319,7 @@ function abrirAjudante(salvo: unknown): Ajudante {
     cultura: umDe(TODAS_AS_CULTURAS, a['cultura'], 'ajudante'),
     area: lista(a['area'], 'area').map(quarto),
     nivel: inteiro(a['nivel'], 'ajudante'),
+    vendeAcimaDe: a['vendeAcimaDe'] === undefined ? VENDE_ACIMA_DE : inteiro(a['vendeAcimaDe'], 'ajudante', 0, 100),
     tarefa: tarefa && {
       onde: tarefa['onde'] === 'galinheiro' || tarefa['onde'] === 'porteira' ? tarefa['onde'] : quarto(tarefa['onde']),
       casas: lista(tarefa['casas'], 'tarefa').map((c) => inteiro(c, 'tarefa', 0, 35)),

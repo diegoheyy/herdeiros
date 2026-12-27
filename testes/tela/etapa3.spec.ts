@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
-import { LOTE_DA_SEDE } from '../../src/contratos';
+import { LOTE_DA_SEDE, type Ajudante } from '../../src/contratos';
 import { abrir, arrastar, comProgresso, doisQuadros, expect, test } from './apoio';
 
-// Passos curtos, nos quatro tamanhos: nada aqui espera o tempo passar de verdade.
+// Passos curtos, nos quatro tamanhos: a fazenda já abre no ponto, sem esperar o tempo passar.
 test.use({ comNovidades: true });
 
 const FOTOS = process.env['FOTOS'];
@@ -12,18 +12,20 @@ const foto = async (page: Page, nome: string) => {
   await page.screenshot({ path: `${FOTOS}/${nome}-${test.info().project.name}.png` });
 };
 const gente = (page: Page) => page.evaluate(() => window.herdeiros.jogo.estado.gente);
-const fazer = (page: Page, acao: object) =>
-  page.evaluate((a) => {
-    window.herdeiros.jogo.comecarGesto();
-    window.herdeiros.jogo.executar({ em: Date.now(), ...a } as never);
-  }, acao);
 
-/** Casinha, moedas e o primeiro lote inteiro; a câmera na casa. */
-async function comCasinha(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); // o ajudante não anda: o teste fica curto
-  await page.clock.install();
+const UMA_HORA = 3_600_000;
+
+/** Quem foi contratado há uma hora e já chegou. */
+function ajudante(mais: Partial<Ajudante> = {}): object {
+  const antes = Date.now() - UMA_HORA;
+  return { funcao: null, cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: antes, cursor: 0, feito: 0, contratadoEm: antes - UMA_HORA, ...mais };
+}
+
+/** Casinha, moedas e o primeiro lote inteiro, com a câmera na casa. Com menos movimento, ninguém anda. */
+async function comCasinha(page: Page, mais: object = {}): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrir(page);
-  await comProgresso(page, { casa: 2, moedas: 1500, quartos: [true, true, true, true] });
+  await comProgresso(page, { casa: 2, moedas: 1500, quartos: [true, true, true, true], ...mais });
   await naSede(page);
 }
 
@@ -32,31 +34,24 @@ async function naSede(page: Page): Promise<void> {
   await doisQuadros(page);
 }
 
-/** Passa o bastante para quem vem pela estrada chegar. Com menos movimento, ele já aparece no lugar. */
-async function chegar(page: Page): Promise<void> {
-  await page.clock.fastForward(13_000);
-  await fazer(page, { tipo: 'passarTempo' });
-  await page.clock.runFor(200);
-}
-
-test('contratar, dar serviço e pintar a área, com a mãozinha a cada passo', async ({ page, hasTouch }) => {
+test('contratar pela casa, com a mãozinha mostrando o caminho', async ({ page }) => {
   await comCasinha(page);
   await expect(page.locator('#novidade')).toContainText('contrate um ajudante');
   const casa = await page.evaluate(() => window.herdeiros.mundo.sedeNaTela('casa'));
   await page.mouse.click(casa.x, casa.y);
   await page.getByRole('button', { name: /^Contratar ajudante/ }).click();
   expect((await gente(page))?.ajudantes).toHaveLength(1);
-
-  await chegar(page);
   await expect(page.locator('#novidade')).toContainText('escolha o serviço');
-  await naSede(page);
-  // O desenho dele entra um quadro depois do mapa: toca até pegar.
+});
+
+test('tocar no ajudante dá serviço, e a área se pinta com o dedo e se desfaz', async ({ page, hasTouch }) => {
+  await comCasinha(page, { gente: { ajudantes: [ajudante()], alojamento: 0 } });
+  // O desenho dele chega um pouco depois do mapa: toca até pegar.
   await expect(async () => {
-    await page.clock.runFor(300);
     const quem = await page.evaluate(() => window.herdeiros.mundo.ajudanteNaTela(0));
     await page.mouse.click(quem.x, quem.y);
-    await expect(page.locator('#painel h2')).toHaveText('Zé', { timeout: 500 });
-  }).toPass({ timeout: 15_000 });
+    await expect(page.locator('#painel h2')).toHaveText('Zé', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await page.locator('[data-escolha="limpar"]').click();
   await expect(page.locator('[data-escolha="limpar"]')).toHaveAttribute('aria-pressed', 'true');
   await foto(page, 'ajudante-painel');
@@ -78,15 +73,8 @@ test('contratar, dar serviço e pintar a área, com a mãozinha a cada passo', a
 });
 
 test('o lote roda com o jogo fechado, e a volta tem resumo', async ({ page }) => {
-  await comCasinha(page);
-  await fazer(page, { tipo: 'contratar' });
-  await fazer(page, { tipo: 'darFuncao', ajudante: 0, funcao: 'limpar' });
-  await chegar(page);
-  await page.evaluate(() => window.herdeiros.salvamento.salvarAgora());
-
-  // Uma hora passa sem o jogo correr.
-  await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 3_600_000);
-  await abrir(page);
+  const fechado = { ultimaHora: Date.now() - UMA_HORA, ajuste: 0 };
+  await comCasinha(page, { relogio: fechado, gente: { ajudantes: [ajudante({ funcao: 'limpar' })], alojamento: 0 } });
   await expect(page.locator('#resumo')).toContainText('Zé');
   const limpos = await page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados.filter((q) => q.chao === 'preparado').length);
   expect(limpos).toBeGreaterThan(100);

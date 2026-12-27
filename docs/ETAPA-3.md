@@ -12,7 +12,7 @@ Detalhada em 2026-12-27. O Diego valida as Etapas 2 e 3 juntas. Regras de trabal
 - Salário pequeno, só enquanto trabalha. Sem moeda, ele senta e descansa: nunca vai embora, nunca deixa dívida.
 
 ### Função e área
-- Cada ajudante tem uma função: **limpar** (corta e prepara), **plantar** (planta a cultura escolhida e rega), **colher** (leva ao paiol), **galinhas** (alimenta e recolhe ovos) ou **vender** (manda a caminhonete quando o paiol passa de 80%).
+- Cada ajudante tem uma função: **limpar** (corta e prepara), **plantar** (planta a cultura escolhida e rega), **colher** (leva ao paiol), **galinhas** (alimenta e recolhe ovos) ou **vender** (entrega os pedidos que o paiol já cobre e vende só o que passa do limite escolhido no painel dele, que começa em 80% do paiol; sem ninguém nesta função, nada sai do paiol sozinho).
 - A área é pintada com o dedo, por quartos ou lotes inteiros, e aparece como uma cor suave no chão. Sem área, ele cuida do lote mais perto da casa.
 - Trocar função ou área é de graça e na hora. Desfazer vale.
 

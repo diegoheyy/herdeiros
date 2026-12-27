@@ -46,10 +46,10 @@ const gente = PERFIS.map((p) => partidasGente(p));
 for (const l of LINHAS_GENTE) linha(l.nome, ...gente.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
 linha('compras com 2 boas opções, %', ...gente.map((ps) => escreverLinha({ nome: '', unidade: 'moedas', medir: (p) => parteBoa(p) }, ps)), '80 ou mais');
 linha('', 'moedas/min por ajudante', 'mão (10 a 20 min)', 'cada um se paga em');
-for (const cultura of ['alface', 'cenoura'] as const) {
-  const l = loteSozinho(cultura);
+for (const [cultura, limite] of [['alface', 80], ['alface', 50], ['cenoura', 80], ['cenoura', 50]] as const) {
+  const l = loteSozinho(cultura, limite);
   const mao = novas[0]!.map((p) => lucro(p, 10, 20)).sort((a, b) => a - b)[novas[0]!.length >> 1]!;
-  linha(`lote sozinho, ${cultura}`, l.porAjudante.toFixed(0), mao.toFixed(0), `${l.pagaEm.toFixed(1)} min`);
+  linha(`lote sozinho, ${cultura}, guarda ${limite}%`, l.porAjudante.toFixed(0), mao.toFixed(0), `${l.pagaEm.toFixed(1)} min`);
 }
 
 const salvo = JSON.parse(readFileSync('testes/progressos/etapa-1.json', 'utf8')) as unknown;
