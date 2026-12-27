@@ -57,13 +57,6 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
 
   const NOVIDADES: readonly Novidade[] = [
     {
-      id: 'contratar',
-      texto: 'Já dá para ter ajuda! Toque na casa e contrate um ajudante.',
-      serve: (e) => !e.gente && (o.regras.situacaoDaGente(e)?.precoDoAjudante ?? Infinity) <= e.moedas,
-      feita: (eventos) => eventos.some((ev) => ev.tipo === 'contratou'),
-      alvo: () => o.mundo.sedeNaTela('casa'),
-    },
-    {
       id: 'funcao',
       texto: 'Toque no ajudante e escolha o serviço dele.',
       serve: (e) => precisa(e) >= 0,
@@ -111,6 +104,13 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
       serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.negocio!.paiol[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
       feita: () => o.assunto() === 'paiol',
       alvo: () => o.mundo.sedeNaTela('paiol'),
+    },
+    {
+      id: 'contratar',
+      texto: 'Já dá para ter ajuda! Toque na casa e contrate um ajudante.',
+      serve: (e) => !e.gente && (o.regras.situacaoDaGente(e)?.precoDoAjudante ?? Infinity) <= e.moedas,
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'contratou'),
+      alvo: () => o.mundo.sedeNaTela('casa'),
     },
   ];
 

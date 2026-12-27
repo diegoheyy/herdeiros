@@ -182,7 +182,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     jogo,
     mundo,
     hora,
-    lugar: camada.querySelector<HTMLElement>('.lugar-do-painel')!,
+    lugar: camada.querySelector<HTMLElement>('.avisos')!,
     aoMudarPintura: () => apresentacoes.conferir([]),
   });
   const resumo = criarResumo(camada);
@@ -246,7 +246,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || resumo.aberto) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -517,9 +517,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         },
       });
     if (!painel) assunto = null;
-    const rolagem = lugarDoPainel.firstElementChild?.getAttribute('aria-label') === painel?.getAttribute('aria-label') ? (lugarDoPainel.firstElementChild?.scrollTop ?? 0) : 0;
-    lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
-    if (painel) painel.scrollTop = rolagem;
+    const velho = lugarDoPainel.firstElementChild;
+    const oMesmo = Boolean(painel) && velho?.getAttribute('aria-label') === painel!.getAttribute('aria-label');
+    // Com ajudantes o tempo anda sozinho: painel igual não se refaz, senão o botão foge debaixo do dedo.
+    if (!(oMesmo && velho!.innerHTML === painel!.innerHTML)) {
+      const rolagem = oMesmo ? velho!.scrollTop : 0;
+      if (oMesmo) painel!.style.animation = 'none';
+      lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+      if (painel) painel.scrollTop = rolagem;
+    }
     marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
     if (foco) painel?.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus();
   }

@@ -93,6 +93,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
 export interface OpcoesDaGenteNaTela {
   readonly jogo: Jogo;
   readonly mundo: Mundo;
+  /** Onde ficam os avisos, no alto: embaixo é a terra que se pinta. */
   readonly lugar: HTMLElement;
   hora(): number;
   aoMudarPintura(): void;
@@ -110,7 +111,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => parar() }, 'Pronto')),
   );
   cartao.hidden = true;
-  o.lugar.after(cartao);
+  o.lugar.prepend(cartao);
 
   function aoPassar(quarto: ChaveQuarto, comeco: boolean): void {
     const a = quem === null ? undefined : o.jogo.estado.gente?.ajudantes[quem];
@@ -156,7 +157,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
 const SUMIDO_MS = 90_000;
 
 const FEZ: Record<IdFuncao, (n: number) => string> = {
-  limpar: (n) => `arrumou ${numero(n)} ${n === 1 ? 'quadrado' : 'quadrados'}`,
+  limpar: (n) => `fez ${numero(n)} ${n === 1 ? 'limpeza' : 'limpezas'} de terra`,
   plantar: (n) => `plantou ${numero(n)}`,
   colher: (n) => `colheu ${numero(n)}`,
   galinhas: (n) => `cuidou das galinhas ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
@@ -184,6 +185,9 @@ export function criarResumo(camada: HTMLElement) {
   cartao.hidden = true;
   camada.querySelector('.avisos')!.prepend(cartao);
   return {
+    get aberto() {
+      return !cartao.hidden;
+    },
     mostrar(linhas: readonly string[]): void {
       if (!linhas.length) return;
       const mais = linhas.length - 5;

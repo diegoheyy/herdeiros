@@ -35,7 +35,7 @@ const ROUPAS = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'] as cons
 
 const naSede = (p: Ponto): Ponto => ({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
 /** Onde espera quem acabou de chegar: na frente da casa, em fila. */
-const espera = (i: number): Ponto => naSede({ x: 4.6 + (i % 6) * 0.95, y: 8.6 - (Math.floor(i / 6) % 3) * 0.55 });
+const espera = (i: number): Ponto => naSede({ x: 4.7 + (i % 6) * 0.95, y: 7.9 - (Math.floor(i / 6) % 3) * 0.55 });
 
 export interface CenaDaGente {
   /** Relógio do desenho, em ms. */
@@ -169,6 +169,8 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
           boneco.desenho = { corpo: sprite(peca, { x: 0, y: 0 }), sombra: sprite(figuras.miudeza('vazio'), { x: 0, y: 0 }) };
         }
         const { corpo, sombra } = boneco.desenho;
+        // Só pede desenho novo quando o quadro ou o lugar muda: parado, o mapa descansa.
+        const [textura, x, y] = [corpo.texture, corpo.x, corpo.y];
         const p = cena.naCamada(boneco);
         const noLote = { x: p.x - item.coisas.x, y: p.y - item.coisas.y };
         vestir(corpo, peca);
@@ -176,8 +178,9 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         vestir(sombra, peca.sombra ?? figuras.miudeza('vazio'));
         sombra.position.set(noLote.x, noLote.y);
         if (sombra.parent !== item.sombras) item.sombras.addChild(sombra);
-        item.encaixar(corpo, boneco.x + boneco.y - (item.lote.x + item.lote.y) * LADO_DO_LOTE);
-        mudou = true;
+        const fora = corpo.parent !== item.coisas;
+        if (fora || corpo.x !== x || corpo.y !== y) item.encaixar(corpo, boneco.x + boneco.y - (item.lote.x + item.lote.y) * LADO_DO_LOTE);
+        if (fora || corpo.texture !== textura || corpo.x !== x || corpo.y !== y) mudou = true;
       });
       return mudou;
     },
