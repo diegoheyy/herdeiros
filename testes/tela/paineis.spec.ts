@@ -34,7 +34,7 @@ async function ateOFim(page: Page, comDedo: boolean): Promise<void> {
       await doisQuadros(page);
     }
     expect(await sobra()).toBeLessThanOrEqual(1);
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 60_000 });
 }
 
 /** O último botão está inteiro dentro da lista e é ele que recebe o toque. */
@@ -52,6 +52,8 @@ async function ultimoAlcancado(page: Page, comDedo: boolean): Promise<void> {
 }
 
 test('em todas as abas das melhorias o último botão se alcança e se toca', async ({ page, hasTouch }) => {
+  // Muitos arrastos sem placa de vídeo: no GitHub leva de 14 a mais de 60 s (deitado, onde a lista é baixa).
+  test.setTimeout(150_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await cheia(page);
   await page.locator('#melhorar').click();
