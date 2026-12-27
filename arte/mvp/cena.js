@@ -15,7 +15,7 @@
     for (const i of terra) { const d = doItem(i); if (d) poe(x, d.q, i, d.im, d.esc); }
     const s = tela(c.width, c.height), sx = s.getContext('2d'); sx.imageSmoothingQuality = 'high'; for (const i of resto) { const d = doItem(i); if (d?.q.sombra) poe(sx, d.q.sombra, i, d.im, d.esc); }
     x.globalAlpha = .27; x.globalCompositeOperation = 'multiply'; x.drawImage(s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    for (const i of resto) { const d = doItem(i); if (d) poe(x, d.q, i, d.im, d.esc); }
+    for (const i of resto) { const d = doItem(i); if (d) for (const r of [d.q, ...(d.q.sobre || [])]) poe(x, r, i, d.im, d.esc); }
     return c;
   }
   // só as terras, para procurar costura
@@ -47,6 +47,42 @@
   VISTAS['escala-da-prova'] = () => monta({ w: 1080, h: 860, dpr: 1, zoom: 1.12, centro: [4.4, -1.6], fundo: '#eee5cf', itens: cena(true, null) });
   // prova de movimento: 24 quadros de 100 ms
   VISTAS['movimento'] = async () => { const l = []; for (let i = 0; i < 24; i++) { const itens = cena(true, null).map(q => q.seq === 'andando' ? { ...q, x: q.x + (i / 24) * .8 } : q); l.push(await monta({ w: 390, h: 420, dpr: 1.6, zoom: .5, centro: [5.4, 6.2], fundo: '#eee5cf', itens, ms: i * 100 })); } return l; };
+
+  // ---------- a sede da segunda volta, nos lugares de docs/ETAPA-1-AJUSTES.md ----------
+  const NIVEIS = [
+    { nome: '1. Barraco', casa: 'barraco', galinheiro: 'galinheiroVelho', ninho: 0, cheio: false, bichos: [[8.35, 5.75, 'SE', 'comFome', 0]] },
+    { nome: '2. Casinha', casa: 'casinha', galinheiro: 'galinheiro', ninho: 1, cheio: true, bichos: [[8.4, 5.55, 'SE', 'comendo', 1], [9.45, 6.45, 'NE', 'comendo', 2], [6, 6.6, 'SO', 'andando', 1]] },
+    { nome: '3. Casa com varanda', casa: 'casaVaranda', galinheiro: 'galinheiro', ninho: 3, cheio: true, bichos: [[8.4, 5.55, 'SE', 'comendo', 1], [9.45, 6.45, 'NE', 'comendo', 0], [10.35, 5.3, 'SO', 'comendo', 2], [5.6, 5.4, 'SE', 'ciscando', 1], [6.2, 7.2, 'SO', 'andando', 1], [8, 7.6, 'NO', 'parada', 0], [7.7, 2.75, 'SE', 'parada', 0]] }];
+  function sede(n) { const r = rng(77), l = [], S = -12, N = NIVEIS[n]; const add = (nome, x, y, o = {}) => l.push({ nome, x, y, v: r(), ...o });
+    for (let y = -26; y < 16; y++) for (let x = -14; x < 26; x++) { const daSede = x >= 0 && x < 12 && y >= S && y < 0, meu = x >= 0 && x < 6 && y >= 0 && y < 6, L = y - S; const t = daSede ? (x >= 1 && (L === 9 || L === 10) ? 'estradaX' : L === 11 && (x === 4 || x === 5) ? 'estradaY' : 'limpo') : x >= 12 && (L === 9 || L === 10) ? 'estradaX' : meu ? (x >= 1 && x < 5 && y >= 1 && y < 5 ? 'molhado' : 'limpo') : 'seco'; add('terra/' + t, x + .5, y + .5);
+      if (t === 'seco') { const d = .5 + .3 * Math.sin(x * .8 + Math.sin(y * .5)) + .3 * Math.cos(y * .75) + r() * .4 - .42; if (d > 0) add('terra/mato', x + .5, y + .5, { v: Math.min(.999, d) }); if (r() < .16) add('tralha/' + TRALHAS[Math.floor(r() * 15)], x + .5, y + .5); } if (t === 'molhado') add('planta/alface/' + (y < 3 ? 3 : 2), x + .5, y + .5); }
+    for (let i = 0; i < 12; i++) { add('cenario/cercaNovaX', i + .5, S); add('cenario/cercaNovaY', 0, S + i + .5); if (i !== 9 && i !== 10) add('cenario/cercaNovaY', 12, S + i + .5); if (i !== 4 && i !== 5) add('cenario/cercaNovaX', i + .5, 0); }
+    const casa = [2.2, S + 8]; add('cenario/' + N.casa, ...casa); add('cenario/fumaca', ...casa, { z: 99, quadro: 5 }); add('movel/caminhonete', 7.6, S + 10, { dir: 'SE' }); add('cenario/porteira', 12, S + 10);
+    add('cenario/' + N.galinheiro, 8.5, S + 3); add('cenario/ninho' + N.ninho, 7, S + 5); add('cenario/comedouro' + (N.cheio ? 'Cheio' : 'Vazio'), 9.5, S + 5.6); for (const [x, y, dir, seq, quadro] of N.bichos) add('movel/galinha', x, S + y, { dir, seq, quadro }); return l; }
+  /** Várias cenas empilhadas, com o nome num canto. */
+  async function pilha(partes, w, dpr, nota) { const cs = await Promise.all(partes.map(p => monta({ w, dpr, fundo: '#eee5cf', ...p }))), topo = nota ? 34 * dpr : 0, c = tela(w * dpr, topo + cs.reduce((s, q) => s + q.height, 0) + (cs.length - 1) * 4 * dpr), x = c.getContext('2d'); x.fillStyle = '#fbf3e2'; x.fillRect(0, 0, c.width, c.height); let y = topo; if (nota) { x.fillStyle = '#4a342a'; x.font = `700 ${15 * dpr}px "Trebuchet MS", sans-serif`; x.fillText(nota, 12 * dpr, 22 * dpr); }
+    cs.forEach((q, i) => { x.drawImage(q, 0, y); x.font = `700 ${14 * dpr}px "Trebuchet MS", sans-serif`; const t = partes[i].titulo, m = x.measureText(t).width; x.fillStyle = 'rgba(251,243,226,.92)'; x.beginPath(); x.roundRect(8 * dpr, y + q.height - 32 * dpr, m + 18 * dpr, 24 * dpr, 7 * dpr); x.fill(); x.fillStyle = '#4a342a'; x.fillText(t, 17 * dpr, y + q.height - 15 * dpr); y += q.height + 4 * dpr; }); return c; }
+  VISTAS['sede-3-casas'] = () => pilha(NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 290, zoom: .345, centro: [5.0, -6.6] })), 390, 3);
+  VISTAS['sede-de-perto'] = () => pilha([...NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 236, zoom: .55, centro: [1.3, -6] })), { titulo: 'Quintal no começo', itens: sede(0), h: 236, zoom: .55, centro: [8.2, -8.1] }, { titulo: 'Quintal arrumado', itens: sede(2), h: 236, zoom: .55, centro: [8.2, -8.1] }], 390, 3);
+  VISTAS['ao-abrir'] = () => monta({ ...CEL, zoom: .55, centro: [4.5, 1.5], itens: sede(0) });
+
+  // ---------- a foice no mato e a viagem da caminhonete ----------
+  const ESTRADA = -12 + 10; const viagem = (x, dir, seq, quadro) => sede(2).filter(i => i.nome !== 'movel/caminhonete').map(i => i.nome === 'cenario/porteira' ? { ...i, z: -20 } : i).concat({ nome: 'cenario/porteiraFrente', x: 12, y: ESTRADA, z: 11 }, x === null ? [] : [{ nome: 'movel/caminhonete', x, y: ESTRADA, dir, seq, quadro, v: 0 }]);
+  /** Um lote de mato com uma faixa já cortada, 2 x 2 por golpe. */
+  function rocado() { const r = rng(41), l = [], add = (nome, x, y, o = {}) => l.push({ nome, x, y, v: r(), ...o }); const feito = (x, y) => (y >= 2 && y < 4 && x < 6) || (y >= 4 && y < 6 && x >= 2 && x < 6);
+    for (let y = -10; y < 18; y++) for (let x = -10; x < 18; x++) { const f = x >= -4 && feito(x, y); add('terra/' + (f ? 'limpo' : 'seco'), x + .5, y + .5); if (f) continue; add('terra/mato', x + .5, y + .5, { v: Math.min(.999, .35 + r() * .6) }); if (r() < .1) add('tralha/' + TRALHAS[Math.floor(r() * 15)], x + .5, y + .5); }
+    for (const [x, y, q] of [[3.1, 4.9, 0], [4.3, 5.4, 1], [2.6, 5.7, 0]]) add('cenario/capimCortado', x, y, { quadro: q }); add('mao/foice', 2.3, 5.2, { z: 99, k: 1 / .55 * .62 }); return l; }
+  VISTAS['foice-e-caminhonete'] = () => pilha([{ titulo: 'Foice no mato', itens: rocado(), h: 300, zoom: .55, centro: [2.6, 4.4] }, { titulo: '1. Sai carregada', itens: viagem(11.6, 'SE', 'andando', 1), h: 200, zoom: .5, centro: [10.6, -2.6] }, { titulo: '2. Volta vazia', itens: viagem(12.6, 'NO', 'andandoVazia', 2), h: 200, zoom: .5, centro: [10.6, -2.6] }], 390, 3);
+  // em movimento: 8 s de viagem, a 12 quadros por segundo
+  VISTAS['viagem'] = async () => { const l = []; for (let i = 0; i < 96; i++) { const s = i / 12, macio = k => k * k * (3 - 2 * k), vai = 7.6 + 13 * Math.min(1, s / 2.6) ** 1.8, volta = 20.6 - 13 * (1 - (1 - Math.min(1, Math.max(0, s - 3.6) / 2.8)) ** 1.8); const q = Math.floor(s * 1000 / 70) % 4; const [x, d, e] = s < 2.6 ? [vai, 'SE', s < .1 ? 'parada' : 'andando'] : s < 3.6 ? [null] : s < 6.4 ? [volta, 'NO', 'andandoVazia'] : s < 6.6 ? [7.6, 'SO', 'paradaVazia'] : [7.6, 'SE', 'paradaVazia']; l.push(await monta({ w: 390, h: 330, dpr: 1.5, zoom: .42, centro: [9.4, -3], fundo: '#eee5cf', itens: viagem(x, d, e, e?.startsWith('andando') ? q : 0) })); } return l; };
+
+  // ---------- só as figuras da segunda volta ----------
+  VISTAS['figuras-novas'] = async () => { const { indice, im } = await folhas(), L = 1080, c = tela(L, 5000), x = c.getContext('2d'); x.fillStyle = '#fbf3e2'; x.fillRect(0, 0, L, 5000); x.imageSmoothingQuality = 'high'; let y = 16;
+    const por = (nome, q, X, Y, k) => { const r = im[indice.figuras[nome].folha], z = k / 2, d = s => x.drawImage(r, s.x, s.y, s.largura, s.altura, X - s.apoio.x * z, Y - s.apoio.y * z, s.largura * z, s.altura * z); if (q.sombra) { x.save(); x.globalAlpha = .27; x.globalCompositeOperation = 'multiply'; d(q.sombra); x.restore(); } d(q); };
+    const fila = (alt, l) => { const w = (L - 32 - (l.length - 1) * 10) / l.length; l.forEach(([nome, rot, kmax], i) => { const X = 16 + i * (w + 10), q = indice.figuras[nome].quadros[0], k = Math.min(kmax, (w - 24) / (q.largura / 2), (alt - 56) / (q.altura / 2)); x.save(); x.fillStyle = '#dfe3c4'; x.beginPath(); x.roundRect(X, y, w, alt, 14); x.fill(); x.clip(); por(nome, q, X + w / 2 - (q.largura / 2 - q.apoio.x) * k / 2, y + 12 + (alt - 50) / 2 + (q.apoio.y - q.altura / 2) * k / 2, k); x.restore(); letra(rot, X + w / 2, y + alt - 13, 23); }); y += alt + 10; }; const letra = (t, X, Y, n, al = 'center') => { x.font = `700 ${n}px "Trebuchet MS", sans-serif`; x.textAlign = al; x.fillStyle = '#4a342a'; x.fillText(t, X, Y); };
+    fila(500, [['cenario/barraco', 'barraco', 1.4], ['cenario/casaVaranda', 'casa com varanda', 1.4]]); fila(430, [['cenario/galinheiroVelho', 'galinheiro velho', 1.5], ['cenario/galinheiro', 'galinheiro arrumado', 1.5]]); fila(230, [0, 1, 2, 3].map(n => ['cenario/ninho' + n, ['ninho vazio', '1 ovo', '2 ovos', '3 ou mais'][n], 2])); fila(290, [['cenario/comedouroVazio', 'cocho vazio', 2.2], ['cenario/comedouroCheio', 'cocho cheio', 2.2], ['cenario/ovo', 'ovo', 3], ['mao/racao', 'dar comida', 1.35]]);
+    for (const [seq, rot] of [['comendo', 'comendo'], ['comFome', 'com fome: rabo, asa e crista caídos'], ['parada', 'para comparar: normal']]) { x.fillStyle = '#dfe3c4'; x.beginPath(); x.roundRect(16, y, L - 32, 200, 14); x.fill(); letra(rot, 36, y + 32, 23, 'left'); let i = 0; const D = ['SE', 'SO', 'NO', 'NE'], n = seq === 'comendo' ? 3 : 2; for (const d of D) { const qs = [...new Map(indice.figuras['movel/galinha'].sequencias[seq].direcoes[d].map(q => [q.x + ',' + q.y, q])).values()].slice(0, n); for (const q of qs) por('movel/galinha', q, 16 + (L - 32) * (i++ + .5) / (D.length * n), y + 172, 1.35); } y += 210; }
+    const s = tela(L, y + 6); s.getContext('2d').drawImage(c, 0, 0); return s; };
 
   // ---------- todas as figuras num painel ----------
   VISTAS['todas-as-figuras'] = async () => {

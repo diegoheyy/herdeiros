@@ -91,6 +91,11 @@ export interface Quadro extends Recorte {
    * figuras e com a cor e a transparência do estilo, para duas sombras não somarem.
    */
   readonly sombra?: Recorte;
+  /**
+   * Pedaços desenhados por cima deste quadro, na ordem, cada um com o seu apoio no mesmo ponto. É assim que
+   * a roda da caminhonete gira sem repetir o carro inteiro na folha. Quem não os desenhar vê a figura parada.
+   */
+  readonly sobre?: readonly Recorte[];
 }
 
 export type Figura = FiguraFixa | FiguraMovel;
@@ -123,8 +128,11 @@ export interface Sequencia {
   readonly direcoes: Readonly<Partial<Record<Direcao, readonly Quadro[]>>>;
 }
 
-/** Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`. */
-export const SEQUENCIAS = ['parada', 'andando', 'ciscando'] as const;
+/**
+ * Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`.
+ * `paradaVazia` e `andandoVazia` são a caminhonete sem carga; `parada` e `andando`, com ela.
+ */
+export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'paradaVazia', 'andandoVazia'] as const;
 export type NomeDaSequencia = (typeof SEQUENCIAS)[number];
 
 /** Para onde a figura olha NA TELA, em volta do relógio. L é leste, direita; S é para baixo. */
@@ -190,14 +198,37 @@ export const CENARIO = [
   'fumaca',
 ] as const;
 
+/**
+ * A sede da segunda volta (`docs/ETAPA-1-AJUSTES.md`). As três casas têm o mesmo apoio e a boca da chaminé
+ * no mesmo ponto: `fumaca` serve para todas. O número do ninho é quantos ovos se vê: 3 vale por 3 ou mais.
+ */
+export const CENARIO_DO_COMECO_NOVO = [
+  'barraco',
+  'casaVaranda',
+  'galinheiroVelho',
+  'galinheiro',
+  'ninho0',
+  'ninho1',
+  'ninho2',
+  'ninho3',
+  'comedouroVazio',
+  'comedouroCheio',
+  /** Um ovo sozinho, grande: para o botão e o efeito de recolher. No mapa, usar menor (o do ninho tem 0,63 dele). */
+  'ovo',
+  /** O que cai a cada golpe da foice, deitado para a direita. Para o outro lado, espelhar em x. */
+  'capimCortado',
+  /** Só o mourão da frente, no mesmo apoio da `porteira`: por cima da caminhonete, com a porteira inteira por baixo. */
+  'porteiraFrente',
+] as const;
+
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
 
 export type NomeDaFigura =
   | `terra/${TerraDesenhada}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
-  | `mao/${IdFerramenta}`
-  | `cenario/${(typeof CENARIO)[number]}`
+  | `mao/${IdFerramenta | 'racao' | 'foice'}`
+  | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number]}`
   | `movel/${(typeof MOVEIS)[number]}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
@@ -208,6 +239,13 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
   ...FERRAMENTAS.map((f) => `mao/${f}` as const),
   ...CENARIO.map((c) => `cenario/${c}` as const),
   ...MOVEIS.map((m) => `movel/${m}` as const),
+];
+
+/** O que a segunda volta acrescenta. Lista à parte enquanto `comecoNovo` está desligado: o jogo de hoje não a exige. */
+export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
+  ...CENARIO_DO_COMECO_NOVO.map((c) => `cenario/${c}` as const),
+  'mao/racao',
+  'mao/foice',
 ];
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */
@@ -229,6 +267,7 @@ export function conferirIndice(
       quadros.forEach((quadro, i) => {
         if (!cabe(quadro, folha)) problemas.push(`${onde}: o quadro ${i} sai da folha`);
         if (quadro.sombra && !cabe(quadro.sombra, folha)) problemas.push(`${onde}: a sombra do quadro ${i} sai da folha`);
+        if (quadro.sobre?.some((r) => !cabe(r, folha))) problemas.push(`${onde}: um pedaço por cima do quadro ${i} sai da folha`);
       });
     };
 

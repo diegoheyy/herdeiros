@@ -5,6 +5,7 @@
 //   s(ts)  desenha a sombra do chão, também com o apoio em (0, 0)
 //   foto() devolve { im, ox, oy } de um modelo 3D, no lugar de d
 //   igual  repete outro quadro da mesma lista (ida e volta do balanço)
+//   base   usa a imagem de outro quadro, `sobe` px mais alta, com os recortes de sobre() desenhados por cima
 (function (g) {
   const { P, SOMBRA, COR: C, rng, ZH } = g.CENA; const { sombra, luz, mistura, elipse, casco } = g.T; const PI = Math.PI;
   const LISTA = {};
@@ -64,7 +65,7 @@
   const espera = {};
   /** Um quadro da LISTA vira { im, apoio, sombra }. */
   function quadro(nome, i) {
-    const chave = nome + i; if (espera[chave]) return espera[chave]; const f = LISTA[nome], q = f.quadros[i], area = q.area || f.area || [360, 360, 180, 260]; const semente = q.semente ?? f.semente ?? 7;
+    const chave = nome + i; if (espera[chave]) return espera[chave]; const f = LISTA[nome], q = f.quadros[i], area = q.area || f.area || [360, 360, 180, 260]; if (q.base !== undefined) { const b = quadro(nome, q.base), alto = p => ({ x: p.x, y: p.y + q.sobe * K }); return (espera[chave] = { im: b.im, apoio: alto(b.apoio), sombra: b.sombra, sobre: q.sobre().map(s => ({ im: s.im, apoio: alto(s.apoio) })) }); } const semente = q.semente ?? f.semente ?? 7;
     let b; if (q.foto) { const r = q.foto(); b = { c: r.im, ox: r.ox, oy: r.oy }; } else b = pinta(q.d, semente, area);
     if (q.vento) b.c = vento(b.c, b.oy, q.altura * K, q.vento * K);
     const a = apara(b.c); if (a.encosta) console.error(nome, i, 'encosta na borda da área de desenho');
