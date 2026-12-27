@@ -8,6 +8,7 @@ import {
   type Lote,
   type Quadrado,
 } from '../contratos';
+import { reservaCheia } from './gente';
 import { eDoJogador } from './precos';
 
 /**
@@ -17,12 +18,15 @@ import { eDoJogador } from './precos';
  */
 export class Rascunho {
   moedas: number;
+  /** O salário guardado, que a semente mais cara não usa. */
+  readonly reserva: number;
   readonly cesto: Record<string, number>;
   readonly sementes: Record<string, number>;
   private readonly mudados = new Map<ChaveLote, { lote: Lote; quadrados: Quadrado[] }>();
 
   constructor(private readonly estado: Estado) {
     this.moedas = estado.moedas;
+    this.reserva = reservaCheia(estado);
     this.cesto = { ...estado.cesto };
     this.sementes = { ...estado.sementes };
   }

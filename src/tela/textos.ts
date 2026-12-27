@@ -122,3 +122,7 @@ export function duracao(ms: number): string {
 function juntar(a: number, unidadeA: string, b: number, unidadeB: string): string {
   return b === 0 ? `${a} ${unidadeA}` : `${a} ${unidadeA} ${b} ${unidadeB}`;
 }
+
+/** Recusa por dinheiro, dizendo quando é o salário guardado que segura. */
+export const faltaParaComprar = (falta: number, guardado: number): string =>
+  guardado > 0 ? `${falta === 1 ? 'Falta' : 'Faltam'} ${numero(falta)}, porque ${numero(guardado)} está guardado para o salário` : faltam(falta);

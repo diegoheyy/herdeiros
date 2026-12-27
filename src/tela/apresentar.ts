@@ -147,6 +147,10 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     get ativa() {
       return atual !== null;
     },
+    /** Qual convite está na tela. */
+    get qual() {
+      return atual?.id ?? null;
+    },
     /** A cada mudança e a cada meio segundo. */
     conferir(eventos: readonly Evento[]) {
       const { estado } = o.jogo;

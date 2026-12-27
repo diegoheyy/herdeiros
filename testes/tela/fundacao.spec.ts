@@ -99,6 +99,8 @@ test('exporta, estraga, importa e volta como estava', async ({ page }) => {
 });
 
 test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouch }) => {
+  // Fotos do mapa inteiro sem placa de vídeo: no GitHub passa de 35 s no computador, e já estourou os 60.
+  test.setTimeout(150_000);
   await abrir(page, 'teste&lote=1000000,-1000000');
   await page.addStyleTag({ content: '#tela { display: none !important }' });
   const lote = await page.evaluate(() => window.herdeiros.mundo.camera.centro);

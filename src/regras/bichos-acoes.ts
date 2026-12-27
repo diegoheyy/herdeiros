@@ -1,3 +1,4 @@
+import { reservaCheia } from './gente';
 import {
   LADO_DO_QUARTO,
   LUGAR_DO_BICHO,
@@ -60,7 +61,7 @@ export function executarBicho(
       const custo = onde ? 0 : precoDoLugar(b, lugar);
       if (custo === null) return recusar('licencaNaoOferecida');
       if (!quartoServe(estado, quarto, lugar, (q) => eDoJogador(estado, q))) return recusar('lugarOcupado');
-      if (estado.moedas < custo) return recusar('faltaDinheiro');
+      if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
       const casas = Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => quadradoDoQuarto(quarto, i));
       const chave = chaveDoLote(loteDoQuadrado(casas[0]!));
       const lote = estado.lotes[chave]!;
@@ -81,7 +82,7 @@ export function executarBicho(
       const custo = atual ? 0 : precoDaColmeia(b);
       if (custo === null) return recusar('semVagaDeBicho');
       if (!quadradoServe(estado, quadrado)) return recusar('lugarOcupado');
-      if (estado.moedas < custo) return recusar('faltaDinheiro');
+      if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
       eventos.push({ tipo: 'pos', lugar: 'colmeia', onde: quadrado, custo, mudou: !!atual });
       const colmeias = atual ? b.colmeias.with(colmeia!, quadrado) : [...b.colmeias, quadrado];
       return com({ colmeias }, estado.moedas - custo);
@@ -107,7 +108,7 @@ export function executarBicho(
     case 'comprarBicho': {
       const custo = precoDoBicho(b, acao.bicho);
       if (custo === null) return recusar('semVagaDeBicho');
-      if (estado.moedas < custo) return recusar('faltaDinheiro');
+      if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
       const lista = [...bichosDe(b, acao.bicho), COM_FOME];
       eventos.push({ tipo: 'comprouBicho', bicho: acao.bicho, numero: lista.length - 1, custo });
       return com(acao.bicho === 'vaca' ? { vacas: lista } : { porcos: lista }, estado.moedas - custo);

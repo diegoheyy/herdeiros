@@ -143,8 +143,8 @@ export const LINHAS_BICHOS: readonly Linha[] = [
 export const LINHAS_GENTE: readonly Linha[] = [
   { nome: 'primeiro ajudante', ...alvoDe(8), medir: (p) => nunca(p.ajudantes[0]) },
   { nome: '3 ajudantes', ...alvoDe(20), medir: (p) => nunca(p.ajudantes[2]) },
-  // Colher, plantar e vender: o terceiro fecha a roda.
-  { nome: 'um lote rodando sozinho', ...alvoDe(25), medir: (p) => nunca(p.ajudantes[2]) },
+  // Colher, plantar e vender: o terceiro fecha a roda, então é o mesmo momento e o mesmo alvo da linha de cima.
+  { nome: 'um lote rodando sozinho', ...alvoDe(20), medir: (p) => nunca(p.ajudantes[2]) },
   { nome: 'casa com varanda', unidade: 'min', medir: (p) => nunca(p.casas[1]) },
   { nome: '5º lote', unidade: 'min', medir: (p) => nunca(p.lotes[4]) },
 ];

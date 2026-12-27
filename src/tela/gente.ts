@@ -1,4 +1,4 @@
-import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
+import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
@@ -22,9 +22,11 @@ export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a
 const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender' };
 const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete' };
 
-function oQueFaz(a: Ajudante, estado: Estado): string {
+function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (a.funcao === null) return 'Sem serviço ainda';
   if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
+  // Quem planta não mexe no salário guardado para comprar semente cara.
+  if (!a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado))) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa) return 'Descansando: nada para fazer agora';
   return {
     limpar: 'Limpando e preparando a terra',
@@ -49,7 +51,7 @@ export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
     linha(
       a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
       nomeDoAjudante(i),
-      oQueFaz(a, o.estado),
+      oQueFaz(a, o.estado, o.regras),
       el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
     ),
   );
@@ -79,7 +81,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
-    el('p', { class: sem ? 'fazendo sem-salario' : 'fazendo' }, oQueFaz(a, o.estado) + (sem ? '. Venda a colheita e volta sozinho.' : termina(a, o))),
+    el('p', { class: sem ? 'fazendo sem-salario' : 'fazendo' }, oQueFaz(a, o.estado, o.regras) + (sem ? '. Venda a colheita e volta sozinho.' : termina(a, o))),
     el('p', { class: 'salario' }, SOBRE_O_SALARIO),
     funcoes,
   ];

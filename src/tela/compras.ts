@@ -21,7 +21,7 @@ import { el } from './elementos';
 import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
-import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
+import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
 
 /**
  * COMPRAS
@@ -38,9 +38,21 @@ export type Assunto =
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' };
 
+/** As abas do painel de melhorias, na ordem. */
+const ABAS = [
+  ['ferramentas', 'Ferramentas'],
+  ['casa', 'Casa'],
+  ['gente', 'Gente'],
+  ['licencas', 'Licenças'],
+] as const;
+export type Aba = (typeof ABAS)[number][0];
+
 export interface OpcoesDoPainel {
   readonly regras: Regras;
   readonly estado: Estado;
+  /** A aba pedida; se ela não tem nada, mostra a primeira que tiver. */
+  readonly aba: Aba;
+  aoTrocarAba(aba: Aba): void;
   aoFechar(): void;
   aoComprarLote(lote: EnderecoLote): void;
   aoComprarMelhoria(melhoria: IdMelhoria): void;
@@ -139,14 +151,10 @@ function painelDoLote(lote: EnderecoLote, o: OpcoesDoPainel): HTMLElement | null
   );
 }
 
+/** O que há em cada aba; a aba sem nada não aparece, e a que tem o que comprar ganha um ponto. */
 function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
-  return moldura(
-    'Melhorias',
-    o,
-    ...linhasDoNivel(o),
-    ...linhasDaFazenda(o),
-    ...linhasDaGente(o),
-    ...MELHORIAS.map((id) => {
+  const conteudo: Record<Aba, HTMLElement[]> = {
+    ferramentas: MELHORIAS.map((id) => {
       const preco = o.regras.precoDaMelhoria(o.estado, id);
       const nivel = o.estado.melhorias[id];
       const nome = nivel === 0 ? NOME_DA_MELHORIA[id] : `${NOME_DA_MELHORIA[id]} · nível ${nivel}`;
@@ -158,9 +166,32 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
         botaoDePreco(preco, `Comprar ${NOME_DA_MELHORIA[id].toLowerCase()}`, o, () => o.aoComprarMelhoria(id)),
       );
     }),
+    casa: linhasDaFazenda(o),
+    gente: linhasDaGente(o),
+    licencas: linhasDoNivel(o),
+  };
+  const comAlgo = ABAS.filter(([id]) => conteudo[id].length > 0);
+  const aberta = conteudo[o.aba].length > 0 ? o.aba : comAlgo[0]![0];
+  const abas = el(
+    'div',
+    { class: 'abas', role: 'tablist' },
+    ...comAlgo.map(([id, nome]) => {
+      const da = conteudo[id].some((l) => l.querySelector('.preco:not(.falta)'));
+      return el(
+        'button',
+        { type: 'button', role: 'tab', class: 'aba', 'data-aba': id, 'data-foco': `aba ${id}`, 'aria-selected': String(id === aberta), 'aria-label': da ? `${nome}, dá para comprar` : nome, aoClicar: () => o.aoTrocarAba(id) },
+        nome,
+        ...(da ? [el('i', { class: 'ponto', 'aria-hidden': 'true' })] : []),
+      );
+    }),
   );
+  const painel = moldura('Melhorias', o, ...conteudo[aberta]);
+  painel.dataset['aba'] = aberta;
+  if (comAlgo.length > 1) painel.querySelector('header')!.after(abas);
+  return painel;
 }
 
+/** O título (e as abas) ficam parados; só a lista rola. */
 export function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElement[]): HTMLElement {
   return el(
     'section',
@@ -171,7 +202,7 @@ export function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElemen
       el('h2', {}, titulo),
       el('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar', 'data-foco': 'fechar', aoClicar: o.aoFechar }, icone('fechar')),
     ),
-    ...linhas,
+    el('div', { class: 'rolagem', tabindex: '0' }, ...linhas),
   );
 }
 
@@ -181,14 +212,15 @@ export function linha(desenho: NomeDoIcone, nome: string, ganho: string, acao: H
 
 /** Sem moeda bastante o botão continua ali e responde: diz quanto falta, em vez de ficar mudo. */
 export function botaoDePreco(preco: number, rotulo: string, o: OpcoesDoPainel, comprar: () => void): HTMLElement {
-  const falta = preco - o.estado.moedas;
+  const guardado = o.regras.reservado(o.estado);
+  const falta = preco - (o.estado.moedas - guardado);
   return el(
     'button',
     {
       type: 'button',
       class: falta > 0 ? 'preco falta' : 'preco',
       'aria-disabled': falta > 0 ? 'true' : undefined,
-      'aria-label': `${rotulo} por ${moedas(preco)}${falta > 0 ? `. ${faltam(falta)}` : ''}`,
+      'aria-label': `${rotulo} por ${moedas(preco)}${falta > 0 ? `. ${faltaParaComprar(falta, guardado)}` : ''}`,
       'data-foco': rotulo,
       aoClicar: falta > 0 ? () => o.aoFaltar(falta) : comprar,
     },
