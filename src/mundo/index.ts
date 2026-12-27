@@ -404,17 +404,19 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (t < proximaVida || calmo()) return;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
     sede?.mexer(t);
-    // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos.
-    alertas.y = -7 * Math.abs(Math.sin(t / 260));
-    const brilha = t % 2000 < 300;
+    // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos. De longe o
+    // balanço é de um pixel e redesenharia o mapa inteiro sem parar: ficam quietos.
+    const perto = camera.zoom >= ZOOM_DO_VENTO;
+    alertas.y = perto ? -7 * Math.abs(Math.sin(t / 260)) : 0;
+    const brilha = perto && t % 2000 < 300;
     let avisando = false;
     for (const item of desenhados.values()) {
       item.brilhos.visible = brilha;
-      avisando ||= item.avisando;
+      avisando ||= perto && item.avisando;
     }
     let ventou = false;
     // De longe o balanço não se vê: não gasta.
-    if (camera.zoom >= ZOOM_DO_VENTO) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
+    if (perto) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
     proximaVida = t + VIDA_MS;
     if (!sede && !ventou && !avisando) return;
     enfeitou = t;
