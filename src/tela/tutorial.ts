@@ -1,12 +1,13 @@
-import { tempoDeJogo, type CriarTela, type IdFerramenta } from '../contratos';
+import { tempoDeJogo, type CriarTela, type Evento, type IdFerramenta, type Ponto } from '../contratos';
 import { el } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { TOTAL_DE_PASSOS, andar, passo, type Passo } from './passos';
+import { duracao } from './textos';
 
 /**
- * O MINI TUTORIAL: um cartão com uma frase e "Pular", a mãozinha mostrando o gesto no lugar certo e, embaixo,
- * só o botão daquele passo. Numa fazenda nova ele começa sozinho; pelo menu dá para rever, e aí cada passo é
+ * O MINI TUTORIAL: um cartão com uma frase e "Pular", o botão do passo aceso entre os outros apagados e, se o
+ * jogador para por uns segundos, a mãozinha mostrando o gesto inteiro, com o rastro do caminho. Numa fazenda nova ele começa sozinho; pelo menu dá para rever, e aí cada passo é
  * só mostrado, com "Próximo".
  */
 type Opcoes = Parameters<CriarTela>[0];
@@ -21,7 +22,11 @@ export interface OpcoesDoTutorial extends Pick<Opcoes, 'raiz' | 'jogo' | 'regras
 }
 
 /** Uma ida da mãozinha, do começo ao fim do gesto. */
-const CICLO_MS = 1600;
+const CICLO_MS = 1900;
+/** Parado por este tempo, a mãozinha aparece; num passo novo, mais cedo. */
+const PARADO_MS = 3000;
+const PASSO_NOVO_MS = 1200;
+const SVG = 'http://www.w3.org/2000/svg';
 
 export function criarTutorial(o: OpcoesDoTutorial) {
   const texto = el('p', {});
@@ -30,8 +35,30 @@ export function criarTutorial(o: OpcoesDoTutorial) {
   const pular = el('button', { type: 'button', class: 'pular', id: 'pular', aoClicar: () => acabar() }, 'Pular');
   const cartao = el('div', { class: 'tutorial papel', id: 'tutorial', role: 'status' }, conta, texto, el('div', {}, pular, proximo));
   const mao = el('div', { class: 'maozinha', id: 'maozinha', 'aria-hidden': 'true' }, icone('livre'));
+  const rastro = document.createElementNS(SVG, 'svg');
+  rastro.setAttribute('class', 'rastro');
+  rastro.setAttribute('aria-hidden', 'true');
+  const desenhar = (classe: string) => {
+    const linha = document.createElementNS(SVG, 'path');
+    linha.setAttribute('class', classe);
+    rastro.append(linha);
+    return linha;
+  };
+  const [caminho, borda, miolo] = [desenhar('caminho'), desenhar('borda'), desenhar('miolo')];
   cartao.hidden = mao.hidden = true;
-  o.camada.append(mao);
+  rastro.style.display = 'none';
+  o.camada.append(rastro, mao);
+
+  /** Desde quando o jogador não faz nada, e se o dedo está na tela. */
+  let parouEm = 0;
+  let apertando = false;
+  const mexeu = (e: Event) => {
+    if (e.type === 'pointerdown') apertando = true;
+    else if (e.type !== 'keydown' && e.type !== 'wheel') apertando = false;
+    parouEm = performance.now();
+  };
+  const AVISOS = ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'wheel'];
+  for (const tipo of AVISOS) window.addEventListener(tipo, mexeu, { capture: true, passive: true });
 
   let n = TOTAL_DE_PASSOS;
   let revendo = false;
@@ -43,6 +70,7 @@ export function criarTutorial(o: OpcoesDoTutorial) {
   const ativo = () => n < TOTAL_DE_PASSOS;
 
   function irPara(novo: number): void {
+    if (novo !== n) parouEm = performance.now() - (PARADO_MS - PASSO_NOVO_MS);
     n = novo;
     if (n >= TOTAL_DE_PASSOS) return acabar();
     if (!revendo) guardar('tutorial', String(n));
@@ -55,6 +83,7 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     guardar('tutorial', 'feito');
     cancelAnimationFrame(quadro);
     cartao.hidden = mao.hidden = true;
+    rastro.style.display = 'none';
     delete o.camada.dataset['tutorial'];
     marcar(null);
     mostrado = '';
@@ -72,10 +101,11 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     const atual = passo(o.regras, o.jogo.estado, agora(), n);
     const { gesto } = atual;
     marcar(gesto.tipo === 'arrastar' ? o.botoes[gesto.ferramenta] : gesto.tipo === 'vender' ? o.vender : null);
-    const chave = `${n} ${atual.texto}`;
+    const escrito = gesto.tipo === 'esperar' ? `${atual.texto}: ${duracao(Math.max(1000, gesto.ate - agora()))}` : atual.texto;
+    const chave = `${n} ${escrito}`;
     if (chave !== mostrado) {
       mostrado = chave;
-      texto.textContent = atual.texto;
+      texto.textContent = escrito;
       conta.textContent = `${n + 1} de ${TOTAL_DE_PASSOS}`;
       proximo.hidden = !revendo;
     }
@@ -87,33 +117,67 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     return { x: a.x + a.width / 2 - b.x, y: a.y + a.height / 2 - b.y };
   };
 
+  /** O ponto a `ida` (0 a 1) do caminho, e o trecho já feito. */
+  function noCaminho(pontos: readonly Ponto[], ida: number): { em: Ponto; feito: Ponto[] } {
+    const trechos = pontos.slice(1).map((ate, i) => Math.hypot(ate.x - pontos[i]!.x, ate.y - pontos[i]!.y));
+    let falta = ida * trechos.reduce((s, t) => s + t, 0);
+    const feito = [pontos[0]!];
+    for (const [i, tamanho] of trechos.entries()) {
+      const [de, ate] = [pontos[i]!, pontos[i + 1]!];
+      if (falta < tamanho) {
+        const em = { x: de.x + ((ate.x - de.x) * falta) / tamanho, y: de.y + ((ate.y - de.y) * falta) / tamanho };
+        return { em, feito: [...feito, em] };
+      }
+      falta -= tamanho;
+      feito.push(ate);
+    }
+    return { em: feito.at(-1)!, feito };
+  }
+  const tracado = (pontos: readonly Ponto[]) => pontos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
+
   /** A mãozinha, a cada quadro: o mapa pode estar andando debaixo dela. */
   function animar(ms: number): void {
     quadro = requestAnimationFrame(animar);
     const { gesto } = mostrar();
+    if (apertando || performance.now() - parouEm < PARADO_MS) {
+      mao.hidden = true;
+      rastro.style.display = 'none';
+      return;
+    }
+    let rota: Ponto[] | null = null;
+    let feito: Ponto[] = [];
     const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const k = parado ? 0 : (ms % CICLO_MS) / CICLO_MS;
     let em: { x: number; y: number } | null = null;
     /** 1 é apertando. */
     let aperto = parado ? 0 : Math.max(0, Math.sin(k * Math.PI * 2));
-    if (gesto.tipo === 'tocar') em = o.mundo.sedeNaTela(gesto.coisa);
+    // Com a confirmação aberta, o que falta é o botão dela.
+    const confirmar = o.camada.querySelector<HTMLElement>('#arrumar-galinheiro');
+    if (gesto.tipo === 'tocar') em = confirmar ? meioDe(confirmar) : o.mundo.sedeNaTela(gesto.coisa);
     else if (gesto.tipo === 'vender') em = meioDe(o.vender);
     else if (gesto.tipo === 'arrastar') {
       if (o.ferramenta() !== gesto.ferramenta) em = meioDe(o.botoes[gesto.ferramenta]);
       else {
-        const [de, ate] = [o.mundo.pontoNaTela(gesto.quadrados[0]!), o.mundo.pontoNaTela(gesto.quadrados.at(-1)!)];
-        const ida = Math.min(1, Math.max(0, (k - 0.15) / 0.65));
-        em = { x: de.x + (ate.x - de.x) * ida, y: de.y + (ate.y - de.y) * ida };
+        rota = gesto.quadrados.map((q) => o.mundo.pontoNaTela(q));
+        const ida = parado ? 1 : Math.min(1, Math.max(0, (k - 0.15) / 0.65));
+        ({ em, feito } = noCaminho(rota, ida));
         aperto = k > 0.1 && k < 0.85 ? 1 : 0;
       }
     }
     mao.hidden = !em;
     // A ponta do dedo fica no ponto.
-    if (em) mao.style.transform = `translate(${em.x - 16}px, ${em.y - 4}px) scale(${1 - 0.14 * aperto})`;
+    if (em) mao.style.transform = `translate(${em.x - 21}px, ${em.y - 6}px) scale(${1 - 0.14 * aperto})`;
+    rastro.style.display = rota && rota.length > 1 ? '' : 'none';
+    if (rota && rota.length > 1) {
+      caminho.setAttribute('d', tracado(rota));
+      borda.setAttribute('d', tracado(feito));
+      miolo.setAttribute('d', tracado(feito));
+    }
   }
 
   function comecar(de: number, soMostrar: boolean): void {
     revendo = soMostrar;
+    n = -1;
     mostrado = '';
     o.camada.dataset['tutorial'] = '';
     cartao.hidden = false;
@@ -138,15 +202,19 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     },
     rever: () => comecar(0, true),
     /** A fazenda mudou: anda o que já foi feito. */
-    conferir() {
+    conferir(eventos: readonly Evento[] = []) {
       if (!ativo()) return;
-      const novo = revendo ? n : andar(o.regras, o.jogo.estado, agora(), n);
+      // Quem vendeu, mesmo fora de hora, já passou pela venda.
+      const vendeu = eventos.some((e) => e.tipo === 'caminhoneteSaiu');
+      const novo = revendo ? n : andar(o.regras, o.jogo.estado, agora(), vendeu ? Math.max(n, 6) : n);
       if (novo !== n) irPara(novo);
       else mostrar();
     },
     destruir() {
       cancelAnimationFrame(quadro);
+      for (const tipo of AVISOS) window.removeEventListener(tipo, mexeu, true);
       mao.remove();
+      rastro.remove();
     },
   };
 }

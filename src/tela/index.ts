@@ -161,7 +161,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     ferramenta: () => ferramenta,
     aoAcabar: () => avisar('Agora é com você. Quando o ovo aparecer no ninho, toque nele.'),
   });
-  camada.querySelector('.avisos')!.prepend(tutorial.cartao);
+  camada.querySelector('.baixo')!.prepend(tutorial.cartao);
   const apresentacoes = criarApresentacoes({
     raiz,
     camada,
@@ -701,7 +701,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (vendeu + achou > 0) flutuar(vendeu + achou);
     mostrarNumeros();
     mostrarDesfazer();
-    tutorial.conferir();
+    tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
     const obra = estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
     if (obra) mostrarEscolhas();
