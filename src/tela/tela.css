@@ -141,7 +141,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
 /* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
-.painel { max-height: calc(100dvh - 330px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.painel { max-height: calc(100dvh - 337px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
