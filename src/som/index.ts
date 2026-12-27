@@ -45,6 +45,14 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
         soltarGestos();
         return;
       }
+      // Fone que sai no meio do jogo, por exemplo: larga este e faz outro no próximo toque.
+      const este = ctx;
+      este.addEventListener('error', () => {
+        if (ctx !== este) return;
+        clearTimeout(proximoPio);
+        ctx = null;
+        canais = null;
+      });
       canais = mesa(ctx, ctx.destination);
       vento(ctx, canais.fundo, ctx.currentTime);
       agendarPio();

@@ -83,7 +83,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .ferramenta[aria-pressed="true"] { border-color: var(--traco); background: var(--amarelo); }
 .ferramenta .etiqueta { position: absolute; top: 1px; right: 1px; width: 20px; height: 20px; }
 .ferramenta kbd { display: none; }
-.chama { animation: chama 0.9s ease-in-out infinite alternate; }
+/* Balança três vezes e para: movimento sem fim por cima do mapa obrigaria a redesenhar tudo, e gastaria bateria. */
+.chama { animation: chama 0.45s ease-in-out 6 alternate; }
 .ferramenta.chama:not([aria-pressed="true"]) { border-color: var(--traco); background: #fdf0c4; }
 @keyframes chama { to { transform: translateY(-5px); } }
 

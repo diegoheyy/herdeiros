@@ -30,7 +30,7 @@ self.addEventListener('fetch', (evento) => {
   evento.respondWith(
     (async () => {
       const gaveta = await caches.open(GAVETA);
-      const guardado = await gaveta.match(pedido.mode === 'navigate' ? './' : pedido, { ignoreSearch: true });
+      const guardado = await gaveta.match(pedido.mode === 'navigate' ? './' : pedido, { ignoreSearch: true, ignoreVary: true });
       return guardado ?? fetch(pedido);
     })(),
   );

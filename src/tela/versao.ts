@@ -26,16 +26,20 @@ export function vigiarVersao(aoChegar: () => void): GuardaDaVersao {
     if (registro?.waiting && navigator.serviceWorker.controller) aoChegar();
   };
   const conferir = () => {
-    if (document.visibilityState === 'visible') registro?.update().catch(() => {}); // sem internet: fica para a próxima
+    if (document.visibilityState === 'visible' && navigator.onLine) registro?.update().catch(() => {}); // sem internet: fica para a próxima
   };
   const aoTrocar = () => {
     if (pediu) location.reload();
   };
 
   navigator.serviceWorker.addEventListener('controllerchange', aoTrocar);
-  navigator.serviceWorker
-    .register('./sem-internet.js', { updateViaCache: 'none' })
+  // Registrar vai à rede procurar versão nova. Sem internet, basta o que já está no aparelho.
+  const guardado = navigator.onLine
+    ? navigator.serviceWorker.register('./sem-internet.js', { updateViaCache: 'none' })
+    : navigator.serviceWorker.getRegistration();
+  guardado
     .then((r) => {
+      if (!r) return;
       registro = r;
       seEsperando();
       r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', seEsperando));
