@@ -404,7 +404,7 @@ test('começar de novo pergunta duas vezes, e o segundo toque no mesmo lugar nã
 
 test('no computador, tudo pelo teclado', async ({ page, isMobile }) => {
   test.skip(isMobile, 'celular não tem teclado');
-  await abrir(page);
+  await abrirInteira(page);
   const naMao = page.locator('.ferramenta[aria-pressed=true]');
   await page.keyboard.press('2');
   await expect(naMao).toHaveAttribute('data-ferramenta', 'foice');

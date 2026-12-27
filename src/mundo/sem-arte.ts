@@ -88,7 +88,7 @@ function formaDe(nome: NomeDaFigura): Forma {
     case 'planta':
       return fase === '3' ? bloco(FRUTO[qual]!, 46, qual === 'milho' ? 90 : 40, 8) : bloco('#92a968', 14 + 12 * Number(fase), 10 + 12 * Number(fase), 6);
     case 'cenario':
-      return CENARIO[qual]!;
+      return CENARIO[qual] ?? bloco('#c3b8a4', 40, 30, 8); // enfeite sem forma própria
     case 'mao':
       return bloco('#fbf1da', 56, 56, -10);
     case 'movel':
