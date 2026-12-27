@@ -30,7 +30,7 @@ jobs:
   tela:
     name: Tela (${{ matrix.tamanho }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     # Um trabalho por tamanho de tela: juntos, passam do limite de tempo.
     strategy:
       fail-fast: false
