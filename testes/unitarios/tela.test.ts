@@ -3,9 +3,9 @@ import { CULTURAS, FERRAMENTAS, MELHORIAS, type Estado, type Evento, type Regras
 import { ganhoDaMelhoria, quantosNoCesto, tempoDaCultura } from '../../src/tela/contas';
 import { DICAS, aprendidas, escolherDica, type Momento } from '../../src/tela/dicas';
 import { duracao, faltam, moedas, numero } from '../../src/tela/textos';
-import { COMECO, congelar, regras } from './apoio';
+import { fazendaInteira, COMECO, congelar, regras } from './apoio';
 
-const inicio = congelar(regras.estadoInicial(1, COMECO));
+const inicio = congelar(fazendaInteira());
 const com = (mais: Partial<Estado>): Estado => congelar({ ...inicio, ...mais });
 
 describe('textos', () => {
@@ -37,14 +37,15 @@ describe('textos', () => {
 describe('contas feitas pelas regras', () => {
   it('valor do cesto é o que a venda paga', () => {
     const cheio = com({ cesto: { alface: 3, milho: 2 } });
-    const vendido = regras.aplicar(cheio, { tipo: 'vender', em: COMECO }).estado;
+    const saiu = regras.aplicar(cheio, { tipo: 'vender', em: COMECO }).estado;
+    const vendido = regras.aplicar(saiu, { tipo: 'passarTempo', em: COMECO + 9000 }).estado;
     expect(quantosNoCesto(cheio.cesto)).toBe(5);
     expect(regras.valorDoCesto(cheio)).toBe(vendido.moedas - cheio.moedas);
     expect(regras.valorDoCesto(inicio)).toBe(0);
   });
 
   it('tempo da cultura', () => {
-    expect(CULTURAS.map((c) => tempoDaCultura(regras, c))).toEqual([18_000, 60_000, 300_000]);
+    expect(CULTURAS.map((c) => tempoDaCultura(regras, c))).toEqual([17_000, 60_000, 300_000]);
   });
 
   it('diz o que se ganha, e quantos níveis faltam quando o próximo não muda nada', () => {
@@ -58,7 +59,7 @@ describe('contas feitas pelas regras', () => {
   it('nomeia o que cresce quando é uma ferramenta só, ou duas', () => {
     const cresce = (...quais: string[]): Regras => ({ ...regras, tamanhoDoCesto: () => 12, alcance: (e, f) => (quais.includes(f) ? 1 + e.melhorias.mao : 1) });
     expect(ganhoDaMelhoria(cresce('semente'), inicio, 'mao')).toBe('Planta 2 x 2 de uma vez');
-    expect(ganhoDaMelhoria(cresce('pano', 'enxada'), inicio, 'mao')).toBe('Limpa e prepara 2 x 2 de uma vez');
+    expect(ganhoDaMelhoria(cresce('foice', 'enxada'), inicio, 'mao')).toBe('Limpa e prepara 2 x 2 de uma vez');
   });
 
   it('melhoria que não aparece nos números ainda diz alguma coisa', () => {
@@ -77,8 +78,8 @@ describe('dicas', () => {
   it('cada momento pede a sua, e o que já foi feito não volta', () => {
     expect(qual({})).toBeNull();
     expect(qual({ temMato: true })).toBe('tocar');
-    expect(qual({ temMato: true, jaLimpou: 1 })).toBe('pano');
-    expect(qual({ temMato: true, jaLimpou: 1 }, ['pano'])).toBeNull();
+    expect(qual({ temMato: true, jaLimpou: 1 })).toBe('foice');
+    expect(qual({ temMato: true, jaLimpou: 1 }, ['foice'])).toBeNull();
     expect(qual({ temMato: true, limpos: 6, jaLimpou: 6 })).toBe('enxada');
     expect(qual({ temMato: true, temPronta: true })).toBe('cesto');
     expect(qual({ noCesto: 3 })).toBe('vender');
@@ -92,7 +93,7 @@ describe('dicas', () => {
   });
 
   it('não há ordem obrigatória: quem vende sem regar não é cobrado pelo passo anterior', () => {
-    const feitas = aprendidas([{ tipo: 'vendeu', itens: { alface: 1 }, moedas: 5 }], 'livre');
+    const feitas = aprendidas([{ tipo: 'caminhoneteSaiu', itens: { alface: 1 }, moedas: 5 }], 'livre');
     expect(feitas).toEqual(['vender']);
     expect(qual({ noCesto: 0 }, feitas)).toBeNull();
   });
@@ -101,11 +102,11 @@ describe('dicas', () => {
     const alvo = { x: 0, y: 0 };
     const eventos: Evento[] = [
       { tipo: 'limpou', alvo, tralha: null, moedas: 0 }, { tipo: 'preparou', alvo }, { tipo: 'plantou', alvo, cultura: 'alface', custo: 2 },
-      { tipo: 'regou', alvo }, { tipo: 'colheu', alvo, cultura: 'alface', quantidade: 1 }, { tipo: 'vendeu', itens: {}, moedas: 1 },
+      { tipo: 'regou', alvo }, { tipo: 'colheu', alvo, cultura: 'alface', quantidade: 1 }, { tipo: 'caminhoneteSaiu', itens: {}, moedas: 1 },
       { tipo: 'comprouLote', lote: alvo, custo: 1 }, { tipo: 'comprouMelhoria', melhoria: 'mao', nivel: 1, custo: 1 },
       { tipo: 'recolheuOvos', quantidade: 1 }, { tipo: 'comprouQuarto', quarto: 1, custo: 1 }, { tipo: 'melhorouCasa', nivel: 2, custo: 1 },
     ];
-    const aprende = new Set(aprendidas(eventos, 'pano'));
+    const aprende = new Set(aprendidas(eventos, 'foice'));
     for (const d of DICAS) {
       expect(d.texto.length, d.id).toBeLessThanOrEqual(64);
       expect(d.soAviso || aprende.has(d.id), d.id).toBe(true);

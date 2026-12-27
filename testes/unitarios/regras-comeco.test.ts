@@ -16,14 +16,14 @@ import {
   type IdQuarto,
   type Quadrado,
 } from '../../src/contratos';
-import { AJUSTES_DO_COMECO_NOVO, CASA_LIBERA, HORAS_ACEITAS_FORA, NIVEIS_DA_MAO, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
+import { CASA_LIBERA, HORAS_ACEITAS_FORA, NIVEIS_DA_MAO, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, SEGUNDOS_DA_VIAGEM, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
 import { desempacotar, empacotar } from '../../src/salvar/formato';
 import { COMECO, congelar } from './apoio';
 
-const regras = criarRegras({ gerarLote, comecoNovo: true });
+const regras = criarRegras({ gerarLote });
 const inicio = regras.estadoInicial(1, COMECO);
 const HORA = 3_600_000;
 const TERRA: Quadrado = { chao: 'preparado', tralha: null, planta: null };
@@ -39,7 +39,7 @@ const motivo = (estado: Estado, acao: Acao) => {
   expect({ ...r.estado, relogio: null }).toEqual({ ...estado, relogio: null });
   return recusas(r.eventos);
 };
-const VIAGEM = AJUSTES_DO_COMECO_NOVO.segundosDaViagem * 1000;
+const VIAGEM = SEGUNDOS_DA_VIAGEM * 1000;
 const espera = (racao: 'alface' | 'milho') => RENDE_RACAO[racao].segundos * 1000;
 
 /** Fazenda com galinhas famintas e comida no cesto. */
@@ -49,27 +49,6 @@ const criacao = (galinhas: number, mudar: Partial<Estado> = {}): Estado => ({
   cesto: { alface: 10, milho: 5 },
   galinheiro: { arrumado: true, galinhas: Array.from({ length: galinhas }, () => FOME), ovosGuardados: 0 },
   ...mudar,
-});
-
-describe('com a opção desligada', () => {
-  it('a fazenda nova é a de hoje: lote inteiro, tudo se planta e o vizinho está à venda', () => {
-    const hoje = criarRegras({ gerarLote });
-    const estado = hoje.estadoInicial(1, COMECO);
-    expect(estado).toEqual({ ...inicio, quartos: [true, true, true, true], casa: 3 });
-    expect(hoje.casaLibera(estado.casa).culturas).toEqual(['alface', 'cenoura', 'milho']);
-    expect(hoje.precoDoLote(estado, { x: 1, y: 0 })).toBeGreaterThan(0);
-  });
-
-  it('a venda paga na hora, o pano pega um quadrado e a alface leva 18 s', () => {
-    const hoje = criarRegras({ gerarLote });
-    const cheio = { ...hoje.estadoInicial(1, COMECO), moedas: 0, cesto: { alface: 2 } };
-    const { estado, eventos } = hoje.aplicar(cheio, { tipo: 'vender', em });
-    expect(eventos).toEqual([{ tipo: 'vendeu', itens: { alface: 2 }, moedas: 12 }]);
-    expect(estado).toMatchObject({ moedas: 12, cesto: {}, viagem: null });
-    expect(hoje.alcance(estado, 'pano')).toBe(1);
-    const pe = { cultura: 'alface', plantadaEm: comoTempoDeJogo(0), regadaEm: null } as const;
-    expect([hoje.prontaEm(pe), regras.prontaEm(pe)]).toEqual([18_000, 17_000]);
-  });
 });
 
 describe('quartos', () => {
@@ -354,7 +333,7 @@ describe('viagem da caminhonete', () => {
 
 describe('foice e níveis da mão', () => {
   it('corta 2 x 2 desde o começo, e todo nível até o último ainda aumenta alguma coisa', () => {
-    const ferramentas = ['pano', 'enxada', 'semente', 'cesto'] as const;
+    const ferramentas = ['foice', 'enxada', 'semente', 'cesto'] as const;
     const lados = (mao: number) => ferramentas.map((f) => regras.alcance({ ...inicio, melhorias: { ...inicio.melhorias, mao } }, f));
     expect(lados(0)).toEqual([2, 1, 1, 1]);
     for (let nivel = 1; nivel <= NIVEIS_DA_MAO.length; nivel++) {

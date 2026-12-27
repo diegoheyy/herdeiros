@@ -34,8 +34,7 @@ function luva(): string {
 
 const DESENHOS = {
   livre: luva(),
-  // A foice. Por dentro, a ferramenta ainda se chama `pano`.
-  pano:
+  foice:
     '<path d="M27 25L42 43" stroke-width="8.600"/><path d="M27 25L42 43" stroke="#c8a076" stroke-width="3.800"/>' +
     '<path d="M25 28Q38 13 24 6Q9 1 3 19Q14 9 22 13Q29 17 20 24Z" fill="#9bb9c2"/><path d="M7 14Q15 7 23 10" stroke="#eef2ee" stroke-width="2.200"/>',
   enxada:

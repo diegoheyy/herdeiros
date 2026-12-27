@@ -3,16 +3,16 @@ import type { Estado, TempoDeJogo } from '../../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from '../../robo/momentos';
 import { APLICADO, DISTRAIDO, PERFIS, type Perfil } from '../../robo/perfis';
 import { jogar, type Partida } from '../../robo/robo';
-import { LINHAS_NOVAS, partidasNovas, regrasNovas as regras } from '../../robo/tabela';
+import { LINHAS_NOVAS, partidasNovas, regrasNovas as regras, semMelhorias } from '../../robo/tabela';
 
 /**
- * O começo novo inteiro, jogado pelos dois perfis: os tempos são os de `docs/ETAPA-1-AJUSTES.md`.
+ * O começo inteiro, jogado pelos dois perfis: os tempos são os de `docs/ETAPA-1-AJUSTES.md`.
  * Falhou depois de mexer em `src/dados/`? Rode `npm run robo` e veja a tabela.
  */
 const meio = (valores: number[]) => valores.sort((a, b) => a - b)[valores.length >> 1]!;
 const ESPERA = 120_000; // sobra para computador ocupado; livre, leva poucos segundos
 
-describe.each(PERFIS)('começo novo, perfil $nome', (perfil: Perfil) => {
+describe.each(PERFIS)('começo, perfil $nome', (perfil: Perfil) => {
   let jogadas: Partida[];
   beforeAll(() => {
     jogadas = partidasNovas(perfil);
@@ -37,6 +37,18 @@ describe.each(PERFIS)('começo novo, perfil $nome', (perfil: Perfil) => {
     }
   });
 
+  it('comprar melhoria não atrasa o 5º lote', () => {
+    const sem = partidasNovas(semMelhorias(perfil), true, 20);
+    const quinto = (ps: readonly Partida[]) => meio(ps.map((p) => p.lotes[4] ?? Infinity));
+    // Com folga: no perfil aplicado, hoje, comprar chega uns 5% depois. Equilíbrio a rever quando se mexer nos preços.
+    expect(quinto(jogadas.slice(0, 20))).toBeLessThan(quinto(sem) * 1.1);
+  }, ESPERA);
+
+  it('a mesma semente dá a mesma partida', () => {
+    const de = () => jogar({ regras, perfil, semente: 7, minutos: 5, comGalinhas: true });
+    expect(de()).toEqual(de());
+  });
+
   it('comprar e cuidar das galinhas não atrasa o 2º lote', () => {
     const sem = partidasNovas(perfil, false, 30, 20);
     const segundo = (ps: readonly Partida[]) => meio(ps.map((p) => p.lotes[1] ?? Infinity));
@@ -57,7 +69,7 @@ describe('cuidar das galinhas vale a pena, e plantar continua valendo', () => {
   }, ESPERA);
 });
 
-describe('cada cultura continua tendo o seu momento no começo novo', () => {
+describe('cada cultura continua tendo o seu momento no começo', () => {
   it.each([
     ['começo, com 25 moedas', 'alface'],
     ['jogando, 1 lote, mão 2x2', 'cenoura'],
@@ -68,7 +80,7 @@ describe('cada cultura continua tendo o seu momento no começo novo', () => {
   }, ESPERA);
 });
 
-describe('nunca preso no começo novo', () => {
+describe('nunca preso no começo', () => {
   const novo = regras.estadoInicial(3, Date.UTC(2026, 0, 1));
   const soGalinha: Estado = {
     ...novo,

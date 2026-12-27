@@ -93,7 +93,7 @@ interface Plano {
 }
 
 const FERRAMENTA_DA: Readonly<Record<Tarefa, IdFerramenta>> = {
-  limpar: 'pano',
+  limpar: 'foice',
   preparar: 'enxada',
   plantar: 'semente',
   regar: 'regador',
@@ -175,7 +175,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
         if (e.melhoria === 'cesto') cestoEncheu = 0;
       } else if (e.tipo === 'recusou' && e.motivo === 'cestoCheio') cestoEncheu++;
       else if (e.tipo === 'vizinhaAjudou') vizinha++;
-      else if (e.tipo === 'vendeu' || e.tipo === 'caminhoneteVoltou' || e.tipo === 'limpou') lucrar(e.moedas);
+      else if (e.tipo === 'caminhoneteVoltou' || e.tipo === 'limpou') lucrar(e.moedas);
       else if (e.tipo === 'plantou') {
         lucrar(-e.custo);
         plantou[e.cultura]++;
@@ -381,7 +381,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (!opcoes.comGalinhas) return false;
     const { galinheiro } = jogo.estado;
     if (!galinheiro.arrumado) {
-      if ((primeira.vendeu ?? primeira.caminhoneteSaiu) === undefined) return false;
+      if ((primeira.caminhoneteSaiu) === undefined) return false;
       gastar(perfil.decidir);
       irPara(LOTE_DA_SEDE);
       dedo = GALINHEIRO;
@@ -563,7 +563,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     segundos: segundos(),
     primeiraLimpeza: primeira.limpou ?? null,
     primeiraColheita: primeira.colheu ?? null,
-    primeiraVenda: primeira.vendeu ?? primeira.caminhoneteVoltou ?? null,
+    primeiraVenda: primeira.caminhoneteVoltou ?? null,
     primeiraMelhoria: primeira.comprouMelhoria ?? null,
     lotes,
     quartos,

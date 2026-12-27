@@ -5,7 +5,7 @@ import { criarJogo, type Acao, type Estado, type Jogo } from '../../src/contrato
 import { FORMATO_ATUAL, abrirProgresso, type OpcoesDoSalvamento } from '../../src/salvar';
 import { Banco } from '../../src/salvar/banco';
 import { desempacotar, type FormatoDeProgresso, type ProgressoBruto } from '../../src/salvar/formato';
-import { COMECO, fazendaJogada, partida, regras } from './apoio';
+import { fazendaInteira, COMECO, fazendaJogada, partida, regras } from './apoio';
 import { FORMATO_V3_DE_MENTIRA } from './versao-de-mentira';
 
 let nome: string;
@@ -19,7 +19,7 @@ afterEach(() => {
 
 async function abrir(mais: Partial<OpcoesDoSalvamento> = {}) {
   const aberto = await abrirProgresso({ hora: () => COMECO, nomeDoBanco: nome, esperaMs: 5, ...mais });
-  const jogo = criarJogo(regras, aberto.leitura?.estado ?? regras.estadoInicial(1, COMECO));
+  const jogo = criarJogo(regras, aberto.leitura?.estado ?? fazendaInteira());
   return { ...aberto, jogo, salvamento: aberto.ligar(jogo) };
 }
 
@@ -61,7 +61,7 @@ describe('salvar sozinho', () => {
   it('escreve só os lotes que mudaram', async () => {
     const guardarLote = vi.fn(FORMATO_ATUAL.guardarLote);
     const banco = await Banco.abrir({ ...FORMATO_ATUAL, guardarLote }, nome);
-    let estado: Estado = { ...regras.estadoInicial(1, COMECO), moedas: 1_000_000 };
+    let estado: Estado = { ...fazendaInteira(), moedas: 1_000_000 };
     for (let x = 1; x <= 20; x++) {
       estado = regras.aplicar(estado, { tipo: 'comprarLote', em: COMECO, lote: { x, y: 0 } }).estado;
     }

@@ -36,7 +36,7 @@ export interface PecaComSombra extends Peca {
 export interface Figuras {
   peca(nome: NomeDaFigura, pedido?: Partial<PedidoDeQuadro>): PecaComSombra;
   miudeza(nome: NomeDaMiudeza): Peca;
-  /** A luva com o que a ferramenta segura. A de limpar é uma foice, e por dentro ainda se chama `pano`. */
+  /** A luva com o que a ferramenta segura. Sem a folha da arte, a foice sai desenhada aqui. */
   mao(ferramenta: IdFerramenta): Peca;
   readonly pulsoDaFoice: Ponto;
   /** Figura que só enfeita: `null` se a folha dela não baixou. */
@@ -103,7 +103,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       return peca;
     },
     mao(ferramenta) {
-      if (ferramenta !== 'pano') return figuras.peca(`mao/${ferramenta}`);
+      if (ferramenta !== 'foice') return figuras.peca(`mao/${ferramenta}`);
       return figuras.enfeite('mao/foice') ?? figuras.miudeza('foice');
     },
     get pulsoDaFoice() {

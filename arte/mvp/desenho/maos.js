@@ -51,7 +51,6 @@
     // alça: C grande, passa por dentro do punho
     const al = [[bx + 22, -14], [bx + 38, -42], [-22, -52], [-2, -38], [2, -8], [0, 26], [-16, 48], [bx + 30, 36]]; { const q = t.prep(al, { curva: true, trem: .3 }, false), c = t.c; c.lineCap = c.lineJoin = 'round'; for (const [w, cor] of [[12.4, C.traco], [7.6, z]]) { c.beginPath(); q.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.lineWidth = w; c.strokeStyle = cor; c.stroke(); } }
     t.forma([...elipse(bx, 40, 37, 14, 0, 0, PI, 16), ...elipse(bx, -14, 31, 12, 0, PI, 2 * PI, 16)], { cor: z, r: 0, w: W, curvaS: false, sombra: [[[bx + 12, -40], [bx + 60, -40], [bx + 60, 70], [bx + 16, 70]]] }); t.linha(elipse(bx, 27, 36, 13.5, 0, .12, PI - .12, 14), { w: 1.7, cor: e }); t.forma(elipse(bx, -14, 31, 12), { cor: '#cfe0e2', r: 0, w: 2 }); t.forma(elipse(bx, -12, 25, 8.5), { cor: '#8fb6c4', r: 0, w: 1.4 }); t.linha([[bx - 24, 4], [bx - 25, 20]], { w: 4, cor: '#d8e6e6' }); }
-  function pano(t) { const cor = '#fbf5e8'; t.forma([[-74, 6], [-6, -34], [72, 4], [70, 13], [2, 53], [-72, 16]], { cor: '#d9d3d8', r: 4, w: W }); t.forma([[-74, 6], [-6, -34], [72, 4], [2, 43]], { cor, r: 5, w: W, dentro: () => { for (const k of [.2, .32, .7, .82]) { t.linha([[-74 + 68 * k, 6 - 40 * k], [2 + 70 * k, 43 - 39 * k]], { w: 3.4, cor: '#a9c6cd' }); t.linha([[-74 + 76 * k, 6 + 37 * k], [-6 + 78 * k, -34 + 38 * k]], { w: 3.4, cor: '#a9c6cd' }); } } }); }
   function gotas(t, X, Y, q) { for (const [a, b, l] of q) t.forma([[X + a, Y + b - l], [X + a + 4.2, Y + b + l * .2], [X + a, Y + b + l * .55], [X + a - 4.2, Y + b + l * .2]], { cor: '#a9cfdb', curva: true, w: 1.4, traco: '#5f8794' }); }
   function matoTras(t) { for (const [u, h] of [[-.85, 62], [.8, 60], [-.5, 76], [.5, 74], [-.18, 86], [.18, 82]]) t.folha(u * 3, -18, -PI / 2 + u * .75, h, 6.5, u < 0 ? '#b3bd7d' : '#94a868', { k: u * .55, nervura: false, w: 1.7 }); }
   function raiz(t) { for (const u of [-1, -.4, .3, .95]) t.linha([[u * 7, 52], [u * 13, 64], [u * 17 - 3, 76 - Math.abs(u) * 6]], { curva: true, w: 2, cor: '#8a6a4e' }); t.uniao([elipse(-8, 50, 11, 9), elipse(8, 51, 11, 9), elipse(0, 57, 11, 8)], { cor: '#a98463', w: 2, r: 0 }); for (const [a, b, s] of [[-22, 70, 3.4], [16, 76, 3], [27, 62, 3.6], [-4, 86, 2.8]]) t.forma(elipse(a, b, s, s * .85), { cor: '#a98463', r: 0, w: 1.3 }); }
@@ -106,7 +105,6 @@
   const area = [540, 480, 230, 320];
   const FER = {
     livre: t => { const a = -2.62, x = -15, y = -65; em(t, -(x * Math.cos(a) - y * Math.sin(a)), -(x * Math.sin(a) + y * Math.cos(a)), 0, () => mao(t, 'aponta', a)); },
-    pano: t => { t.c.translate(4, -50); em(t, -6, 6, 0, () => pano(t)); mao(t, 'aberta', -.7); },
     regador: t => { t.c.scale(.92, .92); t.c.translate(168, -70); em(t, 0, 0, -.16, () => { regador(t); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .12)); }); gotas(t, -167, 11, GOTAS); },
     enxada: t => { torroes(t, [[-30, -9, 3], [21, 5, 4.4]]); em(t, 128, -116, .66, () => { enxada(t, -60, 118); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); torroes(t, [[-14, 5, 5.4], [2, 9, 6], [15, 13, 3.4], [-28, 7, 3]]); },
     semente: t => { semente(t, 0, 0, .5, 1.1); semente(t, 12, -9, -.7, 1.1); semente(t, -9, -12, 1.1, 1.1); em(t, 11, -84, 0, () => mao(t, 'pinca', -2.55)); semente(t, 3, -29, 1.3, 1.25); },
@@ -114,7 +112,7 @@
   };
   // dar comida: não é ferramenta da barra, é o gesto de alimentar a galinha
   FER.racao = t => { semente(t, 1, 0, .5, 1.35); semente(t, 14, -7, -.7, 1.3); semente(t, -10, -11, 1.1, 1.3); em(t, 101, -106, .93, () => { paDeRacao(t, -56, 38); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); semente(t, 5, -21, 1.3, 1.4); semente(t, -6, -30, .2, 1.35); };
-  // cortar o mato: entra no lugar do pano. O apoio fica na barriga da lâmina, onde o capim é cortado
+  // cortar o mato: O apoio fica na barriga da lâmina, onde o capim é cortado
   FER.foice = t => { for (const [x, y, a, l, c] of [[-58, -12, -2.3, 26, '#a8b272'], [-44, 4, 2.8, 22, '#c9bd7c'], [48, 2, -.4, 24, '#94a868'], [-62, -44, -1.9, 20, '#b9ba83']]) t.folha(x, y, a, l, 4, c, { k: .3, w: 1.6, nervura: false }); em(t, 40, -133, .8, () => { foice(t, -58, 42); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); };
   for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(['racao', 'foice'].includes(n) ? { novo: true } : {}) };
 })(window);

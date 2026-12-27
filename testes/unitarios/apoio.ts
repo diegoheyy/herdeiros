@@ -30,8 +30,11 @@ export function partida(quantas: number, semente = 1): Acao[] {
   });
 }
 
+/** O lote (0, 0) já inteiro e a casa que planta tudo: o ponto de partida de quem testa o resto do jogo. */
+export const fazendaInteira = (semente = 1, em = COMECO): Estado => ({ ...regras.estadoInicial(semente, em), quartos: [true, true, true, true], casa: 3 });
+
 /** Com moedas para comprar uns lotes e melhorias: na partida inventada, o dinheiro do começo não chegaria. */
-export const comecoFolgado = (): Estado => ({ ...regras.estadoInicial(1, COMECO), moedas: 5000 });
+export const comecoFolgado = (): Estado => ({ ...fazendaInteira(), moedas: 5000 });
 
 export function fazendaJogada(quantas = 3000): Estado {
   return repetir(regras, comecoFolgado(), partida(quantas));

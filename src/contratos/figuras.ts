@@ -227,7 +227,7 @@ export type NomeDaFigura =
   | `terra/${TerraDesenhada}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
-  | `mao/${IdFerramenta | 'racao' | 'foice'}`
+  | `mao/${IdFerramenta | 'racao'}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number]}`
   | `movel/${(typeof MOVEIS)[number]}`;
 
@@ -245,7 +245,6 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
 export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   ...CENARIO_DO_COMECO_NOVO.map((c) => `cenario/${c}` as const),
   'mao/racao',
-  'mao/foice',
 ];
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */

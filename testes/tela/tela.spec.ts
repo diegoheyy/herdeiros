@@ -135,8 +135,8 @@ test('o dedo entre os botões chega ao mapa, e no botão não', async ({ page, v
   expect(depois.x - antes.x).toBeCloseTo(50, 3);
   expect(depois.y - antes.y).toBeCloseTo(-40, 3);
 
-  const pano = (await page.locator('[data-ferramenta=pano]').boundingBox())!;
-  await arrastar(page, hasTouch, { x: pano.x + 20, y: pano.y + 20 }, { x: viewport!.width / 2, y: viewport!.height / 2 });
+  const foice = (await page.locator('[data-ferramenta=foice]').boundingBox())!;
+  await arrastar(page, hasTouch, { x: foice.x + 20, y: foice.y + 20 }, { x: viewport!.width / 2, y: viewport!.height / 2 });
   expect(await ondeEsta(page, 3, 4)).toEqual(depois);
 });
 
@@ -178,12 +178,12 @@ test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mu
   await page.locator('[data-ferramenta=semente]').click();
   await page.locator('[data-cultura=milho]').click();
   await expect(page.locator('#sementes')).toBeHidden();
-  await page.locator('[data-ferramenta=pano]').click();
-  await page.locator('[data-ferramenta=pano]').click(); // de novo: guarda
+  await page.locator('[data-ferramenta=foice]').click();
+  await page.locator('[data-ferramenta=foice]').click(); // de novo: guarda
   expect(await page.evaluate(() => (window as unknown as { usadas: unknown[] }).usadas)).toEqual([
     { ferramenta: 'semente', cultura: 'alface' },
     { ferramenta: 'semente', cultura: 'milho' },
-    { ferramenta: 'pano', cultura: 'milho' },
+    { ferramenta: 'foice', cultura: 'milho' },
     { ferramenta: 'livre', cultura: 'milho' },
   ]);
 });
@@ -417,7 +417,7 @@ test('no computador, tudo pelo teclado', async ({ page, isMobile }) => {
   await abrir(page);
   const naMao = page.locator('.ferramenta[aria-pressed=true]');
   await page.keyboard.press('2');
-  await expect(naMao).toHaveAttribute('data-ferramenta', 'pano');
+  await expect(naMao).toHaveAttribute('data-ferramenta', 'foice');
   await page.keyboard.press('4');
   await page.keyboard.press('4');
   await expect(naMao).toHaveAttribute('data-ferramenta', 'semente');

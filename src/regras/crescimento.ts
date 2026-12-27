@@ -1,10 +1,10 @@
-import { comoTempoDeJogo, type Planta, type Regras, type TempoDeJogo } from '../contratos';
-import { PRESSA_DA_REGA, VIRA_BROTO, VIRA_GRANDINHA, type Ajustes } from '../dados';
+import { comoTempoDeJogo, type IdCultura, type Planta, type Regras, type TempoDeJogo } from '../contratos';
+import { PRESSA_DA_REGA, VIRA_BROTO, VIRA_GRANDINHA, type DadosDaCultura } from '../dados';
 
 /** Tudo sobre uma planta é conta em cima de duas horas: quando foi plantada e quando foi regada. */
 
 export function criarCrescimento(
-  culturas: Ajustes['culturas'],
+  culturas: Readonly<Record<IdCultura, DadosDaCultura>>,
 ): Pick<Regras, 'prontaEm' | 'faseDaPlanta' | 'estaMolhada'> {
   const crescimento = (planta: Planta) => culturas[planta.cultura].segundos * 1000;
 

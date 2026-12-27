@@ -78,7 +78,7 @@ export function passo(regras: Regras, estado: Estado, agora: TempoDeJogo, n: num
   switch (n) {
     case 0:
       // A foice pega 2 x 2: dois quadrados alternados já limpam os quatro.
-      return arrastar('pano', c.mato, 'Corte o mato com a foice');
+      return arrastar('foice', c.mato, 'Corte o mato com a foice');
     case 1:
       return arrastar('enxada', c.limpos, 'Prepare a terra com a enxada');
     case 2:

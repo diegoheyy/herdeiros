@@ -19,8 +19,8 @@ import { GOLPE, LUVA } from './suavidade';
 /** Quanto a luva sai do lugar no golpe, por ferramenta. `v` vai de 0 a 1 e volta. */
 const GOLPES: Record<IdFerramenta, (v: number, lado: number, pulso: Ponto) => { x: number; y: number; giro: number }> = {
   livre: () => ({ x: 0, y: 0, giro: 0 }),
-  // A foice (o nome por dentro ainda é `pano`): arco largo, que gira em volta da mão e vai e volta de um lado ao outro.
-  pano: (v, lado, { x: mx, y: my }) => {
+  // A foice: arco largo, que gira em volta da mão e vai e volta de um lado ao outro.
+  foice: (v, lado, { x: mx, y: my }) => {
     const giro = -0.62 * v * lado;
     const [cos, sen] = [Math.cos(giro), Math.sin(giro)];
     return { x: mx - (mx * cos - my * sen) + 24 * v * lado, y: my - (mx * sen + my * cos) + 5 * v, giro };

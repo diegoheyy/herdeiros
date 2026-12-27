@@ -4,7 +4,7 @@ import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_V2 } from '../../src/salvar/v2';
 
-const regras = criarRegras({ gerarLote, comecoNovo: true });
+const regras = criarRegras({ gerarLote });
 
 describe('estrada sem fim', () => {
   it('passa pelas linhas 9 e 10 de todo lote à direita da sede, sem mato nem tralha', () => {

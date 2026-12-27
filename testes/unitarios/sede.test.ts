@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LOTE_DA_SEDE, vizinhosDoLote } from '../../src/contratos';
-import { COMECO, regras } from './apoio';
+import { fazendaInteira, regras } from './apoio';
 
 describe('sede', () => {
-  const inicio = regras.estadoInicial(1, COMECO);
+  const inicio = fazendaInteira();
 
   it('encosta no lote inicial', () => {
     expect(vizinhosDoLote({ x: 0, y: 0 })).toContainEqual(LOTE_DA_SEDE);

@@ -64,7 +64,7 @@ test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', as
 
 test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, viewport, hasTouch }) => {
   await abrir(page);
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   const antes = await camera(page);
   // Vai e volta por fileiras do lote; só as pontas de cada fileira são avisadas.
   const cabe = (p: Ponto) => p.x > 8 && p.y > 8 && p.x < viewport!.width - 8 && p.y < viewport!.height - 8;
@@ -93,7 +93,7 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
   await abrir(page);
   const caminho = [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)];
   const fila = () => page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados.slice(4 * 12 + 4, 4 * 12 + 7));
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   await gesto(page, hasTouch, caminho);
   expect((await fila()).map((q) => q.chao)).toEqual(['limpo', 'limpo', 'limpo']);
   await usar(page, 'enxada');
@@ -222,7 +222,7 @@ test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote co
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrir(page);
   await page.addStyleTag({ content: '#tela { display: none !important }' });
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
   const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
   // A placa arredonda a cor um pouquinho diferente conforme a ordem do desenho: não se vê, e não conta.
@@ -307,7 +307,7 @@ test('desfazer a venda chama a caminhonete de volta antes da hora, e desfazer ou
 test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, viewport, hasTouch }) => {
   test.skip(!hasTouch, 'só existe no toque');
   await abrir(page);
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   const cdp = await page.context().newCDPSession(page);
   const meio = { x: viewport!.width / 2, y: viewport!.height / 2 };
   const antes = await ondeEsta(page, 3, 3);
@@ -395,7 +395,7 @@ test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page
 test('com menos movimento pedido, trabalha igual e nada se mexe sozinho', async ({ page, hasTouch }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrir(page);
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 7, 4)]);
   expect(await limpos(page)).toBe(4);
   await page.addStyleTag({ content: '#tela { display: none !important }' }); // o recado some sozinho
@@ -412,7 +412,7 @@ test.describe('sem as folhas de figuras', () => {
       await page.route(arquivo, (rota) => rota.abort());
       await abrir(page);
       await expect(page.locator('#recado')).toContainText('Os desenhos não baixaram');
-      await usar(page, 'pano');
+      await usar(page, 'foice');
       await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)]);
       expect(await limpos(page)).toBe(3);
       await info.attach('formas lisas', { body: await page.screenshot(), contentType: 'image/png' });

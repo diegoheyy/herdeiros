@@ -22,6 +22,8 @@ import {
   CESTO_NO_COMECO,
   CESTO_POR_NIVEL,
   FOLGA_DO_COMECO,
+  LADO_NO_COMECO,
+  NIVEIS_DA_MAO,
   NIVEIS_DO_CESTO,
   NIVEIS_DO_REGADOR,
   PRECO_DA_CASA,
@@ -32,14 +34,13 @@ import {
   SUBIDA_DA_GALINHA,
   SUBIDA_DO_LOTE,
   SUBIDA_POR_NIVEL,
-  type Ajustes,
 } from '../dados';
 
-const nivelMaximo = ({ niveisDaMao }: Ajustes): Readonly<Record<IdMelhoria, number>> => ({
-  mao: niveisDaMao.length,
+const NIVEL_MAXIMO: Readonly<Record<IdMelhoria, number>> = {
+  mao: NIVEIS_DA_MAO.length,
   cesto: NIVEIS_DO_CESTO,
   regador: NIVEIS_DO_REGADOR,
-});
+};
 
 export function temOLote(estado: Estado, endereco: EnderecoLote): boolean {
   return loteGuardado(estado, endereco)?.dono ?? false;
@@ -79,9 +80,9 @@ export function precoDoLote(estado: Estado, endereco: EnderecoLote): number | nu
   return redondo(PRECO_DO_SEGUNDO_LOTE * parte ** SUBIDA_DO_LOTE);
 }
 
-export function precoDaMelhoria(ajustes: Ajustes, estado: Estado, melhoria: IdMelhoria): number | null {
+export function precoDaMelhoria(estado: Estado, melhoria: IdMelhoria): number | null {
   const nivel = estado.melhorias[melhoria];
-  if (nivel >= nivelMaximo(ajustes)[melhoria]) return null;
+  if (nivel >= NIVEL_MAXIMO[melhoria]) return null;
   return Math.round(PRECO_DA_MELHORIA[melhoria] * (1 + SUBIDA_POR_NIVEL) ** nivel);
 }
 
@@ -91,10 +92,10 @@ function redondo(preco: number): number {
   return Math.round(preco / casa) * casa;
 }
 
-export function alcance({ ladoNoComeco, niveisDaMao }: Ajustes, estado: Estado, ferramenta: IdFerramenta): number {
-  const comeco = ladoNoComeco[ferramenta] ?? 1;
+export function alcance(estado: Estado, ferramenta: IdFerramenta): number {
+  const comeco = LADO_NO_COMECO[ferramenta] ?? 1;
   if (ferramenta === 'regador') return comeco + estado.melhorias.regador;
-  return comeco + niveisDaMao.slice(0, estado.melhorias.mao).filter((nivel) => nivel.includes(ferramenta)).length;
+  return comeco + NIVEIS_DA_MAO.slice(0, estado.melhorias.mao).filter((nivel) => nivel.includes(ferramenta)).length;
 }
 
 export function tamanhoDoCesto(estado: Estado): number {

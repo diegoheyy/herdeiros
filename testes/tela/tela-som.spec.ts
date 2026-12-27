@@ -31,7 +31,7 @@ test('só toca depois do primeiro toque, obedece o menu e para com o jogo escond
   await espiar(page);
   await abrir(page, 'teste');
   expect(await situacoes(page)).toEqual(['suspended']); // pronto, para o primeiro toque não travar
-  await page.locator('[data-ferramenta=pano]').click();
+  await page.locator('[data-ferramenta=foice]').click();
   await expect.poll(() => situacoes(page)).toEqual(['running']);
 
   const esconder = (escondido: boolean) =>
@@ -51,7 +51,7 @@ test('só toca depois do primeiro toque, obedece o menu e para com o jogo escond
 
   // Desligado continua desligado na próxima vez, e nem chega a criar o som.
   await abrir(page, 'teste');
-  await page.locator('[data-ferramenta=pano]').click();
+  await page.locator('[data-ferramenta=foice]').click();
   await page.waitForTimeout(200);
   expect(await situacoes(page)).toEqual([]);
   await page.locator('#abrir-menu').click();

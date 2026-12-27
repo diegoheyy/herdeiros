@@ -594,7 +594,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         jaLimpou++;
         achou += evento.moedas;
       }
-      if (evento.tipo === 'vendeu' || evento.tipo === 'caminhoneteVoltou') vendeu += evento.moedas;
+      if (evento.tipo === 'caminhoneteVoltou') vendeu += evento.moedas;
       if (evento.tipo === 'arrumouGalinheiro') responder('Galinheiro arrumado. Chegou uma galinha, com fome.');
       if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
       if (evento.tipo === 'comprouMelhoria') responder('Melhoria comprada!');
@@ -608,7 +608,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       }
     }
     if (estado.moedas !== antes.moedas) mostrarMoedas(vendeu > 0);
-    if (eventos.some((e) => e.tipo === 'vendeu' || e.tipo === 'caminhoneteSaiu') && recado.textContent === RECUSAS.cestoCheio) {
+    if (eventos.some((e) => e.tipo === 'caminhoneteSaiu') && recado.textContent === RECUSAS.cestoCheio) {
       recadoAte = 0; // já vendeu: o aviso ficou velho
       recado.hidden = true;
     }

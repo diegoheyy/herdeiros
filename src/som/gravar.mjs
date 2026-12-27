@@ -23,7 +23,7 @@ const { roteiro, dados } = await pagina.evaluate(async () => {
     if (roteiro.at(-1)?.[1] !== nome) roteiro.push([t, nome]);
     RECEITAS[nome](ctx, efeitos, t, passo);
   };
-  for (let i = 0; i < 6; i++) toca('pano', 0.3 + i * 0.2);
+  for (let i = 0; i < 6; i++) toca('foice', 0.3 + i * 0.2);
   for (let i = 0; i < 4; i++) toca('enxada', 2.3 + i * 0.35);
   for (let i = 0; i < 4; i++) toca('semente', 4.5 + i * 0.3);
   for (let i = 0; i < 4; i++) toca('agua', 6.5 + i * 0.3);

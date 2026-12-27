@@ -116,14 +116,14 @@ describe('figuras', () => {
 
   it('aceita o exemplo e aponta o que falta', () => {
     expect(conferirIndice(exemplo, ['planta/alface/3', 'movel/galinha'])).toEqual([]);
-    expect(conferirIndice(exemplo, ['mao/pano'])).toEqual(['falta a figura mao/pano']);
+    expect(conferirIndice(exemplo, ['mao/foice'])).toEqual(['falta a figura mao/foice']);
   });
 
   it('aponta quadro e sombra fora da folha, e direção que falta', () => {
     const torto: IndiceDeFiguras = {
       ...exemplo,
       figuras: {
-        'mao/pano': { modo: 'parada', folha: 0, quadros: [{ ...quadro(2040), sombra: quadro(-1) }] },
+        'mao/foice': { modo: 'parada', folha: 0, quadros: [{ ...quadro(2040), sombra: quadro(-1) }] },
         'mao/cesto': { modo: 'parada', folha: 7, quadros: [quadro(0)] },
         'movel/caminhonete': {
           modo: 'movel',
@@ -133,8 +133,8 @@ describe('figuras', () => {
       },
     };
     expect(conferirIndice(torto)).toEqual([
-      'mao/pano: o quadro 0 sai da folha',
-      'mao/pano: a sombra do quadro 0 sai da folha',
+      'mao/foice: o quadro 0 sai da folha',
+      'mao/foice: a sombra do quadro 0 sai da folha',
       'mao/cesto: a folha 7 não existe',
       'movel/caminhonete parada: falta a direção NE',
       'movel/caminhonete parada NO: sem nenhum quadro',

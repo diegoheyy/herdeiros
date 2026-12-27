@@ -26,7 +26,7 @@ export interface Momento {
   readonly podeAumentarCasa: boolean;
 }
 
-export type IdDica = 'vender' | 'cesto' | 'lote' | 'melhorar' | 'regador' | 'semente' | 'enxada' | 'doisDedos' | 'botaoDireito' | 'pano' | 'tocar' | 'ovo' | 'pedaco' | 'casa';
+export type IdDica = 'vender' | 'cesto' | 'lote' | 'melhorar' | 'regador' | 'semente' | 'enxada' | 'doisDedos' | 'botaoDireito' | 'foice' | 'tocar' | 'ovo' | 'pedaco' | 'casa';
 /** O botão que balança junto com a dica. */
 export type AlvoDaDica = IdFerramenta | 'vender' | 'melhorar';
 
@@ -53,7 +53,7 @@ export const DICAS: readonly Dica[] = [
   { id: 'enxada', texto: 'Chão limpo. Prepare a terra com a enxada', alvo: 'enxada', serve: (m) => m.limpos >= 4 && m.ferramenta !== 'enxada' },
   { id: 'doisDedos', texto: 'Para andar pelo mapa, use dois dedos', soAviso: true, serve: (m) => m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
   { id: 'botaoDireito', texto: 'Para andar pelo mapa, arraste com o botão direito', soAviso: true, serve: (m) => !m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
-  { id: 'pano', texto: 'Com a foice, arraste e limpe vários', alvo: 'pano', serve: (m) => m.temMato && m.jaLimpou >= 1 && m.ferramenta === 'livre' },
+  { id: 'foice', texto: 'Com a foice, arraste e limpe vários', alvo: 'foice', serve: (m) => m.temMato && m.jaLimpou >= 1 && m.ferramenta === 'livre' },
   { id: 'tocar', texto: 'Toque no mato para limpar', serve: (m) => m.temMato && m.jaLimpou === 0 },
 ];
 
@@ -65,12 +65,12 @@ export function escolherDica(m: Momento, feitas: ReadonlySet<string>): Dica | nu
 export function aprendidas(eventos: readonly Evento[], ferramenta: IdFerramenta): IdDica[] {
   const lista: IdDica[] = [];
   for (const { tipo } of eventos) {
-    if (tipo === 'limpou') lista.push('tocar', ...(ferramenta === 'pano' ? (['pano'] as const) : []));
+    if (tipo === 'limpou') lista.push('tocar', ...(ferramenta === 'foice' ? (['foice'] as const) : []));
     if (tipo === 'preparou') lista.push('enxada');
     if (tipo === 'plantou') lista.push('semente');
     if (tipo === 'regou') lista.push('regador');
     if (tipo === 'colheu') lista.push('cesto');
-    if (tipo === 'vendeu' || tipo === 'caminhoneteSaiu') lista.push('vender');
+    if (tipo === 'caminhoneteSaiu') lista.push('vender');
     if (tipo === 'recolheuOvos') lista.push('ovo');
     if (tipo === 'comprouQuarto') lista.push('pedaco');
     if (tipo === 'melhorouCasa') lista.push('casa');

@@ -528,7 +528,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     const acao = acaoDaFerramenta(selecao, hora(), meus.length > 0 ? meus : todos);
     if (!acao) return;
-    if (selecao.ferramenta === 'pano' && meus.length > 0) efeitos.cortou(naCamada(centroDo(quadrado)), luva.lado);
+    if (selecao.ferramenta === 'foice' && meus.length > 0) efeitos.cortou(naCamada(centroDo(quadrado)), luva.lado);
     for (const evento of jogo.executar(acao)) {
       if (evento.tipo === 'recusou') {
         // Sem dinheiro ou de cesto cheio, insistir no resto do gesto só repetiria o aviso.
@@ -747,7 +747,7 @@ function acaoDaFerramenta({ ferramenta, cultura }: Selecao, em: number, alvos: r
   switch (ferramenta) {
     case 'livre':
       return null;
-    case 'pano':
+    case 'foice':
       return { tipo: 'limpar', em, alvos };
     case 'enxada':
       return { tipo: 'preparar', em, alvos };

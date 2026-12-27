@@ -87,8 +87,8 @@ function sopro(ctx: BaseAudioContext, saida: AudioNode, t: number, o: Sopro): vo
 
 const pouco = (faixa: number) => 1 + (Math.random() - 0.5) * faixa;
 
-/** Foice (por dentro, ainda `pano`): o ar que a lâmina corta, o talo que estala e o capim que cai. */
-const pano: Receita = (ctx, saida, t) => {
+/** Foice: o ar que a lâmina corta, o talo que estala e o capim que cai. */
+const foice: Receita = (ctx, saida, t) => {
   const v = pouco(0.3);
   sopro(ctx, saida, t, { filtro: 'bandpass', de: 1500 * v, ate: 5200 * v, q: 1.5, pico: 0.42, subida: 0.03, descida: 0.07 });
   for (let i = 0; i < 3; i++) {
@@ -221,7 +221,7 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer, motor } as const;
+export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer, motor } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */

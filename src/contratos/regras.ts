@@ -28,8 +28,7 @@ import type { HoraDoAparelho, TempoDeJogo } from './tempo';
  */
 export interface Regras {
   /**
-   * Fazenda nova, abandonada. Com `comecoNovo`: um quarto do lote (0, 0), barraco e galinheiro por
-   * arrumar. Sem ele: o lote (0, 0) inteiro e a casa no maior tamanho, como na primeira versão.
+   * Fazenda nova, abandonada: um quarto do lote (0, 0), barraco e galinheiro por arrumar.
    */
   estadoInicial(semente: number, em: HoraDoAparelho): Estado;
 
@@ -96,10 +95,4 @@ export interface Resultado {
 
 export type CriarRegras = (opcoes: {
   readonly gerarLote: GeradorDeLote;
-  /**
-   * Liga o começo pequeno (`docs/ETAPA-1-AJUSTES.md`). Muda a fazenda nova e, para todas, a viagem
-   * da caminhonete e os números de `AJUSTES_DO_COMECO_NOVO` (`src/dados/ajustes.ts`). Quartos, casa e
-   * galinhas seguem o que está no estado, com ou sem isto.
-   */
-  readonly comecoNovo?: boolean;
 }) => Regras;

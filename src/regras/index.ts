@@ -25,12 +25,11 @@ import {
   type TempoDeJogo,
 } from '../contratos';
 import {
-  AJUSTES_DE_ANTES,
-  AJUSTES_DO_COMECO_NOVO,
   CASA_LIBERA,
   DADOS_DAS_CULTURAS,
   MOEDAS_NO_COMECO,
   RENDE_RACAO,
+  SEGUNDOS_DA_VIAGEM,
   SUCATA,
   VENDA_DO_OVO,
   VIZINHA_DA,
@@ -65,10 +64,9 @@ import { comCaminhoneteDeVolta, voltaEm } from './viagem';
  * | `viagem.ts` | quando a caminhonete volta com a moeda |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
-  const ajustes = comecoNovo ? AJUSTES_DO_COMECO_NOVO : AJUSTES_DE_ANTES;
-  const crescimento = criarCrescimento(ajustes.culturas);
-  const duracaoDaViagem = ajustes.segundosDaViagem * 1000;
+export const criarRegras: CriarRegras = ({ gerarLote }) => {
+  const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
+  const duracaoDaViagem = SEGUNDOS_DA_VIAGEM * 1000;
   const lote: Regras['lote'] = (estado, endereco) =>
     loteGuardado(estado, endereco) ?? gerarLote(estado.semente, endereco);
 
@@ -86,13 +84,9 @@ export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
         if (estado.viagem) return recusar('caminhoneteFora');
         if (somar(estado.cesto) === 0) return recusar('cestoVazio');
         const moedas = valorDoCesto(estado);
-        if (duracaoDaViagem > 0) {
-          eventos.push({ tipo: 'caminhoneteSaiu', itens: estado.cesto, moedas });
-          const saiuEm = tempoDeJogo(estado.relogio, acao.em);
-          return { ...estado, cesto: {}, viagem: { saiuEm, itens: estado.cesto, moedas } };
-        }
-        eventos.push({ tipo: 'vendeu', itens: estado.cesto, moedas });
-        return { ...estado, moedas: estado.moedas + moedas, cesto: {} };
+        eventos.push({ tipo: 'caminhoneteSaiu', itens: estado.cesto, moedas });
+        const saiuEm = tempoDeJogo(estado.relogio, acao.em);
+        return { ...estado, cesto: {}, viagem: { saiuEm, itens: estado.cesto, moedas } };
       }
 
       case 'comprarLote': {
@@ -108,7 +102,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
 
       case 'comprarMelhoria': {
         const { melhoria } = acao;
-        const custo = precoDaMelhoria(ajustes, estado, melhoria);
+        const custo = precoDaMelhoria(estado, melhoria);
         if (custo === null) return recusar('melhoriaNoMaximo');
         if (estado.moedas < custo) return recusar('faltaDinheiro');
         const nivel = estado.melhorias[melhoria] + 1;
@@ -201,8 +195,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
         cesto: {},
         sementes: {},
         melhorias: { mao: 0, cesto: 0, regador: 0 },
-        quartos: comecoNovo ? [true, false, false, false] : [true, true, true, true],
-        casa: comecoNovo ? 1 : 3,
+        quartos: [true, false, false, false],
+        casa: 1,
         galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
         viagem: null,
         lotes: { [chaveDoLote(primeiro)]: primeiro },
@@ -223,8 +217,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
     valorDoCesto,
     viagemVoltaEm: ({ viagem }) => viagem && voltaEm(viagem, duracaoDaViagem),
     precoDoLote,
-    precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(ajustes, estado, melhoria),
-    alcance: (estado, ferramenta) => alcance(ajustes, estado, ferramenta),
+    precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),
+    alcance: (estado, ferramenta) => alcance(estado, ferramenta),
     tamanhoDoCesto,
     eDoJogador,
     precoDoQuarto,

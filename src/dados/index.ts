@@ -1,5 +1,4 @@
 /** Todos os números de equilíbrio do jogo. Mudou algum? Rode `npm run robo` e veja a tabela. */
-export * from './ajustes';
 export * from './comeco';
 export * from './culturas';
 export * from './fazenda-pequena';

@@ -45,7 +45,7 @@ export function ganhoDaMelhoria(regras: Regras, estado: Estado, melhoria: IdMelh
 
 const VERBO: Record<IdFerramenta, string> = {
   livre: '',
-  pano: 'limpa',
+  foice: 'limpa',
   enxada: 'prepara',
   semente: 'planta',
   regador: 'rega',

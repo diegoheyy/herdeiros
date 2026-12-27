@@ -10,7 +10,7 @@ import type {
 /** Todo texto que o jogador lê e que não depende de conta. Curto, em português simples. */
 export const NOME_DA_FERRAMENTA: Record<IdFerramenta, string> = {
   livre: 'Mão',
-  pano: 'Foice',
+  foice: 'Foice',
   enxada: 'Enxada',
   semente: 'Semente',
   regador: 'Regador',
@@ -20,7 +20,7 @@ export const NOME_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 /** Para quem usa leitor de tela, e para o balão do mouse. */
 export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
   livre: 'mover o mapa',
-  pano: 'cortar o mato e tirar a tralha',
+  foice: 'cortar o mato e tirar a tralha',
   enxada: 'preparar a terra',
   semente: 'plantar',
   regador: 'regar',

@@ -4,7 +4,7 @@ import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { CANTEIRO, TOTAL_DE_PASSOS, andar, passo } from '../../src/tela/passos';
 
-const regras = criarRegras({ gerarLote, comecoNovo: true });
+const regras = criarRegras({ gerarLote });
 
 /** Faz exatamente o que a mãozinha mostra, como quem nunca viu o jogo. */
 function seguir(semente: number) {
@@ -19,8 +19,8 @@ function seguir(semente: number) {
     em += 1000;
     const acoes: Acao[] = [];
     if (gesto.tipo === 'arrastar') {
-      const alvos = gesto.ferramenta === 'pano' ? CANTEIRO : gesto.quadrados;
-      const tipo = { pano: 'limpar', enxada: 'preparar', semente: 'plantar', regador: 'regar', cesto: 'colher' }[gesto.ferramenta as 'pano'] as 'limpar';
+      const alvos = gesto.ferramenta === 'foice' ? CANTEIRO : gesto.quadrados;
+      const tipo = { foice: 'limpar', enxada: 'preparar', semente: 'plantar', regador: 'regar', cesto: 'colher' }[gesto.ferramenta as 'foice'] as 'limpar';
       acoes.push({ tipo, em, alvos, cultura: 'alface' } as Acao);
     } else if (gesto.tipo === 'vender') acoes.push({ tipo: 'vender', em });
     else if (gesto.tipo === 'tocar') {

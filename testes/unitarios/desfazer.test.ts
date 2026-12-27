@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GESTOS_GUARDADOS, criarJogo, tempoDeJogo, type Estado, type Mudanca } from '../../src/contratos';
-import { COMECO, comecoFolgado, congelar, partida, regras } from './apoio';
+import { fazendaInteira, COMECO, comecoFolgado, congelar, partida, regras } from './apoio';
 
 const em = COMECO + 1000;
 const q = (n: number) => Array.from({ length: n }, (_, x) => ({ x, y: 0 }));
@@ -77,7 +77,7 @@ describe('desfazer', () => {
   });
 
   it('gesto que não mudou nada não ocupa lugar: nem a recusa, nem a hora que passou', () => {
-    const jogo = criarJogo(regras, regras.estadoInicial(1, COMECO));
+    const jogo = criarJogo(regras, fazendaInteira());
     jogo.comecarGesto();
     jogo.executar({ tipo: 'vender', em });
     jogo.executar({ tipo: 'passarTempo', em: em + 1 });
@@ -138,19 +138,22 @@ describe('desfazer', () => {
 
   it('numa partida qualquer, desfazer dá sempre a fazenda de antes do gesto', () => {
     const jogo = criarJogo(regras, congelar(comecoFolgado()));
-    const pilha: object[] = [];
+    const pilha: Estado[] = [];
     let fim = COMECO;
     for (const acao of partida(1500, 7)) {
       fim = acao.em;
-      const antes = fazenda(jogo.estado);
+      const inteiro = jogo.estado;
+      const antes = fazenda(inteiro);
       jogo.comecarGesto();
       jogo.executar(acao);
       const mudou = Object.entries(fazenda(jogo.estado)).some(([k, v]) => v !== antes[k as keyof typeof antes]);
-      if (mudou) pilha.push(antes);
+      if (mudou) pilha.push(inteiro);
     }
     for (let i = 0; i < GESTOS_GUARDADOS; i++) {
       expect(jogo.desfazer(fim)).toBe(true);
-      expect(fazenda(jogo.estado)).toEqual(pilha.at(-1 - i));
+      // O relógio não volta: a viagem que já tinha acabado entrega a moeda.
+      const volta = regras.aplicar({ ...pilha.at(-1 - i)!, relogio: jogo.estado.relogio }, { tipo: 'passarTempo', em: fim }).estado;
+      expect(fazenda(jogo.estado)).toEqual(fazenda(volta));
     }
     expect(jogo.podeDesfazer).toBe(false);
   });

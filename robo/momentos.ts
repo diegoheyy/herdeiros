@@ -13,7 +13,7 @@ import {
 } from '../src/contratos';
 import { APLICADO, type Perfil } from './perfis';
 import { jogar } from './robo';
-import { regrasDoRobo as regras, regrasNovas } from './tabela';
+import { regrasNovas as regras } from './tabela';
 
 /**
  * MOMENTO DE CADA CULTURA
@@ -33,7 +33,8 @@ const COMECO = Date.UTC(2026, 0, 1);
 
 /** Fazenda com `lotes` lotes já preparados, em fila para baixo. */
 function fazenda(lotes: number, melhorias: NiveisDasMelhorias, moedas: number): Estado {
-  const estado = regras.estadoInicial(1, COMECO);
+  // As comparações são de uma fazenda já aberta: o lote inteiro e a casa que planta milho.
+  const estado: Estado = { ...regras.estadoInicial(1, COMECO), quartos: [true, true, true, true], casa: 3 };
   const prontos: Record<ChaveLote, Lote> = {};
   for (let y = 0; y < lotes; y++) {
     const endereco: EnderecoLote = { x: 0, y };
@@ -89,7 +90,6 @@ export interface Comparacao {
   readonly ganhoDaRega: number;
 }
 
-/** Por padrão com as regras do jogo sem `comecoNovo`. */
 export function comparar(s: Situacao, jogo: Regras = regras): Comparacao {
   const lucros = Object.fromEntries(CULTURAS.map((c) => [c, render(jogo, s, c)])) as Record<IdCultura, number>;
   const melhor = CULTURAS.reduce((a, b) => (lucros[b] > lucros[a] ? b : a));
@@ -135,7 +135,7 @@ export function compararCriacao(c: Criacao, perfil: Perfil, sementes = 12, minut
   let [com, sem, dosOvos] = [0, 0, 0];
   for (let semente = 1; semente <= sementes; semente++) {
     const jogando = (comGalinhas: boolean) =>
-      jogar({ regras: regrasNovas, perfil, inicio, minutos, semente, semCompras: true, comGalinhas });
+      jogar({ regras: regras, perfil, inicio, minutos, semente, semCompras: true, comGalinhas });
     const criando = jogando(true);
     com += criando.fortuna - inicio.moedas;
     dosOvos += criando.lucroDasGalinhas;
