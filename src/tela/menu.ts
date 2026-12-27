@@ -25,6 +25,8 @@ export interface OpcoesDoMenu {
   readonly salvamento: Salvamento;
   readonly hora: () => HoraDoAparelho;
   aoAtualizar(): void;
+  /** Mostra o mini tutorial de novo. */
+  aoRever(): void;
   /** A fazenda guardada mudou: o jogo precisa recarregar. */
   aoTrocarFazenda(nova: boolean): void;
 }
@@ -94,6 +96,7 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
       item('guardar', 'Guardar uma cópia', 'Um código com a fazenda toda', () => void copia(), 'guardar-copia'),
       item('trazer', 'Trazer uma cópia', 'De outro aparelho ou antiga', () => trazer(), 'trazer-copia'),
       jaInstalado() ? null : item('instalar', 'Pôr na tela inicial', 'Abre como aplicativo', () => void comoInstalar(), 'instalar'),
+      item('livre', 'Como se joga', 'Rever os primeiros passos', o.aoRever, 'rever'),
       item('recomecar', 'Começar de novo', 'Outra fazenda, do zero', () => recomecar(), 'recomecar'),
       el('p', { class: 'rodape' }, `${SITUACOES[o.salvamento.situacao]} · versão ${__VERSAO__}`),
     );

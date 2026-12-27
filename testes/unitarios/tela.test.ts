@@ -70,7 +70,7 @@ describe('contas feitas pelas regras', () => {
 describe('dicas', () => {
   const nada: Momento = {
     ferramenta: 'livre', temMato: false, limpos: 0, jaLimpou: 0, temCanteiroVazio: false, temPlantaSeca: false,
-    temPronta: false, noCesto: 0, cestoCheio: false, podeComprarLote: false, podeMelhorar: false, comDedo: true,
+    temPronta: false, noCesto: 0, cestoCheio: false, podeComprarLote: false, podeMelhorar: false, comDedo: true, temOvo: false, podeComprarPedaco: false, podeAumentarCasa: false,
   };
   const qual = (m: Partial<Momento>, feitas: string[] = []) => escolherDica({ ...nada, ...m }, new Set(feitas))?.id ?? null;
 
@@ -103,6 +103,7 @@ describe('dicas', () => {
       { tipo: 'limpou', alvo, tralha: null, moedas: 0 }, { tipo: 'preparou', alvo }, { tipo: 'plantou', alvo, cultura: 'alface', custo: 2 },
       { tipo: 'regou', alvo }, { tipo: 'colheu', alvo, cultura: 'alface', quantidade: 1 }, { tipo: 'vendeu', itens: {}, moedas: 1 },
       { tipo: 'comprouLote', lote: alvo, custo: 1 }, { tipo: 'comprouMelhoria', melhoria: 'mao', nivel: 1, custo: 1 },
+      { tipo: 'recolheuOvos', quantidade: 1 }, { tipo: 'comprouQuarto', quarto: 1, custo: 1 }, { tipo: 'melhorouCasa', nivel: 2, custo: 1 },
     ];
     const aprende = new Set(aprendidas(eventos, 'pano'));
     for (const d of DICAS) {

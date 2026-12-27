@@ -4,6 +4,7 @@ import {
   LOTE_DA_SEDE,
   MELHORIAS,
   QUADRADOS_NO_LOTE,
+  QUARTOS,
   quadradoDoIndice,
   quartoDoQuadrado,
   lotesDoJogador,
@@ -32,6 +33,7 @@ import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { criarMenu } from './menu';
 import { NOME_DA_CULTURA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltam, moedas, numero } from './textos';
+import { criarTutorial } from './tutorial';
 import { vigiarVersao } from './versao';
 import './tela.css';
 
@@ -141,7 +143,27 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   );
   raiz.append(camada);
 
-  const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda });
+  const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda, aoRever: () => rever() });
+  const tutorial = criarTutorial({
+    raiz,
+    jogo,
+    regras,
+    mundo,
+    hora,
+    camada,
+    botoes,
+    vender: botaoVender,
+    ferramenta: () => ferramenta,
+    aoAcabar: () => avisar('Agora é com você. Quando o ovo aparecer no ninho, toque nele.'),
+  });
+  camada.querySelector('.avisos')!.prepend(tutorial.cartao);
+
+  function rever(): void {
+    menu.fechar();
+    abrirPainel(null);
+    esconderDica();
+    tutorial.rever();
+  }
 
   // ---------------------------------------------------------------- recados e dicas
   const alvos: Record<AlvoDaDica, HTMLElement> = { ...botoes, vender: botaoVender, melhorar: botaoMelhorar };
@@ -195,7 +217,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -251,6 +273,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       cestoCheio: noCesto >= regras.tamanhoDoCesto(estado),
       podeComprarLote: !feitas.has('lote') && meus.flatMap(vizinhosDoLote).some((v) => alcanca(regras.precoDoLote(estado, v))),
       podeMelhorar: MELHORIAS.some((m) => alcanca(regras.precoDaMelhoria(estado, m))),
+      temOvo: regras.ovosNoNinho(estado, agora) > 0,
+      podeComprarPedaco: QUARTOS.some((q) => alcanca(regras.precoDoQuarto(estado, q))),
+      podeAumentarCasa: alcanca(regras.proximaCasa(estado)?.preco ?? null),
       comDedo: matchMedia('(pointer: coarse)').matches,
     };
   }
@@ -590,6 +615,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (vendeu + achou > 0) flutuar(vendeu + achou);
     mostrarNumeros();
     mostrarDesfazer();
+    tutorial.conferir();
     const obra = estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
     if (obra) mostrarEscolhas();
     if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
@@ -625,7 +651,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   function aoTrocarFazenda(nova: boolean): void {
     trocando = true;
-    if (nova) guardar('dicas', null);
+    if (nova) {
+      guardar('dicas', null);
+      guardar('tutorial', null);
+    }
     location.reload();
   }
 
@@ -662,6 +691,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   window.addEventListener('resize', aoMudarTamanho);
   const relogio = setInterval(() => {
     cuidarDosRecados();
+    tutorial.conferir(); // a planta fica pronta sem ação nenhuma
     mostrarCaminhonete();
     arrumar();
   }, 500);
@@ -678,6 +708,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   mostrarMoedas(false);
   mostrarNumeros();
   mostrarEscolhas();
+  tutorial.abrir();
   cuidarDosRecados();
 
   return {
@@ -693,6 +724,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       window.removeEventListener('keydown', aoApertarTecla);
       window.removeEventListener('resize', aoMudarTamanho);
       menu.destruir();
+      tutorial.destruir();
       camada.remove();
     },
   };

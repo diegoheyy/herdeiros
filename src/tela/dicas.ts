@@ -21,9 +21,12 @@ export interface Momento {
   readonly podeComprarLote: boolean;
   readonly podeMelhorar: boolean;
   readonly comDedo: boolean;
+  readonly temOvo: boolean;
+  readonly podeComprarPedaco: boolean;
+  readonly podeAumentarCasa: boolean;
 }
 
-export type IdDica = 'vender' | 'cesto' | 'lote' | 'melhorar' | 'regador' | 'semente' | 'enxada' | 'doisDedos' | 'botaoDireito' | 'pano' | 'tocar';
+export type IdDica = 'vender' | 'cesto' | 'lote' | 'melhorar' | 'regador' | 'semente' | 'enxada' | 'doisDedos' | 'botaoDireito' | 'pano' | 'tocar' | 'ovo' | 'pedaco' | 'casa';
 /** O botão que balança junto com a dica. */
 export type AlvoDaDica = IdFerramenta | 'vender' | 'melhorar';
 
@@ -38,6 +41,9 @@ export interface Dica {
 
 /** A primeira que servir é a que aparece. O mais adiantado vem antes. */
 export const DICAS: readonly Dica[] = [
+  { id: 'ovo', texto: 'Tem ovo no ninho! Toque nele', serve: (m) => m.temOvo },
+  { id: 'pedaco', texto: 'Já dá para comprar mais um pedaço. Toque na placa', serve: (m) => m.podeComprarPedaco },
+  { id: 'casa', texto: 'Já dá para aumentar a casa', alvo: 'melhorar', serve: (m) => m.podeAumentarCasa },
   { id: 'vender', texto: 'Toque em Vender para levar à caminhonete', alvo: 'vender', serve: (m) => m.cestoCheio || (m.noCesto > 0 && !m.temPronta) },
   { id: 'cesto', texto: 'Está pronta! Pegue o cesto e colha', alvo: 'cesto', serve: (m) => m.temPronta && m.ferramenta !== 'cesto' && !m.cestoCheio },
   { id: 'lote', texto: 'Já dá para comprar um lote vizinho. Toque nele com a mão livre', alvo: 'livre', serve: (m) => m.podeComprarLote },
@@ -64,7 +70,10 @@ export function aprendidas(eventos: readonly Evento[], ferramenta: IdFerramenta)
     if (tipo === 'plantou') lista.push('semente');
     if (tipo === 'regou') lista.push('regador');
     if (tipo === 'colheu') lista.push('cesto');
-    if (tipo === 'vendeu') lista.push('vender');
+    if (tipo === 'vendeu' || tipo === 'caminhoneteSaiu') lista.push('vender');
+    if (tipo === 'recolheuOvos') lista.push('ovo');
+    if (tipo === 'comprouQuarto') lista.push('pedaco');
+    if (tipo === 'melhorouCasa') lista.push('casa');
     if (tipo === 'comprouLote') lista.push('lote');
     if (tipo === 'comprouMelhoria') lista.push('melhorar');
   }
