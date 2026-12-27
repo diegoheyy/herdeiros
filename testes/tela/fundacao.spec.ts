@@ -57,7 +57,7 @@ test('zoom com dois dedos ou roda do mouse, preso no ponto tocado', async ({ pag
 
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(zoom).toBe(0.35);
+  await expect.poll(zoom).toBe(0.175);
 });
 
 test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ page, hasTouch }) => {
@@ -125,8 +125,9 @@ test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouc
   const noLugar = await diferenca(page, antes, depois, 40);
   const umPixelFora = await diferenca(page, antes, depois, 39);
   console.log(`diferença no lugar certo ${noLugar.toFixed(5)}, um pixel fora ${umPixelFora.toFixed(5)}`);
-  expect(noLugar).toBeLessThan(0.001);
-  expect(umPixelFora).toBeGreaterThan(0.005);
+  expect(noLugar).toBeLessThan(0.0005);
+  // Prova que a comparação enxerga 1 px. O tamanho da diferença depende de quanto desenho há na tela.
+  expect(umPixelFora).toBeGreaterThan(0.002);
 });
 
 test('longe da tela, o lote sai da memória', async ({ page }) => {

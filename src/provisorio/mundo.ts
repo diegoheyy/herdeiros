@@ -27,8 +27,8 @@ import { lotesVisiveis } from './visiveis';
  * - lote que sai da tela é destruído, e lote só é redesenhado quando o objeto dele muda;
  * - com nada mudando, a tela não é desenhada de novo: é o que mais poupa a bateria do celular.
  */
-const ZOOM_MINIMO = 0.35;
-const ZOOM_MAXIMO = 3;
+const ZOOM_MINIMO = 0.175;
+const ZOOM_MAXIMO = 1.5;
 /** Quanto o dedo pode escorregar e ainda ser um toque, em px. */
 const FOLGA_DO_TOQUE = 8;
 
@@ -124,18 +124,18 @@ export const criarMundoProvisorio: CriarMundo = async ({ raiz, jogo, regras, hor
       if (q.chao === 'limpo') losango(g, x, y, 1).fill(0xcdbb8f);
       if (q.chao === 'preparado') losango(g, x, y, 1).fill(0x8f6a4a);
       const meio = paraMundo({ x: x + 0.5, y: y + 0.5 });
-      if (q.tralha) g.rect(meio.x - 7, meio.y - 9, 14, 12).fill(0x6b5a50);
+      if (q.tralha) g.rect(meio.x - 14, meio.y - 18, 28, 24).fill(0x6b5a50);
       if (q.planta) {
         const fase = regras.faseDaPlanta(q.planta, agora);
-        g.circle(meio.x, meio.y - 3 - fase * 2, 3 + fase * 3).fill(fase === 3 ? 0xe0a83a : 0x4f7a3a);
+        g.circle(meio.x, meio.y - 6 - fase * 4, 6 + fase * 6).fill(fase === 3 ? 0xe0a83a : 0x4f7a3a);
       }
     });
     for (let i = 1; i < LADO_DO_LOTE; i++) {
       linha(g, { x: i, y: 0 }, { x: i, y: LADO_DO_LOTE });
       linha(g, { x: 0, y: i }, { x: LADO_DO_LOTE, y: i });
     }
-    g.stroke({ width: 1, color: 0x3b2a20, alpha: 0.15 });
-    losango(g, 0, 0, LADO_DO_LOTE).stroke({ width: 2, color: 0x3b2a20, alpha: lote.dono ? 0.8 : 0.35 });
+    g.stroke({ width: 2, color: 0x3b2a20, alpha: 0.15 });
+    losango(g, 0, 0, LADO_DO_LOTE).stroke({ width: 4, color: 0x3b2a20, alpha: lote.dono ? 0.8 : 0.35 });
   }
 
   // Gestos: um dedo arrasta, dois aproximam. A câmera nunca anda sozinha, nem por embalo.

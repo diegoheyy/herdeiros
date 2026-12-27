@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FIGURAS_DA_ETAPA_1,
   acertarRelogio,
   conferirIndice,
   criarJogo,
+  direcaoDoPasso,
   doMundo,
+  escolherQuadro,
   indiceNoLote,
   loteDoQuadrado,
   paraMundo,
@@ -13,7 +16,9 @@ import {
   sortear,
   tempoDeJogo,
   type Estado,
+  type Figura,
   type IndiceDeFiguras,
+  type Quadro,
 } from '../../src/contratos';
 
 describe('endereços', () => {
@@ -102,36 +107,76 @@ describe('jogo', () => {
 });
 
 describe('figuras', () => {
-  const exemplo: IndiceDeFiguras = {
-    formato: 1,
-    folhas: [{ arquivo: 'folha-1.webp', largura: 2048, altura: 2048, pixelsPorQuadrado: 128 }],
-    figuras: {
-      'planta/alface/3': {
-        folha: 0,
-        modo: 'animada',
-        msPorQuadro: 250,
-        ancora: { x: 64, y: 80 },
-        quadros: [
-          { x: 0, y: 0, largura: 128, altura: 112 },
-          { x: 128, y: 0, largura: 128, altura: 112 },
-        ],
-      },
-    },
-  };
+  // O índice de exemplo é lido da própria documentação: se ela envelhecer, o teste acusa.
+  const documentacao = readFileSync('src/contratos/figuras.ts', 'utf8');
+  const exemplo = JSON.parse(
+    /```json\n([\s\S]*?)```/.exec(documentacao)![1]!.replace(/^ \* ?/gm, ''),
+  ) as IndiceDeFiguras;
+  const quadro = (x: number): Quadro => ({ x, y: 0, largura: 10, altura: 10, apoio: { x: 5, y: 9 } });
 
-  it('aceita o exemplo e aponta o que falta e o que sai da folha', () => {
-    expect(conferirIndice(exemplo)).toEqual([]);
+  it('aceita o exemplo e aponta o que falta', () => {
+    expect(conferirIndice(exemplo, ['planta/alface/3', 'movel/galinha'])).toEqual([]);
     expect(conferirIndice(exemplo, ['mao/pano'])).toEqual(['falta a figura mao/pano']);
+  });
+
+  it('aponta quadro e sombra fora da folha, e direção que falta', () => {
     const torto: IndiceDeFiguras = {
       ...exemplo,
-      figuras: { 'mao/pano': { folha: 0, modo: 'parada', ancora: { x: 0, y: 0 }, quadros: [{ x: 2000, y: 0, largura: 64, altura: 64 }] } },
+      figuras: {
+        'mao/pano': { modo: 'parada', folha: 0, quadros: [{ ...quadro(2040), sombra: quadro(-1) }] },
+        'mao/cesto': { modo: 'parada', folha: 7, quadros: [quadro(0)] },
+        'movel/caminhonete': {
+          modo: 'movel',
+          folha: 0,
+          sequencias: { parada: { msPorQuadro: 100, direcoes: { SE: [quadro(0)], SO: [quadro(0)], NO: [] } } },
+        },
+      },
     };
-    expect(conferirIndice(torto)).toEqual(['mao/pano: o quadro 0 sai da folha']);
+    expect(conferirIndice(torto)).toEqual([
+      'mao/pano: o quadro 0 sai da folha',
+      'mao/pano: a sombra do quadro 0 sai da folha',
+      'mao/cesto: a folha 7 não existe',
+      'movel/caminhonete parada: falta a direção NE',
+      'movel/caminhonete parada NO: sem nenhum quadro',
+    ]);
+  });
+
+  it('a direção segue o passo no chão isométrico', () => {
+    expect(direcaoDoPasso(1, 0)).toBe('SE');
+    expect(direcaoDoPasso(0, 1)).toBe('SO');
+    expect(direcaoDoPasso(-1, 0)).toBe('NO');
+    expect(direcaoDoPasso(0, -1)).toBe('NE');
+    expect([direcaoDoPasso(1, -1), direcaoDoPasso(1, 1), direcaoDoPasso(-1, 1), direcaoDoPasso(-1, -1)]).toEqual(['L', 'S', 'O', 'N']);
+    // E é a direção em que o ponto anda na tela.
+    const { x, y } = paraMundo({ x: 1, y: 0 });
+    expect(x > 0 && y > 0).toBe(true);
+  });
+
+  it('escolhe o quadro pela sequência, direção e hora', () => {
+    const [a, b, c, d] = [quadro(0), quadro(10), quadro(20), quadro(30)];
+    const galinha: Figura = {
+      modo: 'movel',
+      folha: 0,
+      sequencias: {
+        parada: { msPorQuadro: 100, direcoes: { SE: [a], SO: [d] } },
+        andando: { msPorQuadro: 100, direcoes: { SE: [a, b, c] } },
+        ciscando: { msPorQuadro: 100, umaVez: true, direcoes: { SE: [b, c] } },
+      },
+    };
+    expect(escolherQuadro(galinha, { ms: 0 })).toBe(a);
+    expect(escolherQuadro(galinha, { ms: 250, sequencia: 'andando', direcao: 'SE' })).toBe(c);
+    expect(escolherQuadro(galinha, { ms: 310, sequencia: 'andando', direcao: 'SE' })).toBe(a);
+    expect(escolherQuadro(galinha, { ms: 9999, sequencia: 'ciscando' })).toBe(c);
+    expect(escolherQuadro(galinha, { ms: 0, direcao: 'O' })).toBe(d); // a mais próxima de O é SO
+
+    expect(escolherQuadro({ modo: 'animada', folha: 0, msPorQuadro: 50, quadros: [a, b] }, { ms: 60 })).toBe(b);
+    expect(escolherQuadro({ modo: 'variada', folha: 0, quadros: [a, b, c] }, { ms: 0, variacao: 0.99 })).toBe(c);
+    expect(escolherQuadro({ modo: 'parada', folha: 0, quadros: [a] }, { ms: 5000 })).toBe(a);
   });
 
   it('a lista da etapa 1 bate com o plano, sem repetição', () => {
-    // 4 terras, 3 culturas em 4 fases, 15 tralhas, 6 mãos e 8 do cenário.
-    expect(FIGURAS_DA_ETAPA_1).toHaveLength(4 + 12 + 15 + 6 + 8);
+    // 4 terras, 3 culturas em 4 fases, 15 tralhas, 6 mãos, 6 do cenário e 2 que andam.
+    expect(FIGURAS_DA_ETAPA_1).toHaveLength(4 + 12 + 15 + 6 + 6 + 2);
     expect(new Set(FIGURAS_DA_ETAPA_1).size).toBe(FIGURAS_DA_ETAPA_1.length);
   });
 });

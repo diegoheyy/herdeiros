@@ -7,7 +7,11 @@ import { TRALHAS, type IdTralha } from './tralha';
  * FIGURAS
  *
  * A arte chega como uma ou mais folhas (PNG ou WebP) e um índice em JSON. O jogo não sabe se a
- * figura foi desenhada, fotografada de um modelo 3D ou gerada: só conhece o nome e o recorte.
+ * figura foi desenhada ou fotografada de um modelo 3D: só conhece o nome e os recortes. Há dois tipos:
+ *
+ * - **fixa** (`parada`, `animada`, `variada`): o que fica no lugar. Chão, planta, tralha, casa, mão.
+ * - **móvel** (`movel`): o que anda ou vira. Gente, bicho, veículo. Tem sequências ("andando"), e
+ *   cada sequência tem os seus quadros em cada direção.
  *
  * Onde: `public/figuras/indice.json`, com as folhas ao lado. Quem faz: chat Arte do MVP.
  *
@@ -16,21 +20,36 @@ import { TRALHAS, type IdTralha } from './tralha';
  * {
  *   "formato": 1,
  *   "folhas": [
- *     { "arquivo": "folha-1.webp", "largura": 2048, "altura": 2048, "pixelsPorQuadrado": 128 }
+ *     { "arquivo": "folha-1.webp", "largura": 2048, "altura": 2048, "pixelsPorQuadrado": 256 }
  *   ],
  *   "figuras": {
  *     "planta/alface/3": {
+ *       "modo": "parada",
  *       "folha": 0,
- *       "modo": "animada",
- *       "msPorQuadro": 250,
- *       "ancora": { "x": 64, "y": 80 },
- *       "quadros": [
- *         { "x": 0, "y": 0, "largura": 128, "altura": 112 },
- *         { "x": 128, "y": 0, "largura": 128, "altura": 112 }
- *       ]
+ *       "quadros": [{ "x": 0, "y": 0, "largura": 200, "altura": 160, "apoio": { "x": 100, "y": 130 } }]
+ *     },
+ *     "movel/galinha": {
+ *       "modo": "movel",
+ *       "folha": 0,
+ *       "sequencias": {
+ *         "parada": {
+ *           "msPorQuadro": 400,
+ *           "direcoes": {
+ *             "SE": [{ "x": 200, "y": 0, "largura": 90, "altura": 100, "apoio": { "x": 45, "y": 92 } }],
+ *             "SO": [{ "x": 290, "y": 0, "largura": 90, "altura": 100, "apoio": { "x": 45, "y": 92 } }],
+ *             "NO": [{ "x": 380, "y": 0, "largura": 90, "altura": 100, "apoio": { "x": 45, "y": 92 } }],
+ *             "NE": [{ "x": 470, "y": 0, "largura": 90, "altura": 100, "apoio": { "x": 45, "y": 92 } }]
+ *           }
+ *         }
+ *       }
  *     }
  *   }
  * }
+ * ```
+ *
+ * Para desenhar:
+ * ```ts
+ * const quadro = escolherQuadro(figura, { ms, sequencia: 'andando', direcao: direcaoDoPasso(1, 0) });
  * ```
  */
 export interface IndiceDeFiguras {
@@ -46,35 +65,110 @@ export interface Folha {
   readonly largura: number;
   readonly altura: number;
   /**
-   * Quantos pixels da folha tem a largura de um quadrado do chão. O jogo desenha com escala
-   * `LARGURA_DO_QUADRADO / pixelsPorQuadrado`: 128 serve para tela de celular, que tem o dobro de pontos.
+   * Quantos pixels da folha tem a largura de um quadrado do chão: 256, na exportação em 2x do
+   * `docs/ESTILO.md`. O jogo desenha com escala `LARGURA_DO_QUADRADO / pixelsPorQuadrado`.
    */
   readonly pixelsPorQuadrado: number;
 }
 
+/** Um pedaço da folha, em pixels dela. */
 export interface Recorte {
   readonly x: number;
   readonly y: number;
   readonly largura: number;
   readonly altura: number;
+  /**
+   * Onde a figura toca o chão, em pixels contados do canto do recorte. Pode ter fração e cair fora.
+   * Na figura fixa, vai no centro do quadrado; na móvel, no ponto em que ela está; na mão, no dedo
+   * do jogador. É de cada recorte: assim dá para aparar as sobras sem a figura pular ao andar.
+   */
+  readonly apoio: { readonly x: number; readonly y: number };
 }
 
-export interface Figura {
-  /** Posição em `folhas`. */
-  readonly folha: number;
+export interface Quadro extends Recorte {
   /**
-   * Ponto da figura, em pixels do recorte, que fica no CENTRO do quadrado do chão (no caso da mão,
-   * na ponta do dedo do jogador). Pode cair fora do recorte. Vale para todos os quadros.
+   * Forma da sombra no chão, opaca. O jogo desenha todas as sombras numa camada só, por baixo das
+   * figuras e com a cor e a transparência do estilo, para duas sombras não somarem.
    */
-  readonly ancora: { readonly x: number; readonly y: number };
+  readonly sombra?: Recorte;
+}
+
+export type Figura = FiguraFixa | FiguraMovel;
+
+export interface FiguraFixa {
   /**
    * `parada`: um quadro só. `animada`: passa os quadros em ordem e recomeça.
-   * `variada`: cada lugar do mapa usa um dos quadros, sempre o mesmo (use `sortear`).
+   * `variada`: cada lugar do mapa usa um dos quadros, sempre o mesmo.
    */
   readonly modo: 'parada' | 'animada' | 'variada';
+  /** Posição em `folhas`. */
+  readonly folha: number;
   /** Obrigatório em `animada`. */
   readonly msPorQuadro?: number;
-  readonly quadros: readonly Recorte[];
+  readonly quadros: readonly Quadro[];
+}
+
+export interface FiguraMovel {
+  readonly modo: 'movel';
+  readonly folha: number;
+  /** `parada` existe sempre: é o que aparece quando falta a sequência pedida. */
+  readonly sequencias: { readonly parada: Sequencia } & Readonly<Partial<Record<NomeDaSequencia, Sequencia>>>;
+}
+
+export interface Sequencia {
+  readonly msPorQuadro: number;
+  /** `true`: toca uma vez e fica no último quadro. Sem isto, recomeça. */
+  readonly umaVez?: boolean;
+  /** As quatro de `DIRECOES_DO_CHAO` são obrigatórias; as outras quatro, opcionais. */
+  readonly direcoes: Readonly<Partial<Record<Direcao, readonly Quadro[]>>>;
+}
+
+/** Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`. */
+export const SEQUENCIAS = ['parada', 'andando', 'ciscando'] as const;
+export type NomeDaSequencia = (typeof SEQUENCIAS)[number];
+
+/** Para onde a figura olha NA TELA, em volta do relógio. L é leste, direita; S é para baixo. */
+export const DIRECOES = ['L', 'SE', 'S', 'SO', 'O', 'NO', 'N', 'NE'] as const;
+export type Direcao = (typeof DIRECOES)[number];
+
+/** As que seguem os lados do quadrado: x cresce para SE, y cresce para SO. */
+export const DIRECOES_DO_CHAO = ['SE', 'SO', 'NO', 'NE'] as const satisfies readonly Direcao[];
+
+/** Direção de quem anda `dx`, `dy` quadrados: `direcaoDoPasso(1, 0)` é `'SE'`. */
+export function direcaoDoPasso(dx: number, dy: number): Direcao {
+  const oitavos = Math.round(Math.atan2(dx + dy, dx - dy) / (Math.PI / 4));
+  return DIRECOES[(oitavos + 8) % 8]!;
+}
+
+export interface PedidoDeQuadro {
+  /** Há quanto tempo a figura está nisso. */
+  readonly ms: number;
+  /** De 0 até quase 1, para `variada`. Use `sortear` com o endereço do quadrado. */
+  readonly variacao?: number;
+  /** Só para `movel`. Sem elas: `parada`, olhando para SE. */
+  readonly sequencia?: NomeDaSequencia;
+  readonly direcao?: Direcao;
+}
+
+/** O quadro a desenhar agora. Faltando a direção pedida, usa a mais próxima que existir. */
+export function escolherQuadro(figura: Figura, pedido: PedidoDeQuadro): Quadro {
+  if (figura.modo !== 'movel') {
+    const { quadros, modo, msPorQuadro = Infinity } = figura;
+    if (modo === 'variada') return quadros[Math.floor((pedido.variacao ?? 0) * quadros.length)]!;
+    return naVez(quadros, modo === 'animada' ? msPorQuadro : Infinity, pedido.ms, false);
+  }
+  const sequencia = figura.sequencias[pedido.sequencia ?? 'parada'] ?? figura.sequencias.parada;
+  const pedida = DIRECOES.indexOf(pedido.direcao ?? 'SE');
+  for (const desvio of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const quadros = sequencia.direcoes[DIRECOES[(pedida + desvio + 8) % 8]!];
+    if (quadros?.length) return naVez(quadros, sequencia.msPorQuadro, pedido.ms, sequencia.umaVez ?? false);
+  }
+  throw new Error('Figura móvel sem nenhuma direção: passe o índice por conferirIndice');
+}
+
+function naVez(quadros: readonly Quadro[], msPorQuadro: number, ms: number, umaVez: boolean): Quadro {
+  const passo = Math.floor(Math.max(0, ms) / msPorQuadro);
+  return quadros[umaVez ? Math.min(passo, quadros.length - 1) : passo % quadros.length]!;
 }
 
 /** Os 4 estados da terra desenhados. `molhado` é `preparado` com `regras.estaMolhada`. */
@@ -85,18 +179,19 @@ export const CENARIO = [
   'cercaY',
   'porteira',
   'casinha',
-  'caminhonete',
   'placa',
-  'galinha',
   'fumaca',
 ] as const;
+
+export const MOVEIS = ['galinha', 'caminhonete'] as const;
 
 export type NomeDaFigura =
   | `terra/${TerraDesenhada}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
   | `mao/${IdFerramenta}`
-  | `cenario/${(typeof CENARIO)[number]}`;
+  | `cenario/${(typeof CENARIO)[number]}`
+  | `movel/${(typeof MOVEIS)[number]}`;
 
 const TERRAS: readonly TerraDesenhada[] = ['mato', 'limpo', 'preparado', 'molhado'];
 
@@ -107,6 +202,7 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
   ...TRALHAS.map((t) => `tralha/${t}` as const),
   ...FERRAMENTAS.map((f) => `mao/${f}` as const),
   ...CENARIO.map((c) => `cenario/${c}` as const),
+  ...MOVEIS.map((m) => `movel/${m}` as const),
 ];
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */
@@ -123,17 +219,30 @@ export function conferirIndice(
       problemas.push(`${nome}: a folha ${figura.folha} não existe`);
       continue;
     }
-    if (figura.quadros.length === 0) problemas.push(`${nome}: sem nenhum quadro`);
-    if (figura.modo === 'parada' && figura.quadros.length > 1) problemas.push(`${nome}: parada, mas com vários quadros`);
-    if (figura.modo === 'animada' && !(figura.msPorQuadro && figura.msPorQuadro > 0)) {
-      problemas.push(`${nome}: animada sem msPorQuadro`);
+    const conferirQuadros = (onde: string, quadros: readonly Quadro[]) => {
+      if (quadros.length === 0) problemas.push(`${onde}: sem nenhum quadro`);
+      quadros.forEach((quadro, i) => {
+        if (!cabe(quadro, folha)) problemas.push(`${onde}: o quadro ${i} sai da folha`);
+        if (quadro.sombra && !cabe(quadro.sombra, folha)) problemas.push(`${onde}: a sombra do quadro ${i} sai da folha`);
+      });
+    };
+
+    if (figura.modo !== 'movel') {
+      conferirQuadros(nome, figura.quadros);
+      if (figura.modo === 'parada' && figura.quadros.length > 1) problemas.push(`${nome}: parada, mas com vários quadros`);
+      if (figura.modo === 'animada' && !(Number(figura.msPorQuadro) > 0)) problemas.push(`${nome}: animada sem msPorQuadro`);
+      continue;
     }
-    figura.quadros.forEach((q, i) => {
-      const cabe =
-        q.x >= 0 && q.y >= 0 && q.largura > 0 && q.altura > 0 &&
-        q.x + q.largura <= folha.largura && q.y + q.altura <= folha.altura;
-      if (!cabe) problemas.push(`${nome}: o quadro ${i} sai da folha`);
-    });
+    if (!figura.sequencias.parada) problemas.push(`${nome}: falta a sequência parada`);
+    for (const [sequencia, { msPorQuadro, direcoes }] of Object.entries(figura.sequencias)) {
+      if (!(msPorQuadro > 0)) problemas.push(`${nome} ${sequencia}: sem msPorQuadro`);
+      for (const d of DIRECOES_DO_CHAO) if (!direcoes[d]) problemas.push(`${nome} ${sequencia}: falta a direção ${d}`);
+      for (const [d, quadros] of Object.entries(direcoes)) conferirQuadros(`${nome} ${sequencia} ${d}`, quadros);
+    }
   }
   return problemas;
+}
+
+function cabe(r: Recorte, folha: Folha): boolean {
+  return r.x >= 0 && r.y >= 0 && r.largura > 0 && r.altura > 0 && r.x + r.largura <= folha.largura && r.y + r.altura <= folha.altura;
 }

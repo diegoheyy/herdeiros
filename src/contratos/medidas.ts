@@ -23,9 +23,14 @@
 export const LADO_DO_LOTE = 12;
 export const QUADRADOS_NO_LOTE = LADO_DO_LOTE * LADO_DO_LOTE;
 
-/** Tamanho do losango de um quadrado, em unidades do mundo (1 unidade = 1 px de tela com zoom 1). */
-export const LARGURA_DO_QUADRADO = 64;
-export const ALTURA_DO_QUADRADO = 32;
+/**
+ * Tamanho do losango de um quadrado, em unidades do mundo (1 unidade = 1 px do CSS com zoom 1).
+ * É a medida de `docs/ESTILO.md`. No celular em pé, o lote inteiro aparece com zoom perto de 0,25.
+ */
+export const LARGURA_DO_QUADRADO = 128;
+export const ALTURA_DO_QUADRADO = 64;
+/** Quanto subir na tela para cada unidade de altura (uma unidade = o lado de um quadrado). */
+export const SUBIDA_POR_ALTURA = 78.4;
 
 export interface EnderecoLote {
   readonly x: number;

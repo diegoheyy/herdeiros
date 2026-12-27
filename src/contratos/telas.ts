@@ -47,7 +47,7 @@ export interface Selecao {
 export interface Camera {
   /** Ponto no centro da tela, em quadrados e com fração. */
   readonly centro: Ponto;
-  /** 1 = um quadrado com 64 px de largura. */
+  /** 1 = um quadrado com 128 px de largura. */
   readonly zoom: number;
 }
 
