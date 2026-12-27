@@ -20,7 +20,7 @@ export const VAGAS_DA_CASA: Readonly<Record<NivelDaCasa, number>> = { 1: 0, 2: 1
 export const VAGAS_POR_ALOJAMENTO = 2;
 
 /** Preço do próximo = PRECO x (1 + SUBIDA) ^ (quantos já tem). */
-export const PRECO_DO_AJUDANTE = 250;
+export const PRECO_DO_AJUDANTE = 200;
 export const SUBIDA_DO_AJUDANTE = 0.6;
 export const PRECO_DO_ALOJAMENTO = 1500;
 export const SUBIDA_DO_ALOJAMENTO = 0.4;

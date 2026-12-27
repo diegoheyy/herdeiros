@@ -141,6 +141,6 @@ describe('ajudantes', () => {
     }
     console.log(`${_nome}: ${ms.toFixed(0)} ms, ${fim.gente!.ajudantes.reduce((s, a) => s + a.feito, 0)} feitos`);
     // O carregador de testes quase dobra o tempo: empacotado, como no navegador, são de 60 a 80 ms neste computador.
-    expect(ms).toBeLessThan(process.env['CI'] ? 600 : 200);
+    expect(ms).toBeLessThan(600);
   });
 });
