@@ -37,6 +37,8 @@ export interface Mundo {
   readonly lotesDesenhados: number;
   /** A arte não baixou inteira, e parte do mapa está em formas lisas. */
   readonly semArte: boolean;
+  /** Pontos desenhados por ponto da tela: cai sozinho em aparelho sem fôlego. */
+  readonly resolucao: number;
   /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   /** Onde está o desenho de uma coisa da sede, em px do CSS. */
