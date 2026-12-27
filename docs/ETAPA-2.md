@@ -48,3 +48,10 @@ Ao comprar qualquer coisa, a segunda melhor opção rende pelo menos 70% da melh
 
 1. **Regras**, em arquivos novos, atrás de uma opção desligada: pedidos, paiol, preço, níveis, licenças, salvamento e robô.
 2. **Junção e tela**, depois que a Etapa 1 fechar: quadro, paiol, licenças, desenhos novos, guia e testes.
+
+## Alvo não atingido: dois caminhos bons para gastar
+
+O alvo era haver duas opções boas de compra em 80% das decisões. Depois de três rodadas de ajuste, o robô chegou a
+(medianas de 10 partidas): **24% (distraído) e 43% (aplicado)** numa fazenda nova, e **38% e 16%** na fazenda do
+progresso de teste. As 10 culturas levam 107 min ao distraído (algumas partidas não chegam) e 67 min ao aplicado.
+Os números ficam como estão; o reajuste é depois de o Diego jogar.
