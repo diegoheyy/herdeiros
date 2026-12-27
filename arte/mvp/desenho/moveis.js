@@ -26,12 +26,16 @@
     LISTA['movel/galinha'] = { modo: 'movel', quadros, sequencias, area: areaG, s: sombras(casco([...circ(0, 0, .15), ...circ(.2, -.1, .13)])) }; }
 
   // ---------- caminhonete ----------
+  // o.volta: quanto já virou, em voltas no sentido do relógio a partir de SE; o.esterco: roda da frente virada; o.tomba: carroceria inclinada
   M.mvpCaminhonete = (f, o) => { const az = '#8fb0ba', w = 1.25, cl = luz(az, .4), esc = sombra(az, .55), L = 2.86;
-    dentroDe(f, GIRO[o.dir], -L / 2, -w / 2, corpo => {
+    dentroDe(f, o.volta === undefined ? GIRO[o.dir] : -o.volta * 2 * PI, -L / 2, -w / 2, corpo => {
       const roda = (a, b) => { const deita = m => { m.rotation.x = PI / 2; return m; }, s = b > .6 ? 1 : -1; deita(f.cil(a, b, 0, .3, .2, C.pneu)).position.copy(V(a, b, .3)); deita(f.cil(a, b, 0, .18, .02, '#efe4cd')).position.copy(V(a, b + s * .11, .3)); deita(f.cil(a, b, 0, .065, .03, C.cinza)).position.copy(V(a, b + s * .125, .3));
         // girando: cinco furos na calota e uma marca clara no pneu, que é o que o olho segue
         if (o.passo !== undefined) for (let i = 0; i < 5; i++) { const u = -o.passo + i * PI * .4, em1 = (r, d) => V(a + Math.cos(u) * r, b + s * d, .3 + Math.sin(u) * r); const furo = f.p(new THREE.BoxGeometry(.075, .05, .014), '#8a7a70', { liso: 1, sombra: false }); furo.position.copy(em1(.122, .122)); furo.rotation.z = u; const risco = f.p(new THREE.BoxGeometry(.075, .022, .014), '#a5a2a8', { liso: 1, sombra: false }); risco.position.copy(em1(.243, .102)); risco.rotation.z = u; } };
-      for (const a of [.55, 2.36]) { roda(a, w - .07); roda(a, .07); }
+      const virada = (a, b) => { const g0 = f.g, s = new THREE.Group(), q = new THREE.Group(); g0.add(s); s.add(q); s.position.copy(V(a, b, 0)); s.rotation.y = -o.esterco; q.position.copy(V(-a, -b, 0)); f.g = q; roda(a, b); f.g = g0; };
+      for (const a of [.55, 2.36]) for (const b of [w - .07, .07]) if (o.esterco && a > 1) virada(a, b); else roda(a, b);
+      // tombada: só a carroceria inclina, em volta do eixo do comprimento, na altura das rodas
+      if (o.tomba) { const s = new THREE.Group(), q = new THREE.Group(); f.g.add(s); s.add(q); s.position.copy(V(0, w / 2, .3)); s.rotation.x = o.tomba; q.position.copy(V(0, -w / 2, -.27)); f.g = q; }
       // caçamba
       const e = .06; f.caixa(0, 0, .3, 1.25, w, .16, esc); for (const b of [0, w - e]) f.caixa(0, b, .4, 1.25, e, .44, az); f.caixa(0, 0, .4, e, w, .44, az); f.caixa(1.19, 0, .4, e, w, .44, az); for (const b of [-.02, w - e]) f.caixa(-.02, b, .83, 1.27, e + .02, .05, cl); f.caixa(-.03, -.02, .83, e + .03, w + .04, .05, cl); f.caixa(e, e, .46, 1.13, w - 2 * e, .03, C.madeira);
       // traseira: tampa com vinco, trinco, lanterna e para-choque
@@ -50,6 +54,16 @@
       // carga
       const sub = (nome, x, y, z, q) => { const g0 = f.g, s = new THREE.Group(); g0.add(s); s.position.copy(V(x, y, z)); f.g = s; M[nome](f, q); f.g = g0; }; for (const [a, b, i] of [[.32, .36, 1], [.82, .86, 2], [.93, .36, 5], [.34, .88, 3]]) sub('alface', a, b, .6, { i, k: 1.15 });
       for (const [a, b] of [[.6, .55], [.66, .68], [.56, .74]]) { f.vara([a, b, .55], [a, b, .84], .02, C.cenoura, { r2: .065 }); for (const u of [2.4, 5.5]) f.fita([0, .25, .5, .75, 1].map(q => [a + Math.cos(u) * .12 * q, b + Math.sin(u) * .12 * q, .84 + .27 * q - .06 * q * q]), .045, u < 3 ? C.folha : C.folhaClara); } }); };
+  // ---------- cavalo de pau: a volta inteira, sem carga ----------
+  /** Sombra do carro em qualquer ângulo. */
+  function sombraVirada(volta) { const L = 2.86, w = 1.25, u = volta * 2 * PI, bloco = (a0, a1, b0, b1, ...zs) => casco(zs.flatMap(z => [a0, a1].flatMap(a => [b0, b1].map(b => { const x = (a - L / 2), y = (b - w / 2); return P(x * Math.cos(u) - y * Math.sin(u) + z * SOMBRA[0], x * Math.sin(u) + y * Math.cos(u) + z * SOMBRA[1]); })))); return sombras(bloco(0, L, 0, w, .05, .78), bloco(1.05, 1.81, .05, w - .05, .4, 1.42)); }
+  const ANGULOS = 32;                                            // os ângulos opostos usam a mesma sombra: a cabine fica no meio
+  // marca das rodas de trás, com o apoio na vaga; e a poeira que elas levantam
+  { const riscos = [-.55, .55].map(b => { const l = []; for (let i = 0; i <= 90; i++) { const m = g.CONTRATO.cavaloDePau(i / 90), u = m.volta * 2 * PI, a = -.88; l.push(P(m.x + a * Math.cos(u) - b * Math.sin(u), m.y + a * Math.sin(u) + b * Math.cos(u))); } return l; });
+    LISTA['cenario/marcaDePneu'] = { modo: 'parada', depois: true, novo: true, area: [620, 380, 280, 190], quadros: [{ semente: 3, d: t => { for (const l of riscos) t.linha(l, { w: 9, cor: '#b28d6b', trem: .35 }); for (const l of riscos) t.linha(l, { w: 3, cor: '#9b775a', trem: .35 }); } }] };
+    LISTA['cenario/poeira'] = { modo: 'variada', depois: true, novo: true, area: [130, 110, 65, 75], quadros: [0, 1, 2].map(v => ({ semente: 51 + v, d: t => { const f = [[-20, -17, 16], [18, -19, 18], [-3, -32, 19], [1, -13, 17]].map(([x, y, r], i) => elipse(x + (v - 1) * (i % 2 ? 4 : -4), y - v * i, r, r * .88)); t.uniao(f, { cor: '#f1e4ca', r: 0, w: 1.8, traco: '#b59a7c' }); t.linha([[-14 - v * 3, -30], [-9 - v * 3, -37], [-1 - v * 3, -38]], { curva: true, w: 1.6, cor: '#cdb593' }); t.linha([[13, -10], [21, -10], [27, -16]], { curva: true, w: 1.6, cor: '#cdb593' }); } })) }; }
+  LISTA['movel/caminhoneteGirando'] = { modo: 'animada', ms: 40, depois: true, novo: true, area: [460, 400, 230, 225], quadros: Array.from({ length: ANGULOS }, (_, i) => ({ foto: foto('mvpCaminhonete', { volta: i / ANGULOS, vazia: true, esterco: -.5, tomba: -.08, passo: i * 1.3 }, [460, 400, 230, 225]), s: sombraVirada(i / ANGULOS % .5) })) };
+
   // a cabine entra no meio: assim ida e volta usam a mesma sombra e ela ocupa um lugar só na folha
   function sombraCarro(d) { const L = 2.86, w = 1.25, giro = GIRO[{ NO: 'SE', NE: 'SO' }[d] || d], pt = []; const poe = (a0, a1, b0, b1, z) => { for (const a of [a0, a1]) for (const b of [b0, b1]) { const [x, y] = gira(a - L / 2, b - w / 2, giro); pt.push(P(x + z * SOMBRA[0], y + z * SOMBRA[1])); } }; poe(0, L, 0, w, .05); poe(0, L, 0, w, .78); const baixo = casco(pt); pt.length = 0; poe(1.05, 1.81, .05, w - .05, .4); poe(1.13, 1.73, .05, w - .05, 1.42); return sombras(baixo, casco(pt)); }
   { const area = [440, 380, 215, 215], L0 = 2.86, w0 = 1.25; const quadros = [...DIRS.map(d => ({ foto: foto('mvpCaminhonete', { dir: d }, area), s: sombraCarro(d) })), ...DIRS.map(d => ({ foto: foto('mvpCaminhonete', { dir: d, vazia: true }, area), s: sombraCarro(d), novo: true }))];

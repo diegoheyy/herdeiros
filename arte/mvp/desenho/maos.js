@@ -80,6 +80,17 @@
         for (let j = 0; j < 4; j++) { const k0 = j / 4, k1 = (j + 1) / 4, a = B(k0), b = B(k1); for (let i = (j % 2); i < 18; i += 2) { t.linha([[(a[i][0] + b[i][0]) / 2, (a[i][1] + b[i][1]) / 2 - 4], [(a[i][0] + b[i][0]) / 2, (a[i][1] + b[i][1]) / 2 + 4]], { w: 1.3, cor: e, trem: .15 }); } if (j) t.linha(B(k0), { w: 1.5, cor: '#8a6547', trem: .2 }); } t.linha(B(.62).slice(11, 16), { w: 3, cor: '#ecd0a0', trem: .2 }); } });
     { const a = elipse(0, topo, R + 1.5, (R + 1.5) * A, 0, 0, PI, 18), q = t.prep(a, { trem: .3 }, false), x = t.c; x.lineCap = x.lineJoin = 'round'; for (const [w, cor] of [[12.4, C.traco], [7.6, '#dfbb88']]) { x.beginPath(); q.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.lineWidth = w; x.strokeStyle = cor; x.stroke(); } for (let i = 3; i < q.length - 2; i += 4) t.linha([[q[i][0] - 2, q[i][1] - 3], [q[i][0] + 2, q[i][1] + 3]], { w: 1.3, cor: e, trem: .1 }); } }
 
+  // o cesto em camadas: mao/cestoFundo, o que foi colhido (colheita/*) e mao/cestoFrente por cima. Lugares: arrumarNoCesto, em src/contratos/figuras.ts
+  function dentroDoCesto(t) { t.forma(elipse(0, -42, 47, 47 * .4), { cor: '#7d5c44', r: 0, w: W, dentro: () => { t.mancha(elipse(3, -33, 42, 14), '#96714f', { r: 0 }); for (const x of [-34, -21, -7, 7, 21, 34]) t.linha([[x, -60 + Math.abs(x) * .22], [x * .94, -45 + Math.abs(x) * .1]], { w: 1.4, cor: '#5f4433', trem: .2 }); t.linha(elipse(0, -36, 44, 17, 0, PI * 1.08, PI * 1.92, 14), { w: 1.4, cor: '#5f4433', trem: .2 }); } }); }
+  const COLHEITA = {
+    alface: t => { t.uniao([[-13, 3, 9], [-11, -6, 8], [-3, -12, 8.5], [7, -10, 8.5], [14, -3, 8], [12, 5, 8.5], [0, 6, 10], [0, -2, 11]].map(([x, y, r]) => elipse(x, y, r, r * .86)), { cor: '#9cb96c', r: 0, w: 2 }); for (const [x, y] of [[-16, 1], [-10, -11], [3, -16], [15, -6], [14, 7]]) t.linha([[x * .55, y * .55], [x * .95, y * .95]], { w: 1.2, cor: '#7c9a50', trem: .1 });
+      t.uniao([[-6, 0, 6.5], [-2, -6, 6.5], [6, -4, 6.5], [5, 3, 6.5], [-1, 4, 6.5]].map(([x, y, r]) => elipse(x, y, r, r * .86)), { cor: '#cfe0a0', r: 0, w: 1.5, traco: '#6f8a47' }); t.linha([[-3, 1], [0, -4], [5, -2], [3, 2]], { curva: true, w: 1.3, cor: '#93a863' }); },
+    cenoura: t => { for (const u of [-.45, 0, .45]) t.folha(0, -11, -PI / 2 + u, 16, 3.6, C.folhaClara, { w: 1.4, nervura: false }); t.forma([[-8, -9], [0, -13], [8, -9], [5, 9], [1, 19], [-1, 19], [-5, 9]], { cor: '#ea9148', curva: true, w: 2, sombra: [[[2, -18], [14, -18], [14, 24], [1, 24]]], curvaS: false }); for (const [a, b, y] of [[-5, 0, -4], [0, 5, 2]]) t.linha([[a, y], [b, y + .6]], { w: 1.2, cor: '#b0622f' }); },
+    milho: t => { t.forma([[-7.5, 14], [-8, -6], [0, -21], [8, -6], [7.5, 14]], { cor: '#f4c74f', curva: true, w: 2, dentro: () => { t.mancha([[3, -24], [12, -24], [12, 18], [2, 18]], '#d59f41', chapa); for (const y of [-12, -7, -2, 3, 8]) t.linha([[-9, y], [9, y + 1]], { w: 1, cor: '#b98434' }); t.linha([[0, -18], [0, 12]], { w: 1, cor: '#b98434' }); } }); t.forma([[-10, 17], [-11, 1], [-4, 8], [0, 13], [5, 7], [11, 0], [10, 17]], { cor: C.folhaClara, curva: true, w: 1.7 }); },
+    ovo: t => t.forma([[0, -12], [7, -6], [9.5, 2], [6, 9], [0, 11], [-6, 9], [-9.5, 2], [-7, -6]], { cor: '#fdf1dc', curva: true, w: 2, sombra: [[[3, -14], [14, -14], [14, 14], [-6, 14], [4, 6]]], curvaS: true }),
+  };
+  for (const [n, d] of Object.entries(COLHEITA)) LISTA['colheita/' + n] = { modo: 'parada', novo: true, area: [80, 80, 40, 44], quadros: [{ semente: 5, d }] };
+
   /** Pá de ração com milho e folha de alface. Cabo na vertical x = 0, de y0 a y1; a boca da pá fica embaixo. */
   function paDeRacao(t, y0, y1) { const z = '#b9cdd2', L = 37, h = 76, yb = y1 + h;
     t.forma([[-6.6, y0 + 6], [-4.5, y0 - 1], [4.5, y0 - 1], [6.6, y0 + 6], [5.8, y1 + 4], [-5.8, y1 + 4]], { cor: C.madeira, r: 3, w: W, trem: .3, sombra: [[[2, y0 - 5], [12, y0 - 5], [12, y1 + 9], [2, y1 + 9]]], curvaS: false }); t.linha([[-3, y0 + 8], [-2.6, y1 - 4]], { w: 2.4, cor: C.madeiraClara, trem: .2 });
@@ -116,5 +127,7 @@
   FER.racao = t => { semente(t, 1, 0, .5, 1.35); semente(t, 14, -7, -.7, 1.3); semente(t, -10, -11, 1.1, 1.3); em(t, 101, -106, .93, () => { paDeRacao(t, -56, 38); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); semente(t, 5, -21, 1.3, 1.4); semente(t, -6, -30, .2, 1.35); };
   // cortar o mato: entra no lugar do pano. O apoio fica na barriga da lâmina, onde o capim é cortado
   FER.foice = t => { for (const [x, y, a, l, c] of [[-58, -12, -2.3, 26, '#a8b272'], [-44, 4, 2.8, 22, '#c9bd7c'], [48, 2, -.4, 24, '#94a868'], [-62, -44, -1.9, 20, '#b9ba83']]) t.folha(x, y, a, l, 4, c, { k: .3, w: 1.6, nervura: false }); em(t, 40, -133, .8, () => { foice(t, -58, 42); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); };
-  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(['racao', 'foice'].includes(n) ? { novo: true } : {}) };
+  FER.cestoFundo = dentroDoCesto;
+  FER.cestoFrente = t => { cesto(t, -138, 'frente'); cesto(t, -138, 'alca'); em(t, 5, -119, 0, () => mao(t, 'punho', PI + .3)); };
+  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(['racao', 'foice', 'cestoFundo', 'cestoFrente'].includes(n) ? { novo: true } : {}) };
 })(window);
