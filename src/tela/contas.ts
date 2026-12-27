@@ -3,6 +3,7 @@ import {
   comoTempoDeJogo,
   type Estado,
   type IdCultura,
+  type IdFerramenta,
   type IdMelhoria,
   type Quantidades,
   type Regras,
@@ -50,6 +51,15 @@ export function ganhoDaMelhoria(regras: Regras, estado: Estado, melhoria: IdMelh
   return SEM_NUMERO[melhoria];
 }
 
+const VERBO: Record<IdFerramenta, string> = {
+  livre: '',
+  pano: 'limpa',
+  enxada: 'prepara',
+  semente: 'planta',
+  regador: 'rega',
+  cesto: 'colhe',
+};
+
 function diferenca(regras: Regras, antes: Estado, depois: Estado): string | null {
   const cabem = regras.tamanhoDoCesto(depois);
   if (cabem > regras.tamanhoDoCesto(antes)) return `Cabem ${cabem}, em vez de ${regras.tamanhoDoCesto(antes)}`;
@@ -57,6 +67,7 @@ function diferenca(regras: Regras, antes: Estado, depois: Estado): string | null
   const primeira = cresceram[0];
   if (!primeira) return null;
   const lado = regras.alcance(depois, primeira);
-  const verbo = cresceram.length > 1 ? 'Pega' : { regador: 'Rega', cesto: 'Colhe' }[primeira as string] ?? 'Pega';
-  return `${verbo} ${lado} x ${lado} de uma vez`;
+  const verbos = cresceram.map((f) => VERBO[f]).filter(Boolean);
+  const oQue = verbos.length > 2 ? 'Pega' : verbos.join(' e ');
+  return `${oQue.charAt(0).toUpperCase()}${oQue.slice(1)} ${lado} x ${lado} de uma vez`;
 }

@@ -58,6 +58,8 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
         const som = SOM_DO_EVENTO[evento.tipo];
         // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
+        // Tralha que vira sucata: uma moedinha por cima do pano.
+        if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
       }
     }
     return notas;

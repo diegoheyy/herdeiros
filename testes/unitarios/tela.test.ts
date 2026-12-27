@@ -53,6 +53,12 @@ describe('contas feitas pelas regras', () => {
     expect(ganhoDaMelhoria(regras, com({ melhorias: { mao: 0, cesto: 0, regador: 1 } }), 'regador')).toBe('Rega 2 x 2 de uma vez');
   });
 
+  it('nomeia o que cresce quando é uma ferramenta só, ou duas', () => {
+    const cresce = (...quais: string[]): Regras => ({ ...regras, tamanhoDoCesto: () => 12, alcance: (e, f) => (quais.includes(f) ? 1 + e.melhorias.mao : 1) });
+    expect(ganhoDaMelhoria(cresce('semente'), inicio, 'mao')).toBe('Planta 2 x 2 de uma vez');
+    expect(ganhoDaMelhoria(cresce('pano', 'enxada'), inicio, 'mao')).toBe('Limpa e prepara 2 x 2 de uma vez');
+  });
+
   it('melhoria que não aparece nos números ainda diz alguma coisa', () => {
     const paradas: Regras = { ...regras, alcance: () => 1, tamanhoDoCesto: () => 12 };
     for (const m of MELHORIAS) expect(ganhoDaMelhoria(paradas, inicio, m).length).toBeGreaterThan(10);

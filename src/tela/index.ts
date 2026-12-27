@@ -287,11 +287,21 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     contagem = requestAnimationFrame(passo);
   }
 
-  function flutuar(texto: string): void {
-    const bolha = el('span', { class: 'flutua', 'aria-hidden': 'true' }, texto);
-    bolha.addEventListener('animationend', () => bolha.remove());
-    moedasNaTela.append(bolha);
-    setTimeout(() => bolha.remove(), 1500); // sem movimento no aparelho, o fim da animação não vem
+  /** O "+15" embaixo das moedas. Num arrasto que rende várias vezes, é um só, que vai somando. */
+  let bolha: { elemento: HTMLElement; soma: number; some: ReturnType<typeof setTimeout> } | null = null;
+  function flutuar(ganho: number): void {
+    const soma = ganho + (bolha?.soma ?? 0);
+    if (bolha) {
+      clearTimeout(bolha.some);
+      bolha.elemento.remove();
+    }
+    const elemento = el('span', { class: 'flutua', 'aria-hidden': 'true' }, `+${numero(soma)}`);
+    moedasNaTela.append(elemento);
+    const some = setTimeout(() => {
+      elemento.remove();
+      bolha = null;
+    }, 1100);
+    bolha = { elemento, soma, some };
   }
 
   function mostrarEscolhas(): void {
@@ -303,7 +313,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     for (const { id, botao } of cartoes) botao.setAttribute('aria-pressed', String(id === cultura));
     sementes.hidden = !sementesAbertas || assunto !== null;
     linha.hidden = assunto !== null;
-    raiz.dataset['ferramenta'] = ferramenta;
   }
 
   function mostrarPainel(): void {
@@ -424,15 +433,19 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function aoMudar({ acao, estado, antes, eventos }: Mudanca): void {
     aprender(aprendidas(eventos, ferramenta));
     let vendeu = 0;
+    let achou = 0;
     for (const evento of eventos) {
-      if (evento.tipo === 'limpou') jaLimpou++;
+      if (evento.tipo === 'limpou') {
+        jaLimpou++;
+        achou += evento.moedas;
+      }
       if (evento.tipo === 'vendeu') vendeu += evento.moedas;
       if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
       if (evento.tipo === 'comprouMelhoria') avisar('Melhoria comprada!');
       if (evento.tipo === 'recusou') avisar(textoDaRecusa(evento, acao));
     }
     if (estado.moedas !== antes.moedas) mostrarMoedas(vendeu > 0);
-    if (vendeu > 0) flutuar(`+${numero(vendeu)}`);
+    if (vendeu + achou > 0) flutuar(vendeu + achou);
     mostrarNumeros();
     if (assunto && (estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
       mostrarPainel();
@@ -483,6 +496,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     } else if (e.key === 'v' || e.key === 'V') vender();
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
     else if (e.key === 'Escape') {
+      e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
       if (assunto) abrirPainel(null);
       else if (ferramenta !== 'livre') aoTocarFerramenta('livre');
       else menu.abrir();
@@ -514,9 +528,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       guarda.parar();
       clearInterval(relogio);
       cancelAnimationFrame(contagem);
+      clearTimeout(bolha?.some);
       raiz.removeEventListener('pointerdown', aoEncostarNoMapa, true);
       window.removeEventListener('keydown', aoApertarTecla);
-      delete raiz.dataset['ferramenta'];
       menu.destruir();
       camada.remove();
     },
