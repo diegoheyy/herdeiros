@@ -127,13 +127,13 @@ describe('desfazer', () => {
   });
 
   it('campo que ainda não existe no estado também volta', () => {
-    const aplicar = (estado: Estado) => ({ estado: { ...estado, casa: 2 } as Estado, eventos: [] });
+    const aplicar = (estado: Estado) => ({ estado: { ...estado, pomar: 2 } as Estado, eventos: [] });
     const jogo = criarJogo({ aplicar: (e, a) => (a.tipo === 'passarTempo' ? { estado: e, eventos: [] } : aplicar(e)) }, congelar(comecoFolgado()));
     jogo.comecarGesto();
     jogo.executar({ tipo: 'vender', em });
     expect(jogo.podeDesfazer).toBe(true);
     jogo.desfazer(em);
-    expect('casa' in jogo.estado).toBe(false);
+    expect('pomar' in jogo.estado).toBe(false);
   });
 
   it('numa partida qualquer, desfazer dá sempre a fazenda de antes do gesto', () => {

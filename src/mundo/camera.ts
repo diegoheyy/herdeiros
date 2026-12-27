@@ -10,7 +10,7 @@ import { ALTURA_DO_QUADRADO, LADO_DO_LOTE, LARGURA_DO_QUADRADO, doMundo, paraMun
 export const ZOOM_MINIMO = 0.175;
 export const ZOOM_MAXIMO = 1.5;
 /** O jogo abre com a casa à vista e a horta à mão. Em quadrados. */
-const CENTRO_AO_ABRIR: Ponto = { x: 4.5, y: 1.5 };
+const CENTRO_AO_ABRIR: Ponto = { x: 4.4, y: 1.8 };
 
 export class CameraDoMapa {
   /** Ponto do mundo no meio da tela. */

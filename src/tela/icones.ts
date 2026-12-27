@@ -83,6 +83,9 @@ const DESENHOS = {
     '<path d="M24 19L46 31L24 43L2 31Z" fill="#b8c981"/><path d="M2 31L24 43L24 47L2 35Z" fill="#9c7556"/><path d="M46 31L24 43L24 47L46 35Z" fill="#86624a"/>' +
     '<path d="M24 32L24 18" stroke-width="7"/><path d="M24 32L24 18" stroke="#c8a076" stroke-width="2.400"/>' +
     '<path d="M9 4L39 3L40 18L10 19Z" fill="#dfc29a"/><path d="M16 9L33 8.500"/><path d="M16 14L28 13.600"/>',
+  casa: '<path d="M10 22L10 42L38 42L38 22" fill="#f3e5c9"/><path d="M4 25L24 7L44 25Z" fill="#e38d4f"/><path d="M20 42L20 30L28 30L28 42" fill="#987252"/>',
+  galinha:
+    '<path d="M8 20Q14 24 22 24Q22 10 32 10Q42 12 38 26Q38 40 24 40Q9 40 8 20Z" fill="#fbf5e8"/><path d="M29 11Q29 4 34 7Q38 4 38 12" fill="#e38d4f"/><path d="M39 17L45 19L39 22Z" fill="#efc65f"/><path d="M33 17L33 17.1" stroke-width="3.400"/><path d="M20 40L20 45M28 40L28 45"/>',
   menu: '<g stroke-width="4.400"><path d="M10 14L38 14"/><path d="M10 24L38 24"/><path d="M10 34L38 34"/></g>',
   fechar: '<g stroke-width="5"><path d="M13 13L35 35"/><path d="M35 13L13 35"/></g>',
   voltar: '<path d="M29 10L15 24L29 38" stroke-width="5"/>',

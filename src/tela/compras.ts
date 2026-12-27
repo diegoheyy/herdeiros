@@ -3,15 +3,18 @@ import {
   MELHORIAS,
   QUADRADOS_NO_LOTE,
   mesmoLugar,
+  cantoDoQuarto,
+  LADO_DO_QUARTO,
   type EnderecoLote,
   type Estado,
   type IdMelhoria,
+  type IdQuarto,
   type Regras,
 } from '../contratos';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
-import { NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
+import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
 
 /**
  * COMPRAS
@@ -19,7 +22,10 @@ import { NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
  * O painel pequeno que aparece acima das ferramentas, com o mapa à vista. Só monta o HTML: quem abre,
  * fecha e manda a ação é `index.ts`.
  */
-export type Assunto = { readonly tipo: 'melhorias' } | { readonly tipo: 'lote'; readonly lote: EnderecoLote };
+export type Assunto =
+  | { readonly tipo: 'melhorias' }
+  | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
+  | { readonly tipo: 'quarto'; readonly quarto: IdQuarto };
 
 export interface OpcoesDoPainel {
   readonly regras: Regras;
@@ -28,6 +34,9 @@ export interface OpcoesDoPainel {
   aoComprarLote(lote: EnderecoLote): void;
   aoComprarMelhoria(melhoria: IdMelhoria): void;
   aoFaltar(quanto: number): void;
+  aoComprarQuarto(quarto: IdQuarto): void;
+  aoMelhorarCasa(): void;
+  aoComprarGalinha(): void;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -40,7 +49,42 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
+  if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
   return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
+}
+
+function painelDoQuarto(quarto: IdQuarto, o: OpcoesDoPainel): HTMLElement | null {
+  const preco = o.regras.precoDoQuarto(o.estado, quarto);
+  if (preco === null) return null;
+  const canto = cantoDoQuarto(quarto);
+  const { quadrados } = o.regras.lote(o.estado, { x: 0, y: 0 });
+  const tralhas = quadrados.filter((q, i) => {
+    const [x, y] = [i % 12, Math.floor(i / 12)];
+    return q.tralha && x >= canto.x && x < canto.x + LADO_DO_QUARTO && y >= canto.y && y < canto.y + LADO_DO_QUARTO;
+  }).length;
+  const limpar = tralhas === 0 ? 'mato' : `mato e ${tralhas} ${tralhas === 1 ? 'tralha' : 'tralhas'}`;
+  return moldura(
+    'Mais um pedaço',
+    o,
+    linha('lote', `Mais ${LADO_DO_QUARTO ** 2} quadrados`, `Vem com ${limpar} para limpar`, botaoDePreco(preco, 'Comprar o pedaço', o, () => o.aoComprarQuarto(quarto))),
+  );
+}
+
+/** A casa e as galinhas, na frente das melhorias: são o que mais muda a fazenda. */
+function linhasDaFazenda(o: OpcoesDoPainel): HTMLElement[] {
+  const linhas: HTMLElement[] = [];
+  const casa = o.regras.proximaCasa(o.estado);
+  if (casa) {
+    const antes = o.regras.casaLibera(o.estado.casa);
+    const depois = o.regras.casaLibera(casa.nivel);
+    const novas = depois.culturas.filter((c) => !antes.culturas.includes(c)).map((c) => NOME_DA_CULTURA[c].toLowerCase());
+    linhas.push(linha('casa', NOME_DA_CASA[casa.nivel], `Libera ${novas.join(' e ')} e até ${depois.galinhas} galinhas`, botaoDePreco(casa.preco, 'Aumentar a casa', o, o.aoMelhorarCasa)));
+  }
+  const galinha = o.regras.precoDaGalinha(o.estado);
+  if (galinha !== null) {
+    linhas.push(linha('galinha', 'Mais uma galinha', 'Come do cesto e bota ovo', botaoDePreco(galinha, 'Comprar galinha', o, o.aoComprarGalinha)));
+  }
+  return linhas;
 }
 
 function painelDoLote(lote: EnderecoLote, o: OpcoesDoPainel): HTMLElement | null {
@@ -59,6 +103,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
   return moldura(
     'Melhorias',
     o,
+    ...linhasDaFazenda(o),
     ...MELHORIAS.map((id) => {
       const preco = o.regras.precoDaMelhoria(o.estado, id);
       const nivel = o.estado.melhorias[id];

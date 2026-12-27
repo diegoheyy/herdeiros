@@ -185,6 +185,20 @@ export class Efeitos {
     this.balancou(corpo, 0.16);
   }
 
+  /** A mão que joga o milho (`comMilho`), e o que salta dali. Serve também de festa para uma obra. */
+  racao(em: Ponto, comMilho = true): void {
+    if (this.#clarao(em)) return;
+    this.#comeco = this.agora();
+    const mao = comMilho && this.figuras.enfeite('mao/racao');
+    if (mao) {
+      this.#soltarPeca(mao, (s, k) => {
+        s.position.set(em.x, em.y - 12 - 10 * Math.sin(Math.PI * Math.min(1, k * 2)));
+        s.alpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+      }, 700);
+    }
+    this.#espalhar(em, ['semente', 'brilho', 'semente', 'folhinha', 'semente'], 46, 44, 500);
+  }
+
   /** O que foi colhido salta para o cesto, onde quer que a mão esteja na hora de cair. */
   colheu(em: Ponto, planta: Peca | null, cesto: () => Ponto): void {
     if (this.#clarao(em)) return;

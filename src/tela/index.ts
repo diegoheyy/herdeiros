@@ -3,12 +3,17 @@ import {
   FERRAMENTAS,
   LOTE_DA_SEDE,
   MELHORIAS,
+  QUADRADOS_NO_LOTE,
+  quadradoDoIndice,
+  quartoDoQuadrado,
   lotesDoJogador,
   mesmoLugar,
   quadradoNoLote,
   tempoDeJogo,
   vizinhosDoLote,
   type Acao,
+  type CoisaDaSede,
+  type IdRacao,
   type CriarTela,
   type EnderecoLote,
   type EnderecoQuadrado,
@@ -222,7 +227,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     let temPlantaSeca = false;
     let temPronta = false;
     for (const lote of meus) {
-      for (const q of lote.quadrados) {
+      for (let i = 0; i < QUADRADOS_NO_LOTE; i++) {
+        const q = lote.quadrados[i]!;
+        if (!regras.eDoJogador(estado, quadradoDoIndice(lote, i))) continue;
         if (q.chao === 'mato') temMato = true;
         else if (q.chao === 'limpo') limpos++;
         else if (!q.planta) temCanteiroVazio = true;
@@ -263,7 +270,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
     mostrarCaminhonete();
     escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(regras.valorDoCesto(estado))}`);
-    botaoMelhorar.classList.toggle('tem', MELHORIAS.some((m) => (regras.precoDaMelhoria(estado, m) ?? Infinity) <= estado.moedas));
+    const precos = [...MELHORIAS.map((m) => regras.precoDaMelhoria(estado, m)), regras.proximaCasa(estado)?.preco ?? null, regras.precoDaGalinha(estado)];
+    botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas));
 
     for (const { id, botao, preco } of cartoes) {
       const ganhas = estado.sementes[id] ?? 0;
@@ -285,8 +293,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const { naEstrada, aVista } = mundo.caminhonete;
     const conta = vazio && naEstrada && !aVista;
     botaoVender.classList.toggle('sumido', vazio && !conta);
-    botaoVender.classList.toggle('na-estrada', conta);
-    escrever(nomeDaVenda, conta ? 'Na estrada' : 'Vender');
+    // Com o cesto cheio e ela fora, o botão também diz por que não vende.
+    botaoVender.classList.toggle('na-estrada', naEstrada && (!vazio || conta));
+    escrever(nomeDaVenda, naEstrada && (!vazio || conta) ? 'Na estrada' : 'Vender');
   }
 
   /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
@@ -361,13 +370,23 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
+  function escolher(id: IdCultura): void {
+    cultura = id;
+    usar(ferramenta);
+  }
+
   function mostrarEscolhas(): void {
     for (const id of FERRAMENTAS) botoes[id].setAttribute('aria-pressed', String(id === ferramenta));
     botoes.semente.setAttribute('aria-expanded', String(sementesAbertas));
     const nova = icone(cultura, 'etiqueta');
     etiqueta.replaceWith(nova);
     etiqueta = nova;
-    for (const { id, botao } of cartoes) botao.setAttribute('aria-pressed', String(id === cultura));
+    const liberadas = regras.casaLibera(jogo.estado.casa).culturas;
+    if (!liberadas.includes(cultura)) escolher(liberadas[0]!);
+    for (const { id, botao } of cartoes) {
+      botao.setAttribute('aria-pressed', String(id === cultura));
+      botao.hidden = !liberadas.includes(id); // o que pede casa maior aparece no painel da casa
+    }
     sementes.hidden = !sementesAbertas || assunto !== null;
     camada.classList.toggle('comprando', assunto !== null);
   }
@@ -382,6 +401,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         aoFechar: () => abrirPainel(null),
         aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
         aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
+        aoComprarQuarto: (quarto) => comprar({ tipo: 'comprarQuarto', em: hora(), quarto }),
+        aoMelhorarCasa: () => comprar({ tipo: 'melhorarCasa', em: hora() }),
+        aoComprarGalinha: () => comprar({ tipo: 'comprarGalinha', em: hora() }),
         aoFaltar: (quanto) => {
           tocarSom('recusa');
           avisar(faltam(quanto));
@@ -439,17 +461,22 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     jogo.desfazer(hora());
   }
 
-  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' }>): void {
-    const comprou = fazer(acao).some((e) => e.tipo === 'comprouLote' || e.tipo === 'comprouMelhoria');
-    if (!comprou) return;
-    if (acao.tipo === 'comprarLote') {
+  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' }>): void {
+    const eventos = fazer(acao);
+    if (eventos.some((e) => e.tipo === 'recusou')) return;
+    if (acao.tipo === 'comprarLote' || acao.tipo === 'comprarQuarto') {
       abrirPainel(null);
-      responder('O lote é seu! Pode começar a limpar.');
+      responder(acao.tipo === 'comprarLote' ? 'O lote é seu! Pode começar a limpar.' : 'É seu! Pode começar a limpar.');
     }
+    if (acao.tipo === 'melhorarCasa') {
+      abrirPainel(null);
+      responder('A casa cresceu!');
+    }
+    if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
   }
 
   function vender(): void {
-    if (botaoVender.classList.contains('na-estrada')) return avisar('A caminhonete foi vender e já volta.');
+    if (mundo.caminhonete.naEstrada) return avisar('A caminhonete foi vender e já volta.');
     fazer({ tipo: 'vender', em: hora() });
   }
 
@@ -466,11 +493,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa }: Toque): void {
+    if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (mesmoLugar(lote, LOTE_DA_SEDE)) {
       if (quantosNoCesto(jogo.estado.cesto) > 0) vender();
       else if (!fechouAgora) avisar('Aqui é a sua casa. A caminhonete leva o que você colher.');
+      return;
+    }
+    const quarto = quartoDoQuadrado(quadrado);
+    if (quarto !== null && !jogo.estado.quartos[quarto]) {
+      if (regras.precoDoQuarto(jogo.estado, quarto) === null) avisar(RECUSAS.quartoNaoVizinho);
+      else abrirPainel({ tipo: 'quarto', quarto });
       return;
     }
     if (!regras.lote(jogo.estado, lote).dono) {
@@ -481,6 +515,34 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     // Tocou fora só para fechar o painel: não mexer na horta sem querer.
     if (!fechouAgora) proximoPasso(quadrado, lote);
+  }
+
+  function tocarNaSede(coisa: CoisaDaSede): void {
+    const { estado } = jogo;
+    const { arrumado } = estado.galinheiro;
+    if (coisa === 'casa') return abrirPainel({ tipo: 'melhorias' });
+    if (coisa === 'caminhonete') return vender();
+    if (!arrumado) return void fazer({ tipo: 'arrumarGalinheiro', em: hora() });
+    const agora = tempoDeJogo(estado.relogio, hora());
+    if (coisa === 'ninho') return void fazer({ tipo: 'recolherOvos', em: hora() });
+    if (coisa === 'galinheiro' && regras.ovosNoNinho(estado, agora) > 0) return void fazer({ tipo: 'recolherOvos', em: hora() });
+    darComida();
+  }
+
+  /** Um toque dá de comer a todas as que estão esperando. O milho rende mais, então vai primeiro. */
+  function darComida(): void {
+    const em = hora();
+    const agora = tempoDeJogo(jogo.estado.relogio, em);
+    const esperando = jogo.estado.galinheiro.galinhas.flatMap((g, i) => (regras.situacaoDaGalinha(g, agora) === 'chocando' ? [] : [i]));
+    if (esperando.length === 0) return avisar('As galinhas já comeram.');
+    const comida = (): IdRacao | null => ((jogo.estado.cesto.milho ?? 0) > 0 ? 'milho' : (jogo.estado.cesto.alface ?? 0) > 0 ? 'alface' : null);
+    if (!comida()) return avisar('Galinha come alface ou milho do cesto. Colha primeiro.');
+    jogo.comecarGesto();
+    for (const galinha of esperando) {
+      const racao = comida();
+      if (!racao) break;
+      jogo.executar({ tipo: 'alimentar', em, galinha, racao });
+    }
   }
 
   function proximoPasso(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
@@ -507,7 +569,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         jaLimpou++;
         achou += evento.moedas;
       }
-      if (evento.tipo === 'vendeu') vendeu += evento.moedas;
+      if (evento.tipo === 'vendeu' || evento.tipo === 'caminhoneteVoltou') vendeu += evento.moedas;
+      if (evento.tipo === 'arrumouGalinheiro') responder('Galinheiro arrumado. Chegou uma galinha, com fome.');
       if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
       if (evento.tipo === 'comprouMelhoria') responder('Melhoria comprada!');
       if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
@@ -520,14 +583,16 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       }
     }
     if (estado.moedas !== antes.moedas) mostrarMoedas(vendeu > 0);
-    if (vendeu > 0 && recado.textContent === RECUSAS.cestoCheio) {
+    if (eventos.some((e) => e.tipo === 'vendeu' || e.tipo === 'caminhoneteSaiu') && recado.textContent === RECUSAS.cestoCheio) {
       recadoAte = 0; // já vendeu: o aviso ficou velho
       recado.hidden = true;
     }
     if (vendeu + achou > 0) flutuar(vendeu + achou);
     mostrarNumeros();
     mostrarDesfazer();
-    if (assunto && (estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
+    const obra = estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
+    if (obra) mostrarEscolhas();
+    if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
       mostrarPainel();
       mostrarEscolhas();
     }
@@ -540,6 +605,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       acao.tipo === 'plantar' ? regras.precoDaSemente(acao.cultura)
       : acao.tipo === 'comprarLote' ? regras.precoDoLote(estado, acao.lote)
       : acao.tipo === 'comprarMelhoria' ? regras.precoDaMelhoria(estado, acao.melhoria)
+      : acao.tipo === 'comprarQuarto' ? regras.precoDoQuarto(estado, acao.quarto)
+      : acao.tipo === 'melhorarCasa' ? (regras.proximaCasa(estado)?.preco ?? null)
+      : acao.tipo === 'comprarGalinha' ? regras.precoDaGalinha(estado)
       : null;
     return preco !== null && preco > estado.moedas ? faltam(preco - estado.moedas) : RECUSAS.faltaDinheiro;
   }
@@ -573,7 +641,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const daVez = FERRAMENTAS[Number(e.key) - 1];
     if (daVez === 'semente' && ferramenta === 'semente') {
       // De novo no 4: passa para a próxima cultura.
-      escolherCultura(CULTURAS[(CULTURAS.indexOf(cultura) + 1) % CULTURAS.length]!);
+      const liberadas = regras.casaLibera(jogo.estado.casa).culturas;
+      escolherCultura(liberadas[(liberadas.indexOf(cultura) + 1) % liberadas.length]!);
       sementesAbertas = true;
       mostrarEscolhas();
     } else if (daVez) {

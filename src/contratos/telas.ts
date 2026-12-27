@@ -38,6 +38,8 @@ export interface Mundo {
   readonly semArte: boolean;
   /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
+  /** Onde está o desenho de uma coisa da sede, em px do CSS. */
+  sedeNaTela(coisa: CoisaDaSede): Ponto;
   destruir(): void;
 }
 
@@ -60,7 +62,11 @@ export interface Toque {
   readonly lote: EnderecoLote;
   /** Em px do CSS. */
   readonly naTela: Ponto;
+  /** O desenho da sede debaixo do dedo, se houver um. */
+  readonly coisa: CoisaDaSede | null;
 }
+
+export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete';
 
 export interface OpcoesDoMundo {
   readonly raiz: HTMLElement;

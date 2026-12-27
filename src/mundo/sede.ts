@@ -1,27 +1,35 @@
 import { Container, type Sprite } from 'pixi.js';
-import { direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
-import type { Figuras } from './figuras';
+import { direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
+import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
-import { NA_VAGA, type OndeVai } from './viagem';
 
 /**
- * A SEDE: casinha virada para a horta, caminhonete na estrada, porteira na divisa. Os lugares são em
- * quadrados, contados do canto do lote da sede.
+ * A SEDE: casa virada para a horta, galinheiro, ninho, comedouro, galinhas e porteira na divisa. Os lugares são
+ * em quadrados, contados do canto do lote da sede. A caminhonete é de `caminhonete.ts`.
  */
-const CASA: Ponto = { x: 2.2, y: 8 };
-const PORTEIRA: Ponto = { x: 12, y: 10 };
+export const CASA: Ponto = { x: 2.2, y: 8 };
+export const GALINHEIRO: Ponto = { x: 8.5, y: 3 };
+export const NINHO: Ponto = { x: 7, y: 5 };
+export const COMEDOURO: Ponto = { x: 9.5, y: 5.6 };
+export const PORTEIRA: Ponto = { x: 12, y: 10 };
+
+const CASAS: Readonly<Record<NivelDaCasa, NomeDaFigura>> = { 1: 'cenario/barraco', 2: 'cenario/casinha', 3: 'cenario/casaVaranda' };
+
+/** O que a fazenda diz sobre a sede agora. */
+export interface VidaNaSede {
+  readonly casa: NivelDaCasa;
+  readonly arrumado: boolean;
+  /** Uma por galinha, na ordem do estado. */
+  readonly galinhas: readonly (SituacaoDaGalinha | 'comendo')[];
+  readonly ovos: number;
+}
 
 export interface SedeNoMapa {
+  /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
+  mostrar(vida: VidaNaSede): boolean;
   /** Fumaça e galinhas no instante `ms`. Conta pura: não depende de quando foi chamado antes. */
   mexer(ms: number): void;
-  /**
-   * A caminhonete, numa camada só dela: ao passar pela porteira ela entra por cima do lote vizinho, e não pode ser
-   * coberta pelo mato que está atrás dela.
-   */
-  readonly rua: Container;
-  /** Põe a caminhonete onde `ondeVai` disser. Devolve se mudou alguma coisa. */
-  dirigir(onde: OndeVai, ms: number): boolean;
 }
 
 export function montarSede(
@@ -29,74 +37,73 @@ export function montarSede(
   sombras: Container,
   por: (fundo: number, coisa: Container) => void,
 ): SedeNoMapa {
-  const casa = paraMundo(CASA);
-  const pecaDaCasa = figuras.peca('cenario/casinha');
-  por(CASA.x + CASA.y, sprite(pecaDaCasa, casa));
-  if (pecaDaCasa.sombra) sombras.addChild(sprite(pecaDaCasa.sombra, casa));
-  const fumaca = sprite(figuras.peca('cenario/fumaca'), casa);
-  por(CASA.x + CASA.y + 0.01, fumaca);
-
-  const rua = new Container();
   const nada = figuras.miudeza('vazio');
-  const carro = new Container();
-  const caminhonete = sprite(nada, { x: 0, y: 0 });
-  carro.addChild(caminhonete);
-  const sombraDela = sprite(nada, { x: 0, y: 0 });
-  rua.addChild(carro);
-  // Ela passa no meio da porteira: a porteira inteira por baixo, e só o mourão da frente por cima.
-  const mourao = figuras.enfeite('cenario/porteiraFrente');
-  if (mourao) rua.addChild(sprite(mourao, paraMundo(PORTEIRA)));
-  sombras.addChild(sombraDela);
-  let desenhada = '';
-  const dirigir = (onde: OndeVai, ms: number): boolean => {
-    const { lugar, virada, sequencia, cheia, aparece } = onde;
-    const peca = figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) });
-    const p = paraMundo(lugar);
-    const agora = [p.x, p.y, aparece, peca.textura.uid, ...peca.sobre.map((r) => r.textura.uid)].join();
-    if (agora === desenhada) return false;
-    desenhada = agora;
-    vestir(caminhonete, peca);
-    // As rodas, por cima. São sempre as mesmas duas ou três peças, que trocam de quadro.
-    while (carro.children.length < 1 + peca.sobre.length) carro.addChild(sprite(nada, { x: 0, y: 0 }));
-    carro.children.slice(1).forEach((roda, i) => vestir(roda as Sprite, peca.sobre[i] ?? nada));
-    carro.position.set(p.x, p.y);
-    carro.alpha = aparece;
-    vestir(sombraDela, peca.sombra ?? nada);
-    sombraDela.position.set(p.x, p.y);
-    sombraDela.alpha = aparece;
-    return true;
+  /** Um lugar fixo cuja figura troca. */
+  const lugar = (em: Ponto) => {
+    const p = paraMundo(em);
+    const corpo = sprite(nada, p);
+    const sombra = sprite(nada, p);
+    por(em.x + em.y, corpo);
+    sombras.addChild(sombra);
+    return (peca: PecaComSombra) => {
+      vestir(corpo, peca);
+      vestir(sombra, peca.sombra ?? nada);
+    };
   };
-  dirigir(NA_VAGA, 0);
+  const casa = lugar(CASA);
+  const galinheiro = lugar(GALINHEIRO);
+  const ninho = lugar(NINHO);
+  const comedouro = lugar(COMEDOURO);
+  const fumaca = sprite(figuras.peca('cenario/fumaca'), paraMundo(CASA));
+  por(CASA.x + CASA.y + 0.01, fumaca);
 
   const porteira = figuras.peca('cenario/porteira');
   por(PORTEIRA.x + PORTEIRA.y, sprite(porteira, paraMundo(PORTEIRA)));
   if (porteira.sombra) sombras.addChild(sprite(porteira.sombra, paraMundo(PORTEIRA)));
 
   const galinhas = Array.from({ length: GALINHAS }, (_, i) => {
-    const peca = figuras.peca('movel/galinha');
-    const corpo = sprite(peca, { x: 0, y: 0 });
-    const sombra: Sprite | null = peca.sombra ? sprite(peca.sombra, { x: 0, y: 0 }) : null;
+    const corpo = sprite(nada, { x: 0, y: 0 });
+    const sombra: Sprite = sprite(nada, { x: 0, y: 0 });
     por(CASA.x + CASA.y + 1 + i / 100, corpo);
-    if (sombra) sombras.addChild(sombra);
+    sombras.addChild(sombra);
     return { corpo, sombra };
   });
 
+  let vida: VidaNaSede | null = null;
+  let quando = 0;
   const mexer = (ms: number): void => {
+    quando = ms;
     vestir(fumaca, figuras.peca('cenario/fumaca', { ms }));
     galinhas.forEach(({ corpo, sombra }, i) => {
-      const { lugar, sequencia, anda } = ondeAnda(i, ms);
+      const situacao = vida?.galinhas[i];
+      corpo.visible = sombra.visible = situacao !== undefined;
+      if (!situacao) return;
+      const { lugar: onde, sequencia, anda } = ondeAnda(i, ms, situacao);
       const peca = figuras.peca('movel/galinha', { ms, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
-      const p = paraMundo(lugar);
+      const p = paraMundo(onde);
       vestir(corpo, peca);
       corpo.position.set(p.x, p.y);
-      if (sombra && peca.sombra) {
-        vestir(sombra, peca.sombra);
-        sombra.position.set(p.x, p.y);
-      }
+      vestir(sombra, peca.sombra ?? nada);
+      sombra.position.set(p.x, p.y);
     });
   };
-  mexer(0);
-  return { mexer, rua, dirigir };
+
+  let chave = '';
+  return {
+    mostrar(nova) {
+      const agora = JSON.stringify(nova);
+      if (agora === chave) return false;
+      chave = agora;
+      vida = nova;
+      casa(figuras.peca(CASAS[nova.casa]));
+      galinheiro(figuras.peca(nova.arrumado ? 'cenario/galinheiro' : 'cenario/galinheiroVelho'));
+      ninho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
+      comedouro(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
+      mexer(quando);
+      return true;
+    },
+    mexer,
+  };
 }
 
 /**

@@ -65,6 +65,19 @@ const CENARIO: Record<string, Forma> = {
   casinha: bloco('#f3e5c9', 260, 200, 50),
   fumaca: bloco('#fbf5e8', 1, 1),
   placa: bloco('#dfc29a', 120, 46, -40),
+  barraco: bloco('#c3a988', 220, 150, 50),
+  casaVaranda: bloco('#f3e5c9', 300, 220, 50),
+  galinheiroVelho: bloco('#a89a84', 170, 110, 24),
+  galinheiro: bloco('#dfc29a', 170, 120, 24),
+  ninho0: bloco('#c9a86a', 60, 24, 10),
+  ninho1: bloco('#e8d49a', 60, 28, 10),
+  ninho2: bloco('#eede9f', 60, 32, 10),
+  ninho3: bloco('#fbf1c0', 60, 36, 10),
+  comedouroVazio: bloco('#987252', 100, 28, 12),
+  comedouroCheio: bloco('#efc65f', 100, 32, 12),
+  ovo: bloco('#fbf5e8', 34, 42, 8),
+  capimCortado: bloco('#b8c981', 70, 12, 4),
+  porteiraFrente: bloco('#987252', 14, 70, 4),
 };
 
 function formaDe(nome: NomeDaFigura): Forma {

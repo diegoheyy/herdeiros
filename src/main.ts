@@ -1,4 +1,4 @@
-import { criarJogo, type EnderecoLote, type MotivoDoErroDeProgresso } from './contratos';
+import { criarJogo, tempoDeJogo, type EnderecoLote, type MotivoDoErroDeProgresso } from './contratos';
 import { ligarMedidor } from './medidor';
 import { criarMundo } from './mundo';
 import { baixarIndice } from './mundo/figuras';
@@ -30,7 +30,7 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegras({ gerarLote });
+  const regras = criarRegras({ gerarLote, comecoNovo: true });
   const figuras = baixarIndice(); // já vai baixando, enquanto o progresso abre
   const progresso = await abrirProgresso({
     hora,
@@ -56,7 +56,16 @@ async function iniciar(): Promise<void> {
   }
 
   const passarTempo = () => jogo.executar({ tipo: 'passarTempo', em: hora() });
+  // A moeda da venda entra quando a caminhonete volta, mesmo sem o jogador tocar em nada.
+  let volta: ReturnType<typeof setTimeout> | undefined;
+  const esperarAVolta = () => {
+    clearTimeout(volta);
+    const em = regras.viagemVoltaEm(jogo.estado);
+    if (em !== null) volta = setTimeout(passarTempo, Math.max(100, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
+  };
+  jogo.aoMudar(esperarAVolta);
   passarTempo();
+  esperarAVolta();
   document.addEventListener('visibilitychange', () => {
     // No celular, sair do jogo costuma ser só isto: não há aviso de fechamento.
     if (document.visibilityState === 'hidden') void salvamento.salvarAgora();

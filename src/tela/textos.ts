@@ -29,6 +29,8 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 
 export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho' };
 
+export const NOME_DA_CASA = { 1: 'Barraco', 2: 'Casinha', 3: 'Casa com varanda' } as const;
+
 export const NOME_DA_MELHORIA: Record<IdMelhoria, string> = {
   mao: 'Mão maior',
   cesto: 'Cesto maior',
