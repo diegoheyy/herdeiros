@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALTURA_DO_QUADRADO, LADO_DO_LOTE, LARGURA_DO_QUADRADO, doMundo, loteDoQuadrado, paraMundo } from '../../src/contratos';
-import { lotesVisiveis } from '../../src/provisorio/visiveis';
+import { lotesVisiveis } from '../../src/mundo/camera';
 
 const centroDoLote = (x: number, y: number) => paraMundo({ x: (x + 0.5) * LADO_DO_LOTE, y: (y + 0.5) * LADO_DO_LOTE });
 

@@ -1,4 +1,4 @@
-import { Graphics, type Container, type Sprite } from 'pixi.js';
+import type { Container, Sprite } from 'pixi.js';
 import { direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
 import type { Figuras } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
@@ -19,12 +19,9 @@ export interface SedeNoMapa {
 
 export function montarSede(
   figuras: Figuras,
-  chao: Container,
   sombras: Container,
   por: (fundo: number, coisa: Container) => void,
 ): SedeNoMapa {
-  chao.addChild(desenharEstrada());
-
   const casa = paraMundo(CASA);
   const pecaDaCasa = figuras.peca('cenario/casinha');
   por(CASA.x + CASA.y, sprite(pecaDaCasa, casa));
@@ -67,34 +64,12 @@ export function montarSede(
   return { mexer };
 }
 
-/** Estrada de terra clara, com as duas marcas de roda, e o caminho até a porta. */
-function desenharEstrada(): Graphics {
-  const g = new Graphics();
-  const beira = (x: number, y: number, i: number): Ponto => paraMundo({ x, y: y + 0.09 * Math.sin(i * 1.7) });
-  const faixa = (x0: number, x1: number, y0: number, y1: number): Ponto[] => {
-    const [ida, volta]: [Ponto[], Ponto[]] = [[], []];
-    for (let i = 0; i <= 14; i++) {
-      const x = x0 + ((x1 - x0) * i) / 14;
-      ida.push(beira(x, y0, i));
-      volta.unshift(beira(x, y1, i + 4));
-    }
-    return [...ida, ...volta];
-  };
-  g.poly(faixa(4.6, 12, 9.05, 10.95)).fill(0xf2e4c8);
-  // Da porta à estrada, em curva.
-  const inicio = paraMundo({ x: 1.55, y: 9.15 });
-  const curva = (cx: number, cy: number, x: number, y: number) => {
-    const [c, p] = [paraMundo({ x: cx, y: cy }), paraMundo({ x, y })];
-    g.quadraticCurveTo(c.x, c.y, p.x, p.y);
-  };
-  g.moveTo(inicio.x, inicio.y);
-  curva(1.7, 10.5, 3.2, 10.75);
-  curva(4.2, 11.05, 5.2, 10.95);
-  const quina = paraMundo({ x: 5.2, y: 9.05 });
-  g.lineTo(quina.x, quina.y);
-  curva(4.2, 9.1, 3.6, 9.55);
-  curva(2.7, 10.05, 2.55, 9.15);
-  g.closePath().fill(0xf2e4c8);
-  for (const y of [9.5, 10.5]) g.poly(faixa(4.9, 12, y - 0.09, y + 0.09)).fill(0xe6d2ad);
-  return g;
+/**
+ * O chão de cada quadrado da sede. A estrada entra pela porteira e passa na frente da casa; dela sai um
+ * ramo até a horta, que é por onde a colheita chega à caminhonete.
+ */
+export function chaoDaSede(coluna: number, linha: number): 'terra/limpo' | 'terra/estradaX' | 'terra/estradaY' {
+  if (coluna >= 1 && (linha === 9 || linha === 10)) return 'terra/estradaX';
+  if (linha === 11 && (coluna === 4 || coluna === 5)) return 'terra/estradaY';
+  return 'terra/limpo';
 }

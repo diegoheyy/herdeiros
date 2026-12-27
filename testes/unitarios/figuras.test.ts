@@ -17,9 +17,6 @@ import {
 const pasta = join(process.cwd(), 'public/figuras');
 const indice = JSON.parse(readFileSync(join(pasta, 'indice.json'), 'utf8')) as IndiceDeFiguras;
 
-/** Figura a mais, ainda sem nome no contrato: o chão por baixo do capim de `terra/mato`. */
-const CHAO_SECO = 'terra/seco' as NomeDaFigura;
-
 const quadrosFixos = (nome: NomeDaFigura): readonly Quadro[] => {
   const figura = indice.figuras[nome]!;
   if (figura.modo === 'movel') throw new Error(`${nome} é móvel`);
@@ -51,7 +48,7 @@ describe('figuras da etapa 1', () => {
   });
 
   it('a terra cobre o losango inteiro com sobra, para não aparecer costura, e varia', () => {
-    for (const nome of [CHAO_SECO, 'terra/limpo', 'terra/preparado', 'terra/molhado'] as const) {
+    for (const nome of ['terra/seco', 'terra/limpo', 'terra/preparado', 'terra/molhado'] as const) {
       const quadros = quadrosFixos(nome);
       expect(new Set(quadros.map((q) => `${q.x},${q.y}`)).size).toBeGreaterThanOrEqual(5);
       for (const { largura, altura, apoio } of quadros) {

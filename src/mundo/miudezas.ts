@@ -3,14 +3,14 @@ import { Empacotador } from './empacotador';
 
 /**
  * Coisas miúdas que são do mapa e não da arte: farelo que pula, marca do quadrado, algarismo da
- * placa, mancha do campo. São formas simples, desenhadas uma vez ao abrir. O que é figura de verdade
+ * placa. São formas simples, desenhadas uma vez ao abrir. O que é figura de verdade
  * vem de `public/figuras/`.
  */
 const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'mancha', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'capim'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -73,18 +73,6 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       c.stroke();
     },
   ],
-  mancha: [
-    [-104, -44, 104, 44],
-    (c) => {
-      c.beginPath();
-      for (let i = 0; i <= 48; i++) {
-        const a = (i / 48) * Math.PI * 2;
-        const k = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5);
-        c.lineTo(Math.cos(a) * 90 * k, Math.sin(a) * 36 * k);
-      }
-      tracar(c, '#ffffff', 0);
-    },
-  ],
   brilho: [
     [-L / 2 - 4, -A / 2 - 4, L / 2 + 4, A / 2 + 4],
     (c) => {
@@ -120,20 +108,6 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       c.beginPath();
       c.arc(0, 0, 8.5, 0, Math.PI * 2);
       tracar(c, '#f9e08c', 1.3, '#b98a3f');
-    },
-  ],
-  capim: [
-    [-20, -20, 20, 4],
-    (c) => {
-      c.strokeStyle = '#b7ad78';
-      c.lineWidth = 1.7;
-      c.lineCap = 'round';
-      for (const u of [-0.8, -0.3, 0.3, 0.8]) {
-        c.beginPath();
-        c.moveTo(u * 5, 0);
-        c.quadraticCurveTo(u * 8, -7, u * 13, -13 + Math.abs(u) * 4);
-        c.stroke();
-      }
     },
   ],
 };

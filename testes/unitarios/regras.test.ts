@@ -23,13 +23,13 @@ import {
   SUCATA,
   VIZINHA_DA,
 } from '../../src/dados';
-import { gerarLoteProvisorio } from '../../src/provisorio/gerador';
+import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
 import { desempacotar, empacotar } from '../../src/salvar/formato';
 import { COMECO, congelar, partida } from './apoio';
 
-const regras = criarRegras({ gerarLote: gerarLoteProvisorio });
+const regras = criarRegras({ gerarLote });
 const inicio = regras.estadoInicial(1, COMECO);
 const HORA = 3_600_000;
 const TERRA: Quadrado = { chao: 'preparado', tralha: null, planta: null };

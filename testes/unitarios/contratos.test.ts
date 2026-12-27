@@ -175,8 +175,8 @@ describe('figuras', () => {
   });
 
   it('a lista da etapa 1 bate com o plano, sem repetição', () => {
-    // 4 terras, 3 culturas em 4 fases, 15 tralhas, 6 mãos, 6 do cenário e 2 que andam.
-    expect(FIGURAS_DA_ETAPA_1).toHaveLength(4 + 12 + 15 + 6 + 6 + 2);
+    // 7 chãos, 3 culturas em 4 fases, 15 tralhas, 6 mãos, 6 do cenário e 2 que andam.
+    expect(FIGURAS_DA_ETAPA_1).toHaveLength(7 + 12 + 15 + 6 + 8 + 2);
     expect(new Set(FIGURAS_DA_ETAPA_1).size).toBe(FIGURAS_DA_ETAPA_1.length);
   });
 });

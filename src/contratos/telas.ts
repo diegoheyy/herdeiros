@@ -34,6 +34,8 @@ export interface Mundo {
   aoTocar(ouvinte: (toque: Toque) => void): () => void;
   /** Quantos lotes estão desenhados agora. Vai para o medidor. */
   readonly lotesDesenhados: number;
+  /** A arte não baixou inteira, e parte do mapa está em formas lisas. */
+  readonly semArte: boolean;
   destruir(): void;
 }
 
@@ -62,7 +64,7 @@ export interface OpcoesDoMundo {
   readonly raiz: HTMLElement;
   readonly jogo: Jogo;
   readonly regras: Regras;
-  /** `null` enquanto não há arte: usar desenho provisório. */
+  /** `null` se não deu para baixar: o mapa sai em formas lisas. */
   readonly figuras: IndiceDeFiguras | null;
   readonly hora: () => HoraDoAparelho;
 }

@@ -1,10 +1,9 @@
+import { gerarLote } from '../src/mundo/gerador';
 import { criarRegras } from '../src/regras';
-import { gerarLoteProvisorio } from '../src/provisorio/gerador';
 import type { Perfil } from './perfis';
 import { jogar, type Partida } from './robo';
 
-/** Trocar pelo de `src/mundo/gerador.ts` na Junção. */
-export const regrasDoRobo = criarRegras({ gerarLote: gerarLoteProvisorio });
+export const regrasDoRobo = criarRegras({ gerarLote });
 /** Quinze partidas por perfil, para um sorteio de sorte não decidir nada. */
 export const SEMENTES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const;
 

@@ -28,7 +28,7 @@ import { quadradosNoCaminho } from '../mao/trajeto';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
-import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores } from './lote-no-mapa';
+import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
 
 /**
  * O MUNDO: o mapa desenhado e os gestos.
@@ -40,7 +40,8 @@ import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores } from './lote-no-mapa
  * quadrado troca só a textura dele; todas as figuras saem de poucas folhas; e, com nada mudando, a
  * tela não é desenhada de novo.
  */
-const CAMPO = 0xebe4d0;
+/** A cor do chão seco: o que ainda não foi desenhado parece mais campo. */
+const CAMPO = 0xeee5cf;
 /** Altura da coisa mais alta fora da sede (milho e placa grande), em unidades do mundo. */
 const ALTURA_DAS_COISAS = 230;
 /** A que distância da âncora, em lotes, se escolhe outra. */
@@ -51,7 +52,7 @@ const VIDA_MS = 130;
 const ESPERA_DO_ENFEITE_MS = 2500;
 /** O enfeite usa no máximo esta parte do tempo. Em aparelho sem fôlego, ele fica mais devagar. */
 const PARTE_DO_ENFEITE = 0.2;
-/** Folhas de figura por ordem de desenho: duas da arte, a provisória e a das miudezas. Conta menor, placa fraca mais folgada. */
+/** Folhas de figura por ordem de desenho: duas da arte, a de emergência e a das miudezas. Conta menor, placa fraca mais folgada. */
 const FOLHAS_JUNTAS = 4;
 const CRESCIMENTO_MS = 500;
 
@@ -108,10 +109,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function arredoresDe(lote: EnderecoLote): Arredores {
     // Toda cerca é da beira de trás de alguém: assim nenhuma sai em dobro, e a ordem fica certa.
-    const cercado = (vizinho: EnderecoLote): boolean => {
+    const cercado = (vizinho: EnderecoLote): Cerca | null => {
       const daSede = mesmoLugar(lote, LOTE_DA_SEDE) || mesmoLugar(vizinho, LOTE_DA_SEDE);
-      if (daSede) return !mesmoLugar(lote, { x: 0, y: 0 }); // a casa se abre para a horta
-      return aVenda(lote) || aVenda(vizinho);
+      if (daSede) return mesmoLugar(lote, { x: 0, y: 0 }) ? null : 'nova'; // a casa se abre para a horta
+      if (!aVenda(lote) && !aVenda(vizinho)) return null;
+      return eMeu(lote) || eMeu(vizinho) ? 'nova' : 'velha';
     };
     return {
       preco: regras.precoDoLote(jogo.estado, lote),
@@ -459,6 +461,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     get lotesDesenhados() {
       return desenhados.size;
     },
+    semArte: figuras.incompletas,
     destruir() {
       pararDeOuvir();
       gesto.interromper();

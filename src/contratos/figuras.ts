@@ -13,7 +13,7 @@ import { TRALHAS, type IdTralha } from './tralha';
  * - **móvel** (`movel`): o que anda ou vira. Gente, bicho, veículo. Tem sequências ("andando"), e
  *   cada sequência tem os seus quadros em cada direção.
  *
- * Onde: `public/figuras/indice.json`, com as folhas ao lado. Quem faz: chat Arte do MVP.
+ * Onde: `public/figuras/indice.json`, com as folhas ao lado. Quem faz: `arte/mvp/`.
  *
  * Exemplo de `indice.json`:
  * ```json
@@ -55,7 +55,7 @@ import { TRALHAS, type IdTralha } from './tralha';
 export interface IndiceDeFiguras {
   readonly formato: 1;
   readonly folhas: readonly Folha[];
-  /** Pode faltar figura: quem desenha usa um desenho provisório no lugar. */
+  /** Pode faltar figura: quem desenha usa uma forma lisa no lugar. */
   readonly figuras: Readonly<Partial<Record<NomeDaFigura, Figura>>>;
 }
 
@@ -171,12 +171,19 @@ function naVez(quadros: readonly Quadro[], msPorQuadro: number, ms: number, umaV
   return quadros[umaVez ? Math.min(passo, quadros.length - 1) : passo % quadros.length]!;
 }
 
-/** Os 4 estados da terra desenhados. `molhado` é `preparado` com `regras.estaMolhada`. */
-export type TerraDesenhada = Chao | 'molhado';
+/**
+ * O chão desenhado. `mato` é só o capim, sem chão: por baixo dele vai `seco`. `molhado` é `preparado`
+ * com `regras.estaMolhada`. A estrada tem um sulco de roda por quadrado: duas fileiras fazem uma.
+ */
+const TERRAS = ['mato', 'seco', 'limpo', 'preparado', 'molhado', 'estradaX', 'estradaY'] as const;
+export type TerraDesenhada = Chao | (typeof TERRAS)[number];
 
 export const CENARIO = [
   'cercaX',
   'cercaY',
+  /** A do jogador. `cercaX` e `cercaY` são a velha, dos lotes à venda. */
+  'cercaNovaX',
+  'cercaNovaY',
   'porteira',
   'casinha',
   'placa',
@@ -192,8 +199,6 @@ export type NomeDaFigura =
   | `mao/${IdFerramenta}`
   | `cenario/${(typeof CENARIO)[number]}`
   | `movel/${(typeof MOVEIS)[number]}`;
-
-const TERRAS: readonly TerraDesenhada[] = ['mato', 'limpo', 'preparado', 'molhado'];
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
 export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [

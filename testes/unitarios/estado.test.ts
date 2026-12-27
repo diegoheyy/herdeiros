@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chaveDoLote, repetir, type Evento } from '../../src/contratos';
-import { COMECO, congelar, fazendaJogada, partida, regras } from './apoio';
+import { COMECO, comecoFolgado, congelar, fazendaJogada, partida, regras } from './apoio';
 
 describe('estado muda só por ação', () => {
   it('a mesma sequência dá sempre o mesmo estado, sem relógio e sem sorteio de fora', () => {
@@ -13,7 +13,7 @@ describe('estado muda só por ação', () => {
       const uma = fazendaJogada();
       const outra = fazendaJogada();
       expect(outra).toEqual(uma);
-      expect(uma).not.toEqual(repetir(regras, regras.estadoInicial(1, COMECO), partida(3000, 2)));
+      expect(uma).not.toEqual(repetir(regras, comecoFolgado(), partida(3000, 2)));
     } finally {
       agora.mockRestore();
       acaso.mockRestore();
@@ -22,7 +22,7 @@ describe('estado muda só por ação', () => {
 
   it('a partida de teste passa por todo tipo de evento que importa', () => {
     const vistos = new Set<Evento['tipo']>();
-    let estado = regras.estadoInicial(1, COMECO);
+    let estado = comecoFolgado();
     for (const acao of partida(3000)) {
       const r = regras.aplicar(estado, acao);
       r.eventos.forEach((e) => vistos.add(e.tipo));
@@ -34,7 +34,7 @@ describe('estado muda só por ação', () => {
   });
 
   it('não mexe no estado recebido', () => {
-    let estado = congelar(regras.estadoInicial(1, COMECO));
+    let estado = congelar(comecoFolgado());
     for (const acao of partida(500)) estado = congelar(regras.aplicar(estado, congelar(acao)).estado);
   });
 
@@ -42,7 +42,7 @@ describe('estado muda só por ação', () => {
     const inicio = regras.estadoInicial(1, COMECO);
     expect(Object.keys(inicio.lotes)).toEqual(['0,0']);
     regras.lote(inicio, { x: 9, y: 9 });
-    const comDois = regras.aplicar({ ...inicio, moedas: 100 }, { tipo: 'comprarLote', em: COMECO, lote: { x: 1, y: 0 } }).estado;
+    const comDois = regras.aplicar({ ...inicio, moedas: regras.precoDoLote(inicio, { x: 1, y: 0 })! }, { tipo: 'comprarLote', em: COMECO, lote: { x: 1, y: 0 } }).estado;
     expect(Object.keys(comDois.lotes)).toEqual(['0,0', '1,0']);
     const { estado } = regras.aplicar(comDois, { tipo: 'limpar', em: COMECO, alvos: [{ x: 12, y: 0 }] });
     expect(estado.lotes['0,0']).toBe(comDois.lotes['0,0']);
@@ -56,7 +56,7 @@ describe('estado muda só por ação', () => {
       { tipo: 'preparar', em: COMECO, alvos },
       { tipo: 'plantar', em: COMECO, alvos, cultura: 'alface' },
     ]);
-    const cedo = regras.aplicar(estado, { tipo: 'colher', em: COMECO + 19_000, alvos });
+    const cedo = regras.aplicar(estado, { tipo: 'colher', em: COMECO + 17_999, alvos });
     expect(cedo.eventos).toEqual([]);
     const depois = regras.aplicar(estado, { tipo: 'colher', em: COMECO + 86_400_000, alvos });
     expect(depois.eventos).toEqual([{ tipo: 'colheu', alvo: alvos[0], cultura: 'alface', quantidade: 1 }]);

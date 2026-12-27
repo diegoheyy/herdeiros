@@ -39,6 +39,6 @@ export interface Lote extends EnderecoLote {
  * Como nasce um lote que ninguém tocou. Função pura: mesma semente e endereço, mesmo lote, sempre
  * com `dono: false`. Não importa nada de tela, porque as regras também precisam dela.
  *
- * Quem faz: chat Mundo e mão, em `src/mundo/gerador.ts`. Provisória: `src/provisorio/gerador.ts`.
+ * Quem faz: `src/mundo/gerador.ts`.
  */
 export type GeradorDeLote = (semente: number, endereco: EnderecoLote) => Lote;

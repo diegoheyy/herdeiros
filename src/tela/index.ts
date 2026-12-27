@@ -183,7 +183,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       esconderDica();
       if (venceu) return;
     }
-    if (!qual) return;
+    if (!qual || bolha) return; // o "+15" das moedas passa por cima do lugar da dica
     dica = { qual, ate: agora + DICA_MS };
     mostrarRecado(qual.texto, true);
     if (qual.alvo) alvos[qual.alvo].classList.add('chama');

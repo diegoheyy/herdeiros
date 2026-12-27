@@ -13,8 +13,7 @@ import type { HoraDoAparelho, TempoDeJogo } from './tempo';
  * Tudo que mundo, mão, tela e robô perguntam à economia. Nenhum número de jogo aparece fora daqui:
  * a tela mostra `regras.precoDoLote(...)`, nunca faz a conta. Todas as funções são puras.
  *
- * Quem faz: chat Regras e economia, em `src/regras/`, com os números em `src/dados/`.
- * Provisória, com os valores do plano: `src/provisorio/regras.ts`.
+ * Quem faz: `src/regras/`, com os números em `src/dados/`.
  *
  * Exemplo:
  * ```ts

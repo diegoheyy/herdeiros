@@ -16,7 +16,7 @@
  * ```
  *
  * CUIDADO ao desenhar longe da origem: a placa de vídeo só tem 7 algarismos de precisão. Nunca
- * mande a ela um ponto do mundo inteiro; subtraia a câmera antes (`src/provisorio/mundo.ts` mostra).
+ * mande a ela um ponto do mundo inteiro; subtraia a câmera antes (`src/mundo/index.ts` mostra).
  */
 
 /** Quadrados em cada lado do lote. */

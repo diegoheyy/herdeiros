@@ -44,13 +44,15 @@ describe('contas feitas pelas regras', () => {
   });
 
   it('tempo da cultura', () => {
-    expect(CULTURAS.map((c) => tempoDaCultura(regras, c))).toEqual([20_000, 60_000, 180_000]);
+    expect(CULTURAS.map((c) => tempoDaCultura(regras, c))).toEqual([18_000, 60_000, 300_000]);
   });
 
   it('diz o que se ganha, e quantos níveis faltam quando o próximo não muda nada', () => {
-    expect(ganhoDaMelhoria(regras, inicio, 'cesto')).toBe('Cabem 20, em vez de 12');
-    expect(ganhoDaMelhoria(regras, inicio, 'mao')).toBe('Pega 2 x 2 de uma vez, em 2 níveis');
-    expect(ganhoDaMelhoria(regras, com({ melhorias: { mao: 0, cesto: 0, regador: 1 } }), 'regador')).toBe('Rega 2 x 2 de uma vez');
+    expect(ganhoDaMelhoria(regras, inicio, 'cesto')).toBe('Cabem 47, em vez de 27');
+    expect(ganhoDaMelhoria(regras, inicio, 'mao')).toBe('Colhe 2 x 2 de uma vez');
+    const deDoisEmDois: Regras = { ...regras, alcance: (e) => 1 + Math.floor(e.melhorias.mao / 2) };
+    expect(ganhoDaMelhoria(deDoisEmDois, inicio, 'mao')).toBe('Pega 2 x 2 de uma vez, em 2 níveis');
+    expect(ganhoDaMelhoria(regras, com({ melhorias: { mao: 0, cesto: 0, regador: 1 } }), 'regador')).toBe('Rega 3 x 3 de uma vez');
   });
 
   it('nomeia o que cresce quando é uma ferramenta só, ou duas', () => {
