@@ -19,4 +19,8 @@ export interface Viagem {
   readonly itens: Produtos;
   /** Quanto entra na volta. Fechado na saída: preço que mudar no meio do caminho não conta. */
   readonly moedas: number;
+  /** Experiência que chega junto, na volta. Só com os pedidos abertos. */
+  readonly experiencia?: number;
+  /** É a entrega de um pedido, e não uma venda. */
+  readonly pedido?: boolean;
 }

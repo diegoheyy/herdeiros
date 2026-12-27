@@ -6,6 +6,7 @@ import {
   PRODUTOS,
   QUARTOS,
   RACOES,
+  TODAS_AS_CULTURAS,
   chaveDoLote,
   criarJogo,
   indiceNoLote,
@@ -131,7 +132,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const lucroPorMinuto: number[] = [];
   const esperas: { de: number; dura: number }[] = [];
   const melhorias: { em: number; qual: IdMelhoria }[] = [];
-  const plantou: Record<IdCultura, number> = { alface: 0, cenoura: 0, milho: 0 };
+  const plantou = Object.fromEntries(TODAS_AS_CULTURAS.map((c) => [c, 0])) as Record<IdCultura, number>;
   let vizinha = 0;
 
   const segundos = () => (agora - inicio) / 1000;

@@ -40,6 +40,17 @@ export type Evento =
   | { readonly tipo: 'comprouGalinha'; readonly galinha: number; readonly custo: number }
   | { readonly tipo: 'alimentou'; readonly galinha: number; readonly racao: IdRacao }
   | { readonly tipo: 'recolheuOvos'; readonly quantidade: number }
+  /** A casa com varanda ficou pronta: chegam o quadro, o paiol e as licenças. */
+  | { readonly tipo: 'abriuOsPedidos' }
+  | { readonly tipo: 'guardou'; readonly itens: Produtos }
+  | { readonly tipo: 'melhorouPaiol'; readonly nivel: number; readonly custo: number }
+  /** O pedido saiu; a caminhonete avisa com `caminhoneteSaiu` no mesmo passo. */
+  | { readonly tipo: 'entregouPedido'; readonly vaga: number }
+  | { readonly tipo: 'trocouPedido'; readonly vaga: number }
+  /** Vem com `caminhoneteVoltou`, que traz as moedas. */
+  | { readonly tipo: 'pedidoPago'; readonly experiencia: number }
+  | { readonly tipo: 'subiuDeNivel'; readonly nivel: number }
+  | { readonly tipo: 'comprouLicenca'; readonly cultura: IdCultura; readonly custo: number }
   /** Sem dinheiro e sem semente: a vizinha deu semente. As regras decidem quando. */
   | { readonly tipo: 'vizinhaAjudou'; readonly cultura: IdCultura; readonly quantidade: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
@@ -73,6 +84,13 @@ export type MotivoDaRecusa =
   /** Já comeu e ainda não botou. */
   | 'galinhaCheia'
   | 'semComidaNoCesto'
-  | 'semOvos';
+  | 'semOvos'
+  | 'paiolCheio'
+  | 'paiolNoMaximo'
+  /** O pedido novo ainda não chegou, ou os pedidos nem abriram. */
+  | 'pedidoIndisponivel'
+  | 'faltaProduto'
+  /** Cultura que não está entre as oferecidas agora. */
+  | 'licencaNaoOferecida';
 
 export type TipoDeEvento = Evento['tipo'];

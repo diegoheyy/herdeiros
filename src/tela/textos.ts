@@ -27,7 +27,8 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
   cesto: 'colher',
 };
 
-export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho' };
+export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho',
+  tomate: 'Tomate', batata: 'Batata', feijao: 'Feijão', morango: 'Morango', abobora: 'Abóbora', trigo: 'Trigo', cana: 'Cana' };
 
 export const NOME_DA_CASA = { 1: 'Barraco', 2: 'Casinha', 3: 'Casa com varanda' } as const;
 
@@ -58,6 +59,11 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   galinhaCheia: 'Esta galinha já comeu',
   semComidaNoCesto: 'Não há comida no cesto',
   semOvos: 'Ainda não há ovos',
+  paiolCheio: 'Paiol cheio. Venda ou aumente.',
+  paiolNoMaximo: 'O paiol já está no máximo',
+  pedidoIndisponivel: 'Este pedido ainda não chegou',
+  faltaProduto: 'Falta produto para isso',
+  licencaNaoOferecida: 'Esta licença ainda não está à venda',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {

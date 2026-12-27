@@ -1,7 +1,7 @@
 import type { IdRacao } from './galinha';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
-import type { IdCultura } from './planta';
+import type { IdCultura, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho } from './tempo';
 
@@ -28,7 +28,18 @@ export type Acao =
   | AcaoNosQuadrados<'regar'>
   | AcaoNosQuadrados<'colher'>
   /** Põe o cesto inteiro na caminhonete. Com `comecoNovo`, ela sai e a moeda entra na volta. */
-  | AcaoSimples<'vender'>
+  | (AcaoSimples<'vender'> & {
+      /** Só com os pedidos abertos: vender parte do que há no cesto e no paiol. Sem isto, vende tudo. */
+      readonly itens?: Produtos;
+    })
+  /** Esvazia no paiol o que couber do cesto. */
+  | AcaoSimples<'guardar'>
+  | AcaoSimples<'melhorarPaiol'>
+  /** `vaga` é a posição em `estado.negocio.quadro`. */
+  | (AcaoSimples<'entregarPedido'> & { readonly vaga: number })
+  | (AcaoSimples<'trocarPedido'> & { readonly vaga: number })
+  /** Uma das duas de `regras.ofertaDeLicenca`. */
+  | (AcaoSimples<'comprarLicenca'> & { readonly cultura: IdCultura })
   | (AcaoSimples<'comprarLote'> & { readonly lote: EnderecoLote })
   | (AcaoSimples<'comprarMelhoria'> & { readonly melhoria: IdMelhoria })
   /** Um pedaço de 6 x 6 do lote (0, 0). */

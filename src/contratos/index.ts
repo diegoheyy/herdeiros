@@ -9,6 +9,7 @@ export * from './jogo';
 export * from './lote';
 export * from './medidas';
 export * from './melhorias';
+export * from './negocio';
 export * from './planta';
 export * from './quarto';
 export * from './regras';

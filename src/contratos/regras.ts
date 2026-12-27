@@ -6,7 +6,8 @@ import type { Galinha, IdRacao, RendeRacao, SituacaoDaGalinha } from './galinha'
 import type { GeradorDeLote, Lote } from './lote';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdFerramenta, IdMelhoria } from './melhorias';
-import type { FaseDaPlanta, IdCultura, IdProduto, Planta } from './planta';
+import type { OfertaDeLicenca, PedidoNoQuadro, PrecoDeHoje, SituacaoDoNivel, SituacaoDoPaiol } from './negocio';
+import type { FaseDaPlanta, IdCultura, IdProduto, Planta, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho, TempoDeJogo } from './tempo';
 
@@ -86,6 +87,18 @@ export interface Regras {
   /** Todos os que se pode recolher agora. */
   ovosNoNinho(estado: Estado, agora: TempoDeJogo): number;
   rendeRacao(racao: IdRacao): RendeRacao;
+
+  /** Tudo que dá para plantar agora: o que a casa libera mais as licenças. */
+  culturasLiberadas(estado: Estado): readonly IdCultura[];
+
+  // Daqui para baixo, `null` ou vazio enquanto `estado.negocio` não existe.
+  situacaoDoPaiol(estado: Estado): SituacaoDoPaiol | null;
+  pedidos(estado: Estado, agora: TempoDeJogo): readonly PedidoNoQuadro[];
+  precoDeHoje(estado: Estado, produto: IdProduto, agora: TempoDeJogo): PrecoDeHoje;
+  /** Quanto entra se vender agora `itens`, ou tudo do cesto e do paiol, aos preços de hoje. */
+  valorDaVenda(estado: Estado, agora: TempoDeJogo, itens?: Produtos): number;
+  situacaoDoNivel(estado: Estado): SituacaoDoNivel | null;
+  ofertaDeLicenca(estado: Estado): OfertaDeLicenca | null;
 }
 
 export interface Resultado {
@@ -95,4 +108,6 @@ export interface Resultado {
 
 export type CriarRegras = (opcoes: {
   readonly gerarLote: GeradorDeLote;
+  /** Pedidos, paiol, preço que varia e licenças. Desligada, o jogo é o da Etapa 1. */
+  readonly etapa2?: boolean;
 }) => Regras;

@@ -12,8 +12,12 @@ import type { TempoDeJogo } from './tempo';
  * regras.faseDaPlanta(pe, agora); // 0
  * ```
  */
+/** As que a casa libera. */
 export const CULTURAS = ['alface', 'cenoura', 'milho'] as const;
-export type IdCultura = (typeof CULTURAS)[number];
+/** As que se compram com licença (Etapa 2), na ordem em que são oferecidas. */
+export const CULTURAS_COM_LICENCA = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana'] as const;
+export const TODAS_AS_CULTURAS = [...CULTURAS, ...CULTURAS_COM_LICENCA] as const;
+export type IdCultura = (typeof TODAS_AS_CULTURAS)[number];
 
 /** 0 semente, 1 broto, 2 crescendo, 3 pronta para colher. */
 export const FASES = [0, 1, 2, 3] as const;
@@ -27,7 +31,7 @@ export interface Planta {
 }
 
 /** O que cabe no cesto e se vende: as culturas e o que a galinha bota. */
-export const PRODUTOS = [...CULTURAS, 'ovo'] as const;
+export const PRODUTOS = [...TODAS_AS_CULTURAS, 'ovo'] as const;
 export type IdProduto = (typeof PRODUTOS)[number];
 
 /** Quantidade por produto. Produto ausente vale zero. */
