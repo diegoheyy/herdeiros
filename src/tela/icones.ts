@@ -1,0 +1,110 @@
+import { el } from './elementos';
+import type { IdCultura, IdFerramenta } from '../contratos';
+
+/**
+ * ÍCONES DA TELA
+ *
+ * Desenhados aqui mesmo, em SVG, com o traço e as cores de `docs/ESTILO.md`: marrom, nunca preto, cor
+ * chapada e sombra do lado direito. São menores que as figuras do mapa, por isso têm menos detalhe
+ * e traço proporcionalmente mais grosso.
+ */
+const TRACO = '#4a342a';
+
+/** Capsulas somadas: primeiro o contorno de todas, depois o miolo. Mesma forma de `arte/prova/mao`. */
+function luva(): string {
+  const partes = [
+    [0, 10, 3, 16, 54],
+    [-12, -4, -27, -48, 24],
+    [3, -8, 4, -59, 25],
+    [17, -2, 35, -45, 24],
+    [-12, 20, -48, 5, 24],
+  ] as const;
+  const linhas = (sobra: number, cor: string) =>
+    partes.map(([a, b, c, d, w]) => `<path d="M${a} ${b}L${c} ${d}" stroke="${cor}" stroke-width="${w + sobra}"/>`).join('');
+  return (
+    `<g transform="translate(25.5 25) scale(.305)">` +
+    linhas(17, TRACO) +
+    `<path d="M-20 42Q3 50 27 42L31 64Q4 74 -23 64Z" fill="#9bb9c2" stroke-width="8.5"/>` +
+    linhas(0, '#fbf1da') +
+    `<path d="M27 2Q32 22 14 34Q2 41 -12 36" stroke="#dccdb8" stroke-width="9"/>` +
+    `<path d="M-19 44Q4 53 26 44" stroke-width="8"/>` +
+    `</g>`
+  );
+}
+
+const DESENHOS = {
+  livre: luva(),
+  pano:
+    '<path d="M5 25L23 10L43 22L42 26L25 40L6 29Z" fill="#d9d3d8"/>' +
+    '<path d="M5 25L23 10L43 22L25 36Z" fill="#fbf5e8"/>' +
+    '<g stroke="#8fb3bd" stroke-width="2.6"><path d="M11.500 21.500L30 32"/><path d="M17.500 16.500L36.500 27"/><path d="M29.500 15L12.500 29"/><path d="M36 19.500L19 33"/></g>' +
+    '<path d="M5 25L23 10L43 22L25 36Z"/>',
+  enxada:
+    '<path d="M8 43L32 13" stroke-width="8.600"/><path d="M8 43L32 13" stroke="#c8a076" stroke-width="3.800"/>' +
+    '<path d="M22 5Q37 3 44 18Q45 27 41 34Q33 32 29 25Q31 16 20 12Z" fill="#9bb9c2"/><path d="M38 14Q42 21 40 30" stroke="#c3d6da" stroke-width="2.200"/>',
+  semente:
+    '<path d="M12 12L36 12L39 41L9 41Z" fill="#dfc29a"/><path d="M31 12L36 12L39 41L33 41Z" fill="#c8a076" stroke="none"/>' +
+    '<path d="M11 6L37 6L36 14L12 14Z" fill="#f3e5c9"/><path d="M12 12L36 12L39 41L9 41Z"/>' +
+    '<path d="M24 35L24 26" /><path d="M24 28Q15 28 15 20Q24 19 24 28Z" fill="#92a968"/><path d="M24 27Q24 18 33 19Q33 27 24 27Z" fill="#b8c981"/>',
+  regador:
+    '<path d="M31 17Q45 14 43 26Q41 35 33 34" stroke-width="6.400"/><path d="M31 17Q45 14 43 26Q41 35 33 34" stroke="#9bb9c2" stroke-width="2"/>' +
+    '<path d="M17 25L7 13L4 16L15 35Z" fill="#7c9fab"/><path d="M9 8L1 16L4 19L12 11Z" fill="#c3d6da"/>' +
+    '<path d="M15 18L34 18L36 40Q25 44 13 40Z" fill="#9bb9c2"/><path d="M29 18L34 18L36 40L30 42Z" fill="#7c9fab" stroke="none"/>' +
+    '<path d="M15 18L34 18L36 40Q25 44 13 40Z"/><path d="M15 18Q24.500 13 34 18Q24.500 23 15 18Z" fill="#c3d6da"/>',
+  cesto:
+    '<path d="M10 22Q10 5 24 5Q38 5 38 22" stroke-width="6.400"/><path d="M10 22Q10 5 24 5Q38 5 38 22" stroke="#c8a076" stroke-width="2"/>' +
+    '<path d="M6 22L42 22L37 42L11 42Z" fill="#dfc29a"/><path d="M34 22L42 22L37 42L31 42Z" fill="#c8a076" stroke="none"/>' +
+    '<g stroke-width="1.600"><path d="M9 32L39 32"/><path d="M17 27L18 42"/><path d="M24 27L24 42"/><path d="M31 27L30 42"/></g>' +
+    '<path d="M6 22L42 22L37 42L11 42Z"/><path d="M4 20Q4 18 6 18L42 18Q44 18 44 20L44 25Q44 27 42 27L6 27Q4 27 4 25Z" fill="#f3e5c9"/>',
+
+  alface:
+    '<path d="M24 42Q9 44 6 33Q1 25 9 20Q10 10 20 11Q26 5 33 11Q43 12 41 22Q47 30 40 36Q35 44 24 42Z" fill="#92a968"/>' +
+    '<path d="M24 38Q13 38 13 29Q11 21 19 19Q25 13 31 19Q38 22 35 30Q34 38 24 38Z" fill="#b8c981"/>' +
+    '<path d="M24 33Q18 32 19 26Q24 21 29 26Q30 32 24 33Z" fill="#e6e8cc" stroke-width="1.800"/>' +
+    '<g stroke-width="1.600"><path d="M9 30L13 30"/><path d="M36 17L33 20"/><path d="M37 34L34 32"/></g>',
+  cenoura:
+    '<path d="M27 19Q20 4 12 8Q15 14 25 20Z" fill="#92a968"/><path d="M27 19Q24 3 33 3Q37 10 29 20Z" fill="#b8c981"/><path d="M28 20Q38 6 44 13Q41 20 30 22Z" fill="#6f8a57"/>' +
+    '<path d="M20 19Q30 13 34 24Q33 31 8 45Q5 45 6 42Q13 24 20 19Z" fill="#e38d4f"/>' +
+    '<g stroke-width="1.700"><path d="M17 25L22 28"/><path d="M29 29L25 26"/><path d="M13 33L17 36"/></g>',
+  milho:
+    '<path d="M24 3Q35 6 34 25Q33 36 24 40Q15 36 14 25Q13 6 24 3Z" fill="#efc65f"/>' +
+    '<g stroke-width="1.500"><path d="M20 6L20 30"/><path d="M28 6L28 30"/><path d="M15 14L33 14"/><path d="M14 21L34 21"/></g>' +
+    '<path d="M23 45Q7 41 8 19Q20 25 24 45Z" fill="#92a968"/><path d="M25 45Q41 41 40 19Q28 25 24 45Z" fill="#b8c981"/>',
+
+  moeda:
+    '<circle cx="24" cy="24" r="19" fill="#efc65f"/><path d="M37 11A19 19 0 0 1 24 43A24 24 0 0 0 37 11Z" fill="#d9a548" stroke="none"/><circle cx="24" cy="24" r="19"/>' +
+    '<circle cx="24" cy="24" r="12.500" stroke-width="1.800"/><path d="M24 31L24 22" stroke-width="2.200"/><path d="M24 25Q17 25 17 18Q24 18 24 25Z" fill="#fbf5e8" stroke-width="1.800"/><path d="M24 23Q24 16 31 17Q31 23 24 23Z" fill="#fbf5e8" stroke-width="1.800"/>',
+  caminhonete:
+    '<path d="M25 20L28 9L39 9L43 20Z" fill="#c3d6da"/><path d="M2 20L46 20L46 34L2 34Z" fill="#9bb9c2"/><path d="M2 28L46 28L46 34L2 34Z" fill="#7c9fab" stroke="none"/><path d="M2 20L46 20L46 34L2 34Z"/><path d="M25 20L25 34"/>' +
+    '<path d="M4 20Q5 13 10 15Q14 10 18 15Q23 14 22 20Z" fill="#92a968"/>' +
+    '<circle cx="12" cy="35" r="5.500" fill="#fbf5e8" stroke-width="3.600"/><circle cx="36" cy="35" r="5.500" fill="#fbf5e8" stroke-width="3.600"/>',
+  melhorar:
+    '<path d="M24 5L42 24L32 24L32 42L16 42L16 24L6 24Z" fill="#b8c981"/><path d="M27 8L42 24L32 24L32 42L27 42Z" fill="#92a968" stroke="none"/><path d="M24 5L42 24L32 24L32 42L16 42L16 24L6 24Z"/>',
+  lote:
+    '<path d="M24 19L46 31L24 43L2 31Z" fill="#b8c981"/><path d="M2 31L24 43L24 47L2 35Z" fill="#9c7556"/><path d="M46 31L24 43L24 47L46 35Z" fill="#86624a"/>' +
+    '<path d="M24 32L24 18" stroke-width="7"/><path d="M24 32L24 18" stroke="#c8a076" stroke-width="2.400"/>' +
+    '<path d="M9 4L39 3L40 18L10 19Z" fill="#dfc29a"/><path d="M16 9L33 8.500"/><path d="M16 14L28 13.600"/>',
+  menu: '<g stroke-width="4.400"><path d="M10 14L38 14"/><path d="M10 24L38 24"/><path d="M10 34L38 34"/></g>',
+  fechar: '<g stroke-width="5"><path d="M13 13L35 35"/><path d="M35 13L13 35"/></g>',
+  voltar: '<path d="M29 10L15 24L29 38" stroke-width="5"/>',
+  som:
+    '<path d="M6 18L14 18L25 9L25 39L14 30L6 30Z" fill="#9bb9c2"/><g stroke-width="3"><path d="M32 18Q36 24 32 30"/><path d="M37 12Q45 24 37 36"/></g>',
+  mudo: '<path d="M6 18L14 18L25 9L25 39L14 30L6 30Z" fill="#e6ddcb"/><g stroke-width="3"><path d="M32 19L42 29"/><path d="M42 19L32 29"/></g>',
+  guardar:
+    '<path d="M8 28L8 41L40 41L40 28" fill="#dfc29a"/><path d="M24 31L24 7" stroke-width="3.600"/><path d="M15 16L24 6L33 16" stroke-width="3.600"/>',
+  trazer:
+    '<path d="M8 28L8 41L40 41L40 28" fill="#dfc29a"/><path d="M24 6L24 30" stroke-width="3.600"/><path d="M15 21L24 31L33 21" stroke-width="3.600"/>',
+  recomecar: '<path d="M38 17A16 16 0 1 0 40 27" stroke-width="3.800"/><path d="M40 7L39 18L28 17" stroke-width="3.800"/>',
+  instalar:
+    '<path d="M13 4L35 4Q38 4 38 7L38 41Q38 44 35 44L13 44Q10 44 10 41L10 7Q10 4 13 4Z" fill="#c3d6da"/><path d="M24 14L24 32"/><path d="M15 23L33 23"/>',
+} satisfies Record<IdFerramenta | IdCultura | string, string>;
+
+export type NomeDoIcone = keyof typeof DESENHOS;
+
+export function icone(nome: NomeDoIcone, classe = ''): HTMLElement {
+  const caixa = el('span', { class: `icone ${classe}`.trim(), 'aria-hidden': 'true' });
+  caixa.innerHTML =
+    `<svg viewBox="0 0 48 48" fill="none" stroke="${TRACO}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">` +
+    `${DESENHOS[nome]}</svg>`;
+  return caixa;
+}

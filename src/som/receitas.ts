@@ -1,0 +1,227 @@
+/**
+ * RECEITAS DOS SONS
+ *
+ * Todo som do jogo é feito aqui, por código: nenhuma gravação. Cada receita monta os seus pedaços no
+ * contexto que receber, a partir da hora `t` (em segundos do contexto), e se desfaz sozinha.
+ * Servem também num `OfflineAudioContext`, que é como o teste mede volume e duração.
+ *
+ * `passo` muda o tom: é o que faz a colheita subir a cada pé.
+ */
+export type Receita = (ctx: BaseAudioContext, saida: AudioNode, t: number, passo?: number) => void;
+
+/** Escala de cinco notas: qualquer sequência soa bem, mesmo com o dedo parando no meio. */
+const ESCALA = [0, 2, 4, 7, 9];
+
+export function notaDaEscala(passo: number): number {
+  const p = Math.max(0, Math.floor(passo));
+  return 12 * Math.floor(p / ESCALA.length) + ESCALA[p % ESCALA.length]!;
+}
+
+const hertz = (base: number, semitons: number) => base * 2 ** (semitons / 12);
+
+const chiados = new WeakMap<BaseAudioContext, AudioBuffer>();
+/** Dois segundos de chiado branco, feitos uma vez por contexto. */
+function chiado(ctx: BaseAudioContext): AudioBuffer {
+  let buffer = chiados.get(ctx);
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < dados.length; i++) dados[i] = Math.random() * 2 - 1;
+    chiados.set(ctx, buffer);
+  }
+  return buffer;
+}
+
+interface Volta {
+  /** Volume no ponto mais alto. */
+  readonly pico: number;
+  readonly subida: number;
+  readonly descida: number;
+}
+
+function volume(ctx: BaseAudioContext, saida: AudioNode, t: number, { pico, subida, descida }: Volta): GainNode {
+  const ganho = ctx.createGain();
+  ganho.gain.setValueAtTime(0.0001, t);
+  ganho.gain.linearRampToValueAtTime(pico, t + subida);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, t + subida + descida);
+  ganho.connect(saida);
+  return ganho;
+}
+
+interface Tom extends Volta {
+  readonly forma: OscillatorType;
+  readonly de: number;
+  readonly ate?: number;
+}
+
+function tom(ctx: BaseAudioContext, saida: AudioNode, t: number, o: Tom): void {
+  const fonte = ctx.createOscillator();
+  fonte.type = o.forma;
+  fonte.frequency.setValueAtTime(o.de, t);
+  if (o.ate) fonte.frequency.exponentialRampToValueAtTime(o.ate, t + o.subida + o.descida * 0.6);
+  fonte.connect(volume(ctx, saida, t, o));
+  fonte.start(t);
+  fonte.stop(t + o.subida + o.descida + 0.02);
+}
+
+interface Sopro extends Volta {
+  readonly filtro: BiquadFilterType;
+  readonly de: number;
+  readonly ate?: number;
+  readonly q?: number;
+}
+
+function sopro(ctx: BaseAudioContext, saida: AudioNode, t: number, o: Sopro): void {
+  const fonte = ctx.createBufferSource();
+  fonte.buffer = chiado(ctx);
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = o.filtro;
+  filtro.Q.value = o.q ?? 0.8;
+  filtro.frequency.setValueAtTime(o.de, t);
+  if (o.ate) filtro.frequency.exponentialRampToValueAtTime(o.ate, t + o.subida + o.descida * 0.7);
+  fonte.connect(filtro).connect(volume(ctx, saida, t, o));
+  // Começar cada vez num ponto diferente do chiado evita o som de metralhadora no arrasto.
+  fonte.start(t, Math.random() * 1.2);
+  fonte.stop(t + o.subida + o.descida + 0.02);
+}
+
+const pouco = (faixa: number) => 1 + (Math.random() - 0.5) * faixa;
+
+/** Esfregão: um vai e vem de pano. */
+const pano: Receita = (ctx, saida, t) => {
+  const v = pouco(0.3);
+  sopro(ctx, saida, t, { filtro: 'bandpass', de: 900 * v, ate: 2600 * v, q: 1.1, pico: 0.5, subida: 0.035, descida: 0.11 });
+  sopro(ctx, saida, t + 0.09, { filtro: 'bandpass', de: 2200 * v, ate: 1000 * v, q: 1.1, pico: 0.32, subida: 0.03, descida: 0.1 });
+};
+
+/** Terra: a pancada grave e o farelo que cai. */
+const enxada: Receita = (ctx, saida, t) => {
+  const v = pouco(0.2);
+  tom(ctx, saida, t, { forma: 'sine', de: 165 * v, ate: 62, pico: 0.6, subida: 0.004, descida: 0.15 });
+  sopro(ctx, saida, t, { filtro: 'lowpass', de: 1700 * v, ate: 500, pico: 0.42, subida: 0.004, descida: 0.1 });
+  sopro(ctx, saida, t + 0.07, { filtro: 'bandpass', de: 2100, q: 1.6, pico: 0.12, subida: 0.02, descida: 0.09 });
+};
+
+/** Três sementes caindo na terra. */
+const semente: Receita = (ctx, saida, t) => {
+  for (let i = 0; i < 3; i++) {
+    tom(ctx, saida, t + i * 0.042 * pouco(0.5), { forma: 'triangle', de: (760 + i * 130) * pouco(0.15), ate: 420, pico: 0.3, subida: 0.002, descida: 0.05 });
+  }
+  sopro(ctx, saida, t + 0.1, { filtro: 'lowpass', de: 900, pico: 0.16, subida: 0.01, descida: 0.07 });
+};
+
+/** Chuvisco do regador, com umas gotas. */
+const agua: Receita = (ctx, saida, t) => {
+  sopro(ctx, saida, t, { filtro: 'bandpass', de: 2600, ate: 1700, q: 0.7, pico: 0.24, subida: 0.05, descida: 0.26 });
+  for (let i = 0; i < 4; i++) {
+    const de = 520 * pouco(0.5);
+    tom(ctx, saida, t + 0.03 + i * 0.06 * pouco(0.6), { forma: 'sine', de, ate: de * 1.9, pico: 0.17, subida: 0.004, descida: 0.055 });
+  }
+};
+
+/** O "pop" de arrancar o pé. Sobe na escala a cada um da sequência, por duas oitavas. */
+const colher: Receita = (ctx, saida, t, passo = 0) => {
+  const f = hertz(330, notaDaEscala(Math.min(passo, 10)));
+  sopro(ctx, saida, t, { filtro: 'highpass', de: 2400, pico: 0.12, subida: 0.002, descida: 0.035 });
+  tom(ctx, saida, t, { forma: 'triangle', de: f * 0.72, ate: f, pico: 0.42, subida: 0.006, descida: 0.17 });
+  tom(ctx, saida, t + 0.01, { forma: 'sine', de: f * 2, pico: 0.13, subida: 0.004, descida: 0.11 });
+};
+
+/** Moedas caindo na mão. `passo` é quantas: de 1 a 6. */
+const moeda: Receita = (ctx, saida, t, passo = 2) => {
+  const quantas = Math.max(1, Math.min(6, Math.round(passo)));
+  for (let i = 0; i < quantas; i++) {
+    const inicio = t + i * 0.075;
+    const f = hertz(988, notaDaEscala(i));
+    tom(ctx, saida, inicio, { forma: 'triangle', de: f, pico: 0.26, subida: 0.003, descida: 0.12 });
+    tom(ctx, saida, inicio + 0.05, { forma: 'triangle', de: f * 1.335, pico: 0.24, subida: 0.003, descida: 0.24 });
+  }
+};
+
+/** Compra: carimbo na madeira e um acorde de viola subindo. */
+const compra: Receita = (ctx, saida, t) => {
+  tom(ctx, saida, t, { forma: 'sine', de: 210, ate: 95, pico: 0.55, subida: 0.003, descida: 0.12 });
+  [0, 4, 7, 12, 16].forEach((semitons, i) => {
+    const f = hertz(261.6, semitons);
+    const inicio = t + 0.07 + i * 0.062;
+    tom(ctx, saida, inicio, { forma: 'triangle', de: f, pico: 0.26, subida: 0.005, descida: 0.6 });
+    tom(ctx, saida, inicio, { forma: 'sine', de: f * 2, pico: 0.09, subida: 0.004, descida: 0.32 });
+  });
+};
+
+/** Batidinha oca, para "não deu". Curta e baixa: avisa sem ralhar. */
+const recusa: Receita = (ctx, saida, t) => {
+  tom(ctx, saida, t, { forma: 'triangle', de: 233, ate: 205, pico: 0.3, subida: 0.004, descida: 0.09 });
+  tom(ctx, saida, t + 0.11, { forma: 'triangle', de: 185, ate: 160, pico: 0.3, subida: 0.004, descida: 0.13 });
+};
+
+/** Presente da vizinha. */
+const presente: Receita = (ctx, saida, t) => {
+  [0, 4, 7].forEach((passo, i) =>
+    tom(ctx, saida, t + i * 0.11, { forma: 'triangle', de: hertz(523.3, passo), pico: 0.26, subida: 0.006, descida: 0.26 }),
+  );
+};
+
+/** Toque de botão: um estalo de madeira. */
+const botao: Receita = (ctx, saida, t) => {
+  tom(ctx, saida, t, { forma: 'triangle', de: 520, ate: 330, pico: 0.2, subida: 0.002, descida: 0.045 });
+};
+
+/** Um passarinho longe: de dois a quatro pios. Faz parte do fundo. */
+export const passarinho: Receita = (ctx, saida, t) => {
+  const base = 2300 + Math.random() * 1300;
+  const pios = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < pios; i++) {
+    const de = base * pouco(0.12);
+    tom(ctx, saida, t + i * (0.13 + Math.random() * 0.05), { forma: 'sine', de, ate: de * (Math.random() < 0.5 ? 1.32 : 0.78), pico: 0.12, subida: 0.02, descida: 0.09 });
+  }
+};
+
+/** Vento leve nas folhas, sem fim. Devolve a função que para. */
+export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () => void {
+  const fonte = ctx.createBufferSource();
+  fonte.buffer = chiado(ctx);
+  fonte.loop = true;
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = 'lowpass';
+  filtro.frequency.value = 480;
+  const ganho = ctx.createGain();
+  ganho.gain.value = 0.16;
+  // O vento vai e vem devagar, em 11 segundos.
+  const onda = ctx.createOscillator();
+  onda.frequency.value = 0.09;
+  const fundura = ctx.createGain();
+  fundura.gain.value = 0.08;
+  onda.connect(fundura).connect(ganho.gain);
+  fonte.connect(filtro).connect(ganho).connect(saida);
+  fonte.start(t);
+  onda.start(t);
+  return () => {
+    fonte.stop();
+    onda.stop();
+    ganho.disconnect();
+  };
+}
+
+export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao } as const;
+export type NomeDoSom = keyof typeof RECEITAS;
+
+/** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */
+export function mesa(ctx: BaseAudioContext, destino: AudioNode): { readonly efeitos: GainNode; readonly fundo: GainNode } {
+  const limite = ctx.createDynamicsCompressor();
+  limite.threshold.value = -14;
+  limite.knee.value = 10;
+  limite.ratio.value = 8;
+  limite.attack.value = 0.003;
+  limite.release.value = 0.15;
+  const geral = ctx.createGain();
+  geral.gain.value = 0.7;
+  limite.connect(geral).connect(destino);
+  const efeitos = ctx.createGain();
+  efeitos.gain.value = 0.8;
+  const fundo = ctx.createGain();
+  fundo.gain.value = 0.3;
+  efeitos.connect(limite);
+  fundo.connect(limite);
+  return { efeitos, fundo };
+}

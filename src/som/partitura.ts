@@ -1,0 +1,67 @@
+import type { Evento } from '../contratos';
+import type { NomeDoSom } from './receitas';
+
+/** O que tocar por causa de uma ação. Separado do Web Audio para poder ser testado. */
+export interface Nota {
+  readonly som: NomeDoSom;
+  /** Atraso em segundos, para o que aconteceu junto não virar um estalo só. */
+  readonly depois: number;
+  readonly passo?: number;
+}
+
+/** Sem colher por este tempo, a sequência volta ao tom do começo. */
+const FIM_DA_SEQUENCIA_MS = 1200;
+/** Menos que isto entre dois sons iguais é barulho, não ritmo. */
+const INTERVALO_MS = 45;
+/** Colhendo 2 x 2 saem quatro eventos de uma vez. Mais que isso não se ouve. */
+const JUNTOS = 4;
+
+const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'vendeu'>, NomeDoSom> = {
+  limpou: 'pano',
+  preparou: 'enxada',
+  plantou: 'semente',
+  regou: 'agua',
+  comprouLote: 'compra',
+  comprouMelhoria: 'compra',
+  vizinhaAjudou: 'presente',
+  recusou: 'recusa',
+};
+
+export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) => Nota[] {
+  const ultimaVez = new Map<NomeDoSom, number>();
+  let colhidos = 0;
+  let ultimaColheita = -Infinity;
+
+  return (eventos, agora) => {
+    const notas: Nota[] = [];
+    const jaNesta = new Set<NomeDoSom>();
+    let juntos = 0;
+
+    const pode = (som: NomeDoSom, intervalo: number): boolean => {
+      if (jaNesta.has(som) || agora - (ultimaVez.get(som) ?? -Infinity) < intervalo) return false;
+      jaNesta.add(som);
+      ultimaVez.set(som, agora);
+      return true;
+    };
+
+    for (const evento of eventos) {
+      if (evento.tipo === 'colheu') {
+        if (agora - ultimaColheita > FIM_DA_SEQUENCIA_MS) colhidos = 0;
+        ultimaColheita = agora;
+        if (juntos < JUNTOS) notas.push({ som: 'colher', depois: juntos * 0.05, passo: colhidos });
+        juntos++;
+        colhidos++;
+      } else if (evento.tipo === 'vendeu') {
+        const quantos = Object.values(evento.itens).reduce((soma, n) => soma + n, 0);
+        notas.push({ som: 'moeda', depois: 0, passo: Math.min(6, 1 + Math.ceil(quantos / 3)) });
+      } else {
+        const som = SOM_DO_EVENTO[evento.tipo];
+        // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
+        if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
+        // Tralha que vira sucata: uma moedinha por cima do pano.
+        if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
+      }
+    }
+    return notas;
+  };
+}
