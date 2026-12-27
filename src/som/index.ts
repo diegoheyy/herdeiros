@@ -1,0 +1,97 @@
+import type { Jogo } from '../contratos';
+import { criarPartitura } from './partitura';
+import { preferenciaDoSom } from './preferencia';
+import { RECEITAS, mesa, passarinho, vento, type NomeDoSom } from './receitas';
+
+export { preferenciaDoSom } from './preferencia';
+
+/**
+ * SOM
+ *
+ * ```ts
+ * ligarSom({ jogo });          // em src/main.ts, uma vez
+ * tocarSom('botao');           // a tela, para o que não é ação do jogo
+ * preferenciaDoSom.mudar(false);
+ * ```
+ *
+ * O navegador só deixa tocar depois do primeiro toque do jogador: o contexto nasce ali, e antes
+ * disso nada é criado. Com o jogo escondido ou o som desligado, o contexto fica suspenso, que é o
+ * que para de verdade o fundo e a bateria.
+ */
+let tocar: (som: NomeDoSom, passo?: number, depois?: number) => void = () => {};
+
+export function tocarSom(som: NomeDoSom): void {
+  tocar(som);
+}
+
+/** Qualquer um serve de permissão. O iPhone aceita o fim do toque, não o começo. */
+const GESTOS = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
+
+export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
+  let ctx: AudioContext | null = null;
+  let canais: ReturnType<typeof mesa> | null = null;
+  let proximoPio: ReturnType<typeof setTimeout> | undefined;
+  const partitura = criarPartitura();
+
+  const querTocar = () => preferenciaDoSom.ligado && document.visibilityState === 'visible';
+
+  function acordar(): void {
+    if (!querTocar()) return;
+    if (!ctx) {
+      try {
+        ctx = new AudioContext({ latencyHint: 'interactive' });
+      } catch (erro) {
+        console.warn('Este aparelho não deixou criar o som', erro);
+        soltarGestos();
+        return;
+      }
+      canais = mesa(ctx, ctx.destination);
+      vento(ctx, canais.fundo, ctx.currentTime);
+      agendarPio();
+    }
+    // Uma ligação no meio do jogo também para o som; o toque seguinte traz de volta.
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  }
+
+  function acertar(): void {
+    if (!ctx) return;
+    if (querTocar()) ctx.resume().catch(() => {});
+    else ctx.suspend().catch(() => {});
+  }
+
+  function agendarPio(): void {
+    proximoPio = setTimeout(() => {
+      if (ctx?.state === 'running' && canais) passarinho(ctx, canais.fundo, ctx.currentTime + 0.05);
+      agendarPio();
+    }, 4000 + Math.random() * 9000);
+  }
+
+  tocar = (som, passo, depois = 0) => {
+    if (!ctx || !canais || !querTocar()) return;
+    RECEITAS[som](ctx, canais.efeitos, ctx.currentTime + 0.005 + depois, passo);
+  };
+
+  function soltarGestos(): void {
+    for (const gesto of GESTOS) window.removeEventListener(gesto, acordar, true);
+  }
+  for (const gesto of GESTOS) window.addEventListener(gesto, acordar, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', acertar);
+
+  const cancelar = [
+    preferenciaDoSom.aoMudar((ligado) => (ligado ? acordar() : acertar())),
+    jogo.aoMudar(({ eventos }) => {
+      if (eventos.length === 0) return;
+      for (const nota of partitura(eventos, performance.now())) tocar(nota.som, nota.passo, nota.depois);
+    }),
+  ];
+
+  return () => {
+    for (const parar of cancelar) parar();
+    soltarGestos();
+    document.removeEventListener('visibilitychange', acertar);
+    clearTimeout(proximoPio);
+    tocar = () => {};
+    void ctx?.close();
+    ctx = null;
+  };
+}
