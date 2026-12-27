@@ -529,7 +529,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function chamados(): Sprite[] {
     const { estado } = jogo;
     const t = tempo();
-    const tem = (preco: number | null | undefined) => preco !== null && preco !== undefined && preco <= estado.moedas;
+    const livre = estado.moedas - regras.reservado(estado);
+    const tem = (preco: number | null | undefined) => preco !== null && preco !== undefined && preco <= livre;
     const lista: (Sprite | null)[] = [];
     if (!estado.galinheiro.arrumado) lista.push(figuraDa('galinheiro'));
     else if (regras.ovosNoNinho(estado, t) > 0) lista.push(figuraDa('ninho'));

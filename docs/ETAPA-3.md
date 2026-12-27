@@ -36,7 +36,9 @@ Detalhada em 2026-12-27. O Diego valida as Etapas 2 e 3 juntas. Regras de trabal
 |---|---|
 | Primeiro ajudante | 8 min |
 | 3 ajudantes | 20 min |
-| Um lote rodando sozinho | 25 min |
+| Um lote rodando sozinho | 20 min |
+
+O último era 25 min até 2026-12-27. É o mesmo momento do terceiro ajudante, então os dois alvos diferentes eram um erro do plano.
 
 Um ajudante se paga em 5 a 10 minutos. Com o jogo aberto, a mão do jogador rende pelo menos o dobro de um ajudante.
 

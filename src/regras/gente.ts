@@ -24,6 +24,8 @@ import {
 } from '../contratos';
 import {
   DADOS_DAS_CULTURAS,
+  DADOS_DAS_CULTURAS as CULTURAS_DOS_DADOS,
+  MINUTOS_DE_RESERVA,
   MOEDAS_POR_XP,
   NIVEIS_DO_AJUDANTE,
   PRECO_DA_VELOCIDADE,
@@ -73,6 +75,20 @@ const esperaDe = ({ funcao }: { readonly funcao: Ajudante['funcao'] }) => (funca
 export const casasPorTarefa = ({ nivel }: Ajudante): number => QUADRADOS_POR_TAREFA + nivel;
 
 const preco = (base: number, subida: number, n: number) => Math.round(base * (1 + subida) ** n);
+
+/** A reserva inteira: 2 minutos do salário de quem tem serviço, haja ou não moeda para tanto. */
+export function reservaCheia({ gente }: Pick<Estado, 'gente'>): number {
+  const comServico = gente?.ajudantes.filter((a) => a.funcao !== null).length ?? 0;
+  return comServico * Math.ceil((MINUTOS_DE_RESERVA * 60) / SEGUNDOS_DA_TAREFA) * SALARIO;
+}
+
+export const reservado = (estado: Estado): number => Math.min(estado.moedas, reservaCheia(estado));
+
+/** Dá para pagar uma semente? A mais barata usa qualquer moeda; as outras, só o que passa da reserva. */
+export const podeSemear = (moedas: number, custo: number, reserva: number): boolean =>
+  custo === 0 || (moedas >= custo && (custo <= SEMENTE_MAIS_BARATA || moedas - reserva >= custo));
+
+export const SEMENTE_MAIS_BARATA = Math.min(...Object.values(CULTURAS_DOS_DADOS).map((c) => c.semente));
 
 export function vagasDeAjudante({ casa, gente }: Estado): number {
   return VAGAS_DA_CASA[casa] + (gente?.alojamento ?? 0) * VAGAS_POR_ALOJAMENTO;
@@ -174,8 +190,11 @@ class Conta {
   private ultimaPronta = 0;
   /** Desde quando quem tem função não começa por falta de salário; `null` se há moeda. */
   semSalarioDesde: number | null = null;
+  /** Quem planta também respeita a reserva: não muda enquanto a conta anda. */
+  private readonly reserva: number;
 
   constructor(private readonly estado: Estado, private readonly gente: Gente) {
+    this.reserva = reservaCheia(estado);
     this.moedas = estado.moedas;
     this.cesto = { ...estado.cesto };
     this.sementes = { ...estado.sementes };
@@ -436,7 +455,7 @@ class Conta {
       if (ganhas > 0) this.sementes[cultura] = ganhas - 1;
       else {
         const custo = CULTURAS[cultura].semente;
-        if (this.moedas < custo) return false;
+        if (!podeSemear(this.moedas, custo, this.reserva)) return false;
         this.moedas -= custo;
       }
       const hora = comoTempoDeJogo(t);
@@ -466,7 +485,9 @@ class Conta {
   }
 
   private temSemente(cultura: IdCultura): boolean {
-    return (this.sementes[cultura] ?? 0) > 0 || this.moedas >= CULTURAS[cultura].semente + PAGA;
+    if ((this.sementes[cultura] ?? 0) > 0) return true;
+    const custo = CULTURAS[cultura].semente;
+    return this.moedas >= custo + PAGA && podeSemear(this.moedas, custo, this.reserva);
   }
 
   /** A vaga do quadro cujo pedido o paiol, sozinho, já cobre. */

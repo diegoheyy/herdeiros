@@ -48,7 +48,7 @@
 .topo { position: relative; display: flex; align-items: center; gap: 6px; }
 /* Com ?fps, o medidor ocupa o canto: a tela desce para não ficar por baixo. */
 body:has(#medidor) .topo { margin-top: 88px; }
-.conta { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 11px 0 7px; font-size: calc(19px * var(--encolhe, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tela .conta { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 11px 0 7px; font-size: calc(19px * var(--encolhe, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conta .icone { width: 28px; height: 28px; }
 .medida { display: grid; gap: 3px; min-width: 42px; font-size: calc(16px * var(--encolhe, 1)); line-height: 1; text-align: center; }
 .trilho { display: block; height: 7px; overflow: hidden; border: 1.5px solid var(--traco); border-radius: 5px; background: var(--creme); }
@@ -142,7 +142,18 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
 /* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
-.painel { max-height: calc(100dvh - 337px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.painel { display: flex; flex-direction: column; max-height: calc(100dvh - 337px); }
+.painel > * { flex: none; }
+.painel > .rolagem { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  /* A sombra na beira diz que há mais; no fim da lista, a faixa de papel que anda junto a cobre. */
+  background: linear-gradient(transparent, var(--papel) 70%) bottom / 100% 30px no-repeat local,
+    linear-gradient(var(--papel) 30%, transparent) top / 100% 30px no-repeat local,
+    radial-gradient(farthest-side at 50% 100%, #4a342a73, transparent) bottom / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 0, #4a342a73, transparent) top / 100% 14px no-repeat scroll; }
+.abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 3px; margin-bottom: 3px; border-bottom: 2px solid var(--traco); }
+.tela .aba { position: relative; min-height: 44px; padding: 0 4px; border: 2px solid #4a342a59; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; font-size: 14px; font-weight: 600; }
+.tela .aba[aria-selected="true"] { border-color: var(--traco); background: #fbe3a4; }
+.aba .ponto { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border: 1.5px solid var(--traco); border-radius: 50%; background: #3f8f4a; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
@@ -192,7 +203,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .desfazer { min-width: 50px; }
   .desfazer .icone { width: 29px; height: 29px; }
   .desfazer span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .conta { gap: 4px; padding: 0 8px 0 5px; font-size: calc(17px * var(--encolhe, 1)); }
+  .tela .conta { gap: 4px; padding: 0 8px 0 5px; font-size: calc(17px * var(--encolhe, 1)); }
   .conta .icone { width: 25px; height: 25px; }
   .medida { font-size: calc(15px * var(--encolhe, 1)); }
   .ferramenta .nome { font-size: 12px; letter-spacing: -0.03em; }
@@ -224,7 +235,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* ---------- computador ---------- */
 @media (min-width: 900px) and (min-height: 600px) {
   .tela { --botao: 66px; --folga: 16px; font-size: 17px; }
-  .conta { height: 54px; font-size: 22px; padding-right: 15px; }
+  .tela .conta { height: 54px; font-size: 22px; padding-right: 15px; }
   .conta .icone { width: 34px; height: 34px; }
   .medida { font-size: 18px; min-width: 56px; }
   .redondo { width: 54px; height: 54px; }
@@ -305,6 +316,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* Salário dos ajudantes: o gasto por minuto junto das moedas. */
 .carteira { display: grid; line-height: 1; }
 .gasto { font-size: 11px; font-weight: 600; }
+/* As moedas só recebem o toque quando há o que explicar. */
+.tela button.conta.explica { pointer-events: auto; }
 .gasto.pouco { color: #a8321f; }
 .sem-salario { padding: 6px 8px; border: 2px solid #a8321f; border-radius: 8px; background: #fbd9c9; }
 .salario { margin: 0 0 3px; font-size: 13px; }
