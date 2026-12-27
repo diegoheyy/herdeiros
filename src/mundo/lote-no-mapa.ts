@@ -10,6 +10,8 @@ import {
   sortear,
   type ChaveLote,
   type EnderecoLote,
+  type FaseDaPlanta,
+  type IdCultura,
   type Lote,
   type Ponto,
   type Quadrado,
@@ -52,7 +54,6 @@ interface Lugar {
   readonly sombraDaTralha: Sprite | null;
 }
 
-const COR_DA_SOMBRA = 0x6d5a78;
 const TONS_DO_CAMPO = [0xf3ecdb, 0xe2dcbf, 0xdddcbc, 0xf1e8d2];
 /** Mato de terra sem dono é mais alto. */
 const CRESCIDO = 1.12;
@@ -129,6 +130,22 @@ export class LoteNoMapa {
     return mudou;
   }
 
+  /** Plantas ao vento, para figura `animada`. Troca só o quadro: tamanho e inclinação são dos efeitos. */
+  ventar(ms: number): boolean {
+    let mudou = false;
+    if (!this.temPlanta) return mudou;
+    this.#lugares.forEach((lugar, i) => {
+      const planta = lugar?.quadrado?.planta;
+      if (!lugar || !planta) return;
+      const peca = this.#planta(planta.cultura, lugar.aparencia, i, ms);
+      if (lugar.corpo.texture === peca.textura) return;
+      trocarQuadro(lugar.corpo, peca);
+      if (peca.sombra) trocarQuadro(lugar.sombra, peca.sombra);
+      mudou = true;
+    });
+    return mudou;
+  }
+
   /** O que está de pé no quadrado agora, para os efeitos. */
   noQuadrado(indice: number): { chao: Sprite | null; corpo: Sprite; tralha: Sprite | null; vazio: boolean } | null {
     const lugar = this.#lugares[indice];
@@ -165,7 +182,7 @@ export class LoteNoMapa {
       return null;
     }
 
-    const sombra = sombraEm(this.#vazio, meio);
+    const sombra = sprite(this.#vazio, meio);
     const corpo = sprite(this.#vazio, meio);
     this.sombras.addChild(sombra);
     por(fundo, corpo);
@@ -177,7 +194,7 @@ export class LoteNoMapa {
       const largada = { x: meio.x + (this.#sorte(S.lugar, indice, 2) - 0.5) * 30, y: meio.y + (this.#sorte(S.lugar, indice, 3) - 0.5) * 15 };
       tralha = sprite(peca, largada);
       por(fundo + 0.01, tralha);
-      if (peca.sombra) this.sombras.addChild((sombraDaTralha = sombraEm(peca.sombra, largada)));
+      if (peca.sombra) this.sombras.addChild((sombraDaTralha = sprite(peca.sombra, largada)));
     }
     return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha, sombraDaTralha };
   }
@@ -208,15 +225,14 @@ export class LoteNoMapa {
       const altura = alturaDoMato(this.ctx.semente, quadradoDoIndice(this.lote, indice));
       const folga = this.lote.dono ? 0 : 0.18;
       // Debaixo da tralha o mato é baixo, para ela aparecer.
-      const variacao = Math.min(0.999, quadrado.tralha ? altura * 0.45 : altura + folga);
+      const baixo = this.#pertoDaPlaca(coluna, linha) ? 0.2 : quadrado.tralha ? 0.45 : null;
+      const variacao = Math.min(0.999, baixo === null ? altura + folga : altura * baixo);
       peca = figuras.peca('terra/mato', { variacao });
       tamanho = this.lote.dono ? 1 : CRESCIDO;
       corpo.position.x += (this.#sorte(S.lugar, indice, 0) - 0.5) * 22;
       corpo.position.y += (this.#sorte(S.lugar, indice, 1) - 0.5) * 11;
     } else if (quadrado.planta) {
-      const { cultura } = quadrado.planta;
-      const fase = (aparencia % 10) as 0 | 1 | 2 | 3;
-      peca = figuras.peca(`planta/${cultura}/${fase}`, { variacao: this.#sorte(S.variacao, indice) });
+      peca = this.#planta(quadrado.planta.cultura, aparencia, indice, 0);
     }
     corpo.skew.set(0);
     vestir(corpo, peca ?? this.#vazio, tamanho);
@@ -227,6 +243,21 @@ export class LoteNoMapa {
       vestir(lugar.tralha, this.#vazio);
       if (lugar.sombraDaTralha) vestir(lugar.sombraDaTralha, this.#vazio);
     }
+  }
+
+  /** Em volta da placa, e na frente dela, o mato é baixo: o preço tem de se ler. */
+  #pertoDaPlaca(coluna: number, linha: number): boolean {
+    const { preco, placa } = this.arredores;
+    if (preco === null) return false;
+    const [dx, dy] = [coluna + 0.5 - placa.x, linha + 0.5 - placa.y];
+    return Math.abs(dx - dy) < 2.2 && dx + dy > -1 && dx + dy < 3.2;
+  }
+
+  #planta(cultura: IdCultura, aparencia: number, indice: number, ms: number): PecaComSombra {
+    const fase = (aparencia % 10) as FaseDaPlanta;
+    const variacao = this.#sorte(S.variacao, indice);
+    // Cada pé no seu tempo, senão a horta inteira balança junto.
+    return this.ctx.figuras.peca(`planta/${cultura}/${fase}`, { variacao, ms: ms + variacao * 10_000 });
   }
 
   /** Manchas grandes e calmas no campo seco: dão variedade sem encher. */
@@ -256,7 +287,7 @@ export class LoteNoMapa {
         const p = lado === 'X' ? { x: k + 0.5, y: 0 } : { x: 0, y: k + 0.5 };
         const peca = figuras.peca(`cenario/cerca${lado}`, { variacao: this.#sorte(S.variacao, lado === 'X' ? k : k * LADO_DO_LOTE, 7) });
         por(p.x + p.y, sprite(peca, paraMundo(p)));
-        if (peca.sombra) this.sombras.addChild(sombraEm(peca.sombra, paraMundo(p)));
+        if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(p)));
       }
     }
   }
@@ -281,7 +312,7 @@ export class LoteNoMapa {
     conta.addChild(...letras);
     placa.addChild(conta);
     por(lugar.x + lugar.y, placa);
-    if (peca.sombra) this.sombras.addChild(sombraEm(peca.sombra, paraMundo(lugar)));
+    if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(lugar)));
     return placa;
   }
 }
@@ -294,17 +325,16 @@ export function vestir(alvo: Sprite, peca: Peca, tamanho = 1): void {
   alvo.scale.set(peca.escala * tamanho);
 }
 
+function trocarQuadro(alvo: Sprite, peca: Peca): void {
+  alvo.texture = peca.textura;
+  alvo.anchor.set(peca.ax, peca.ay);
+}
+
 export function sprite(peca: Peca, em: Ponto, tamanho = 1): Sprite {
   const novo = new Sprite();
   vestir(novo, peca, tamanho);
   novo.position.set(em.x, em.y);
   return novo;
-}
-
-export function sombraEm(peca: Peca, em: Ponto): Sprite {
-  const nova = sprite(peca, em);
-  nova.tint = COR_DA_SOMBRA;
-  return nova;
 }
 
 /** Onde fica a placa: junto da divisa com a terra do jogador, um passo para dentro. */

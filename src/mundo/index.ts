@@ -45,7 +45,8 @@ const CAMPO = 0xebe4d0;
 const ALTURA_DAS_COISAS = 230;
 /** A que distância da âncora, em lotes, se escolhe outra. */
 const LONGE_DA_ANCORA = 24;
-/** Ritmo da fumaça e das galinhas. Devagar de propósito: poupa bateria e tem cara de desenho. */
+const ZOOM_DO_VENTO = 0.35;
+/** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
 const ESPERA_DO_ENFEITE_MS = 2500;
 /** O enfeite usa no máximo esta parte do tempo. Em aparelho sem fôlego, ele fica mais devagar. */
@@ -166,7 +167,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (entrou) {
       // Lotes do fundo primeiro, para os da frente cobrirem.
       const ordem = [...desenhados.values()].sort((a, b) => a.canto.y - b.canto.y);
-      ordem.forEach((item, i) => coisas.setChildIndex(item.coisas, i));
+      ordem.forEach((item, i) => {
+        chao.setChildIndex(item.chao, i);
+        coisas.setChildIndex(item.coisas, i);
+      });
     }
     if (zoom !== zoomDasPlacas) {
       zoomDasPlacas = zoom;
@@ -209,8 +213,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     if (t < proximaVida || calmo()) return;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
-    if (!sede) return;
-    sede.mexer(t);
+    sede?.mexer(t);
+    let ventou = false;
+    // De longe o balanço não se vê: não gasta.
+    if (camera.zoom >= ZOOM_DO_VENTO) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
+    proximaVida = t + VIDA_MS;
+    if (!sede && !ventou) return;
     enfeitou = t;
     sujo = true;
   }

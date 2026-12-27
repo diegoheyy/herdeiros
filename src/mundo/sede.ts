@@ -2,7 +2,7 @@ import { Graphics, type Container, type Sprite } from 'pixi.js';
 import { direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
 import type { Figuras } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
-import { sombraEm, sprite, vestir } from './lote-no-mapa';
+import { sprite, vestir } from './lote-no-mapa';
 
 /**
  * A SEDE: casinha virada para a horta, caminhonete na estrada, porteira na divisa. Os lugares são em
@@ -28,22 +28,22 @@ export function montarSede(
   const casa = paraMundo(CASA);
   const pecaDaCasa = figuras.peca('cenario/casinha');
   por(CASA.x + CASA.y, sprite(pecaDaCasa, casa));
-  if (pecaDaCasa.sombra) sombras.addChild(sombraEm(pecaDaCasa.sombra, casa));
+  if (pecaDaCasa.sombra) sombras.addChild(sprite(pecaDaCasa.sombra, casa));
   const fumaca = sprite(figuras.peca('cenario/fumaca'), casa);
   por(CASA.x + CASA.y + 0.01, fumaca);
 
   const caminhonete = figuras.peca('movel/caminhonete', { direcao: 'SE' });
   por(CAMINHONETE.x + CAMINHONETE.y, sprite(caminhonete, paraMundo(CAMINHONETE)));
-  if (caminhonete.sombra) sombras.addChild(sombraEm(caminhonete.sombra, paraMundo(CAMINHONETE)));
+  if (caminhonete.sombra) sombras.addChild(sprite(caminhonete.sombra, paraMundo(CAMINHONETE)));
 
   const porteira = figuras.peca('cenario/porteira');
   por(PORTEIRA.x + PORTEIRA.y, sprite(porteira, paraMundo(PORTEIRA)));
-  if (porteira.sombra) sombras.addChild(sombraEm(porteira.sombra, paraMundo(PORTEIRA)));
+  if (porteira.sombra) sombras.addChild(sprite(porteira.sombra, paraMundo(PORTEIRA)));
 
   const galinhas = Array.from({ length: GALINHAS }, (_, i) => {
     const peca = figuras.peca('movel/galinha');
     const corpo = sprite(peca, { x: 0, y: 0 });
-    const sombra: Sprite | null = peca.sombra ? sombraEm(peca.sombra, { x: 0, y: 0 }) : null;
+    const sombra: Sprite | null = peca.sombra ? sprite(peca.sombra, { x: 0, y: 0 }) : null;
     por(CASA.x + CASA.y + 1 + i / 100, corpo);
     if (sombra) sombras.addChild(sombra);
     return { corpo, sombra };

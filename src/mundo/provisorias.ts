@@ -467,7 +467,7 @@ function guardarSombra(folhas: Empacotador, pontos: Pt[], escala: number): Pedac
   const xs = pontos.map((p) => p[0]);
   const ys = pontos.map((p) => p[1]);
   return folhas.guardar(Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2, escala, (c) => {
-    c.fillStyle = '#ffffff';
+    c.fillStyle = '#6d5a78'; // a cor da sombra no ESTILO.md; o mapa só a deixa transparente
     c.beginPath();
     pontos.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.fill();
