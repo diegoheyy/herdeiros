@@ -66,7 +66,7 @@ export interface Toque {
   readonly coisa: CoisaDaSede | null;
 }
 
-export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete';
+export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol';
 
 export interface OpcoesDoMundo {
   readonly raiz: HTMLElement;

@@ -47,6 +47,21 @@ export function reformar(efeitos: Efeitos, novo: Sprite, sombra: Sprite, velha: 
   );
 }
 
+/** Construção que não existia: sobe do chão, com poeira. */
+export function erguer(efeitos: Efeitos, novo: Sprite, sombra: Sprite, em: Ponto): void {
+  const sy = novo.scale.y;
+  let poeiras = 0;
+  efeitos.obra(CASA_MS, (k) => {
+    if (novo.destroyed) return;
+    sombra.visible = k > 0.3;
+    novo.scale.y = k < 1 ? sy * Math.max(0.05, balanco(k)) : sy;
+    if (k < 0.6 && k * POEIRAS > poeiras) {
+      poeiras++;
+      efeitos.poeira({ x: em.x + ((poeiras * 47) % 130) - 65, y: em.y - ((poeiras * 29) % 40) });
+    }
+  });
+}
+
 /** Placa ou tramo de cerca, onde está no mapa. */
 export interface Marco {
   readonly coisa: Container;

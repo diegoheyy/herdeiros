@@ -1,4 +1,4 @@
-import { Container, type Sprite } from 'pixi.js';
+import { Container, Text, type Sprite } from 'pixi.js';
 import { direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
 import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
@@ -13,6 +13,11 @@ export const GALINHEIRO: Ponto = { x: 8.5, y: 3 };
 export const NINHO: Ponto = { x: 7, y: 5 };
 export const COMEDOURO: Ponto = { x: 9.5, y: 5.6 };
 export const PORTEIRA: Ponto = { x: 12, y: 10 };
+export const PAIOL: Ponto = { x: 2.8, y: 3 };
+export const QUADRO: Ponto = { x: 11.2, y: 8.3 };
+
+/** O paiol troca de tamanho a cada tantas melhorias. */
+export const tamanhoDoPaiol = (nivel: number): 1 | 2 | 3 => (nivel < 10 ? 1 : nivel < 30 ? 2 : 3);
 
 const CASAS: Readonly<Record<NivelDaCasa, NomeDaFigura>> = { 1: 'cenario/barraco', 2: 'cenario/casinha', 3: 'cenario/casaVaranda' };
 
@@ -22,8 +27,14 @@ export interface VidaNaSede {
   readonly arrumado: boolean;
   /** Uma por galinha, na ordem do estado. */
   readonly galinhas: readonly (SituacaoDaGalinha | 'comendo')[];
+  /** Todas, inclusive as que não se desenham. */
+  readonly total?: number;
   readonly ovos: number;
+  /** Tamanho do paiol; `null` antes de os pedidos abrirem (e aí também não há quadro). */
+  readonly paiol: 1 | 2 | 3 | null;
 }
+
+export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro';
 
 export interface SedeNoMapa {
   /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
@@ -31,7 +42,7 @@ export interface SedeNoMapa {
   /** Fumaça e galinhas no instante `ms`. Conta pura: não depende de quando foi chamado antes. */
   mexer(ms: number): void;
   /** Os desenhos de uma construção, para a obra mexer neles. */
-  construcao(qual: 'casa' | 'galinheiro'): { readonly corpo: Sprite; readonly sombra: Sprite };
+  construcao(qual: Construcao): { readonly corpo: Sprite; readonly sombra: Sprite };
   /** A galinha `i` sai pela porta do galinheiro e vai para o lugar dela; `k` vai de 0 a 1, e `null` acaba. */
   chegar(i: number, k: number | null): void;
 }
@@ -63,6 +74,16 @@ export function montarSede(
   const galinheiro = lugar(GALINHEIRO);
   const ninho = lugar(NINHO);
   const comedouro = lugar(COMEDOURO);
+  const paiol = lugar(PAIOL);
+  const quadro = lugar(QUADRO);
+  const construcoes = { casa, galinheiro, paiol, quadro };
+  /** Quantas galinhas há, quando não cabem todas no desenho. */
+  const total = new Text({ text: '', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 34, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 9, join: 'round' } } });
+  total.anchor.set(0.5, 1);
+  total.position.copyFrom(paraMundo(GALINHEIRO));
+  total.y -= 150;
+  total.visible = false;
+  por(GALINHEIRO.x + GALINHEIRO.y + 3, total);
   const fumaca = sprite(figuras.peca('cenario/fumaca'), paraMundo(CASA));
   por(CASA.x + CASA.y + 0.01, fumaca);
 
@@ -117,11 +138,17 @@ export function montarSede(
       galinheiro(figuras.peca(nova.arrumado ? 'cenario/galinheiro' : 'cenario/galinheiroVelho'));
       ninho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
       comedouro(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
+      const vazio = { ...nada, sombra: null, sobre: [] };
+      paiol(nova.paiol ? figuras.peca(`cenario/paiol${nova.paiol}`) : vazio);
+      quadro(nova.paiol ? figuras.peca('cenario/quadro') : vazio);
+      const quantas = nova.total ?? nova.galinhas.length;
+      total.visible = quantas > GALINHAS;
+      if (total.visible) total.text = `${quantas} galinhas`;
       mexer(quando);
       return true;
     },
     mexer,
-    construcao: (qual) => (qual === 'casa' ? casa : galinheiro),
+    construcao: (qual) => construcoes[qual],
     chegar(i, k) {
       if (k === null) chegando.delete(i);
       else chegando.set(i, k);

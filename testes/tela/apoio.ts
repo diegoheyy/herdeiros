@@ -10,10 +10,13 @@ declare global {
 }
 
 /** Todo teste falha se a página reclamar de alguma coisa no console. */
-export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | null }>({
+export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | null; comNovidades: boolean }>({
   reclamacaoEsperada: [null, { option: true }],
+  comNovidades: [false, { option: true }],
   semErros: [
-    async ({ page, reclamacaoEsperada }, use) => {
+    async ({ page, reclamacaoEsperada, comNovidades }, use) => {
+      // Idem para as novidades da Etapa 2, que só o teste delas quer ver.
+      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco'));
       // O tutorial tem os seus testes nas regras. Aqui todos já passaram por ele.
       await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
       const erros: string[] = [];
