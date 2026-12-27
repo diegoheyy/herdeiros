@@ -28,9 +28,14 @@ jobs:
       - run: npm run build
 
   tela:
-    name: Tela (Playwright)
+    name: Tela (${{ matrix.tamanho }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Um trabalho por tamanho de tela: juntos, passam do limite de tempo.
+    strategy:
+      fail-fast: false
+      matrix:
+        tamanho: [celular-pequeno-360x640, celular-em-pe-390x844, celular-deitado-844x390, computador-1920x1080]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,11 +44,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run teste:tela
+      - run: npm run teste:tela -- --project=${{ matrix.tamanho }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.tamanho }}
           path: playwright-report/
           retention-days: 7
 
