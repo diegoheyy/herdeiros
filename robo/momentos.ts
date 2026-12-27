@@ -6,11 +6,13 @@ import {
   type Estado,
   type IdCultura,
   type Lote,
+  type NivelDaCasa,
   type NiveisDasMelhorias,
+  type QuartosDoJogador,
 } from '../src/contratos';
 import { APLICADO, type Perfil } from './perfis';
 import { jogar } from './robo';
-import { regrasDoRobo as regras } from './tabela';
+import { regrasDoRobo as regras, regrasNovas } from './tabela';
 
 /**
  * MOMENTO DE CADA CULTURA
@@ -90,4 +92,53 @@ export function comparar(s: Situacao): Comparacao {
   const lucros = Object.fromEntries(CULTURAS.map((c) => [c, render(s, c)])) as Record<IdCultura, number>;
   const melhor = CULTURAS.reduce((a, b) => (lucros[b] > lucros[a] ? b : a));
   return { lucros, melhor, ganhoDaRega: lucros[melhor] / render(s, melhor, false) - 1 };
+}
+
+/**
+ * QUANTO VALE CUIDAR DAS GALINHAS
+ *
+ * A mesma fazenda, com a terra pronta e sem comprar nada, jogada com e sem galinha. Conta tudo: a
+ * comida que deixou de ser vendida e o tempo do dedo indo e voltando do galinheiro.
+ */
+export interface Criacao {
+  readonly nome: string;
+  readonly quartos: number;
+  readonly casa: NivelDaCasa;
+  readonly galinhas: number;
+  readonly melhorias: NiveisDasMelhorias;
+  readonly moedas: number;
+}
+
+export const CRIACOES: readonly Criacao[] = [
+  { nome: 'barraco, 1 quarto, 1 galinha', quartos: 1, casa: 1, galinhas: 1, melhorias: nivel(0, 0, 0), moedas: 60 },
+  { nome: 'casinha, 3 quartos, 4 galinhas', quartos: 3, casa: 2, galinhas: 4, melhorias: nivel(1, 1, 0), moedas: 200 },
+  { nome: 'varanda, lote inteiro, 8 galinhas', quartos: 4, casa: 3, galinhas: 8, melhorias: nivel(3, 3, 1), moedas: 1500 },
+];
+
+export interface GanhoDaCriacao {
+  readonly com: number;
+  readonly sem: number;
+  /** Quanto do lucro de quem cria veio dos ovos, já descontada a comida: 0,3 = trinta por cento. */
+  readonly parte: number;
+}
+
+export function compararCriacao(c: Criacao, perfil: Perfil, sementes = 12, minutos = 12): GanhoDaCriacao {
+  const pronta = fazenda(1, c.melhorias, c.moedas);
+  const inicio: Estado = {
+    ...pronta,
+    casa: c.casa,
+    quartos: [0, 1, 2, 3].map((q) => q < c.quartos) as unknown as QuartosDoJogador,
+    galinheiro: { arrumado: true, galinhas: Array.from({ length: c.galinhas }, () => ({ comeu: null })), ovosGuardados: 0 },
+  };
+  let [com, sem, dosOvos] = [0, 0, 0];
+  for (let semente = 1; semente <= sementes; semente++) {
+    const jogando = (comGalinhas: boolean) =>
+      jogar({ regras: regrasNovas, perfil, inicio, minutos, semente, semCompras: true, comGalinhas });
+    const criando = jogando(true);
+    com += criando.fortuna - inicio.moedas;
+    dosOvos += criando.lucroDasGalinhas;
+    sem += jogando(false).fortuna - inicio.moedas;
+  }
+  const vezes = sementes * minutos;
+  return { com: com / vezes, sem: sem / vezes, parte: dosOvos / com };
 }

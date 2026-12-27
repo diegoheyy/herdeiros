@@ -1,16 +1,44 @@
 import { CULTURAS } from '../src/contratos';
-import { SITUACOES, comparar } from './momentos';
+import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
-import { LINHAS, SEMENTES, escreverLinha, partidas, projecao, semMelhorias } from './tabela';
+import {
+  LINHAS,
+  LINHAS_NOVAS,
+  PARTIDAS_NOVAS,
+  SEMENTES,
+  escreverLinha,
+  partidas,
+  partidasNovas,
+  projecao,
+  semMelhorias,
+} from './tabela';
 
 /**
- * `npm run robo` escreve três tabelas: os tempos do começo do jogo, o momento de cada cultura e a
- * projeção até o 50º lote. Rode sempre que mudar algo em `src/dados/`.
+ * `npm run robo` escreve cinco tabelas: os tempos do começo novo, quanto valem as galinhas, os tempos
+ * do jogo sem `comecoNovo`, o momento de cada cultura e a projeção até o 50º lote.
+ * Rode sempre que mudar algo em `src/dados/`.
  */
 const linha = (nome: string, ...colunas: string[]) =>
-  console.log(nome.padEnd(30) + colunas.map((c) => c.padStart(22)).join(''));
+  console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
 
-console.log(`\nCOMEÇO DO JOGO: valor do meio de ${SEMENTES.length} partidas (menor a maior)\n`);
+console.log(`\nCOMEÇO NOVO: valor do meio de ${PARTIDAS_NOVAS} partidas (tirando um décimo de cada ponta)\n`);
+linha('', ...PERFIS.map((p) => p.nome), 'alvo');
+const novas = PERFIS.map((p) => partidasNovas(p));
+for (const l of LINHAS_NOVAS) linha(l.nome, ...novas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+
+console.log('\nGALINHAS: moedas por minuto da mesma fazenda, com e sem elas, já contando o tempo do dedo\n');
+linha('', ...PERFIS.map((p) => p.nome));
+for (const c of CRIACOES) {
+  linha(
+    c.nome,
+    ...PERFIS.map((p) => {
+      const { com, sem } = compararCriacao(c, p);
+      return `${com.toFixed(0)}, sem ${sem.toFixed(0)} (${((com / sem - 1) * 100).toFixed(0)}%)`;
+    }),
+  );
+}
+
+console.log(`\nSEM "comecoNovo", COMO NA PRIMEIRA VERSÃO: ${SEMENTES.length} partidas\n`);
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
 const jogadas = PERFIS.map((p) => partidas(p));
 for (const l of LINHAS) linha(l.nome, ...jogadas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
@@ -25,7 +53,7 @@ for (const s of SITUACOES) {
   linha(s.nome, ...CULTURAS.map((c) => lucros[c].toFixed(0)), melhor, `${(ganhoDaRega * 100).toFixed(0)}%`);
 }
 
-console.log('\nPROJEÇÃO: quando chega a cada lote, em horas de jogo, e quanto esperou pelo último\n');
+console.log('\nPROJEÇÃO (começo novo): quando chega a cada lote, em horas de jogo, e quanto esperou pelo último\n');
 linha('lote', ...PERFIS.map((p) => p.nome));
 const futuro = PERFIS.map((p) => projecao(p, 50));
 for (const n of [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]) {

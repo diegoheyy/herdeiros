@@ -27,7 +27,6 @@ import {
   CASA_LIBERA,
   DADOS_DAS_CULTURAS,
   MOEDAS_NO_COMECO,
-  MOEDAS_NO_COMECO_NOVO,
   RENDE_RACAO,
   SUCATA,
   VENDA_DO_OVO,
@@ -184,7 +183,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
       return {
         semente,
         relogio: { ultimaHora: em, ajuste: 0 },
-        moedas: comecoNovo ? MOEDAS_NO_COMECO_NOVO : MOEDAS_NO_COMECO,
+        moedas: MOEDAS_NO_COMECO,
         cesto: {},
         sementes: {},
         melhorias: { mao: 0, cesto: 0, regador: 0 },

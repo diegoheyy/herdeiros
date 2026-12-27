@@ -95,8 +95,8 @@ export interface Resultado {
 export type CriarRegras = (opcoes: {
   readonly gerarLote: GeradorDeLote;
   /**
-   * Liga o começo pequeno (`docs/ETAPA-1-AJUSTES.md`): muda a fazenda nova e o preço dos lotes.
-   * Quartos, casa e galinhas seguem o que está no estado, com ou sem isto.
+   * Liga o começo pequeno (`docs/ETAPA-1-AJUSTES.md`). Só muda `estadoInicial`: quartos, casa e
+   * galinhas seguem o que está no estado, com ou sem isto. Fazenda que já existe não muda.
    */
   readonly comecoNovo?: boolean;
 }) => Regras;
