@@ -239,13 +239,19 @@ export const MOVEIS = ['galinha', 'caminhonete'] as const;
 export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
+const CENARIO_DOS_BICHOS = ['abrigoCurral', 'abrigoChiqueiro', 'lama', 'cocho', 'cochoCheio', 'colmeia', 'esterqueira', 'alojamento'] as const;
+
 export type NomeDaFigura =
-  | `terra/${TerraDesenhada}`
+  | `terra/${TerraDesenhada | 'adubado'}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
   | `mao/${IdFerramenta | 'racao' | 'cestoFundo' | 'cestoFrente'}`
   | `colheita/${ItemDoCesto}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number] | (typeof CENARIO_DA_ETAPA_2)[number]}`
+  | `cenario/${(typeof CENARIO_DOS_BICHOS)[number]}`
+  | 'movel/vaca'
+  | 'movel/porco'
+  | 'movel/abelha'
   | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando' | `ajudante${1 | 2 | 3}`}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
@@ -275,6 +281,18 @@ export const FIGURAS_DA_ETAPA_2: readonly NomeDaFigura[] = [
 
 /** Os ajudantes: o mesmo corpo com três roupas. */
 export const FIGURAS_DA_ETAPA_3: readonly NomeDaFigura[] = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'];
+
+/** Os bichos e o que é deles (Etapa 4), em folha à parte. */
+export const FIGURAS_DA_ETAPA_4: readonly NomeDaFigura[] = [
+  'movel/vaca',
+  'movel/porco',
+  'movel/abelha',
+  ...CENARIO_DOS_BICHOS.map((c) => `cenario/${c}` as const),
+  'terra/adubado',
+  'colheita/leite',
+  'colheita/trufa',
+  'colheita/mel',
+];
 
 export interface PecaNoCesto {
   readonly item: ItemDoCesto;
