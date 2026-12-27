@@ -1,4 +1,5 @@
 import {
+  LOTE_DA_SEDE,
   acertarRelogio,
   chaveDoLote,
   comLote,
@@ -6,6 +7,7 @@ import {
   comoTempoDeJogo,
   loteDoQuadrado,
   loteGuardado,
+  mesmoLugar,
   quadradoNoLote,
   tempoDeJogo,
   vizinhosDoLote,
@@ -55,7 +57,7 @@ export const criarRegrasProvisorias: CriarRegras = ({ gerarLote }) => {
   const tamanhoDoCesto = (estado: Estado) => 12 + 8 * estado.melhorias.cesto;
 
   const precoDoLote: Regras['precoDoLote'] = (estado, endereco) => {
-    if (eDoJogador(estado, endereco)) return null;
+    if (eDoJogador(estado, endereco) || mesmoLugar(endereco, LOTE_DA_SEDE)) return null;
     if (!vizinhosDoLote(endereco).some((v) => eDoJogador(estado, v))) return null;
     return Math.round(100 * quantosLotes(estado) ** 1.8);
   };

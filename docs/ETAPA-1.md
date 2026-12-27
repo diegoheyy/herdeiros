@@ -14,6 +14,15 @@ Rodada 3:                  G Junção, medida e publicação
 
 Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e usam figuras provisórias até F entregar.
 
+## Decidido depois da rodada 1
+
+- **Sede:** casinha, caminhonete, porteira e estrada ficam em `LOTE_DA_SEDE` (0, -1), encostado no lote inicial. Não se compra nem se planta ali.
+- **Semente:** plantar já cobra. Não existe comprar semente separado.
+- **Regar:** acelera o crescimento. Quem não rega não perde nada.
+- **Mato e tralha:** saem juntos, numa limpeza só.
+- **Zoom de trabalho:** com o lote inteiro na tela em pé, o quadrado fica pequeno demais para o dedo. O jogo abre mais perto, e o lote inteiro é um zoom para olhar.
+- **Mão:** luva creme de punho azul, conforme `docs/ESTILO.md`.
+
 ## A. Fundação
 
 **Donos:** raiz do projeto, `src/main.ts`, `src/contratos/`, `src/salvar/`, `.github/`, `testes/`.

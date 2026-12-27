@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const PORTA = 8811;
+/** Cada chat usa a sua, para dois testes ao mesmo tempo não brigarem: `PORTA_TELA=8813 npm run teste:tela`. */
+const PORTA = Number(process.env['PORTA_TELA'] ?? 8811);
 const ENDERECO = `http://localhost:${PORTA}/herdeiros/`;
 
 const celular = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };

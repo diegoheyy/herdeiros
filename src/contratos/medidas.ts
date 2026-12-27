@@ -58,6 +58,13 @@ export function mesmoLugar(a: Ponto, b: Ponto): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
+/**
+ * Onde ficam a casinha, a caminhonete, a porteira e a estrada. Encosta no lote inicial (0, 0), pelo
+ * lado de cima e da direita, para a casa não tapar a horta. Não está à venda, não se planta nela e
+ * nasce limpa, sem mato nem tralha.
+ */
+export const LOTE_DA_SEDE: EnderecoLote = { x: 0, y: -1 };
+
 export function loteDoQuadrado(quadrado: EnderecoQuadrado): EnderecoLote {
   // "+ 0" troca -0 por 0.
   return {
