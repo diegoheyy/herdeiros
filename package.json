@@ -11,7 +11,8 @@
     "build": "vite build",
     "tipos": "tsc -p tsconfig.json && tsc -p testes/tsconfig.json",
     "teste": "vitest run",
-    "teste:tela": "playwright test"
+    "teste:tela": "playwright test",
+    "robo": "node robo/rodar.mjs"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"
