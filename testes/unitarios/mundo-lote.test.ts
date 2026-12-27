@@ -21,11 +21,13 @@ function figurasDeMentira() {
     peca(nome, { ms = 0, variacao = 0 } = {}) {
       pedidos.push({ nome, variacao });
       const quadro = nome.startsWith('planta/') ? Math.floor(ms / 420) % 4 : 0;
-      return { ...dar(`${nome}#${quadro}`), sombra: null };
+      return { ...dar(`${nome}#${quadro}`), sombra: null, sobre: [] };
     },
     miudeza: dar,
     mao: () => dar('mao'),
-    caminhonete: () => ({ ...dar('caminhonete'), sombra: null }),
+    caminhonete: () => ({ ...dar('caminhonete'), sombra: null, sobre: [] }),
+    pulsoDaFoice: { x: 0, y: 0 },
+    enfeite: () => null,
     incompletas: false,
     destruir: () => {},
   };

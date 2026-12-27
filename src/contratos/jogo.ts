@@ -104,10 +104,14 @@ export function criarJogo(regras: Pick<Regras, 'aplicar'>, inicio: Estado): Jogo
       const antes = estado;
       const resultado = regras.aplicar(antes, acao);
       estado = resultado.estado;
-      if (gestoNovo && mudouAFazenda(antes, estado)) {
-        gestoNovo = false;
-        anteriores.push(antes);
-        if (anteriores.length > GESTOS_GUARDADOS) anteriores.shift();
+      if (gestoNovo && acao.tipo !== 'passarTempo') {
+        // O que o tempo traz (a moeda de uma viagem, por exemplo) pode vir junto, mas não é gesto do jogador.
+        const soOTempo = regras.aplicar(antes, { tipo: 'passarTempo', em: acao.em }).estado;
+        if (mudouAFazenda(soOTempo, estado)) {
+          gestoNovo = false;
+          anteriores.push(antes);
+          if (anteriores.length > GESTOS_GUARDADOS) anteriores.shift();
+        }
       }
       avisar({ acao, antes, estado, eventos: resultado.eventos });
       return resultado.eventos;

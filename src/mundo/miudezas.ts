@@ -57,7 +57,7 @@ function folhaDe(c: CanvasRenderingContext2D, larga: number, comprida: number): 
 }
 
 /**
- * A foice na luva, até a arte entregar `mao/foice`. O dedo do jogador é a origem: a lâmina fica em volta dele, e a
+ * A foice na luva, para quando a folha da arte não baixa. O dedo do jogador é a origem: a lâmina fica em volta dele, e a
  * mão acima e à direita, para não ser tapada.
  */
 function foice(c: CanvasRenderingContext2D): void {

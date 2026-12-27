@@ -16,16 +16,12 @@ import { GOLPE, LUVA } from './suavidade';
  * acontece no dedo, e quem quiser saber onde ele está pergunta ao gesto, e não aqui.
  */
 
-/** Onde a mão segura a foice, contado do dedo do jogador, em px do tamanho inteiro. */
-const PULSO: Ponto = { x: 48, y: -74 };
-
 /** Quanto a luva sai do lugar no golpe, por ferramenta. `v` vai de 0 a 1 e volta. */
-const GOLPES: Record<IdFerramenta, (v: number, lado: number, tamanho: number) => { x: number; y: number; giro: number }> = {
+const GOLPES: Record<IdFerramenta, (v: number, lado: number, pulso: Ponto) => { x: number; y: number; giro: number }> = {
   livre: () => ({ x: 0, y: 0, giro: 0 }),
   // A foice (o nome por dentro ainda é `pano`): arco largo, que gira em volta da mão e vai e volta de um lado ao outro.
-  pano: (v, lado, tamanho) => {
+  pano: (v, lado, { x: mx, y: my }) => {
     const giro = -0.62 * v * lado;
-    const [mx, my] = [PULSO.x * tamanho, PULSO.y * tamanho];
     const [cos, sen] = [Math.cos(giro), Math.sin(giro)];
     return { x: mx - (mx * cos - my * sen) + 24 * v * lado, y: my - (mx * sen + my * cos) + 5 * v, giro };
   },
@@ -40,6 +36,7 @@ export class Luva {
   #figura = new Sprite();
   #ferramenta: IdFerramenta = 'livre';
   #tamanho = 1;
+  #pulso: Ponto = { x: 0, y: 0 };
   #estreou = false;
   readonly #ritmo = new Ritmo(GOLPE);
   /** Onde o dedo está, e onde estava no quadro anterior. */
@@ -116,7 +113,7 @@ export class Luva {
     this.#quadro = agora;
     this.#seguir(ms);
     const { altura, lado } = this.#ritmo.em(agora);
-    const { x, y, giro } = GOLPES[this.#ferramenta](altura, lado, this.#tamanho);
+    const { x, y, giro } = GOLPES[this.#ferramenta](altura, lado, this.#pulso);
     this.#figura.position.set(x, y);
     this.#figura.rotation = giro + this.#inclinacao;
   }
@@ -145,6 +142,8 @@ export class Luva {
   }
 
   #vestir(): void {
+    const { x, y } = this.figuras.pulsoDaFoice;
+    this.#pulso = { x: x * this.#tamanho, y: y * this.#tamanho };
     vestir(this.#figura, this.figuras.mao(this.#ferramenta), this.#tamanho);
     this.avancar();
   }

@@ -37,25 +37,31 @@ export function montarSede(
   por(CASA.x + CASA.y + 0.01, fumaca);
 
   const rua = new Container();
-  const caminhonete = sprite(figuras.miudeza('vazio'), { x: 0, y: 0 });
-  const sombraDela = sprite(figuras.miudeza('vazio'), { x: 0, y: 0 });
-  rua.addChild(caminhonete);
+  const nada = figuras.miudeza('vazio');
+  const carro = new Container();
+  const caminhonete = sprite(nada, { x: 0, y: 0 });
+  carro.addChild(caminhonete);
+  const sombraDela = sprite(nada, { x: 0, y: 0 });
+  rua.addChild(carro);
+  // Ela passa no meio da porteira: a porteira inteira por baixo, e só o mourão da frente por cima.
+  const mourao = figuras.enfeite('cenario/porteiraFrente');
+  if (mourao) rua.addChild(sprite(mourao, paraMundo(PORTEIRA)));
   sombras.addChild(sombraDela);
   let desenhada = '';
   const dirigir = (onde: OndeVai, ms: number): boolean => {
     const { lugar, virada, sequencia, cheia, aparece } = onde;
-    const anda = sequencia === 'andando';
     const peca = figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) });
     const p = paraMundo(lugar);
-    // Sem quadros de andar, o motor é um tremor de um ponto.
-    const treme = anda && aparece > 0 ? Math.round(ms / 70) % 2 : 0;
-    const agora = `${p.x},${p.y - treme},${aparece},${peca.textura.uid}`;
+    const agora = [p.x, p.y, aparece, peca.textura.uid, ...peca.sobre.map((r) => r.textura.uid)].join();
     if (agora === desenhada) return false;
     desenhada = agora;
     vestir(caminhonete, peca);
-    caminhonete.position.set(p.x, p.y - treme);
-    caminhonete.alpha = aparece;
-    vestir(sombraDela, peca.sombra ?? figuras.miudeza('vazio'));
+    // As rodas, por cima. São sempre as mesmas duas ou três peças, que trocam de quadro.
+    while (carro.children.length < 1 + peca.sobre.length) carro.addChild(sprite(nada, { x: 0, y: 0 }));
+    carro.children.slice(1).forEach((roda, i) => vestir(roda as Sprite, peca.sobre[i] ?? nada));
+    carro.position.set(p.x, p.y);
+    carro.alpha = aparece;
+    vestir(sombraDela, peca.sombra ?? nada);
     sombraDela.position.set(p.x, p.y);
     sombraDela.alpha = aparece;
     return true;

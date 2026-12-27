@@ -168,8 +168,10 @@ test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mu
   // A dica some quando se faz, e a próxima só vem se servir.
   await expect(page.locator('#recado')).not.toHaveText('Toque no mato para limpar');
   await tocarNoMapa(page, hasTouch, x, y);
+  // Se o quadrado sorteado tinha tralha, a sucata já rendeu alguma coisa.
+  const comPlantar = await page.evaluate(() => window.herdeiros.jogo.estado.moedas - window.herdeiros.regras.precoDaSemente('alface'));
   await tocarNoMapa(page, hasTouch, x, y);
-  await expect(page.locator('#moedas')).toHaveText('16');
+  await expect(page.locator('#moedas b')).toHaveText(String(comPlantar));
   await tocarNoMapa(page, hasTouch, x, y);
   await expect(page.locator('#recado')).toHaveText(/^Alface: pronta em 1\d s$/);
 

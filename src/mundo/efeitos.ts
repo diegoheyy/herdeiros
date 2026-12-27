@@ -15,7 +15,7 @@ import { vestir } from './lote-no-mapa';
  * Num arrasto rápido, ou com a mão grande, vários quadrados ficam prontos no mesmo instante. O jogo muda na
  * hora; a resposta de cada um começa um pouco depois da do anterior, e o olho vê uma onda, e não um bloco.
  */
-const MAXIMO_NO_AR = 140;
+const MAXIMO_NO_AR = 180;
 
 interface Animacao {
   readonly inicio: number;
@@ -104,6 +104,15 @@ export class Efeitos {
         s.rotation = tomba * cai;
         s.alpha = k > 0.66 ? (1 - k) / 0.34 : 1;
       }, 420);
+    }
+    // O que foi cortado fica um pouco deitado no chão, e some.
+    const deitado = mato && this.figuras.enfeite('cenario/capimCortado', { variacao: this.#entre(0, 0.999) });
+    if (deitado) {
+      this.#soltarPeca(deitado, (s, k) => {
+        s.position.set(em.x + lado * 12, em.y);
+        s.scale.x = lado * deitado.escala;
+        s.alpha = Math.min(1, Math.max(0, (k - 0.2) / 0.12)) * (k > 0.62 ? (1 - k) / 0.38 : 1);
+      }, 1100);
     }
     if (tralha) this.#pular(tralha, em, ate);
     this.#espalhar({ x: em.x + lado * 14, y: em.y - 18 }, ['folhinha', 'talo', 'folhinha', 'talo', 'folhinha'], 40, 52, 460, lado * 34);

@@ -111,6 +111,21 @@ describe('desfazer', () => {
     expect(limpos).toEqual([0]);
   });
 
+  it('o que chega com o tempo não vira gesto, mesmo depois de um gesto que não fez nada', () => {
+    // Como a moeda da viagem: chega na primeira ação depois da hora, qualquer que seja.
+    const chega = (e: Estado, quando: number) => (quando >= em + 7000 && e.relogio.ultimaHora < em + 7000 ? { ...e, moedas: e.moedas + 5 } : e);
+    const jogo = criarJogo({ aplicar: (e, a) => regras.aplicar(chega(e, a.em), a) }, comecoFolgado());
+    jogo.comecarGesto();
+    jogo.executar({ tipo: 'limpar', em, alvos: q(1) });
+    jogo.comecarGesto();
+    jogo.executar({ tipo: 'regar', em, alvos: q(3) });
+    jogo.executar({ tipo: 'regar', em: em + 8000, alvos: q(3) }); // de carona num gesto que não fez nada
+    jogo.executar({ tipo: 'passarTempo', em: em + 8500 });
+    jogo.desfazer(em + 9000);
+    expect(jogo.estado.lotes['0,0']!.quadrados[0]!.chao).toBe('mato');
+    expect(jogo.podeDesfazer).toBe(false);
+  });
+
   it('campo que ainda não existe no estado também volta', () => {
     const aplicar = (estado: Estado) => ({ estado: { ...estado, casa: 2 } as Estado, eventos: [] });
     const jogo = criarJogo({ aplicar: (e, a) => (a.tipo === 'passarTempo' ? { estado: e, eventos: [] } : aplicar(e)) }, congelar(comecoFolgado()));
