@@ -53,3 +53,49 @@ describe('mini tutorial', () => {
     expect(andar(regras, jogo.estado, agora, 1)).toBe(0);
   });
 });
+
+describe('o tutorial nunca prende', () => {
+  const tudo = Array.from({ length: 36 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
+  const longeDoCanteiro = tudo.filter((q) => q.y >= 3);
+
+  /** Quem planta fora do canteiro até acabar o dinheiro, como o Diego fez. */
+  function gastouTudoLonge() {
+    const jogo = criarJogo(regras, regras.estadoInicial(1, 0));
+    let em = 1;
+    const fazer = (acao: object) => jogo.executar({ em: (em += 10), ...acao } as Acao);
+    fazer({ tipo: 'limpar', alvos: tudo });
+    fazer({ tipo: 'preparar', alvos: tudo });
+    fazer({ tipo: 'plantar', alvos: longeDoCanteiro, cultura: 'alface' });
+    fazer({ tipo: 'plantar', alvos: tudo.filter((q) => q.y < 2), cultura: 'alface' });
+    return { jogo, em, fazer };
+  }
+
+  it('gastando tudo fora do canteiro, o passo anda para a espera e depois para a colheita', () => {
+    const { jogo, em } = gastouTudoLonge();
+    expect(jogo.estado.moedas).toBeLessThan(regras.precoDaSemente('alface'));
+    const logo = tempoDeJogo(jogo.estado.relogio, em);
+    const n = andar(regras, jogo.estado, logo, 2);
+    expect(n).toBeGreaterThanOrEqual(3);
+    const depois = tempoDeJogo(jogo.estado.relogio, em + 600_000);
+    expect(andar(regras, jogo.estado, depois, 2)).toBe(4);
+    const { gesto } = passo(regras, jogo.estado, depois, 4);
+    expect(gesto.tipo).toBe('arrastar');
+  });
+
+  it('esperando, o passo diz até quando', () => {
+    const { jogo, em, fazer } = gastouTudoLonge();
+    fazer({ tipo: 'regar', alvos: tudo });
+    const agora = tempoDeJogo(jogo.estado.relogio, em + 20);
+    const { texto, gesto } = passo(regras, jogo.estado, agora, andar(regras, jogo.estado, agora, 2));
+    expect(texto).toBe('Espere crescer');
+    expect(gesto.tipo === 'esperar' && gesto.ate > agora).toBe(true);
+  });
+
+  it('em qualquer passo de partida, quem já colheu é mandado vender', () => {
+    const { jogo, em, fazer } = gastouTudoLonge();
+    jogo.executar({ tipo: 'colher', em: em + 600_000, alvos: tudo });
+    void fazer;
+    const agora = tempoDeJogo(jogo.estado.relogio, em + 600_000);
+    for (let n = 0; n <= 5; n++) expect(andar(regras, jogo.estado, agora, n)).toBe(5);
+  });
+});
