@@ -3,6 +3,7 @@ export * from './comeco';
 export * from './culturas';
 export * from './fazenda-pequena';
 export * from './galinhas';
+export * from './gente';
 export * from './lotes';
 export * from './melhorias';
 export * from './negocio';

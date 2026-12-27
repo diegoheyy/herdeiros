@@ -1,6 +1,7 @@
 import type { TipoDeAcao } from './acoes';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
+import type { IdFuncao } from './gente';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, Produtos } from './planta';
@@ -53,6 +54,16 @@ export type Evento =
   | { readonly tipo: 'comprouLicenca'; readonly cultura: IdCultura; readonly custo: number }
   /** Sem dinheiro e sem semente: a vizinha deu semente. As regras decidem quando. */
   | { readonly tipo: 'vizinhaAjudou'; readonly cultura: IdCultura; readonly quantidade: number }
+  | { readonly tipo: 'contratou'; readonly ajudante: number; readonly custo: number }
+  | { readonly tipo: 'melhorouAjudante'; readonly ajudante: number; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'melhorouAlojamento'; readonly nivel: number; readonly custo: number }
+  /** Um ajudante acabou uma tarefa há pouco. O que aconteceu faz tempo não vira evento. */
+  | {
+      readonly tipo: 'ajudanteFez';
+      readonly ajudante: number;
+      readonly funcao: IdFuncao;
+      readonly quadrados?: readonly EnderecoQuadrado[];
+    }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
 
@@ -86,6 +97,7 @@ export type MotivoDaRecusa =
   | 'semComidaNoCesto'
   | 'semOvos'
   | 'paiolCheio'
+  | 'semVagaDeAjudante'
   | 'paiolNoMaximo'
   /** O pedido novo ainda não chegou, ou os pedidos nem abriram. */
   | 'pedidoIndisponivel'

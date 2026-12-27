@@ -20,6 +20,6 @@ export function ovosDa(galinha: Galinha, agora: TempoDeJogo): number {
   return galinha.comeu && situacaoDaGalinha(galinha, agora) === 'comOvo' ? RENDE_RACAO[galinha.comeu.racao].ovos : 0;
 }
 
-export function ovosNoNinho({ galinheiro }: Estado, agora: TempoDeJogo): number {
+export function ovosNoNinho({ galinheiro }: Pick<Estado, 'galinheiro'>, agora: TempoDeJogo): number {
   return galinheiro.galinhas.reduce((soma, g) => soma + ovosDa(g, agora), galinheiro.ovosGuardados);
 }

@@ -1,4 +1,5 @@
 import type { IdRacao } from './galinha';
+import type { ChaveQuarto, IdFuncao } from './gente';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, Produtos } from './planta';
@@ -53,6 +54,14 @@ export type Acao =
   | (AcaoSimples<'alimentar'> & { readonly galinha: number; readonly racao: IdRacao })
   /** Todos os ovos do ninho que couberem no cesto. */
   | AcaoSimples<'recolherOvos'>
+  /** Etapa 3. O ajudante novo vem andando pela estrada. */
+  | AcaoSimples<'contratar'>
+  /** De graça e na hora. `ajudante` é a posição em `estado.gente.ajudantes`; `cultura` vale para plantar. */
+  | (AcaoSimples<'darFuncao'> & { readonly ajudante: number; readonly funcao: IdFuncao; readonly cultura?: IdCultura })
+  /** Troca a área inteira. Vazia: cuida do lote mais perto da casa. */
+  | (AcaoSimples<'pintarArea'> & { readonly ajudante: number; readonly area: readonly ChaveQuarto[] })
+  | (AcaoSimples<'melhorarAjudante'> & { readonly ajudante: number })
+  | AcaoSimples<'melhorarAlojamento'>
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>;
 

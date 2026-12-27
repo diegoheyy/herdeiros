@@ -4,6 +4,7 @@ import {
   TODAS_AS_CULTURAS,
   chaveDoLote,
   comLote,
+  comoTempoDeJogo,
   eEstrada,
   loteDoQuadrado,
   loteGuardado,
@@ -12,6 +13,7 @@ import {
   sortear,
   tempoDeJogo,
   type Acao,
+  type Ajudante,
   type CriarRegras,
   type EnderecoQuadrado,
   type Estado,
@@ -34,11 +36,13 @@ import {
   RENDE_RACAO,
   SEGUNDOS_ATE_NOVO_PEDIDO,
   SEGUNDOS_DA_VIAGEM,
+  SEGUNDOS_DE_CHEGADA,
   SUCATA,
   VIZINHA_DA,
   XP_A_CADA_COLHEITAS,
 } from '../dados';
 import { criarCrescimento } from './crescimento';
+import { avancarGente, precoDaVelocidade, situacaoDaGente } from './gente';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { estoque, guardarNoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -76,7 +80,7 @@ import { comCaminhoneteDeVolta, voltaEm } from './viagem';
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
+export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false }) => {
   const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
   const duracaoDaViagem = SEGUNDOS_DA_VIAGEM * 1000;
   const lote: Regras['lote'] = (estado, endereco) =>
@@ -212,6 +216,61 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
         return { ...estado, moedas: estado.moedas - custo, casa: nivel };
       }
 
+      case 'contratar': {
+        const situacao = etapa3 ? situacaoDaGente(estado) : null;
+        const custo = situacao?.precoDoAjudante ?? null;
+        if (custo === null) return recusar('semVagaDeAjudante');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        const gente = estado.gente ?? { ajudantes: [], alojamento: 0 };
+        eventos.push({ tipo: 'contratou', ajudante: gente.ajudantes.length, custo });
+        const novo: Ajudante = {
+          funcao: null,
+          cultura: 'alface',
+          area: [],
+          nivel: 0,
+          tarefa: null,
+          terminaEm: comoTempoDeJogo(agora + SEGUNDOS_DE_CHEGADA * 1000),
+          cursor: 0,
+          feito: 0,
+          contratadoEm: agora,
+        };
+        return { ...estado, moedas: estado.moedas - custo, gente: { ...gente, ajudantes: [...gente.ajudantes, novo] } };
+      }
+
+      case 'darFuncao': {
+        const { funcao, cultura } = acao;
+        if (cultura && !culturasLiberadas(estado).includes(cultura)) return recusar('culturaNaoLiberada');
+        return comAjudante(estado, acao, (a) =>
+          a.funcao === funcao && (!cultura || a.cultura === cultura) ? a : { ...a, funcao, cultura: cultura ?? a.cultura },
+        );
+      }
+
+      case 'pintarArea':
+        return comAjudante(estado, acao, (a) => ({ ...a, area: [...new Set(acao.area)] }));
+
+      case 'melhorarAjudante': {
+        const custo = precoDaVelocidade(estado, acao.ajudante);
+        if (custo === null) return recusar('melhoriaNoMaximo');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        const gente = estado.gente!;
+        const quem = gente.ajudantes[acao.ajudante]!;
+        const nivel = quem.nivel + 1;
+        eventos.push({ tipo: 'melhorouAjudante', ajudante: acao.ajudante, nivel, custo });
+        const ajudantes = gente.ajudantes.with(acao.ajudante, { ...quem, nivel });
+        return { ...estado, moedas: estado.moedas - custo, gente: { ...gente, ajudantes } };
+      }
+
+      case 'melhorarAlojamento': {
+        const custo = etapa3 ? situacaoDaGente(estado).precoDoAlojamento : null;
+        if (custo === null) return recusar('semVagaDeAjudante');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        const gente = estado.gente ?? { ajudantes: [], alojamento: 0 };
+        const nivel = gente.alojamento + 1;
+        eventos.push({ tipo: 'melhorouAlojamento', nivel, custo });
+        return { ...estado, moedas: estado.moedas - custo, gente: { ...gente, alojamento: nivel } };
+      }
+
       case 'arrumarGalinheiro':
         if (estado.galinheiro.arrumado) return recusar('galinheiroJaArrumado');
         eventos.push({ tipo: 'arrumouGalinheiro' });
@@ -305,7 +364,10 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
-      const comMoeda = comCaminhoneteDeVolta(noHorario, tempoDeJogo(noHorario.relogio, acao.em), duracaoDaViagem, eventos);
+      const agora = tempoDeJogo(noHorario.relogio, acao.em);
+      // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
+      const trabalhado = etapa3 ? avancarGente(noHorario, agora, eventos) : noHorario;
+      const comMoeda = comCaminhoneteDeVolta(trabalhado, agora, duracaoDaViagem, eventos);
       const depois = comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos);
       return { estado: comAjudaDaVizinha(depois, eventos), eventos };
     },
@@ -336,6 +398,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
     botaEm,
     ovosNoNinho,
     rendeRacao: (racao) => RENDE_RACAO[racao],
+    situacaoDaGente: (estado) => (etapa3 ? situacaoDaGente(estado) : null),
+    precoDaVelocidade,
   };
 };
 
@@ -346,6 +410,23 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
 function pontosDaColheita(em: number, alvos: readonly EnderecoQuadrado[], colhidas: number): number {
   const resto = sortear(em % 2147483647, alvos[0]!.x, alvos[0]!.y);
   return Math.floor(colhidas / XP_A_CADA_COLHEITAS + resto);
+}
+
+/** Muda um ajudante. Quem muda de serviço larga o que estava fazendo e recomeça na hora. */
+function comAjudante(
+  estado: Estado,
+  { ajudante, em }: { readonly ajudante: number; readonly em: number },
+  mudar: (quem: Ajudante) => Ajudante,
+): Estado {
+  const gente = estado.gente;
+  const quem = gente?.ajudantes[ajudante];
+  if (!gente || !quem) return estado;
+  const mudado = mudar(quem);
+  if (mudado === quem) return estado;
+  const chegou = quem.contratadoEm + SEGUNDOS_DE_CHEGADA * 1000;
+  const terminaEm = comoTempoDeJogo(Math.max(tempoDeJogo(estado.relogio, em), chegou));
+  const ajudantes = gente.ajudantes.with(ajudante, { ...mudado, tarefa: null, cursor: 0, terminaEm });
+  return { ...estado, gente: { ...gente, ajudantes } };
 }
 
 const comGalinheiro = (estado: Estado, mudou: Partial<Galinheiro>): Estado => ({

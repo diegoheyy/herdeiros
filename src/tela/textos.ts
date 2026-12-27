@@ -64,6 +64,7 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   pedidoIndisponivel: 'Este pedido ainda não chegou',
   faltaProduto: 'Falta produto para isso',
   licencaNaoOferecida: 'Esta licença ainda não está à venda',
+  semVagaDeAjudante: 'Não cabe mais ninguém por enquanto',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {
