@@ -12,7 +12,8 @@
     "tipos": "tsc -p tsconfig.json && tsc -p testes/tsconfig.json",
     "teste": "vitest run",
     "teste:tela": "playwright test",
-    "robo": "node robo/rodar.mjs"
+    "robo": "node robo/rodar.mjs",
+    "figuras": "node arte/mvp/gerar.mjs"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"
