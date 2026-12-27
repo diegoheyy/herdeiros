@@ -1,0 +1,85 @@
+import type { IndiceDeFiguras } from './figuras';
+import type { Jogo } from './jogo';
+import type { EnderecoLote, EnderecoQuadrado, Ponto } from './medidas';
+import type { IdFerramenta } from './melhorias';
+import type { IdCultura } from './planta';
+import type { Regras } from './regras';
+import type { Salvamento } from './salvamento';
+import type { HoraDoAparelho } from './tempo';
+
+/**
+ * MUNDO E TELA
+ *
+ * Duas camadas uma sobre a outra, feitas por chats diferentes. O **mundo** (Mundo e mão) é o mapa
+ * desenhado e os gestos; a **tela** (Tela e som) são moedas, botões e compras, em HTML por cima.
+ * Uma só fala com a outra pelo que está aqui; quem liga as duas é `src/main.ts`:
+ *
+ * ```ts
+ * const mundo = await criarMundo({ raiz, jogo, regras, figuras, hora: Date.now });
+ * const tela = criarTela({ raiz, jogo, regras, mundo, salvamento, hora: Date.now });
+ * ```
+ *
+ * Na tela, a camada HTML usa `pointer-events: none`, e só os botões aceitam toque: o resto do dedo
+ * precisa chegar ao mapa.
+ */
+export interface Mundo {
+  readonly camera: Camera;
+  /** O que está na mão. A tela chama quando o jogador escolhe; o mundo troca a mão e o gesto. */
+  usar(selecao: Selecao): void;
+  /** Põe o centro do lote no centro da tela, sem animação. */
+  irPara(lote: EnderecoLote): void;
+  /** Onde está o centro do quadrado, em px do CSS. Serve para dica, preço e moeda que voa. */
+  pontoNaTela(quadrado: EnderecoQuadrado): Ponto;
+  /** Toque curto com a mão livre (sem arrastar). É como se abre a compra de um lote. */
+  aoTocar(ouvinte: (toque: Toque) => void): () => void;
+  /** Quantos lotes estão desenhados agora. Vai para o medidor. */
+  readonly lotesDesenhados: number;
+  destruir(): void;
+}
+
+/** Exemplo: `{ ferramenta: 'semente', cultura: 'milho' }`. A cultura só conta com `semente`. */
+export interface Selecao {
+  readonly ferramenta: IdFerramenta;
+  readonly cultura: IdCultura;
+}
+
+/** Só o dedo do jogador muda a câmera. */
+export interface Camera {
+  /** Ponto no centro da tela, em quadrados e com fração. */
+  readonly centro: Ponto;
+  /** 1 = um quadrado com 128 px de largura. */
+  readonly zoom: number;
+}
+
+export interface Toque {
+  readonly quadrado: EnderecoQuadrado;
+  readonly lote: EnderecoLote;
+  /** Em px do CSS. */
+  readonly naTela: Ponto;
+}
+
+export interface OpcoesDoMundo {
+  readonly raiz: HTMLElement;
+  readonly jogo: Jogo;
+  readonly regras: Regras;
+  /** `null` enquanto não há arte: usar desenho provisório. */
+  readonly figuras: IndiceDeFiguras | null;
+  readonly hora: () => HoraDoAparelho;
+}
+export type CriarMundo = (opcoes: OpcoesDoMundo) => Promise<Mundo>;
+
+export interface Tela {
+  /** Recado curto para o jogador, que some sozinho. */
+  avisar(texto: string): void;
+  destruir(): void;
+}
+
+export interface OpcoesDaTela {
+  readonly raiz: HTMLElement;
+  readonly jogo: Jogo;
+  readonly regras: Regras;
+  readonly mundo: Mundo;
+  readonly salvamento: Salvamento;
+  readonly hora: () => HoraDoAparelho;
+}
+export type CriarTela = (opcoes: OpcoesDaTela) => Tela;

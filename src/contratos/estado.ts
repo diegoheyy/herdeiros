@@ -1,0 +1,73 @@
+import type { Lote, Quadrado } from './lote';
+import {
+  chaveDoLote,
+  indiceNoLote,
+  loteDoQuadrado,
+  type ChaveLote,
+  type EnderecoLote,
+  type EnderecoQuadrado,
+} from './medidas';
+import type { NiveisDasMelhorias } from './melhorias';
+import type { Quantidades } from './planta';
+import type { Relogio } from './tempo';
+
+/**
+ * ESTADO
+ *
+ * A fazenda inteira num objeto somente leitura, só com dados simples. É isto que vai para o
+ * salvamento. O que é da tela (câmera, ferramenta na mão, som ligado) NÃO entra aqui.
+ *
+ * `lotes` só tem os lotes comprados ou mexidos. Não leia `estado.lotes` direto: use `regras.lote`,
+ * que também sabe dos lotes que ninguém tocou.
+ *
+ * Exemplo:
+ * ```ts
+ * const lote = regras.lote(jogo.estado, { x: 1, y: 0 });
+ * const novo = comLote(estado, { ...lote, dono: true });
+ * ```
+ *
+ * Campo novo aqui muda o formato salvo: ver "Mudar o formato" em `src/salvar/LEIAME.md`.
+ */
+export interface Estado {
+  /** Número que faz nascer o mundo. Inteiro de 0 a 2^32 - 1; não muda nunca. */
+  readonly semente: number;
+  readonly relogio: Relogio;
+  /** Sempre inteiro. */
+  readonly moedas: number;
+  /** Colhido e ainda não vendido. */
+  readonly cesto: Quantidades;
+  /** Sementes ganhas. `plantar` gasta daqui primeiro e só cobra moedas quando acabam. */
+  readonly sementes: Quantidades;
+  readonly melhorias: NiveisDasMelhorias;
+  readonly lotes: Readonly<Record<ChaveLote, Lote>>;
+}
+
+/** O lote guardado, ou `undefined` se ninguém mexeu nele. */
+export function loteGuardado(estado: Estado, endereco: EnderecoLote): Lote | undefined {
+  return estado.lotes[chaveDoLote(endereco)];
+}
+
+/** Outro estado, com este lote no lugar do que havia. */
+export function comLote(estado: Estado, lote: Lote): Estado {
+  return { ...estado, lotes: { ...estado.lotes, [chaveDoLote(lote)]: lote } };
+}
+
+/** O quadrado dentro do seu lote. Dá erro se o lote for outro: seria mexer no lugar errado. */
+export function quadradoNoLote(lote: Lote, endereco: EnderecoQuadrado): Quadrado {
+  const quadrado = lote.quadrados[indiceConferido(lote, endereco)];
+  if (!quadrado) throw new Error(`Lote ${chaveDoLote(lote)} incompleto`);
+  return quadrado;
+}
+
+/** Outro lote, com este quadrado trocado. */
+export function comQuadrado(lote: Lote, endereco: EnderecoQuadrado, quadrado: Quadrado): Lote {
+  return { ...lote, quadrados: lote.quadrados.with(indiceConferido(lote, endereco), quadrado) };
+}
+
+function indiceConferido(lote: Lote, endereco: EnderecoQuadrado): number {
+  const certo = chaveDoLote(loteDoQuadrado(endereco));
+  if (certo !== chaveDoLote(lote)) {
+    throw new Error(`O quadrado ${endereco.x},${endereco.y} é do lote ${certo}, não do ${chaveDoLote(lote)}`);
+  }
+  return indiceNoLote(endereco);
+}
