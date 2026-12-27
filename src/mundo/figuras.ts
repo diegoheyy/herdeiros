@@ -5,6 +5,7 @@ import {
   LARGURA_DO_QUADRADO,
   conferirIndice,
   escolherQuadro,
+  quadroDoGiro,
   type Folha,
   type IdFerramenta,
   type IndiceDeFiguras,
@@ -41,6 +42,8 @@ export interface Figuras {
   readonly pulsoDaFoice: Ponto;
   /** Figura que só enfeita: `null` se a folha dela não baixou. */
   enfeite(nome: NomeDaFigura, pedido?: Partial<PedidoDeQuadro>): PecaComSombra | null;
+  /** A caminhonete no meio do cavalo de pau; `null` enquanto a folha dela não chegou. */
+  giro(volta: number): PecaComSombra | null;
   /** Cheia ou vazia. */
   caminhonete(cheia: boolean, pedido: PedidoDeQuadro): PecaComSombra;
   /** Alguma figura está em forma lisa, porque a arte não baixou inteira. */
@@ -63,7 +66,8 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const daArte = indice && imagens ? indice : null;
   const faltam = [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO].filter((nome) => {
     const figura = daArte?.figuras[nome];
-    return !figura || !imagens?.[figura.folha];
+    // O que está numa folha de `depois` só é pedido como enfeite: até ela chegar, o jogo passa sem.
+    return !figura || (!imagens?.[figura.folha] && !daArte!.folhas[figura.folha]!.depois);
   });
 
   const fontesDaArte = (imagens ?? []).map((imagem) => imagem && fonte(imagem));
@@ -76,6 +80,26 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const prontas = new Map<Quadro, PecaComSombra>();
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
+  /** As folhas de enfeite baixam com o jogo já aberto. */
+  daArte?.folhas.forEach((folha, i) => {
+    if (!folha.depois) return;
+    void baixarFolha(folha.arquivo).then((imagem) => {
+      if (!imagem) return;
+      imagens![i] = imagem;
+      fontesDaArte[i] = fonte(imagem);
+    });
+  });
+
+  /** O recorte da folha, guardado para não refazer a cada quadro. */
+  const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
+    let peca = prontas.get(quadro);
+    if (!peca) {
+      peca = { ...recortar(imagem, folha, quadro), sombra: quadro.sombra ? recortar(imagem, folha, quadro.sombra) : null, sobre: (quadro.sobre ?? []).map((r) => recortar(imagem, folha, r)) };
+      prontas.set(quadro, peca);
+    }
+    return peca;
+  };
+
   const figuras: Figuras = {
     peca(nome, pedido) {
       const semArte = falta.has(nome);
@@ -83,14 +107,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       const figura = origem.figuras[nome];
       if (!figura) throw new Error(`Figura sem desenho: ${nome}`);
       const quadro = escolherQuadro(figura, { ms: 0, ...pedido });
-      let peca = prontas.get(quadro);
-      if (!peca) {
-        const folha = origem.folhas[figura.folha]!;
-        const imagem = semArte ? fonteDaEmergencia! : fontesDaArte[figura.folha]!;
-        peca = { ...recortar(imagem, folha, quadro), sombra: quadro.sombra ? recortar(imagem, folha, quadro.sombra) : null, sobre: (quadro.sobre ?? []).map((r) => recortar(imagem, folha, r)) };
-        prontas.set(quadro, peca);
-      }
-      return peca;
+      return pronta(quadro, origem.folhas[figura.folha]!, semArte ? fonteDaEmergencia! : fontesDaArte[figura.folha]!);
     },
     miudeza(nome) {
       let peca = miudas.get(nome);
@@ -112,6 +129,11 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     enfeite(nome, pedido) {
       const figura = daArte?.figuras[nome];
       return figura && imagens?.[figura.folha] ? figuras.peca(nome, pedido) : null;
+    },
+    giro(volta) {
+      const figura = daArte?.figuras['movel/caminhoneteGirando'];
+      const imagem = figura && fontesDaArte[figura.folha];
+      return figura && figura.modo !== 'movel' && imagem ? pronta(quadroDoGiro(figura, volta), daArte!.folhas[figura.folha]!, imagem) : null;
     },
     caminhonete(cheia, pedido) {
       const figura = daArte?.figuras['movel/caminhonete'];
@@ -172,16 +194,16 @@ async function baixar(arquivo: string): Promise<Response> {
 }
 
 async function baixarFolhas(indice: IndiceDeFiguras): Promise<(ImageBitmap | null)[]> {
-  return Promise.all(
-    indice.folhas.map(async ({ arquivo }) => {
-      try {
-        const resposta = await baixar(PASTA + arquivo);
-        // A placa espera a cor já multiplicada pela transparência; sem isto, a borda fica escura.
-        return await createImageBitmap(await resposta.blob(), { premultiplyAlpha: 'premultiply' });
-      } catch (erro) {
-        console.warn(`Folha de figuras ${arquivo} não abriu`, erro);
-        return null;
-      }
-    }),
-  );
+  return Promise.all(indice.folhas.map(({ arquivo, depois }) => (depois ? null : baixarFolha(arquivo))));
+}
+
+async function baixarFolha(arquivo: string): Promise<ImageBitmap | null> {
+  try {
+    const resposta = await baixar(PASTA + arquivo);
+    // A placa espera a cor já multiplicada pela transparência; sem isto, a borda fica escura.
+    return await createImageBitmap(await resposta.blob(), { premultiplyAlpha: 'premultiply' });
+  } catch (erro) {
+    console.warn(`Folha de figuras ${arquivo} não abriu`, erro);
+    return null;
+  }
 }

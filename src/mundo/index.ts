@@ -34,13 +34,13 @@ import { Luva } from '../mao/luva';
 import { Deslize, falta } from '../mao/movimento';
 import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
-import { montarCaminhonete } from './caminhonete';
+import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { ondeAnda } from './galinhas';
 import { CASA, COMEDOURO, GALINHEIRO, NINHO, type VidaNaSede } from './sede';
-import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, ondeVai } from './viagem';
+import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
 
 /**
@@ -257,6 +257,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   let ondeEsta: Ponto = VAGA;
   let naRua = false;
   let ultimaPoeira = 0;
+  /** Quando começa o último cavalo de pau, no relógio do jogo: a marca e a poeira ficam depois que a viagem acaba. */
+  let manobraEm: number | null = null;
 
   const viagemNoEstado = (estado: Estado) => {
     const volta = regras.viagemVoltaEm(estado);
@@ -286,7 +288,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (desfeita && t - desfeita.saiu < fimDaViagem(desfeita.dura, desfeita.aos)) [viagem, aos] = [desfeita, desfeita.aos];
     else desfeita = null;
     if (viagem && destino?.saiu !== viagem.saiu) destino = { saiu: viagem.saiu, longe: longeDaTela() };
-    let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? 1, aos, destino?.longe);
+    const cavalo = !calmo() && figuras.giro(0) !== null;
+    let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? 1, aos, destino?.longe, cavalo);
+    if (aos !== null || calmo()) manobraEm = null;
+    else if (viagem && cavalo) manobraEm = viagem.saiu + inicioDaManobra(viagem.dura);
+    const ha = manobraEm === null ? null : t - manobraEm;
+    if (ha !== null && ha >= RASTRO_MS) manobraEm = null;
+    const rastro = caminhonete.rastro(ha === null || ha < 0 ? null : ha);
     naRua = viagem !== null && t - viagem.saiu < fimDaViagem(viagem.dura, aos);
     // Com menos movimento pedido, ela não anda: fica na vaga, e o botão conta que ela saiu.
     if (calmo()) onde = { ...onde, lugar: VAGA, virada: { x: 1, y: 0 }, sequencia: 'parada' };
@@ -301,8 +309,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const atual = coisas.getChildIndex(caminhonete.rua);
       if (atual !== i + 1) coisas.setChildIndex(caminhonete.rua, atual < i ? i : i + 1);
     }
-    if (!caminhonete.dirigir(onde, agora())) return false;
-    if (onde.sequencia === 'andando' && agora() - ultimaPoeira > POEIRA_MS) {
+    if (!caminhonete.dirigir(onde, agora())) return rastro;
+    if (onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
       ultimaPoeira = agora();
       const { lugar, virada } = onde;
       efeitos.poeira(naCamada(naSede({ x: lugar.x - virada.x * 0.9, y: lugar.y - virada.y * 0.9 })));

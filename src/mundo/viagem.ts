@@ -1,10 +1,11 @@
-import type { NomeDaSequencia, Ponto } from '../contratos';
+import { CAVALO_DE_PAU_MS, cavaloDePau, type NomeDaSequencia, type Ponto } from '../contratos';
 
 /**
  * A VIAGEM DA CAMINHONETE
  *
  * Carrega, sai pela porteira, anda pela estrada até longe (fora da tela de quem olhava na saída), faz a volta,
- * passa na frente da casa e para na vaga, virada como estava. Ela nunca some: quem a segue com o mapa a vê.
+ * e para na vaga, virada como estava. Na chegada dá um cavalo de pau; enquanto a figura do giro não baixou, passa
+ * na frente da casa. Ela nunca some: quem a segue com o mapa a vê.
  * É conta pura do tempo: quem chama diz há quanto tempo saiu, quanto a viagem dura e até onde vai. Lugares em
  * quadrados da sede.
  *
@@ -22,6 +23,8 @@ export const LONGE_MAXIMO = 90;
 /** Em partes da viagem. De `FOI` até 1 é a volta. */
 const CARREGOU = 0.07;
 const FOI = 0.5;
+/** A manobra nunca toma mais que esta parte da volta, em viagem curta. */
+const MANOBRA_MAXIMA = 0.6;
 /** A ré, quando a venda é desfeita na ida, nunca é mais curta que isto. */
 const RE_MINIMA_MS = 600;
 
@@ -31,6 +34,8 @@ export interface OndeVai {
   readonly virada: Ponto;
   readonly sequencia: NomeDaSequencia;
   readonly cheia: boolean;
+  /** No cavalo de pau: o ângulo da figura do giro, que os quatro lados de `virada` não dão. */
+  readonly volta?: number;
 }
 
 const PARA_FORA: Ponto = { x: 1, y: 0 };
@@ -47,9 +52,14 @@ export function fimDaViagem(dura: number, desfeitaAos: number | null = null): nu
   return parte < FOI ? desfeitaAos + tempoDaRe(dura, parte) : dura;
 }
 
-export function ondeVai(passou: number, dura: number, desfeitaAos: number | null = null, longe = LONGE_MINIMO): OndeVai {
+/** Há quantos ms, a partir da saída, o cavalo de pau começa. */
+export const inicioDaManobra = (dura: number): number => dura - Math.min(CAVALO_DE_PAU_MS, dura * (1 - FOI) * MANOBRA_MAXIMA);
+
+export function ondeVai(passou: number, dura: number, desfeitaAos: number | null = null, longe = LONGE_MINIMO, cavalo = false): OndeVai {
   if (passou < 0 || passou >= fimDaViagem(dura, desfeitaAos)) return NA_VAGA;
-  if (desfeitaAos === null || passou <= desfeitaAos) return normal(passou / dura, longe);
+  // A venda desfeita volta com carga, e carregada não há giro.
+  const giro = cavalo && desfeitaAos === null;
+  if (desfeitaAos === null || passou <= desfeitaAos) return giro && passou >= dura * FOI ? chegando(passou, dura, longe) : normal(passou / dura, longe);
 
   const parte = desfeitaAos / dura;
   if (parte >= FOI) return normal(passou / dura, longe); // já voltava: segue, e nada muda
@@ -60,6 +70,18 @@ export function ondeVai(passou: number, dura: number, desfeitaAos: number | null
 }
 
 const tempoDaRe = (dura: number, parte: number): number => Math.max(RE_MINIMA_MS, (parte - CARREGOU) * dura * 0.8);
+
+/** A volta com cavalo de pau: reta pela estrada, de frente, e a manobra até a vaga. */
+function chegando(passou: number, dura: number, longe: number): OndeVai {
+  const comeca = inicioDaManobra(dura);
+  if (passou < comeca) {
+    const k = limitar((passou - dura * FOI) / (comeca - dura * FOI));
+    const ate = VAGA.x + cavaloDePau(0).x;
+    return { lugar: { x: longe + (ate - longe) * k, y: VAGA.y }, virada: { x: -1, y: 0 }, sequencia: 'andando', cheia: false };
+  }
+  const { x, y, volta } = cavaloDePau((passou - comeca) / (dura - comeca));
+  return { lugar: { x: VAGA.x + x, y: VAGA.y + y }, virada: { x: -1, y: 0 }, sequencia: 'andando', cheia: false, volta };
+}
 
 /** A viagem sem imprevisto. */
 function normal(parte: number, longe: number): OndeVai {
