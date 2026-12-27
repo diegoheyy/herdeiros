@@ -47,6 +47,11 @@ export function loteGuardado(estado: Estado, endereco: EnderecoLote): Lote | und
   return estado.lotes[chaveDoLote(endereco)];
 }
 
+/** Os lotes comprados. Todo lote do jogador está guardado, então não falta nenhum. */
+export function lotesDoJogador(estado: Estado): Lote[] {
+  return Object.values(estado.lotes).filter((lote) => lote.dono);
+}
+
 /** Outro estado, com este lote no lugar do que havia. */
 export function comLote(estado: Estado, lote: Lote): Estado {
   return { ...estado, lotes: { ...estado.lotes, [chaveDoLote(lote)]: lote } };

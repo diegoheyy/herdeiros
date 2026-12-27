@@ -18,18 +18,19 @@ import { criarJogo, type Estado } from '../contratos';
 | `tempo.ts`, `sorteio.ts` | hora e acaso como dados |
 | `figuras.ts` | folha de figuras e índice |
 | `telas.ts` | como o mapa e a camada de botões conversam |
-| `salvamento.ts` | situação, exportar e importar |
+| `salvamento.ts` | situação, exportar, importar e recomeçar |
 
-## Quem faz e quem usa
+## Quem faz
 
-| Chat | Entrega | Enquanto isso, usa |
-|---|---|---|
-| Mundo e mão | `CriarMundo` e `GeradorDeLote` | `provisorio/regras.ts` e `provisorio/tela.ts` |
-| Regras e economia | `CriarRegras` | `provisorio/gerador.ts` |
-| Tela e som | `CriarTela` | `provisorio/regras.ts` e `provisorio/mundo.ts` |
-| Arte do MVP | `IndiceDeFiguras` com `FIGURAS_DA_ETAPA_1` | `conferirIndice` para se testar |
+| Pasta | Entrega |
+|---|---|
+| `src/mundo/`, `src/mao/` | `CriarMundo` e `GeradorDeLote` |
+| `src/regras/`, `src/dados/` | `CriarRegras` |
+| `src/tela/`, `src/som/` | `CriarTela` e o som |
+| `src/salvar/` | `Salvamento` |
+| `arte/mvp/` | `public/figuras/`, com o `IndiceDeFiguras` |
 
-`src/main.ts` é o único lugar que liga as partes. A Junção troca ali cada `provisorio/` pelo definitivo e apaga a pasta.
+`src/main.ts` é o único lugar que liga as partes.
 
 ## O caminho de um gesto
 
@@ -42,4 +43,4 @@ dedo → mundo → jogo.executar(ação) → regras.aplicar → estado novo + ev
 
 ## Mudar um contrato
 
-Estes arquivos são da Fundação. Quem precisar de mudança avisa no relatório; se for campo novo no `Estado`, ler também `src/salvar/LEIAME.md`.
+Quem precisar de mudança e não for dono avisa no relatório. Se for campo novo no `Estado`, ler também `src/salvar/LEIAME.md`.

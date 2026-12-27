@@ -214,3 +214,18 @@ test('com menos movimento pedido, trabalha igual e nada se mexe sozinho', async 
   await page.waitForTimeout(500);
   expect((await page.screenshot()).equals(uma)).toBe(true);
 });
+
+test.describe('sem as folhas de figuras', () => {
+  test.use({ reclamacaoEsperada: /Failed to load resource|figuras/ });
+  for (const [qual, arquivo] of [['uma folha', '**/folha-2.webp*'], ['nada', '**/figuras/**']] as const) {
+    test(`baixando ${qual === 'nada' ? 'nada' : 'só parte'}, o jogo abre em formas lisas, avisa e funciona`, async ({ page, hasTouch }, info) => {
+      await page.route(arquivo, (rota) => rota.abort());
+      await abrir(page);
+      await expect(page.locator('#recado')).toContainText('Os desenhos não baixaram');
+      await usar(page, 'pano');
+      await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)]);
+      expect(await limpos(page)).toBe(3);
+      await info.attach('formas lisas', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+});

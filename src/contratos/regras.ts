@@ -48,6 +48,8 @@ export interface Regras {
 
   precoDaSemente(cultura: IdCultura): number;
   precoDeVenda(cultura: IdCultura): number;
+  /** Quanto entra se vender agora tudo que está no cesto. */
+  valorDoCesto(estado: Estado): number;
   /** `null` quando não dá para comprar: já é do jogador ou não encosta em nenhum lote dele. */
   precoDoLote(estado: Estado, endereco: EnderecoLote): number | null;
   /** `null` quando já está no máximo. */

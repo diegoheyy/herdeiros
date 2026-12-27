@@ -9,12 +9,14 @@ declare global {
 }
 
 /** Todo teste falha se a página reclamar de alguma coisa no console. */
-export const test = base.extend<{ semErros: void }>({
+export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | null }>({
+  reclamacaoEsperada: [null, { option: true }],
   semErros: [
-    async ({ page }, use) => {
+    async ({ page, reclamacaoEsperada }, use) => {
       const erros: string[] = [];
       page.on('pageerror', (erro) => erros.push(erro.message));
       page.on('console', (m) => {
+        if (reclamacaoEsperada?.test(m.text())) return;
         // O aviso é da placa de vídeo simulada do teste, não do jogo.
         if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver/.test(m.text()))) erros.push(m.text());
       });

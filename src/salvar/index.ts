@@ -122,6 +122,24 @@ function criarSalvamento(
     agendar(espera);
   });
 
+  async function trocar(novo: Estado): Promise<void> {
+    if (!banco) throw new ErroDeProgresso('semLugar', 'O navegador não deixa guardar o progresso');
+    await salvarAgora(); // para a cópia de antes ficar com tudo
+    while (emCurso) await emCurso;
+    const estavaParado = parado;
+    parado = true; // nada do jogo atual pode ser gravado por cima do importado
+    try {
+      await banco.copiarAtual('antes-de-importar');
+      await banco.gravar(novo, opcoes.hora());
+    } catch (erro) {
+      parado = estavaParado;
+      agendar(espera);
+      throw erro;
+    }
+    if (relogio !== null) clearTimeout(relogio);
+    mudarSituacao('desligado');
+  }
+
   return {
     get situacao() {
       return situacao;
@@ -132,23 +150,7 @@ function criarSalvamento(
     },
     salvarAgora,
     exportar: () => paraCodigo(empacotar(jogo.estado, opcoes.hora(), formato)),
-    async importar(codigo) {
-      const novo = desempacotar(await deCodigo(codigo), formato);
-      if (!banco) throw new ErroDeProgresso('semLugar', 'O navegador não deixa guardar o progresso');
-      await salvarAgora(); // para a cópia de antes ficar com tudo
-      while (emCurso) await emCurso;
-      const estavaParado = parado;
-      parado = true; // nada do jogo atual pode ser gravado por cima do importado
-      try {
-        await banco.copiarAtual('antes-de-importar');
-        await banco.gravar(novo, opcoes.hora());
-      } catch (erro) {
-        parado = estavaParado;
-        agendar(espera);
-        throw erro;
-      }
-      if (relogio !== null) clearTimeout(relogio);
-      mudarSituacao('desligado');
-    },
+    importar: async (codigo) => trocar(desempacotar(await deCodigo(codigo), formato)),
+    recomecar: trocar,
   };
 }

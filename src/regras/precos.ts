@@ -1,6 +1,7 @@
 import {
   LOTE_DA_SEDE,
   loteGuardado,
+  lotesDoJogador,
   mesmoLugar,
   vizinhosDoLote,
   type EnderecoLote,
@@ -31,16 +32,10 @@ export function eDoJogador(estado: Estado, endereco: EnderecoLote): boolean {
   return loteGuardado(estado, endereco)?.dono ?? false;
 }
 
-function quantosLotes(estado: Estado): number {
-  let quantos = 0;
-  for (const lote of Object.values(estado.lotes)) if (lote.dono) quantos++;
-  return quantos;
-}
-
 export function precoDoLote(estado: Estado, endereco: EnderecoLote): number | null {
   if (mesmoLugar(endereco, LOTE_DA_SEDE) || eDoJogador(estado, endereco)) return null;
   if (!vizinhosDoLote(endereco).some((vizinho) => eDoJogador(estado, vizinho))) return null;
-  const parte = (quantosLotes(estado) + FOLGA_DO_COMECO) / (1 + FOLGA_DO_COMECO);
+  const parte = (lotesDoJogador(estado).length + FOLGA_DO_COMECO) / (1 + FOLGA_DO_COMECO);
   return redondo(PRECO_DO_SEGUNDO_LOTE * parte ** SUBIDA_DO_LOTE);
 }
 

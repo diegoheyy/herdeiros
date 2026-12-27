@@ -195,6 +195,19 @@ describe('exportar e importar', () => {
     expect((await abrir()).jogo.estado).toEqual(jogo.estado);
   });
 
+  it('recomeçar troca pela fazenda nova, guarda a de antes e não salva mais nada por cima', async () => {
+    const { jogo, salvamento } = await abrir();
+    jogar(jogo, partida(200));
+    const nova = regras.estadoInicial(99, COMECO);
+    await salvamento.recomecar(nova);
+    jogar(jogo, partida(20, 2));
+    await salvamento.salvarAgora();
+    expect(salvamento.situacao).toBe('desligado');
+    expect((await abrir()).jogo.estado).toEqual(nova);
+    const banco = await Banco.abrir(FORMATO_ATUAL, nome);
+    expect(await banco.lerCopia('antes-de-importar')).toMatchObject({ versao: 1 });
+  });
+
   it('importar conserta um aparelho com progresso ilegível', async () => {
     const codigo = await (await abrir()).salvamento.exportar();
     const { jogo, salvamento } = await abrir();

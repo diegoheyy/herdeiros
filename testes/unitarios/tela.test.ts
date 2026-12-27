@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CULTURAS, FERRAMENTAS, MELHORIAS, type Estado, type Evento, type Regras } from '../../src/contratos';
-import { ganhoDaMelhoria, quantosNoCesto, tempoDaCultura, valorDoCesto } from '../../src/tela/contas';
+import { ganhoDaMelhoria, quantosNoCesto, tempoDaCultura } from '../../src/tela/contas';
 import { DICAS, aprendidas, escolherDica, type Momento } from '../../src/tela/dicas';
 import { duracao, faltam, moedas, numero } from '../../src/tela/textos';
 import { COMECO, congelar, regras } from './apoio';
@@ -39,8 +39,8 @@ describe('contas feitas pelas regras', () => {
     const cheio = com({ cesto: { alface: 3, milho: 2 } });
     const vendido = regras.aplicar(cheio, { tipo: 'vender', em: COMECO }).estado;
     expect(quantosNoCesto(cheio.cesto)).toBe(5);
-    expect(valorDoCesto(regras, cheio)).toBe(vendido.moedas - cheio.moedas);
-    expect(valorDoCesto(regras, inicio)).toBe(0);
+    expect(regras.valorDoCesto(cheio)).toBe(vendido.moedas - cheio.moedas);
+    expect(regras.valorDoCesto(inicio)).toBe(0);
   });
 
   it('tempo da cultura', () => {

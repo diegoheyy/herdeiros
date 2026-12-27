@@ -28,7 +28,3 @@ Pôr uma entrada em `LISTA['grupo/nome']` com `modo` e `quadros: [{ d, s }]`. `d
 - **`fumaca`**: mesmo apoio da casinha. A boca da chaminé fica 43 px à esquerda e 268 px acima dele (zoom 1).
 - **`placa`**: área de escrita, em px do zoom 1 a partir do apoio: x de -56 a 56, y de -82 a -42.
 - **Luva**: o apoio é o ponto do dedo do jogador, e a luva fica acima dele.
-
-## A mais do que o contrato pede
-
-`terra/seco`, `terra/estradaX`, `terra/estradaY`, `cenario/cercaNovaX` e `cenario/cercaNovaY`. Estão no índice, mas ainda não têm nome em `NomeDaFigura`.

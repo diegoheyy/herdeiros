@@ -49,8 +49,8 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
         return estado;
 
       case 'vender': {
-        const moedas = CULTURAS.reduce((soma, c) => soma + DADOS_DAS_CULTURAS[c].venda * (estado.cesto[c] ?? 0), 0);
         if (somar(estado.cesto) === 0) return recusar('cestoVazio');
+        const moedas = valorDoCesto(estado);
         eventos.push({ tipo: 'vendeu', itens: estado.cesto, moedas });
         return { ...estado, moedas: estado.moedas + moedas, cesto: {} };
       }
@@ -107,6 +107,7 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
     estaMolhada,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
     precoDeVenda: (cultura) => DADOS_DAS_CULTURAS[cultura].venda,
+    valorDoCesto,
     precoDoLote,
     precoDaMelhoria,
     alcance,
@@ -217,6 +218,10 @@ function semSaida(estado: Estado): boolean {
     somar(estado.cesto) === 0 &&
     !Object.values(estado.lotes).some((l) => l.quadrados.some((q) => q.planta))
   );
+}
+
+function valorDoCesto({ cesto }: Estado): number {
+  return CULTURAS.reduce((soma, c) => soma + DADOS_DAS_CULTURAS[c].venda * (cesto[c] ?? 0), 0);
 }
 
 function somar(quantidades: Quantidades): number {

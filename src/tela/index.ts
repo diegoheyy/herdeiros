@@ -3,6 +3,7 @@ import {
   FERRAMENTAS,
   LOTE_DA_SEDE,
   MELHORIAS,
+  lotesDoJogador,
   mesmoLugar,
   quadradoNoLote,
   tempoDeJogo,
@@ -14,13 +15,12 @@ import {
   type Evento,
   type IdCultura,
   type IdFerramenta,
-  type Lote,
   type Mudanca,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
 import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
-import { quantosNoCesto, tempoDaCultura, valorDoCesto } from './contas';
+import { quantosNoCesto, tempoDaCultura } from './contas';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
 import { icone } from './icones';
@@ -193,7 +193,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function olharFazenda(): Momento {
     const { estado } = jogo;
     const agora = tempoDeJogo(estado.relogio, hora());
-    const meus = meusLotes().slice(0, 4);
+    const meus = lotesDoJogador(estado).slice(0, 4);
     let temMato = false;
     let limpos = 0;
     let temCanteiroVazio = false;
@@ -226,18 +226,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     };
   }
 
-  /** `estado.lotes` serve só de lista de endereços: o conteúdo vem das regras. */
-  function meusLotes(): Lote[] {
-    const lista: Lote[] = [];
-    for (const chave in jogo.estado.lotes) {
-      const [x, y] = chave.split(',').map(Number) as [number, number];
-      const lote = regras.lote(jogo.estado, { x, y });
-      if (lote.dono) lista.push(lote);
-      if (lista.length >= 4) break;
-    }
-    return lista;
-  }
-
   // ---------------------------------------------------------------- mostrar
   let moedasMostradas = jogo.estado.moedas;
   let contagem = 0;
@@ -252,7 +240,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
 
     botaoVender.classList.toggle('sumido', noCesto === 0);
-    escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(valorDoCesto(regras, estado))}`);
+    escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(regras.valorDoCesto(estado))}`);
     botaoMelhorar.classList.toggle('tem', MELHORIAS.some((m) => (regras.precoDaMelhoria(estado, m) ?? Infinity) <= estado.moedas));
 
     for (const { id, botao, preco } of cartoes) {

@@ -18,14 +18,6 @@ export function quantosNoCesto(cesto: Quantidades): number {
   return Object.values(cesto).reduce((soma, n) => soma + n, 0);
 }
 
-/** Quanto entra se vender agora. É a própria venda, feita numa cópia que se joga fora. */
-export function valorDoCesto(regras: Regras, estado: Estado): number {
-  if (quantosNoCesto(estado.cesto) === 0) return 0;
-  const { eventos } = regras.aplicar(estado, { tipo: 'vender', em: estado.relogio.ultimaHora });
-  for (const evento of eventos) if (evento.tipo === 'vendeu') return evento.moedas;
-  return 0;
-}
-
 /** Quanto a cultura demora, sem regar. */
 export function tempoDaCultura(regras: Regras, cultura: IdCultura): number {
   return regras.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(0), regadaEm: null });
