@@ -6,6 +6,10 @@ import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
 import {
   LINHAS_ETAPA2,
+  LINHAS_GENTE,
+  PARTIDAS_GENTE,
+  partidasGente,
+  loteSozinho,
   LINHAS_NOVAS,
   PARTIDAS_ETAPA2,
   PARTIDAS_NOVAS,
@@ -15,6 +19,7 @@ import {
   parteBoa,
   partidasNovas,
   projecao,
+  lucro,
 } from './tabela';
 
 /**
@@ -34,6 +39,18 @@ console.log(`\nETAPA 2, contando da casa com varanda: valor do meio de ${PARTIDA
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
 const pedidos = PERFIS.map((p) => partidasEtapa2(p));
 for (const l of LINHAS_ETAPA2) linha(l.nome, ...pedidos.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+
+console.log(`\nETAPA 3, ajudantes: valor do meio de ${PARTIDAS_GENTE} partidas\n`);
+linha('', ...PERFIS.map((p) => p.nome), 'alvo');
+const gente = PERFIS.map((p) => partidasGente(p));
+for (const l of LINHAS_GENTE) linha(l.nome, ...gente.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+linha('compras com 2 boas opções, %', ...gente.map((ps) => escreverLinha({ nome: '', unidade: 'moedas', medir: (p) => parteBoa(p) }, ps)), '80 ou mais');
+linha('', 'moedas/min por ajudante', 'mão (10 a 20 min)', 'cada um se paga em');
+for (const cultura of ['alface', 'cenoura'] as const) {
+  const l = loteSozinho(cultura);
+  const mao = novas[0]!.map((p) => lucro(p, 10, 20)).sort((a, b) => a - b)[novas[0]!.length >> 1]!;
+  linha(`lote sozinho, ${cultura}`, l.porAjudante.toFixed(0), mao.toFixed(0), `${l.pagaEm.toFixed(1)} min`);
+}
 
 const salvo = JSON.parse(readFileSync('testes/progressos/etapa-1.json', 'utf8')) as unknown;
 const fazendaCheia = desempacotar(salvo, FORMATO_ATUAL);
