@@ -6,6 +6,7 @@ import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
+import type { TempoDeJogo } from './tempo';
 import type { IdTralha } from './tralha';
 
 /**
@@ -36,6 +37,8 @@ export type Evento =
   | { readonly tipo: 'comprouMelhoria'; readonly melhoria: IdMelhoria; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'comprouQuarto'; readonly quarto: IdQuarto; readonly custo: number }
   | { readonly tipo: 'melhorouCasa'; readonly nivel: NivelDaCasa; readonly custo: number }
+  /** Os ajudantes estão sem salário desde `desde` (no máximo, desde o começo deste pedaço de tempo). */
+  | { readonly tipo: 'faltouSalario'; readonly desde: TempoDeJogo }
   /** A primeira galinha chega junto. */
   | { readonly tipo: 'arrumouGalinheiro' }
   | { readonly tipo: 'comprouGalinha'; readonly galinha: number; readonly custo: number }

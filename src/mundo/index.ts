@@ -93,6 +93,7 @@ const COMENDO_MS = 5000;
 const CABE_AO_ABRIR = 1150;
 
 import { GENTE_MS, montarGente } from './gente';
+import { nomeDoAjudante } from '../contratos';
 
 export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indice, hora }) => {
   Batcher.defaultOptions.maxTextures = FOLHAS_JUNTAS;
@@ -154,7 +155,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const gente = montarGente(figuras, calmo);
   relogios.addChild(gente.relogios);
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
-  const camadasDoMapa = [chao, gente.areas, sombras, coisas, nuvens.camada, porCima];
+  app.stage.addChildAt(gente.beiras, app.stage.getChildIndex(coisas) + 1); // por cima das plantas
+  alertas.addChild(gente.baloes);
+  const camadasDoMapa = [chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
+  /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
+  let areaDoPainel: number | null = null;
+  let areaApontada: number | null = null;
   let pintura: Pintura | null = null;
   let pintado: string | null = null;
 
@@ -466,6 +472,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       t,
       tempo: tempo(),
       pintando: pintura?.ajudante ?? null,
+      vendo: [areaDoPainel, areaApontada],
+      zoom: camera.zoom,
+      nome: nomeDoAjudante,
       lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
       naCamada: (p) => naCamada(paraMundo(p)),
       aVista: (p) => {
@@ -510,6 +519,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     largou = null;
     if (figura === apontado) return;
     apontado = figura;
+    const quem = jogo.estado.gente?.ajudantes.findIndex((_, i) => figura !== null && gente.corpo(i) === figura) ?? -1;
+    areaApontada = quem < 0 ? null : quem;
+    gentes = 0;
     sujo = true;
   }
 
@@ -1041,6 +1053,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const p = camera.naTela(naSede(em));
       const sobe = { paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
       return { x: p.x, y: p.y - sobe * camera.zoom };
+    },
+    mostrarArea(ajudante) {
+      if (ajudante === areaDoPainel) return;
+      areaDoPainel = ajudante;
+      gentes = 0;
+    },
+    irAteAjudante(i) {
+      deslize.parar();
+      camera.centro = paraMundo(gente.onde(i));
+      sujo = true;
     },
     ajudanteNaTela(i) {
       const p = camera.naTela(paraMundo(gente.onde(i)));
