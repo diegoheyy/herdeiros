@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { doMundo, loteDoQuadrado, paraMundo } from '../../src/contratos';
+import { CameraDoMapa, ZOOM_MAXIMO, ZOOM_MINIMO, lotesVisiveis } from '../../src/mundo/camera';
+import { GALINHAS, QUINTAL, ondeAnda } from '../../src/mundo/galinhas';
+import { precoCurto } from '../../src/mundo/miudezas';
+
+function camera(largura = 390, altura = 844): CameraDoMapa {
+  const c = new CameraDoMapa();
+  Object.assign(c, { largura, altura, zoom: CameraDoMapa.zoomAoAbrir(largura, altura) });
+  return c;
+}
+
+describe('câmera', () => {
+  it.each([
+    [360, 640],
+    [390, 844],
+    [844, 390],
+    [1920, 1080],
+  ])('em %i x %i, o quadrado abre com pelo menos 64 px de largura', (largura, altura) => {
+    const { zoom } = camera(largura, altura);
+    expect(zoom * 128).toBeGreaterThanOrEqual(64);
+    expect(zoom).toBeLessThanOrEqual(1);
+  });
+
+  it('o chão fica preso no dedo, a um milhão de lotes, mesmo batendo no limite do zoom', () => {
+    const c = camera();
+    c.centro = paraMundo({ x: 12_000_006, y: -11_999_994 });
+    for (const [de, para, fator] of [
+      [{ x: 10, y: 20 }, { x: 300, y: 700 }, 1],
+      [{ x: 200, y: 200 }, { x: 210, y: 190 }, 1.3],
+      [{ x: 50, y: 60 }, { x: 50, y: 60 }, 100],
+      [{ x: 50, y: 60 }, { x: 80, y: 60 }, 0.0001],
+    ] as const) {
+      const preso = c.noMundo(de);
+      c.mover(de, para, fator);
+      const agora = c.naTela(preso);
+      expect(agora.x).toBeCloseTo(para.x, 4);
+      expect(agora.y).toBeCloseTo(para.y, 4);
+      expect(c.zoom).toBeGreaterThanOrEqual(ZOOM_MINIMO);
+      expect(c.zoom).toBeLessThanOrEqual(ZOOM_MAXIMO);
+    }
+  });
+
+  it.each([0, 1_000_000])('desenha todo lote que aparece, a %i lotes da origem', (longe) => {
+    const centro = paraMundo({ x: (longe + 0.5) * 12, y: (-longe + 0.5) * 12 });
+    const [largura, altura, folga] = [2200, 4800, 230];
+    const lotes = lotesVisiveis(centro, largura, altura, folga);
+    const chaves = new Set(lotes.map((l) => `${l.x},${l.y}`));
+    for (let px = 0; px <= largura; px += 50) {
+      for (let py = 0; py <= altura + folga; py += 50) {
+        const q = doMundo({ x: centro.x - largura / 2 + px, y: centro.y - altura / 2 + py });
+        const lote = loteDoQuadrado({ x: Math.floor(q.x), y: Math.floor(q.y) });
+        expect(chaves).toContain(`${lote.x},${lote.y}`);
+      }
+    }
+    expect(lotes.length).toBeLessThan(45);
+    // Do fundo para a frente.
+    expect(lotes.map((l) => l.x + l.y)).toEqual(lotes.map((l) => l.x + l.y).sort((a, b) => a - b));
+  });
+});
+
+describe('preço na placa', () => {
+  it.each([
+    [0, '0'],
+    [950, '950'],
+    [1810, '1.810'],
+    [99_999, '99.999'],
+    [123_456, '123 mil'],
+    [999_999, '999 mil'],
+    [1_290_000, '1,2 mi'],
+    [45_600_000_000, '45,6 bi'],
+    [7e12, '7 tri'],
+    [1e20, '999+ tri'],
+  ])('%i vira %s', (moedas, texto) => expect(precoCurto(moedas)).toBe(texto));
+});
+
+describe('galinhas', () => {
+  it('ficam no quintal e não dão salto', () => {
+    for (let g = 0; g < GALINHAS; g++) {
+      let antes = ondeAnda(g, 0).lugar;
+      for (let ms = 100; ms < 120_000; ms += 100) {
+        const { lugar } = ondeAnda(g, ms);
+        expect(Math.hypot(lugar.x - antes.x, lugar.y - antes.y)).toBeLessThan(0.3);
+        expect(lugar.x).toBeGreaterThanOrEqual(QUINTAL.x);
+        expect(lugar.x).toBeLessThanOrEqual(QUINTAL.x + QUINTAL.largura);
+        antes = lugar;
+      }
+    }
+  });
+});
