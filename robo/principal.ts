@@ -7,6 +7,7 @@ import { PERFIS } from './perfis';
 import {
   LINHAS_BICHOS,
   PARTIDAS_BICHOS,
+  vinteComESem,
   partidasBichos,
   LINHAS_ETAPA2,
   LINHAS_GENTE,
@@ -40,6 +41,10 @@ if (soBichos) {
   const b = PERFIS.map((p) => partidasBichos(p));
   for (const l of LINHAS_BICHOS) console.log(l.nome.padEnd(34) + b.map((ps) => escreverLinha(l, ps).padStart(22)).join('') + (l.alvo ?? '').padStart(22));
   console.log('compras com 2 boas opções, %'.padEnd(34) + b.map((ps) => escreverLinha({ nome: '', unidade: 'moedas', medir: (p) => parteBoa(p) }, ps).padStart(22)).join(''));
+  for (const p of PERFIS) {
+    const { com, sem } = vinteComESem(p);
+    console.log(`${p.nome}: moedas/min na mesma terra, com bichos ${com.toFixed(0)}, sem ${sem.toFixed(0)} (${((com / sem - 1) * 100).toFixed(0)}%)`);
+  }
   process.exit(0);
 }
 

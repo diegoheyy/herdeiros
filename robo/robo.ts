@@ -655,7 +655,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       return executar(acao).every((x) => x.tipo !== 'recusou');
     };
     const oferta = regras.ofertaDeLicenca(e)!;
-    if (oferta.bicho && e.moedas >= oferta.preco) return comprar({ tipo: 'comprarLicencaDeBicho', em: agora, bicho: oferta.bicho });
+    if (oferta.bicho && e.moedas >= oferta.precoDoBicho!) return comprar({ tipo: 'comprarLicencaDeBicho', em: agora, bicho: oferta.bicho });
     const b = e.bichos;
     if (!b) return false;
     const situacao = regras.situacaoDosBichos(e, tempo())!;
@@ -701,7 +701,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       executar({ tipo: 'recolherDosBichos', em: agora });
       return true;
     }
-    if (situacao.adubo >= 4 && total('adubar') > 0) {
+    if (situacao.adubo >= 2 && total('adubar') > 0) {
       passar('adubar', situacao.adubo);
       return true;
     }

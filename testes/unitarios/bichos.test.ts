@@ -38,7 +38,7 @@ describe('bichos', () => {
     let e = faz(sitio(), { tipo: 'reservarRacao', em: COMECO, bicho: 'vaca', reserva: 0 });
     e = passa(e, HORA);
     expect(e.bichos!.pronto.leite).toBe(4);
-    expect(e.bichos!.adubo).toBe(4);
+    expect(e.bichos!.adubo).toBe(8);
     expect(e.negocio!.paiol.milho).toBe(600 - 12);
     e = faz(e, { tipo: 'recolherDosBichos', em: e.relogio.ultimaHora });
     expect(e.cesto.leite).toBe(4);

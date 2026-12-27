@@ -1,7 +1,7 @@
 import type { Estado } from '../src/contratos';
 import { gerarLote } from '../src/mundo/gerador';
 import { criarRegras } from '../src/regras';
-import type { Perfil } from './perfis';
+import { PERFIS, type Perfil } from './perfis';
 import { jogar, type Partida } from './robo';
 
 export const regrasNovas = criarRegras({ gerarLote });
@@ -117,6 +117,22 @@ export const partidasBichos = (perfil: Perfil, quantas = PARTIDAS_BICHOS, minuto
   Array.from({ length: quantas }, (_, i) =>
     jogar({ regras: regrasBichos, perfil, semente: 1 + i, minutos, comGalinhas: true, comGente: true, comBichos: true }),
   );
+/** A mesma fazenda, a mesma terra: jogando 20 minutos com os bichos e sem eles. Devolve moedas por minuto. */
+export function vinteComESem(perfil: Perfil, quantas = 6): { com: number; sem: number } {
+  let [com, sem] = [0, 0];
+  for (let semente = 1; semente <= quantas; semente++) {
+    const pronta = partidasBichos(perfil, semente, 75).at(-1)!.estado;
+    const { bichos: _, ...semBichos } = pronta;
+    const joga = (inicio: Estado, comBichos: boolean) =>
+      jogar({ regras: regrasBichos, perfil, inicio, minutos: 20, semente, semCompras: true, comGalinhas: true, comGente: true, comBichos });
+    com += joga(pronta, true).fortuna - fortunaDe(pronta);
+    sem += joga(semBichos, false).fortuna - fortunaDe(semBichos);
+  }
+  return { com: com / quantas / 20, sem: sem / quantas / 20 };
+}
+/** A mesma conta de `fortuna` do robô, para o ponto de partida. */
+const fortunaDe = (e: Estado) => jogar({ regras: regrasBichos, perfil: PERFIS[0], inicio: e, minutos: 0, semente: 1 }).fortuna;
+
 export const LINHAS_BICHOS: readonly Linha[] = [
   { nome: 'primeira caixa de abelha', ...alvoDe(25), medir: (p) => nunca(p.bichos.colmeia) },
   { nome: 'primeira vaca', ...alvoDe(35), medir: (p) => nunca(p.bichos.curral) },

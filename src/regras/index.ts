@@ -199,7 +199,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { bicho } = acao;
         const ofertada = etapa4 ? oferta(estado) : null;
         if (ofertada?.bicho !== bicho) return recusar('licencaNaoOferecida');
-        const { preco: custo } = ofertada;
+        const custo = ofertada.precoDoBicho!;
         if (estado.moedas < custo) return recusar('faltaDinheiro');
         const bichos = estado.bichos ?? bichosNovos(tempoDeJogo(estado.relogio, acao.em));
         eventos.push({ tipo: 'comprouLicencaDeBicho', bicho, custo });
