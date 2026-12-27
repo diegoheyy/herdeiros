@@ -50,14 +50,15 @@ test('zoom com dois dedos ou roda do mouse, preso no ponto tocado', async ({ pag
   } else {
     await page.mouse.move(alvo.x, alvo.y);
     await page.mouse.wheel(0, -300);
-    await expect.poll(zoom).toBeGreaterThan(antes * 1.3);
+    // O zoom chega macio, em mais de um quadro: na placa simulada em tela grande, cada quadro pode levar segundos.
+    await expect.poll(zoom, { timeout: 20_000 }).toBeGreaterThan(antes * 1.3);
   }
   const depois = await ondeEsta(page, 5, 5);
   expect(Math.hypot(depois.x - alvo.x, depois.y - alvo.y)).toBeLessThan(0.5);
 
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(zoom).toBe(0.175);
+  await expect.poll(zoom, { timeout: 20_000 }).toBe(0.175);
 });
 
 test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ page, hasTouch }) => {

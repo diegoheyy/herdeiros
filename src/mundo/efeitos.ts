@@ -76,12 +76,76 @@ export class Efeitos {
     this.#animacoes = [];
   }
 
-  /** Mato que sai pela raiz e, se havia, a tralha que salta. */
-  limpou(em: Ponto, mato: Peca | null, tralha: Peca | null): void {
+  /** A lâmina passou: um risco claro no ar, para o lado do corte. */
+  cortou(em: Ponto, lado: 1 | -1): void {
+    if (this.calmo()) return;
+    this.#comeco = this.agora();
+    const peca = this.figuras.miudeza('rastro');
+    this.#soltarPeca(peca, (s, k) => {
+      s.position.set(em.x + lado * (-26 + 60 * macio(k)), em.y - 16);
+      s.scale.set(peca.escala * (0.75 + 0.35 * k), peca.escala * (1 - 0.5 * k));
+      s.rotation = lado * (-0.2 + 0.35 * k);
+      s.alpha = 0.75 * (1 - k) ** 1.4;
+    }, 190);
+  }
+
+  /**
+   * O capim cortado tomba para o lado do corte, com folha voando. A tralha que havia ali pula fora na direção de
+   * `ate`, que é a caminhonete.
+   */
+  limpou(em: Ponto, mato: Peca | null, tralha: Peca | null, lado: 1 | -1, ate: Ponto): void {
     if (this.#clarao(em)) return;
-    if (mato) this.#voar(mato, em, { dx: 14, alto: 46, dura: 300, gira: 0.5, encolhe: 0.55 });
-    if (tralha) this.#voar(tralha, em, { dx: this.#entre(-60, 60), alto: 120, dura: 430, gira: this.#entre(-1.4, 1.4), encolhe: 0.35 });
-    this.#espalhar(em, ['folhinha', 'talo', 'folhinha', 'talo'], 46, 40, 340);
+    if (mato) {
+      const tomba = lado * this.#entre(1.15, 1.45);
+      const longe = this.#entre(16, 30);
+      this.#soltarPeca(mato, (s, k) => {
+        const cai = Math.min(1, k / 0.6) ** 1.8; // tomba cada vez mais depressa, e fica um instante no chão
+        s.position.set(em.x + lado * longe * macio(k), em.y - 12 * Math.sin(Math.PI * Math.min(1, k / 0.6)));
+        s.rotation = tomba * cai;
+        s.alpha = k > 0.66 ? (1 - k) / 0.34 : 1;
+      }, 420);
+    }
+    if (tralha) this.#pular(tralha, em, ate);
+    this.#espalhar({ x: em.x + lado * 14, y: em.y - 18 }, ['folhinha', 'talo', 'folhinha', 'talo', 'folhinha'], 40, 52, 460, lado * 34);
+  }
+
+  /** Um salto alto, girando, na direção da caminhonete. Longe dela, some no caminho. */
+  #pular(peca: Peca, em: Ponto, ate: Ponto): void {
+    const distancia = Math.hypot(ate.x - em.x, ate.y - em.y) || 1;
+    const parte = Math.min(1, 300 / distancia);
+    const [dx, dy, gira] = [(ate.x - em.x) * parte, (ate.y - em.y) * parte, this.#entre(2.4, 4) * Math.sign(ate.x - em.x || 1)];
+    this.#soltarPeca(peca, (s, k) => {
+      s.position.set(em.x + dx * k, em.y + dy * k - 130 * 4 * k * (1 - k) * 0.8);
+      s.rotation = gira * k;
+      s.scale.set(peca.escala * (1 - 0.5 * k * k));
+      s.alpha = k > 0.75 ? (1 - k) / 0.25 : 1;
+    }, 620);
+  }
+
+  /** A colheita cai na caçamba: `ate` é ela. */
+  carregou(ate: Ponto, frutas: readonly Peca[]): void {
+    if (this.calmo()) return;
+    frutas.forEach((peca, i) => {
+      this.#comeco = this.agora() + i * 55;
+      const de = this.#entre(-46, 46);
+      this.#soltarPeca(peca, (s, k) => {
+        s.position.set(ate.x + de * (1 - k * 0.7), ate.y - 150 * (1 - k * k));
+        s.scale.set(peca.escala * 0.55);
+        s.alpha = Math.min(1, k * 6) * (k > 0.9 ? (1 - k) / 0.1 : 1);
+      }, 300);
+    });
+  }
+
+  poeira(em: Ponto): void {
+    if (this.calmo()) return;
+    this.#comeco = this.agora();
+    const [dx, cresce] = [this.#entre(-12, 12), this.#entre(0.9, 1.5)];
+    const peca = this.figuras.miudeza('poeira');
+    this.#soltarPeca(peca, (s, k) => {
+      s.position.set(em.x + dx * k, em.y - 26 * macio(k));
+      s.scale.set(peca.escala * (0.5 + cresce * macio(k)));
+      s.alpha = 0.75 * (1 - k);
+    }, 620);
   }
 
   /** Terra que vira: o canteiro sobe do chão e os torrões pulam. */
@@ -174,19 +238,10 @@ export class Efeitos {
     });
   }
 
-  #voar(peca: Peca, em: Ponto, o: { dx: number; alto: number; dura: number; gira: number; encolhe: number }): void {
-    this.#soltarPeca(peca, (s, k) => {
-      s.position.set(em.x + o.dx * k, em.y - o.alto * Math.sin(k * Math.PI * 0.72));
-      s.rotation = o.gira * k;
-      s.scale.set(peca.escala * (1 - (1 - o.encolhe) * k * k));
-      s.alpha = k > 0.6 ? (1 - k) / 0.4 : 1;
-    }, o.dura);
-  }
-
-  #espalhar(em: Ponto, nomes: readonly NomeDaMiudeza[], longe: number, alto: number, dura: number): void {
+  #espalhar(em: Ponto, nomes: readonly NomeDaMiudeza[], longe: number, alto: number, dura: number, vento = 0): void {
     nomes.forEach((nome, i) => {
       const lado = (i / (nomes.length - 1)) * 2 - 1;
-      const [dx, sobe, gira] = [lado * longe + this.#entre(-12, 12), alto * this.#entre(0.7, 1.4), this.#entre(-3, 3)];
+      const [dx, sobe, gira] = [vento + lado * longe + this.#entre(-12, 12), alto * this.#entre(0.7, 1.4), this.#entre(-3, 3)];
       this.#soltar(nome, (s, k) => {
         s.position.set(em.x + dx * k, em.y - 8 - sobe * 4 * k * (1 - k) + 12 * k);
         s.rotation = gira * k;

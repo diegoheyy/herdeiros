@@ -262,6 +262,48 @@ test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote co
   await info.attach('desfeito', { body: devolvido, contentType: 'image/png' });
 });
 
+test('desfazer a venda chama a caminhonete de volta antes da hora, e desfazer outra coisa não', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
+  const naEstrada = () => page.evaluate(() => window.herdeiros.mundo.caminhonete.naEstrada);
+  const agir = (acao: object) =>
+    page.evaluate((a) => {
+      const { jogo, regras } = window.herdeiros;
+      const aplicar = regras.aplicar;
+      if ((a as { tipo: string }).tipo === 'vender') regras.aplicar = (estado, acao) => aplicar({ ...estado, cesto: { alface: 3 } }, acao);
+      jogo.comecarGesto();
+      jogo.executar({ em: Date.now(), ...a } as never);
+      regras.aplicar = aplicar;
+    }, acao);
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
+  // A partir daqui, a hora é do teste: a placa simulada é lenta demais para contar com a de verdade.
+  await page.evaluate(() => {
+    const comeco = Date.now();
+    Object.assign(window, { passou: 0 });
+    Date.now = () => comeco + (window as unknown as { passou: number }).passou;
+  });
+  const aos = async (ms: number) => {
+    await page.evaluate((ms) => Object.assign(window, { passou: ms }), ms);
+    await doisQuadros(page);
+  };
+  await agir({ tipo: 'vender' });
+  expect(await naEstrada()).toBe(true);
+  await agir({ tipo: 'limpar', alvos: [{ x: 1, y: 1 }] });
+  await aos(1500);
+  await desfazer(); // só a limpeza
+  await aos(4000);
+  expect(await naEstrada()).toBe(true);
+  await aos(9000);
+  expect(await naEstrada()).toBe(false);
+
+  await agir({ tipo: 'vender' });
+  await aos(9000 + 1200);
+  await desfazer();
+  expect(await naEstrada()).toBe(true); // vem de ré, sem pular para a vaga
+  await aos(9000 + 1200 + 1500);
+  expect(await naEstrada()).toBe(false);
+});
+
 test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, viewport, hasTouch }) => {
   test.skip(!hasTouch, 'só existe no toque');
   await abrir(page);

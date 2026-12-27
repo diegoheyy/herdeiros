@@ -81,6 +81,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .acabou { opacity: 0.45; transition: opacity 0.2s; }
 .vender { background: var(--amarelo); }
 .vender b { font-size: 1.12em; font-variant-numeric: tabular-nums; }
+.na-estrada { border-style: dashed; background: var(--creme); }
 .sumido { visibility: hidden; }
 .tem { background: #e4ebc6; }
 

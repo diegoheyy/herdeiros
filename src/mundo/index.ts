@@ -1,5 +1,6 @@
 import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite } from 'pixi.js';
 import {
+  CULTURAS,
   LADO_DO_LOTE,
   LOTE_DA_SEDE,
   chaveDoLote,
@@ -33,6 +34,7 @@ import { quadradosNoCaminho } from '../mao/trajeto';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
+import { VAGA, VIAGEM_MS, fimDaViagem, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
 
 /**
@@ -60,6 +62,16 @@ const PARTE_DO_ENFEITE = 0.2;
 /** Folhas de figura por ordem de desenho: duas da arte, a de emergência e a das miudezas. Conta menor, placa fraca mais folgada. */
 const FOLHAS_JUNTAS = 4;
 const CRESCIMENTO_MS = 500;
+const POEIRA_MS = 95;
+/** Um desenho que custa mais que isto é de aparelho lento. A 30 quadros por segundo são 33. */
+const SEM_FOLEGO_MS = 45;
+/** Lote por cima do qual a caminhonete passa ao sair da sede. */
+const DEPOIS_DA_PORTEIRA: EnderecoLote = { x: LOTE_DA_SEDE.x + 1, y: LOTE_DA_SEDE.y };
+/**
+ * Só para sentir a foice de 2 x 2 antes de as regras a terem: `VITE_FOICE=2 npx vite build`. Sem isto, manda
+ * `regras.alcance`. Sai quando `comecoNovo` for ligado.
+ */
+const FOICE_DE_TESTE = Number(import.meta.env['VITE_FOICE'] ?? 1);
 
 export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indice, hora }) => {
   Batcher.defaultOptions.maxTextures = FOLHAS_JUNTAS;
@@ -136,7 +148,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function posicionar(item: LoteNoMapa): void {
     const { x, y } = naCamada(item.canto);
-    for (const camada of [item.chao, item.sombras, item.coisas]) camada.position.set(x, y);
+    for (const camada of [item.chao, item.sombras, item.coisas, item.sede?.rua]) camada?.position.set(x, y);
   }
 
   function tirar(item: LoteNoMapa): void {
@@ -169,6 +181,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       chao.addChild(item.chao);
       sombras.addChild(item.sombras);
       coisas.addChild(item.coisas);
+      if (item.sede) coisas.addChild(item.sede.rua);
       entrou = true;
     }
     if (entrou) {
@@ -178,6 +191,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         chao.setChildIndex(item.chao, i);
         coisas.setChildIndex(item.coisas, i);
       });
+      const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
+      if (sede?.sede) {
+        const embaixo = desenhados.get(chaveDoLote(DEPOIS_DA_PORTEIRA)) ?? sede;
+        coisas.setChildIndex(sede.sede.rua, ordem.indexOf(embaixo) + 1);
+      }
     }
     if (zoom !== zoomDasPlacas) {
       zoomDasPlacas = zoom;
@@ -212,12 +230,67 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     roda = null;
   }
 
+  // ---------- a caminhonete ----------
+  /**
+   * `saiu` e `desfeita` em tempo de jogo. `carga` é o cesto de antes da venda: se um desfazer o traz de volta, foi
+   * esta venda que voltou. Quando as regras tiverem `viagem` no estado, é de lá que isto sai.
+   */
+  let viagem: { saiu: number; dura: number; desfeita: number | null; carga: Estado['cesto'] } | null = null;
+  /** Vendeu de novo com ela na estrada: sai outra vez assim que chegar. */
+  let proximaCarga: Estado['cesto'] | null = null;
+  let ultimaPoeira = 0;
+
+  function partir(carga: Estado['cesto']): void {
+    viagem = { saiu: tempo(), dura: VIAGEM_MS, desfeita: null, carga };
+    const frutas = CULTURAS.flatMap((c) => Array.from({ length: Math.min(4, carga[c] ?? 0) }, () => figuras.peca(`planta/${c}/3`)));
+    const p = naCamada(naSede(VAGA));
+    if (desenhados.has(chaveDoLote(LOTE_DA_SEDE))) efeitos.carregou({ x: p.x - 42, y: p.y - 52 }, frutas.slice(0, 8));
+  }
+
+  /** Põe a caminhonete no lugar de agora. Devolve se o desenho mudou. */
+  function dirigir(): boolean {
+    const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
+    const t = tempo();
+    if (viagem && t - viagem.saiu >= fimDaViagem(viagem.dura, viagem.desfeita && viagem.desfeita - viagem.saiu)) {
+      viagem = null;
+      if (proximaCarga) partir(proximaCarga);
+      proximaCarga = null;
+    }
+    if (!sede) return false;
+    let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? VIAGEM_MS, viagem?.desfeita ? viagem.desfeita - viagem.saiu : null);
+    // Com menos movimento pedido, ela não anda: some e reaparece na vaga.
+    if (calmo()) onde = { ...onde, lugar: VAGA, virada: { x: 1, y: 0 }, sequencia: 'parada', aparece: onde.aparece > 0 ? 1 : 0 };
+    if (!sede.dirigir(onde, agora())) return false;
+    if (onde.sequencia === 'andando' && onde.aparece > 0 && agora() - ultimaPoeira > POEIRA_MS) {
+      ultimaPoeira = agora();
+      const { lugar, virada } = onde;
+      efeitos.poeira(naCamada(naSede({ x: lugar.x - virada.x * 0.9, y: lugar.y - virada.y * 0.9 })));
+    }
+    return true;
+  }
+
+  /** Quanto o último desenho custou, visto de fora: a placa trabalha sem avisar. */
+  let custo = 0;
+  let desenhouEm = -Infinity;
+  let medirCusto = false;
+  let ruaMudou = false;
+
   function quadro(): void {
+    const t = agora();
+    if (medirCusto) custo = t - desenhouEm;
+    medirCusto = false;
     viver();
     continuar();
-    if (efeitos.ativos || luva.ativa) sujo = true;
-    if (!sujo) return;
+    ruaMudou = dirigir() || ruaMudou;
+    if (efeitos.ativos) sujo = true;
+    if (!sujo) {
+      if (!luva.ativa && !ruaMudou) return;
+      // Aparelho sem fôlego: a luva que termina de chegar e a caminhonete cedem a vez ao dedo. Elas são conta do
+      // tempo, então não se atrasam: só aparecem em menos quadros.
+      if (custo > SEM_FOLEGO_MS && t - desenhouEm < custo * 2) return;
+    }
     arrumarLotes();
+    dirigir(); // se a sede acabou de entrar na tela, a caminhonete já entra no lugar certo
     efeitos.avancar();
     luva.avancar();
     const c = cantoDoLote(ancora);
@@ -226,25 +299,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camada.position.set(x, y);
       camada.scale.set(camera.zoom);
     }
+    desenhouEm = agora();
+    medirCusto = true;
     app.render();
+    ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos || luva.ativa;
-  }
-
-  /**
-   * Há placa de vídeo que só acaba de se preparar na segunda vez que a cena muda, e trava uns 0,3 s. Sem isto, a
-   * trava caía no primeiro gesto do jogador. Aqui ela acontece com o jogo ainda abrindo.
-   */
-  function aquecer(): void {
-    const { centro } = camera;
-    // Vai e volta uma tela para cada lado: entram e saem lotes, como no arrasto. Ninguém vê, porque o navegador só mostra o último.
-    for (const lado of [0, -1, 1, 0]) {
-      camera.centro = { x: centro.x + (lado * camera.largura) / camera.zoom, y: centro.y };
-      sujo = true;
-      quadro();
-    }
-    camera.centro = centro;
-    sujo = true;
+    sujo = efeitos.ativos;
   }
 
   /** As plantas crescem sem ninguém mandar ação. */
@@ -277,7 +337,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
+    if (eventos.some((e) => e.tipo === 'vendeu')) {
+      if (viagem) proximaCarga = antes.cesto;
+      else partir(antes.cesto);
+    }
     if (voltou) {
+      if (proximaCarga === estado.cesto) proximaCarga = null;
+      else if (viagem?.carga === estado.cesto) viagem.desfeita ??= tempo();
       gesto.interromper(); // o dedo que ainda está na tela não continua o que acabou de ser desfeito
       efeitos.limpar();
     }
@@ -330,7 +396,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     efeitos.proximoQuadrado();
     switch (evento.tipo) {
       case 'limpou':
-        return efeitos.limpou(em, antes.corpo, evento.tralha && antes.tralha);
+        return efeitos.limpou(em, antes.corpo, evento.tralha && antes.tralha, luva.lado, naCamada(naSede(VAGA)));
       case 'preparou':
         return efeitos.preparou(em, lugar.chao);
       case 'plantou':
@@ -348,10 +414,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- a mão ----------
   let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean; avisouDeOutro: boolean } | null = null;
 
+  const alcance = (ferramenta: Selecao['ferramenta']) =>
+    Math.max(regras.alcance(jogo.estado, ferramenta), ferramenta === 'pano' ? FOICE_DE_TESTE : 1);
+
   function marcarAlvo(ponto: Ponto | null): void {
     const { ferramenta } = selecao;
     const centro = ponto && ferramenta !== 'livre' ? inteiro(camera.noChao(ponto)) : null;
-    const quadrados = centro ? quadradosAoAlcance(centro, regras.alcance(jogo.estado, ferramenta)).filter((q) => eMeu(loteDoQuadrado(q))) : [];
+    const quadrados = centro ? quadradosAoAlcance(centro, alcance(ferramenta)).filter((q) => eMeu(loteDoQuadrado(q))) : [];
     alvo.visible = quadrados.length > 0;
     while (alvo.children.length < quadrados.length) alvo.addChild(sprite(figuras.miudeza('alvo'), { x: 0, y: 0 }));
     alvo.children.forEach((marca, i) => {
@@ -367,7 +436,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (trabalho.ultimo && mesmoLugar(trabalho.ultimo, quadrado)) return;
     trabalho.ultimo = quadrado;
 
-    const todos = quadradosAoAlcance(quadrado, regras.alcance(jogo.estado, selecao.ferramenta));
+    const todos = quadradosAoAlcance(quadrado, alcance(selecao.ferramenta));
     const meus = todos.filter((q) => eMeu(loteDoQuadrado(q)));
     if (meus.length === 0) {
       // Terra dos outros: as regras avisam, mas uma vez só por gesto.
@@ -380,6 +449,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     const acao = acaoDaFerramenta(selecao, hora(), meus.length > 0 ? meus : todos);
     if (!acao) return;
+    if (selecao.ferramenta === 'pano' && meus.length > 0) efeitos.cortou(naCamada(centroDo(quadrado)), luva.lado);
     for (const evento of jogo.executar(acao)) {
       if (evento.tipo === 'recusou') {
         // Sem dinheiro ou de cesto cheio, insistir no resto do gesto só repetiria o aviso.
@@ -520,7 +590,6 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   camera.zoom = CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura);
   app.renderer.on('resize', medir);
   const pararDeOuvir = jogo.aoMudar(aoMudar);
-  aquecer();
   app.ticker.add(quadro);
 
   return {
@@ -551,6 +620,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return desenhados.size;
     },
     semArte: figuras.incompletas,
+    get caminhonete() {
+      const { x, y } = camera.naTela(naSede(VAGA));
+      return { naEstrada: viagem !== null, aVista: x > 0 && x < camera.largura && y > 0 && y < camera.altura };
+    },
     destruir() {
       pararDeOuvir();
       gesto.interromper();
@@ -562,6 +635,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   };
 };
 
+/** Lugar da sede, em ponto do mundo. */
+const naSede = (p: Ponto): Ponto => paraMundo({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
 const centroDo = (q: EnderecoQuadrado): Ponto => paraMundo({ x: q.x + 0.5, y: q.y + 0.5 });
 /** Se algum lote mudou de dono, comprando ou desfazendo a compra. */
 function terrasMudaram(antes: Estado, depois: Estado): boolean {

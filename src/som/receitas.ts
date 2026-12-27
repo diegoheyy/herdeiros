@@ -87,11 +87,23 @@ function sopro(ctx: BaseAudioContext, saida: AudioNode, t: number, o: Sopro): vo
 
 const pouco = (faixa: number) => 1 + (Math.random() - 0.5) * faixa;
 
-/** Esfregão: um vai e vem de pano. */
+/** Foice (por dentro, ainda `pano`): o ar que a lâmina corta, o talo que estala e o capim que cai. */
 const pano: Receita = (ctx, saida, t) => {
   const v = pouco(0.3);
-  sopro(ctx, saida, t, { filtro: 'bandpass', de: 900 * v, ate: 2600 * v, q: 1.1, pico: 0.5, subida: 0.035, descida: 0.11 });
-  sopro(ctx, saida, t + 0.09, { filtro: 'bandpass', de: 2200 * v, ate: 1000 * v, q: 1.1, pico: 0.32, subida: 0.03, descida: 0.1 });
+  sopro(ctx, saida, t, { filtro: 'bandpass', de: 1500 * v, ate: 5200 * v, q: 1.5, pico: 0.42, subida: 0.03, descida: 0.07 });
+  for (let i = 0; i < 3; i++) {
+    sopro(ctx, saida, t + 0.04 + i * 0.021 * pouco(0.6), { filtro: 'highpass', de: 3400 * pouco(0.4), pico: 0.34, subida: 0.001, descida: 0.026 });
+  }
+  sopro(ctx, saida, t + 0.11, { filtro: 'bandpass', de: 1500 * v, ate: 650, q: 0.9, pico: 0.2, subida: 0.03, descida: 0.13 });
+};
+
+/** A caminhonete velha: o motor pega e ela vai embora. */
+const motor: Receita = (ctx, saida, t) => {
+  for (let i = 0; i < 9; i++) {
+    const quando = t + 0.13 * i - 0.0055 * i * i; // cada vez mais junto: acelera
+    tom(ctx, saida, quando, { forma: 'triangle', de: (74 + i * 4) * pouco(0.08), ate: 46, pico: 0.42 * (1 - i / 14), subida: 0.004, descida: 0.075 });
+    sopro(ctx, saida, quando, { filtro: 'lowpass', de: 420, pico: 0.16 * (1 - i / 14), subida: 0.004, descida: 0.06 });
+  }
 };
 
 /** Terra: a pancada grave e o farelo que cai. */
@@ -162,7 +174,7 @@ const presente: Receita = (ctx, saida, t) => {
   );
 };
 
-/** Voltar atrás: o pano ao contrário e duas notas que descem. Manso, porque não é erro nem castigo. */
+/** Voltar atrás: a foice ao contrário e duas notas que descem. Manso, porque não é erro nem castigo. */
 const desfazer: Receita = (ctx, saida, t) => {
   sopro(ctx, saida, t, { filtro: 'bandpass', de: 2300, ate: 800, q: 1.1, pico: 0.3, subida: 0.05, descida: 0.12 });
   [7, 0].forEach((semitons, i) => tom(ctx, saida, t + 0.03 + i * 0.085, { forma: 'triangle', de: hertz(330, semitons), pico: 0.22, subida: 0.006, descida: 0.13 }));
@@ -209,7 +221,7 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer } as const;
+export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer, motor } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */

@@ -107,7 +107,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
   const ganhoDaVenda = el('b');
-  const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: vender }, icone('caminhonete'), el('span', {}, 'Vender'), ganhoDaVenda);
+  const nomeDaVenda = el('span', {}, 'Vender');
+  const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: vender }, icone('caminhonete'), nomeDaVenda, ganhoDaVenda);
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
   const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
@@ -260,7 +261,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     enchimento.style.width = `${Math.min(100, (noCesto / Math.max(1, cabem)) * 100)}%`;
     cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
 
-    botaoVender.classList.toggle('sumido', noCesto === 0);
+    mostrarCaminhonete();
     escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(regras.valorDoCesto(estado))}`);
     botaoMelhorar.classList.toggle('tem', MELHORIAS.some((m) => (regras.precoDaMelhoria(estado, m) ?? Infinity) <= estado.moedas));
 
@@ -278,10 +279,20 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     arrumar();
   }
 
+  /** Com a sede fora da tela não se vê a caminhonete sair: o botão conta. Com ela à vista, basta olhar. */
+  function mostrarCaminhonete(): void {
+    const vazio = quantosNoCesto(jogo.estado.cesto) === 0;
+    const { naEstrada, aVista } = mundo.caminhonete;
+    const conta = vazio && naEstrada && !aVista;
+    botaoVender.classList.toggle('sumido', vazio && !conta);
+    botaoVender.classList.toggle('na-estrada', conta);
+    escrever(nomeDaVenda, conta ? 'Na estrada' : 'Vender');
+  }
+
   /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
   let comprimento = '';
   function arrumar(): void {
-    const novo = [numero(jogo.estado.moedas), valorDoCestoNaTela.textContent, ganhoDaVenda.textContent].map((t) => t.length).join();
+    const novo = [numero(jogo.estado.moedas), valorDoCestoNaTela.textContent, ganhoDaVenda.textContent, nomeDaVenda.textContent].map((t) => t.length).join();
     if (novo === comprimento) return;
     comprimento = novo;
     caber(barra);
@@ -438,6 +449,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
 
   function vender(): void {
+    if (botaoVender.classList.contains('na-estrada')) return avisar('A caminhonete foi vender e já volta.');
     fazer({ tipo: 'vender', em: hora() });
   }
 
@@ -579,7 +591,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   raiz.addEventListener('pointerdown', aoEncostarNoMapa, true);
   window.addEventListener('keydown', aoApertarTecla);
   window.addEventListener('resize', aoMudarTamanho);
-  const relogio = setInterval(cuidarDosRecados, 500);
+  const relogio = setInterval(() => {
+    cuidarDosRecados();
+    mostrarCaminhonete();
+    arrumar();
+  }, 500);
   const cancelar = [
     jogo.aoMudar(aoMudar),
     mundo.aoTocar(aoTocarNoMapa),

@@ -193,8 +193,39 @@ test('vende o cesto pelo valor que o botão mostra', async ({ page }) => {
   await expect(page.locator('#vender')).toContainText('+66');
   await page.locator('#vender').click();
   await expect(page.locator('#moedas b')).toHaveText('84');
-  await expect(page.locator('#vender')).toBeHidden();
+  await expect(page.locator('#vender')).not.toContainText('+');
   expect((await estado(page)).cesto).toEqual({});
+});
+
+test('vendeu com a casa fora da tela: o botão diz que a caminhonete está na estrada, e o mapa não vai atrás dela', async ({ page }) => {
+  await abrir(page);
+  await comProgresso(page, { cesto: { alface: 2 } });
+  const vender = page.locator('#vender');
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: 3 }));
+  const camera = () => page.evaluate(() => window.herdeiros.mundo.camera.centro);
+  const antes = await camera();
+  // A hora é do teste: numa máquina lenta, a viagem acabaria no meio dele.
+  await page.evaluate(() => {
+    const comeco = Date.now();
+    Object.assign(window, { passou: 0 });
+    Date.now = () => comeco + (window as unknown as { passou: number }).passou;
+  });
+  await vender.click();
+  await expect(vender).toHaveText('Na estrada');
+  await expect(page.locator('.flutua')).toHaveCount(0); // o "+12" flutua por cima de propósito
+  expect(await conferirArrumacao(page)).toEqual([]);
+  await vender.click();
+  await expect(page.locator('#recado')).toHaveText('A caminhonete foi vender e já volta.');
+  expect((await estado(page)).moedas).toBe(30);
+  // Voltando para casa, é a caminhonete que se vê, e não o botão.
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
+  await expect(vender).toBeHidden();
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: 3 }));
+  expect(await camera()).toEqual(antes);
+  await expect(vender).toHaveText('Na estrada');
+  await page.evaluate(() => Object.assign(window, { passou: 8100 }));
+  await expect(vender).toBeHidden(); // chegou
+  expect(await page.evaluate(() => window.herdeiros.mundo.caminhonete.naEstrada)).toBe(false);
 });
 
 test('vendeu, o aviso de cesto cheio some', async ({ page }) => {

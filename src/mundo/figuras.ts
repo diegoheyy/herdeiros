@@ -5,8 +5,10 @@ import {
   conferirIndice,
   escolherQuadro,
   type Folha,
+  type IdFerramenta,
   type IndiceDeFiguras,
   type NomeDaFigura,
+  type NomeDaSequencia,
   type PedidoDeQuadro,
   type Quadro,
   type Recorte,
@@ -30,10 +32,21 @@ export interface PecaComSombra extends Peca {
 export interface Figuras {
   peca(nome: NomeDaFigura, pedido?: Partial<PedidoDeQuadro>): PecaComSombra;
   miudeza(nome: NomeDaMiudeza): Peca;
+  /** A luva com o que a ferramenta segura. */
+  mao(ferramenta: IdFerramenta): Peca;
+  /** Cheia ou vazia. Enquanto a arte não tem a vazia, sai a cheia. */
+  caminhonete(cheia: boolean, pedido: PedidoDeQuadro): PecaComSombra;
   /** Alguma figura está em forma lisa, porque a arte não baixou inteira. */
   readonly incompletas: boolean;
   destruir(): void;
 }
+
+/**
+ * Nomes que a arte está fazendo e que os contratos ainda não têm. Chegando no `indice.json`, são usados sozinhos.
+ * A ferramenta de limpar é uma foice na tela, e por dentro ainda se chama `pano`.
+ */
+const FOICE = 'mao/foice' as NomeDaFigura;
+const VAZIA = { parada: 'paradaVazia', andando: 'andandoVazia' } as unknown as Partial<Record<NomeDaSequencia, NomeDaSequencia>>;
 
 /** Onde ficam as folhas da arte, ao lado de `indice.json`. */
 const PASTA = 'figuras/';
@@ -57,7 +70,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const prontas = new Map<Quadro, PecaComSombra>();
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
-  return {
+  const figuras: Figuras = {
     peca(nome, pedido) {
       const semArte = falta.has(nome);
       const origem = semArte ? emergencia!.indice : daArte!;
@@ -83,11 +96,23 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       }
       return peca;
     },
+    mao(ferramenta) {
+      if (ferramenta !== 'pano') return figuras.peca(`mao/${ferramenta}`);
+      const daFoice = daArte?.figuras[FOICE];
+      return daFoice && imagens?.[daFoice.folha] ? figuras.peca(FOICE) : figuras.miudeza('foice');
+    },
+    caminhonete(cheia, pedido) {
+      const figura = daArte?.figuras['movel/caminhonete'];
+      const vazia = VAZIA[pedido.sequencia ?? 'parada'];
+      const tem = figura?.modo === 'movel' && vazia && figura.sequencias[vazia];
+      return figuras.peca('movel/caminhonete', !cheia && tem ? { ...pedido, sequencia: vazia } : pedido);
+    },
     incompletas: faltam.length > 0,
     destruir() {
       for (const f of [...fontesDaArte, fonteDaEmergencia, fonteMiuda]) f?.destroy();
     },
   };
+  return figuras;
 }
 
 function recortar(fonteDaFolha: ImageSource, folha: Pick<Folha, 'pixelsPorQuadrado'>, r: Recorte): Peca {

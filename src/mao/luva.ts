@@ -16,10 +16,19 @@ import { GOLPE, LUVA } from './suavidade';
  * acontece no dedo, e quem quiser saber onde ele está pergunta ao gesto, e não aqui.
  */
 
+/** Onde a mão segura a foice, contado do dedo do jogador, em px do tamanho inteiro. */
+const PULSO: Ponto = { x: 48, y: -74 };
+
 /** Quanto a luva sai do lugar no golpe, por ferramenta. `v` vai de 0 a 1 e volta. */
-const GOLPES: Record<IdFerramenta, (v: number, lado: number) => { x: number; y: number; giro: number }> = {
+const GOLPES: Record<IdFerramenta, (v: number, lado: number, tamanho: number) => { x: number; y: number; giro: number }> = {
   livre: () => ({ x: 0, y: 0, giro: 0 }),
-  pano: (v, lado) => ({ x: 12 * v * lado, y: 3 * v, giro: 0.08 * v * lado }),
+  // A foice (o nome por dentro ainda é `pano`): arco largo, que gira em volta da mão e vai e volta de um lado ao outro.
+  pano: (v, lado, tamanho) => {
+    const giro = -0.62 * v * lado;
+    const [mx, my] = [PULSO.x * tamanho, PULSO.y * tamanho];
+    const [cos, sen] = [Math.cos(giro), Math.sin(giro)];
+    return { x: mx - (mx * cos - my * sen) + 24 * v * lado, y: my - (mx * sen + my * cos) + 5 * v, giro };
+  },
   enxada: (v) => ({ x: 3 * v, y: -12 * v, giro: 0.32 * v }),
   semente: (v) => ({ x: 0, y: 7 * v, giro: -0.06 * v }),
   regador: (v) => ({ x: 0, y: -4 * v, giro: -0.16 * v }),
@@ -50,6 +59,11 @@ export class Luva {
 
   get lugar(): Ponto {
     return this.corpo.position;
+  }
+
+  /** Para que lado vai o golpe de agora, ou o próximo se ela está parada: -1 é a esquerda. */
+  get lado(): 1 | -1 {
+    return this.#ritmo.ladoDoProximo;
   }
 
   /** Ainda se mexe: falta chegar ao dedo, endireitar ou acabar o golpe. */
@@ -102,7 +116,7 @@ export class Luva {
     this.#quadro = agora;
     this.#seguir(ms);
     const { altura, lado } = this.#ritmo.em(agora);
-    const { x, y, giro } = GOLPES[this.#ferramenta](altura, lado);
+    const { x, y, giro } = GOLPES[this.#ferramenta](altura, lado, this.#tamanho);
     this.#figura.position.set(x, y);
     this.#figura.rotation = giro + this.#inclinacao;
   }
@@ -131,7 +145,7 @@ export class Luva {
   }
 
   #vestir(): void {
-    vestir(this.#figura, this.figuras.peca(`mao/${this.#ferramenta}`), this.#tamanho);
+    vestir(this.#figura, this.figuras.mao(this.#ferramenta), this.#tamanho);
     this.avancar();
   }
 }

@@ -36,6 +36,8 @@ export interface Mundo {
   readonly lotesDesenhados: number;
   /** A arte não baixou inteira, e parte do mapa está em formas lisas. */
   readonly semArte: boolean;
+  /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
+  readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   destruir(): void;
 }
 

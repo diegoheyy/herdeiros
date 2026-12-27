@@ -34,11 +34,10 @@ function luva(): string {
 
 const DESENHOS = {
   livre: luva(),
+  // A foice. Por dentro, a ferramenta ainda se chama `pano`.
   pano:
-    '<path d="M5 25L23 10L43 22L42 26L25 40L6 29Z" fill="#d9d3d8"/>' +
-    '<path d="M5 25L23 10L43 22L25 36Z" fill="#fbf5e8"/>' +
-    '<g stroke="#8fb3bd" stroke-width="2.6"><path d="M11.500 21.500L30 32"/><path d="M17.500 16.500L36.500 27"/><path d="M29.500 15L12.500 29"/><path d="M36 19.500L19 33"/></g>' +
-    '<path d="M5 25L23 10L43 22L25 36Z"/>',
+    '<path d="M27 25L42 43" stroke-width="8.600"/><path d="M27 25L42 43" stroke="#c8a076" stroke-width="3.800"/>' +
+    '<path d="M25 28Q38 13 24 6Q9 1 3 19Q14 9 22 13Q29 17 20 24Z" fill="#9bb9c2"/><path d="M7 14Q15 7 23 10" stroke="#eef2ee" stroke-width="2.200"/>',
   enxada:
     '<path d="M8 43L32 13" stroke-width="8.600"/><path d="M8 43L32 13" stroke="#c8a076" stroke-width="3.800"/>' +
     '<path d="M22 5Q37 3 44 18Q45 27 41 34Q33 32 29 25Q31 16 20 12Z" fill="#9bb9c2"/><path d="M38 14Q42 21 40 30" stroke="#c3d6da" stroke-width="2.200"/>',

@@ -24,6 +24,8 @@ function figurasDeMentira() {
       return { ...dar(`${nome}#${quadro}`), sombra: null };
     },
     miudeza: dar,
+    mao: () => dar('mao'),
+    caminhonete: () => ({ ...dar('caminhonete'), sombra: null }),
     incompletas: false,
     destruir: () => {},
   };

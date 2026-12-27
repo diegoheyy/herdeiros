@@ -108,6 +108,11 @@ export class Ritmo {
     return this.#inicio > -Infinity;
   }
 
+  /** O lado do golpe em curso, ou do que começar agora. */
+  get ladoDoProximo(): 1 | -1 {
+    return (this.ativo ? this.#vez : this.#vez + 1) % 2 ? 1 : -1;
+  }
+
   bater(agora: number): void {
     const passou = agora - this.#ultimoPedido;
     this.#ultimoPedido = agora;

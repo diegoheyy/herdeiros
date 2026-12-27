@@ -53,12 +53,12 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
         colhidos++;
       } else if (evento.tipo === 'vendeu') {
         const quantos = Object.values(evento.itens).reduce((soma, n) => soma + n, 0);
-        notas.push({ som: 'moeda', depois: 0, passo: Math.min(6, 1 + Math.ceil(quantos / 3)) });
+        notas.push({ som: 'moeda', depois: 0, passo: Math.min(6, 1 + Math.ceil(quantos / 3)) }, { som: 'motor', depois: 0.45 });
       } else {
         const som = SOM_DO_EVENTO[evento.tipo];
         // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
-        // Tralha que vira sucata: uma moedinha por cima do pano.
+        // Tralha que vira sucata: uma moedinha por cima do corte.
         if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
       }
     }

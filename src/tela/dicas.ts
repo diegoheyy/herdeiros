@@ -47,7 +47,7 @@ export const DICAS: readonly Dica[] = [
   { id: 'enxada', texto: 'Chão limpo. Prepare a terra com a enxada', alvo: 'enxada', serve: (m) => m.limpos >= 4 && m.ferramenta !== 'enxada' },
   { id: 'doisDedos', texto: 'Para andar pelo mapa, use dois dedos', soAviso: true, serve: (m) => m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
   { id: 'botaoDireito', texto: 'Para andar pelo mapa, arraste com o botão direito', soAviso: true, serve: (m) => !m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
-  { id: 'pano', texto: 'Com o pano, arraste e limpe vários', alvo: 'pano', serve: (m) => m.temMato && m.jaLimpou >= 1 && m.ferramenta === 'livre' },
+  { id: 'pano', texto: 'Com a foice, arraste e limpe vários', alvo: 'pano', serve: (m) => m.temMato && m.jaLimpou >= 1 && m.ferramenta === 'livre' },
   { id: 'tocar', texto: 'Toque no mato para limpar', serve: (m) => m.temMato && m.jaLimpou === 0 },
 ];
 

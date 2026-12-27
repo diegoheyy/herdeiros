@@ -10,7 +10,7 @@ const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -56,6 +56,58 @@ function folhaDe(c: CanvasRenderingContext2D, larga: number, comprida: number): 
   c.quadraticCurveTo(0, larga * 2, -comprida, 0);
 }
 
+/**
+ * A foice na luva, até a arte entregar `mao/foice`. O dedo do jogador é a origem: a lâmina fica em volta dele, e a
+ * mão acima e à direita, para não ser tapada.
+ */
+function foice(c: CanvasRenderingContext2D): void {
+  c.lineJoin = c.lineCap = 'round';
+  // Cabo, por trás dos dedos.
+  for (const [cor, w] of [[TRACO, 15], ['#c8a076', 10]] as const) {
+    c.beginPath();
+    c.moveTo(24, -38);
+    c.lineTo(66, -106);
+    c.strokeStyle = cor;
+    c.lineWidth = w;
+    c.stroke();
+  }
+  // Lâmina: fio claro por dentro da curva.
+  c.beginPath();
+  c.moveTo(34, -46);
+  c.bezierCurveTo(2, -88, -80, -66, -74, 18);
+  c.bezierCurveTo(-58, -30, -18, -48, 20, -28);
+  c.closePath();
+  tracar(c, '#b4bfc2', 2.6);
+  c.beginPath();
+  c.moveTo(16, -33);
+  c.bezierCurveTo(-18, -50, -54, -36, -69, 0);
+  c.strokeStyle = '#eef2ee';
+  c.lineWidth = 4;
+  c.stroke();
+  // Punho azul, palma, três dedos por cima do cabo e o polegar.
+  c.save();
+  c.translate(48, -76);
+  c.rotate(0.55);
+  c.beginPath();
+  c.roundRect(24, -19, 23, 38, 6);
+  tracar(c, '#9bb9c2', 2.6);
+  c.beginPath();
+  c.roundRect(-16, -27, 45, 54, 21);
+  tracar(c, '#fbf1da', 2.6);
+  for (const y of [-24, -7, 10]) {
+    c.beginPath();
+    c.roundRect(-25, y, 33, 16.5, 8);
+    tracar(c, '#fbf1da', 2.2);
+  }
+  c.beginPath();
+  c.moveTo(-8, 25);
+  c.quadraticCurveTo(14, 24, 25, 12);
+  c.strokeStyle = '#dccdb8';
+  c.lineWidth = 5;
+  c.stroke();
+  c.restore();
+}
+
 const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [number, number, number, number], desenha: Desenha]> = {
   vazio: [[-1, -1, 1, 1], () => {}],
   alvo: [
@@ -99,6 +151,26 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
     },
   ],
   gota: [[-9, -14, 9, 10], (c) => (gotaDe(c, 6, 11), tracar(c, '#a9cfdb', 1.4, '#5f8794'))],
+  poeira: [
+    [-16, -14, 16, 14],
+    (c) => {
+      c.beginPath();
+      c.ellipse(0, 0, 13, 10.5, 0, 0, Math.PI * 2);
+      tracar(c, '#f6ecd6', 1.4, '#c9b48f');
+    },
+  ],
+  /** O risco claro que a lâmina deixa no ar. */
+  rastro: [
+    [-66, -30, 66, 16],
+    (c) => {
+      c.beginPath();
+      c.moveTo(-62, 8);
+      c.quadraticCurveTo(0, -46, 62, 8);
+      c.quadraticCurveTo(0, -22, -62, 8);
+      tracar(c, '#fffdf0', 0);
+    },
+  ],
+  foice: [[-84, -124, 104, 26], foice],
   moeda: [
     [-18, -18, 18, 18],
     (c) => {

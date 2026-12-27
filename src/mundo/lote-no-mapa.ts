@@ -166,7 +166,7 @@ export class LoteNoMapa {
   }
 
   destruir(): void {
-    for (const camada of [this.chao, this.sombras, this.coisas]) camada.destroy({ children: true });
+    for (const camada of [this.chao, this.sombras, this.coisas, this.sede?.rua]) camada?.destroy({ children: true });
   }
 
   #sorte(assunto: number, indice: number, vez = 0): number {
