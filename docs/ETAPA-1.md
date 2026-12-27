@@ -23,6 +23,13 @@ Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e u
 - **Zoom de trabalho:** com o lote inteiro na tela em pé, o quadrado fica pequeno demais para o dedo. O jogo abre mais perto, e o lote inteiro é um zoom para olhar.
 - **Mão:** luva creme de punho azul, conforme `docs/ESTILO.md`.
 
+## Decidido depois da rodada 2
+
+- **Arte do MVP:** aprovada em 2026-12-26, com as 45 figuras do contrato e mais 5 (chão seco, estrada e cerca nova).
+- **5º lote:** folga de 35% (13 a 27 min). Os outros tempos seguem com 25%.
+- **Mão livre:** tocar num quadrado do jogador faz o próximo passo dele (limpar, preparar, plantar ou colher). Tocar na sede vende o cesto.
+- **Números:** os do robô são estimativa até alguém jogar num celular de verdade.
+
 ## A. Fundação
 
 **Donos:** raiz do projeto, `src/main.ts`, `src/contratos/`, `src/salvar/`, `.github/`, `testes/`.
@@ -69,7 +76,7 @@ Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e u
 - **Robô** com dois perfis (distraído e aplicado) que joga em tempo acelerado e imprime a tabela de tempos do plano.
 - Saída para quem ficar sem dinheiro e sem semente.
 
-**Pronto quando:** o robô bate os tempos do plano, nos dois perfis, com folga de 25%, e nunca fica preso.
+**Pronto quando:** o robô bate os tempos do plano, nos dois perfis, com folga de 25% (35% no 5º lote), e nunca fica preso.
 
 ## E. Tela e som
 
