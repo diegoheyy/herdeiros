@@ -1,4 +1,4 @@
-import {
+import { type IdMelhoria,
   CULTURAS,
   FERRAMENTAS,
   LOTE_DA_SEDE,
@@ -597,7 +597,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       if (evento.tipo === 'caminhoneteVoltou') vendeu += evento.moedas;
       if (evento.tipo === 'arrumouGalinheiro') responder('Galinheiro arrumado. Chegou uma galinha, com fome.');
       if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
-      if (evento.tipo === 'comprouMelhoria') responder('Melhoria comprada!');
+      if (evento.tipo === 'comprouMelhoria') {
+        responder('Melhoria comprada!');
+        pulsar(evento.melhoria);
+      }
       if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
     }
     if (acao.tipo === 'desfazer') {
@@ -621,6 +624,16 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
       mostrarPainel();
       mostrarEscolhas();
+    }
+  }
+
+  /** O botão da ferramenta que ficou melhor pulsa. A mão maior vale para a foice e a enxada. */
+  function pulsar(melhoria: IdMelhoria): void {
+    for (const id of melhoria === 'mao' ? (['foice', 'enxada'] as const) : [melhoria]) {
+      const botao = botoes[id];
+      botao.classList.remove('pulsa');
+      void botao.offsetWidth; // comprando duas seguidas, a animação recomeça
+      botao.classList.add('pulsa');
     }
   }
 

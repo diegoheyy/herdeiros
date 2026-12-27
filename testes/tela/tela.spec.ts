@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
-import { abrir, arrastar, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, abrirInteira, arrastar, comProgresso, expect, ondeEsta, test, tocar } from './apoio';
 
 const executar = (page: Page, acao: object) =>
   page.evaluate((a) => void window.herdeiros.jogo.executar({ em: Date.now(), ...a } as never), acao);
@@ -12,15 +11,6 @@ const gestoDe = (page: Page, acao: object) =>
   }, acao);
 const quadrados = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i % 12, y: Math.floor(i / 12) }));
 const estado = (page: Page) => page.evaluate(() => window.herdeiros.jogo.estado);
-
-/** Troca o que está guardado e reabre: o único jeito de pôr moedas sem jogar por horas. */
-async function comProgresso(page: Page, mais: object): Promise<void> {
-  const codigo = await page.evaluate(() => window.herdeiros.salvamento.exportar());
-  const dados = (await deCodigo(codigo)) as { cabecalho: object };
-  const novo = await paraCodigo({ ...dados, cabecalho: { ...dados.cabecalho, ...mais } });
-  await page.evaluate((c) => window.herdeiros.salvamento.importar(c), novo);
-  await abrir(page);
-}
 
 async function tocarNoMapa(page: Page, hasTouch: boolean, x: number, y: number): Promise<void> {
   const p = await ondeEsta(page, x, y);
@@ -154,7 +144,7 @@ test('o vão entre duas ferramentas não chega ao mapa', async ({ page }) => {
 });
 
 test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mundo', async ({ page, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   await page.evaluate(() => {
     const usadas: unknown[] = [];
     Object.assign(window, { usadas });
@@ -194,7 +184,7 @@ test('vende o cesto pelo valor que o botão mostra', async ({ page }) => {
   await comProgresso(page, { cesto: { alface: 2, milho: 1 } });
   await expect(page.locator('#vender')).toContainText('+66');
   await page.locator('#vender').click();
-  await expect(page.locator('#moedas b')).toHaveText('84');
+  await expect(page.locator('#moedas b')).toHaveText('84', { timeout: 20_000 }); // a moeda vem na volta
   await expect(page.locator('#vender')).not.toContainText('+');
   expect((await estado(page)).cesto).toEqual({});
 });
@@ -218,7 +208,7 @@ test('vendeu com a casa fora da tela: o botão diz que a caminhonete está na es
   expect(await conferirArrumacao(page)).toEqual([]);
   await vender.click();
   await expect(page.locator('#recado')).toHaveText('A caminhonete foi vender e já volta.');
-  expect((await estado(page)).moedas).toBe(30);
+  expect((await estado(page)).moedas).toBe(18); // a moeda só vem na volta
   // Voltando para casa, é a caminhonete que se vê, e não o botão.
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
   await expect(vender).toBeHidden();
@@ -226,8 +216,9 @@ test('vendeu com a casa fora da tela: o botão diz que a caminhonete está na es
   expect(await camera()).toEqual(antes);
   await expect(vender).toHaveText('Na estrada');
   await page.evaluate(() => Object.assign(window, { passou: 8100 }));
-  await expect(vender).toBeHidden(); // chegou
+  await expect(vender).toBeHidden({ timeout: 20_000 }); // chegou: a volta é avisada no relógio de verdade
   expect(await page.evaluate(() => window.herdeiros.mundo.caminhonete.naEstrada)).toBe(false);
+  await expect.poll(async () => (await estado(page)).moedas, { timeout: 20_000 }).toBe(30);
 });
 
 test('vendeu, o aviso de cesto cheio some', async ({ page }) => {
@@ -246,16 +237,15 @@ test('vendeu, o aviso de cesto cheio some', async ({ page }) => {
 });
 
 test('desfazer: volta a venda e a compra, some no fim e não deixa o toque apressado cair no mapa', async ({ page, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   await comProgresso(page, { moedas: 640, cesto: { alface: 2 } });
   const botao = page.locator('#desfazer');
   await expect(botao).toBeHidden();
 
   await page.locator('#vender').click();
-  await expect(page.locator('#moedas b')).toHaveText('652');
-  await botao.click();
+  await expect(page.locator('#vender')).toHaveText('Na estrada');
+  await botao.click(); // a caminhonete volta com a carga
   await expect(page.locator('#moedas b')).toHaveText('640');
-  await expect(page.locator('#moedas .flutua')).toHaveCount(0);
   await expect(page.locator('#cesto')).toHaveText('2/27');
   await expect(page.locator('#vender')).toBeVisible();
   await expect(botao).toBeHidden();
@@ -299,7 +289,7 @@ test('desfazer com o painel aberto não tira os preços do lugar, e o que voltou
 });
 
 test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ page, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   const vizinho = await quadradoLivre(page, { x: 1, y: 0 });
   await tocarNoMapa(page, hasTouch, vizinho.x, vizinho.y);
   const painel = page.locator('#painel');
@@ -332,7 +322,7 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
 
 test('um toque só no mapa nunca aperta o botão que abriu debaixo do dedo', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'só o toque manda um clique depois de soltar o dedo');
-  await abrir(page);
+  await abrirInteira(page);
   await comProgresso(page, { moedas: 640 });
   // O clique atrasado do navegador cai no que estiver no ponto: aqui, o "comprar" do painel recém-aberto.
   await page.evaluate(() => {
@@ -414,7 +404,7 @@ test('começar de novo pergunta duas vezes, e o segundo toque no mesmo lugar nã
 
 test('no computador, tudo pelo teclado', async ({ page, isMobile }) => {
   test.skip(isMobile, 'celular não tem teclado');
-  await abrir(page);
+  await abrirInteira(page);
   const naMao = page.locator('.ferramenta[aria-pressed=true]');
   await page.keyboard.press('2');
   await expect(naMao).toHaveAttribute('data-ferramenta', 'foice');

@@ -1,7 +1,7 @@
 import { sortear, type NomeDaSequencia, type Ponto, type SituacaoDaGalinha } from '../contratos';
 
 /** Quintal das galinhas: na frente do ninho e do comedouro, longe da parede. */
-export const QUINTAL = { x: 5.2, y: 6.1, largura: 5.2, altura: 1.8 };
+export const QUINTAL = { x: 5.2, y: 6.1, largura: 5.2, altura: 1.65 }; // abaixo de y = 7,8: a traseira da caminhonete varre ali
 export const GALINHAS = 8;
 
 /** Os três lugares em que se bica DENTRO do comedouro, e para onde a galinha olha em cada um. */

@@ -126,6 +126,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
+/* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
+.painel { max-height: calc(100dvh - 330px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
@@ -195,7 +197,9 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .comprando .linha > :not(.desfazer), .comprando .desfazer.sumido { display: flex; visibility: hidden; }
   .ferramentas { grid-template-columns: repeat(2, minmax(60px, auto)); width: auto; }
   .sementes, .lugar-do-painel { grid-area: centro; max-width: 390px; }
-  .painel { padding-bottom: 6px; }
+  /* Deitado sobra pouca altura: o painel rola por dentro, sem encostar no aviso de cima. */
+  .painel { padding-bottom: 6px; max-height: calc(100dvh - 132px); }
+  .comprando .versao { display: none; } /* volta quando o painel fechar */
   .painel header { min-height: 40px; margin-bottom: -4px; }
   .menu { width: min(620px, calc(100vw - 24px)); }
   .pagina.itens { grid-template-columns: 1fr 1fr; }
@@ -224,4 +228,13 @@ body:has(#medidor) .topo { margin-top: 88px; }
 @media (prefers-reduced-motion: reduce) {
   .tela *, .tela { animation: none !important; transition: none !important; }
   .chama { outline: 3px solid var(--traco); }
+}
+
+/* Ficou melhor: o botão pulsa. */
+@keyframes pulsa {
+  30%, 70% { transform: scale(1.18); filter: brightness(1.25); }
+  50% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ferramenta.pulsa { animation: pulsa 1.2s ease-in-out; }
 }

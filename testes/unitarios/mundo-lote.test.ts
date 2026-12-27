@@ -29,6 +29,7 @@ function figurasDeMentira() {
     pulsoDaFoice: { x: 0, y: 0 },
     enfeite: () => null,
     incompletas: false,
+    giro: () => null,
     destruir: () => {},
   };
   return { figuras, pedidos };

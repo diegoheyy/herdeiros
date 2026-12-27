@@ -56,3 +56,20 @@ describe('viagem da caminhonete', () => {
     expect(ondeVai(2500, DURA, 2000)).toMatchObject({ cheia: true, virada: { x: 1, y: 0 } });
   });
 });
+
+describe('cavalo de pau na chegada', () => {
+  it('só na volta com a figura do giro, sem salto, girando e parando na vaga', () => {
+    let antes = ondeVai(0, DURA, null, 30, true);
+    let girou = 0;
+    for (let t = 1; t < DURA; t++) {
+      const agora = ondeVai(t, DURA, null, 30, true);
+      expect(Math.hypot(agora.lugar.x - antes.lugar.x, agora.lugar.y - antes.lugar.y)).toBeLessThan(0.05);
+      if (agora.volta !== undefined) girou++;
+      antes = agora;
+    }
+    expect(girou).toBeGreaterThan(1000);
+    expect(Math.hypot(antes.lugar.x - VAGA.x, antes.lugar.y - VAGA.y)).toBeLessThan(0.02);
+    expect(ondeVai(DURA, DURA, null, 30, true)).toEqual(NA_VAGA);
+    expect(ondeVai(DURA * 0.9, DURA, null, 30).volta).toBeUndefined();
+  });
+});

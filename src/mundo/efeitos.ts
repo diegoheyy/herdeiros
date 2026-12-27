@@ -67,6 +67,15 @@ export class Efeitos {
     this.#comeco = this.calmo() ? t : Math.min(t + CADENCIA.atrasoMaximo, Math.max(t, this.#comeco + CADENCIA.passo));
   }
 
+  /**
+   * Uma obra de compra. `passo` vai de 0 a 1 e termina no desenho que a fazenda pede: se limparem os efeitos
+   * no meio (desfazer), é para lá que vai.
+   */
+  obra(dura: number, passo: (k: number) => void, fim?: () => void): void {
+    this.#comeco = this.agora();
+    this.#animar({ dura, passo, ...(fim && { fim }) });
+  }
+
   /** O mapa mudou de âncora ou o lote saiu da tela: tudo que estava no ar some. */
   limpar(): void {
     for (const a of this.#animacoes) {

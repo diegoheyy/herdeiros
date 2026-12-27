@@ -1,6 +1,7 @@
-import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite } from 'pixi.js';
+import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite, type Texture } from 'pixi.js';
 import {
   CULTURAS,
+  arrumarNoCesto,
   LADO_DO_LOTE,
   LOTE_DA_SEDE,
   QUARTOS,
@@ -34,13 +35,14 @@ import { Luva } from '../mao/luva';
 import { Deslize, falta } from '../mao/movimento';
 import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
-import { montarCaminhonete } from './caminhonete';
+import { cercar, reformar, type Marco } from './obras';
+import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { ondeAnda } from './galinhas';
 import { CASA, COMEDOURO, GALINHEIRO, NINHO, type VidaNaSede } from './sede';
-import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, ondeVai } from './viagem';
+import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
 
 /**
@@ -257,6 +259,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   let ondeEsta: Ponto = VAGA;
   let naRua = false;
   let ultimaPoeira = 0;
+  /** Quando começa o último cavalo de pau, no relógio do jogo: a marca e a poeira ficam depois que a viagem acaba. */
+  let manobraEm: number | null = null;
 
   const viagemNoEstado = (estado: Estado) => {
     const volta = regras.viagemVoltaEm(estado);
@@ -286,7 +290,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (desfeita && t - desfeita.saiu < fimDaViagem(desfeita.dura, desfeita.aos)) [viagem, aos] = [desfeita, desfeita.aos];
     else desfeita = null;
     if (viagem && destino?.saiu !== viagem.saiu) destino = { saiu: viagem.saiu, longe: longeDaTela() };
-    let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? 1, aos, destino?.longe);
+    const cavalo = !calmo() && figuras.giro(0) !== null;
+    let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? 1, aos, destino?.longe, cavalo);
+    if (aos !== null || calmo()) manobraEm = null;
+    else if (viagem && cavalo) manobraEm = viagem.saiu + inicioDaManobra(viagem.dura);
+    const ha = manobraEm === null ? null : t - manobraEm;
+    if (ha !== null && ha >= RASTRO_MS) manobraEm = null;
+    const rastro = caminhonete.rastro(ha === null || ha < 0 ? null : ha);
     naRua = viagem !== null && t - viagem.saiu < fimDaViagem(viagem.dura, aos);
     // Com menos movimento pedido, ela não anda: fica na vaga, e o botão conta que ela saiu.
     if (calmo()) onde = { ...onde, lugar: VAGA, virada: { x: 1, y: 0 }, sequencia: 'parada' };
@@ -301,8 +311,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const atual = coisas.getChildIndex(caminhonete.rua);
       if (atual !== i + 1) coisas.setChildIndex(caminhonete.rua, atual < i ? i : i + 1);
     }
-    if (!caminhonete.dirigir(onde, agora())) return false;
-    if (onde.sequencia === 'andando' && agora() - ultimaPoeira > POEIRA_MS) {
+    if (!caminhonete.dirigir(onde, agora())) return rastro;
+    if (onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
       ultimaPoeira = agora();
       const { lugar, virada } = onde;
       efeitos.poeira(naCamada(naSede({ x: lugar.x - virada.x * 0.9, y: lugar.y - virada.y * 0.9 })));
@@ -401,6 +411,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
+    // Colhendo, o cesto enche quando a planta cai nele; vendendo ou desfazendo, na hora.
+    if (eventos.some((e) => e.tipo === 'colheu') && !calmo()) enchendo ??= setTimeout(encherOCesto, CAI_NO_CESTO_MS);
+    else if (estado.cesto !== antes.cesto || estado.melhorias !== antes.melhorias) {
+      if (enchendo !== null) clearTimeout(enchendo);
+      encherOCesto();
+    }
     for (const evento of eventos) if (evento.tipo === 'caminhoneteSaiu') partir(evento.itens);
     for (const evento of eventos) responderNaSede(evento);
     if (voltou) {
@@ -410,7 +426,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       gesto.interromper(); // o dedo que ainda está na tela não continua o que acabou de ser desfeito
       efeitos.limpar();
     }
-    if (estado.quartos !== antes.quartos) {
+    const comprouTerra = !calmo() && eventos.some((e) => e.tipo === 'comprouQuarto' || e.tipo === 'comprouLote');
+    if (comprouTerra) refazerComObra();
+    else if (estado.quartos !== antes.quartos) {
       efeitos.limpar();
       for (const item of [...desenhados.values()]) tirar(item);
     } else if (estado.lotes !== antes.lotes) {
@@ -431,7 +449,66 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         eventos.forEach((evento, i) => responder(evento, visuais[i]!));
       }
     }
+    const obras = calmo() ? [] : eventos.filter((e) => e.tipo === 'melhorouCasa' || e.tipo === 'arrumouGalinheiro' || e.tipo === 'comprouGalinha');
+    // A foto de antes, para a construção velha encolher.
+    const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
+    const fotos = obras.map((e) => (e.tipo === 'comprouGalinha' || !sede?.sede ? null : foto(sede.sede.construcao(e.tipo === 'melhorouCasa' ? 'casa' : 'galinheiro').corpo)));
     mostrarSede();
+    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
+    for (const evento of eventos) if (evento.tipo === 'comprouMelhoria') luva.festejar(FERRAMENTA_DA_MELHORIA[evento.melhoria], { x: camera.largura / 2, y: camera.altura * 0.36 });
+    sujo = true;
+  }
+
+  const FERRAMENTA_DA_MELHORIA = { mao: 'enxada', cesto: 'cesto', regador: 'regador' } as const;
+
+  const foto = (s: Sprite): { textura: Texture; ax: number; ay: number; escala: number } => ({ textura: s.texture, ax: s.anchor.x, ay: s.anchor.y, escala: s.scale.x });
+
+  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
+    const sede = item.sede!;
+    const galinhaSai = (i: number, ms: number) => efeitos.obra(ms, (k) => sede.chegar(i, k < 1 ? k : null));
+    if (evento.tipo === 'comprouGalinha') return galinhaSai(evento.galinha, 1600);
+    const { corpo, sombra } = sede.construcao(evento.tipo === 'melhorouCasa' ? 'casa' : 'galinheiro');
+    if (velha) reformar(efeitos, corpo, sombra, velha, { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y });
+    if (evento.tipo === 'arrumouGalinheiro') galinhaSai(0, 2200); // sai depois que o galinheiro fica de pé
+  }
+
+  /** Comprou terra: cercas e placas mudam em volta. Refaz os lotes e mostra o que saiu e o que entrou. */
+  function refazerComObra(): void {
+    efeitos.limpar();
+    const antes = new Map<string, Marco>();
+    for (const item of desenhados.values()) {
+      for (const [chave, marco] of item.marcos) {
+        marco.coisa.removeFromParent();
+        marco.coisa.position.x += item.coisas.x;
+        marco.coisa.position.y += item.coisas.y;
+        antes.set(chave, marco);
+      }
+    }
+    for (const item of [...desenhados.values()]) tirar(item);
+    arrumarLotes();
+    const entram: Marco[] = [];
+    const ficam = new Set<string>();
+    for (const item of desenhados.values()) {
+      for (const [chave, marco] of item.marcos) {
+        if (antes.has(chave)) ficam.add(chave);
+        else entram.push(marco);
+      }
+    }
+    const saem: Marco[] = [];
+    for (const [chave, marco] of antes) {
+      if (ficam.has(chave)) marco.coisa.destroy({ children: true });
+      else saem.push(marco);
+    }
+    cercar(efeitos, saem, entram);
+  }
+
+  /** Quanto a planta colhida leva para cair no cesto. */
+  const CAI_NO_CESTO_MS = 400;
+  let enchendo: ReturnType<typeof setTimeout> | null = null;
+
+  function encherOCesto(): void {
+    enchendo = null;
+    luva.encher(arrumarNoCesto(jogo.estado.cesto, regras.tamanhoDoCesto(jogo.estado)));
     sujo = true;
   }
 
@@ -675,6 +752,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   medir();
   camera.zoom = Math.min(CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura), camera.largura / CABE_AO_ABRIR);
   app.renderer.on('resize', medir);
+  encherOCesto(); // quem já jogava abre com o que tinha colhido
   const pararDeOuvir = jogo.aoMudar(aoMudar);
   app.ticker.add(quadro);
 
@@ -721,6 +799,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       gesto.interromper();
       raiz.removeEventListener('pointerdown', pararOMapa, true);
       clearInterval(crescimento);
+      if (enchendo !== null) clearTimeout(enchendo);
       app.destroy({ removeView: true }, { children: true });
       figuras.destruir();
     },

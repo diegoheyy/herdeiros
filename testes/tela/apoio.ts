@@ -1,5 +1,6 @@
 import { expect, test as base, type CDPSession, type Page } from '@playwright/test';
 import type { Jogo, Mundo, Ponto, Regras, Salvamento } from '../../src/contratos';
+import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 
 declare global {
   interface Window {
@@ -13,6 +14,8 @@ export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | n
   reclamacaoEsperada: [null, { option: true }],
   semErros: [
     async ({ page, reclamacaoEsperada }, use) => {
+      // O tutorial tem os seus testes nas regras. Aqui todos já passaram por ele.
+      await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
       const erros: string[] = [];
       page.on('pageerror', (erro) => erros.push(erro.message));
       page.on('console', (m) => {
@@ -31,6 +34,21 @@ export { expect };
 export async function abrir(page: Page, busca = 'teste'): Promise<void> {
   await page.goto(`./?${busca}`);
   await page.waitForFunction(() => window.herdeiros?.mundo.lotesDesenhados > 0);
+}
+
+/** Troca o que está guardado e reabre: o único jeito de pôr moedas sem jogar por horas. */
+export async function comProgresso(page: Page, mais: object): Promise<void> {
+  const codigo = await page.evaluate(() => window.herdeiros.salvamento.exportar());
+  const dados = (await deCodigo(codigo)) as { cabecalho: object };
+  const novo = await paraCodigo({ ...dados, cabecalho: { ...dados.cabecalho, ...mais } });
+  await page.evaluate((c) => window.herdeiros.salvamento.importar(c), novo);
+  await abrir(page);
+}
+
+/** A fazenda de quem já abriu os quatro quartos e tem a casa maior: lote inteiro e milho. */
+export async function abrirInteira(page: Page): Promise<void> {
+  await abrir(page);
+  await comProgresso(page, { quartos: [true, true, true, true], casa: 3 });
 }
 
 /** Espera o desenho acompanhar a câmera. */

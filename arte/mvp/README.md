@@ -1,6 +1,6 @@
 # Arte do MVP (etapa 1, tarefa F)
 
-`npm run figuras` desenha tudo e grava `public/figuras/`: quatro folhas WebP e o `indice.json` do contrato (`src/contratos/figuras.ts`). Leva uns 20 segundos e usa o Chrome instalado. Regras de desenho: `docs/ESTILO.md`.
+`npm run figuras` desenha tudo e grava `public/figuras/`: seis folhas WebP (as duas últimas, com `depois`, só têm enfeite de movimento e são menores) e o `indice.json` do contrato (`src/contratos/figuras.ts`). Leva uns 20 segundos e usa o Chrome instalado. Regras de desenho: `docs/ESTILO.md`.
 
 | Comando | O que sai |
 |---|---|
@@ -32,6 +32,8 @@ Pôr uma entrada em `LISTA['grupo/nome']` com `modo` e `quadros: [{ d, s }]`. `d
 - **Galinha**: `comendo` bica na altura do cocho; `comFome` é murcha, com rabo, asa e crista caídos e olho meio fechado.
 - **Caminhonete**: `parada` e `andando` com carga, `paradaVazia` e `andandoVazia` sem. Andando, a figura é a parada, com o apoio subindo e descendo, mais as duas rodas em `sobre`, desenhadas por cima no mesmo apoio.
 - **`porteiraFrente`**: só o mourão da frente. Porteira inteira por baixo da caminhonete, este por cima: ela passa pelo meio.
+- **Cavalo de pau** (`movel/caminhoneteGirando`): 25 quadros, meia volta: de NO a SE, passando por SO. O caminho é `cavaloDePau(k)` e o quadro é `quadroDoGiro(figura, volta)`, em `src/contratos/figuras.ts`. `cenario/marcaDePneu` vai no chão, com o apoio na vaga; `cenario/poeira`, nas rodas de trás.
+- **Cesto em camadas**: `mao/cestoFundo`, as peças de `arrumarNoCesto(cesto, cabe)` (`colheita/*`) e `mao/cestoFrente`, tudo no mesmo apoio. `mao/cesto`, já cheio, é o antigo.
 - **`foice`**: apoio na barriga da lâmina. **`capimCortado`**: cai para a direita; espelhar em x para o outro lado.
 - **`placa`**: área de escrita, em px do zoom 1 a partir do apoio: x de -56 a 56, y de -82 a -42.
 - **Luva**: o apoio é o ponto do dedo do jogador, e a luva fica acima dele.

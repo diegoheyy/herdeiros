@@ -2,13 +2,19 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CAVALO_DE_PAU_MS,
   DIRECOES_DO_CHAO,
   FERRAMENTAS,
   FIGURAS_DA_ETAPA_1,
   FIGURAS_DO_COMECO_NOVO,
+  ITENS_DO_CESTO,
   TRALHAS,
+  arrumarNoCesto,
+  cavaloDePau,
   conferirIndice,
   escolherQuadro,
+  quadroDoGiro,
+  type FiguraFixa,
   type IndiceDeFiguras,
   type NomeDaFigura,
   type Quadro,
@@ -36,14 +42,22 @@ describe('figuras da etapa 1', () => {
     expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO])).toEqual([]);
   });
 
-  it('cabe em quatro folhas de 2048 x 2048 e 1,6 MB, e o índice diz o tamanho certo delas', () => {
-    expect(indice.folhas.length).toBeLessThanOrEqual(4);
-    expect(readdirSync(pasta).reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0)).toBeLessThanOrEqual(1_600_000);
-    for (const { arquivo, largura, altura, pixelsPorQuadrado } of indice.folhas) {
+  it('para abrir, baixa até quatro folhas e 1,6 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
+    const peso = (arquivos: readonly string[]) => arquivos.reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0);
+    const [abrir, depois] = [indice.folhas.filter((f) => !f.depois), indice.folhas.filter((f) => f.depois)].map((l) => l.map((f) => f.arquivo)) as [string[], string[]];
+    expect(abrir.length).toBeLessThanOrEqual(4);
+    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(1_600_000);
+    expect(peso(depois)).toBeLessThanOrEqual(500_000);
+    const enfeites = Object.entries(indice.figuras).filter(([, f]) => indice.folhas[f.folha]!.depois).map(([nome]) => nome);
+    expect(enfeites.sort()).toEqual(['cenario/marcaDePneu', 'cenario/poeira', 'movel/caminhoneteGirando']);
+  });
+
+  it('as folhas têm até 2048 x 2048, e o índice diz o tamanho certo delas', () => {
+    for (const { arquivo, largura, altura, pixelsPorQuadrado, depois } of indice.folhas) {
       expect(existsSync(join(pasta, arquivo))).toBe(true);
       expect(medidaDoWebp(join(pasta, arquivo))).toEqual({ largura, altura });
       expect(Math.max(largura, altura)).toBeLessThanOrEqual(2048);
-      expect(pixelsPorQuadrado).toBe(256);
+      expect(pixelsPorQuadrado).toBe(depois ? 160 : 256);
     }
     const noDisco = readdirSync(pasta).filter((f) => f.endsWith('.webp')).sort();
     expect(noDisco).toEqual(indice.folhas.map((f) => f.arquivo).sort());
@@ -80,7 +94,7 @@ describe('figuras da etapa 1', () => {
       expect(quadrosFixos(nome)[0]!.sombra).toBeDefined();
     }
     for (const nome of FIGURAS_DO_COMECO_NOVO) {
-      if (!nome.startsWith('mao/') && nome !== 'cenario/porteiraFrente') expect(quadrosFixos(nome)[0]!.sombra, nome).toBeDefined();
+      if (/^(cenario|movel)/.test(nome) && !['cenario/porteiraFrente', 'cenario/marcaDePneu', 'cenario/poeira'].includes(nome)) expect(quadrosFixos(nome)[0]!.sombra, nome).toBeDefined();
     }
   });
 
@@ -116,6 +130,45 @@ describe('figuras da etapa 1', () => {
     }
     const [cheia, vazia] = (['parada', 'paradaVazia'] as const).map((sequencia) => escolherQuadro(carro, { ms: 0, sequencia }));
     expect(lugar(cheia!)).not.toBe(lugar(vazia!));
+  });
+
+  it('o cavalo de pau vira 180 graus sem salto, e termina parado na vaga olhando SE', () => {
+    const giro = indice.figuras['movel/caminhoneteGirando'] as FiguraFixa;
+    const quadros = Array.from({ length: 67 }, (_, i) => cavaloDePau((i * 1000) / 60 / CAVALO_DE_PAU_MS)); // a 60 por segundo
+    expect(quadros[0]!.volta).toBe(0.5); // chega olhando NO
+    for (const [i, q] of quadros.entries()) {
+      if (i === 0) continue;
+      const antes = quadros[i - 1]!;
+      const virou = antes.volta - q.volta;
+      expect(virou).toBeGreaterThanOrEqual(0); // só para um lado
+      expect(virou).toBeLessThanOrEqual(1 / 48); // nunca pula um desenho
+      expect(Math.hypot(q.x - antes.x, q.y - antes.y)).toBeLessThan(0.12);
+    }
+    const fim = cavaloDePau(1);
+    expect([fim.x, fim.y, fim.volta].map((n) => Math.abs(n))).toEqual([0, 0, 0].map((n) => expect.closeTo(n)));
+    // Um desenho para cada ângulo, do NO ao SE, passando por SO.
+    expect(new Set(giro.quadros.map((q) => `${q.x},${q.y}`)).size).toBe(25);
+    expect(quadroDoGiro(giro, 0.5)).toBe(giro.quadros[0]);
+    expect(quadroDoGiro(giro, 0.25)).toBe(giro.quadros[12]);
+    expect(quadroDoGiro(giro, 0)).toBe(giro.quadros[24]);
+  });
+
+  it('o cesto começa vazio, enche sem diminuir e mostra o que foi colhido', () => {
+    expect(arrumarNoCesto({}, 27)).toEqual([]);
+    expect(arrumarNoCesto({ alface: 0 }, 27)).toEqual([]);
+    expect(arrumarNoCesto({ cenoura: 1 }, 800).map((p) => p.item)).toEqual(['cenoura']);
+    for (const cabe of [27, 827]) {
+      let antes = 0;
+      for (let n = 1; n <= cabe; n++) {
+        const pecas = arrumarNoCesto({ alface: n }, cabe);
+        expect(pecas.length).toBeGreaterThanOrEqual(antes);
+        expect(pecas.length).toBeLessThanOrEqual(n);
+        antes = pecas.length;
+      }
+      expect(antes).toBe(14);
+    }
+    const cheio = arrumarNoCesto({ alface: 9, cenoura: 9, milho: 6, ovo: 3 }, 27);
+    expect(new Set(cheio.map((p) => p.item))).toEqual(new Set(ITENS_DO_CESTO));
   });
 
   it('o que é vivo se mexe', () => {

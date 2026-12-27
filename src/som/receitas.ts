@@ -174,6 +174,15 @@ const presente: Receita = (ctx, saida, t) => {
   );
 };
 
+/** Obra: quatro marteladas na madeira. */
+const martelo: Receita = (ctx, saida, t) => {
+  for (let i = 0; i < 4; i++) {
+    const inicio = t + i * 0.26;
+    tom(ctx, saida, inicio, { forma: 'sine', de: 240 * pouco(0.15), ate: 90, pico: 0.5, subida: 0.002, descida: 0.09 });
+    sopro(ctx, saida, inicio, { filtro: 'bandpass', de: 1800 * pouco(0.2), q: 2, pico: 0.3, subida: 0.001, descida: 0.035 });
+  }
+};
+
 /** Voltar atrás: a foice ao contrário e duas notas que descem. Manso, porque não é erro nem castigo. */
 const desfazer: Receita = (ctx, saida, t) => {
   sopro(ctx, saida, t, { filtro: 'bandpass', de: 2300, ate: 800, q: 1.1, pico: 0.3, subida: 0.05, descida: 0.12 });
@@ -221,7 +230,7 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer, motor } as const;
+export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, martelo, recusa, presente, botao, desfazer, motor } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */
