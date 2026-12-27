@@ -44,7 +44,7 @@ import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { CASA, COMEDOURO, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
-import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
+import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 
 /**
  * O MUNDO: o mapa desenhado e os gestos.
@@ -132,17 +132,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const aVenda = (lote: EnderecoLote) => regras.precoDoLote(jogo.estado, lote) !== null;
 
   function arredoresDe(lote: EnderecoLote): Arredores {
-    // Toda cerca é da beira de trás de alguém: assim nenhuma sai em dobro, e a ordem fica certa.
-    const cercado = (vizinho: EnderecoLote): Cerca | null => {
-      const daSede = mesmoLugar(lote, LOTE_DA_SEDE) || mesmoLugar(vizinho, LOTE_DA_SEDE);
-      if (daSede) return mesmoLugar(lote, { x: 0, y: 0 }) ? null : 'nova'; // a casa se abre para a horta
-      if (!aVenda(lote) && !aVenda(vizinho)) return null;
-      return eMeu(lote) || eMeu(vizinho) ? 'nova' : 'velha';
+    const terreno: Terreno = {
+      meu: (q) => mesmoLugar(loteDoQuadrado(q), LOTE_DA_SEDE) || regras.eDoJogador(jogo.estado, q),
+      aVenda,
     };
     return {
       preco: regras.precoDoLote(jogo.estado, lote),
-      cercaX: cercado({ x: lote.x, y: lote.y - 1 }),
-      cercaY: cercado({ x: lote.x - 1, y: lote.y }),
+      terreno,
       placa: lugarDaPlaca(lote, eMeu),
       quartos:
         mesmoLugar(lote, { x: 0, y: 0 }) && !jogo.estado.quartos.every(Boolean)

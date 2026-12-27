@@ -19,19 +19,13 @@
   // a do contrato é a velha, do lote à venda; a nova é a mais, para o lote do jogador e a sede
   LISTA['cenario/cercaX'] = cerca('x', true); LISTA['cenario/cercaY'] = cerca('y', true); LISTA['cenario/cercaNovaX'] = cerca('x', false); LISTA['cenario/cercaNovaY'] = cerca('y', false);
 
-  // ---------- porteira: vão de 2 quadrados numa linha de cercaY, folha aberta para fora ----------
-  const mad = '#c99f73';
+  // ---------- porteira: vão de 2 quadrados numa linha de cercaY, só os dois mourões (a folha aberta parecia cerca quebrada) ----------
   LISTA['cenario/porteira'] = { modo: 'parada', area: [420, 360, 140, 180], quadros: [{ semente: 8, d: t => {
     const y0 = -1, L = 1.8, q = (a, z) => P(a, y0, z);
     const poste = y => { mourao(t, 0, y, 1.12, 11, '#c79b6e', { racha: true }); const p = P(0, y, 1.12); t.forma([[p[0] - 15, p[1] - 1], [p[0], p[1] - 10], [p[0] + 15, p[1] - 1], [p[0] + 13, p[1] + 5], [p[0], p[1] + 9], [p[0] - 13, p[1] + 5]], { cor: C.madeiraClara, r: 2.5, w: 2.2, sombra: [[[p[0], p[1] - 12], [p[0] + 20, p[1] - 4], [p[0] + 18, p[1] + 10], [p[0], p[1] + 12]]], curvaS: false }); };
     poste(y0);
-    { const A = q(.14, .2), B = q(L - .1, .72); t.forma([[A[0], A[1] - 6], [B[0], B[1] - 6], [B[0], B[1] + 5], [A[0], A[1] + 5]], { cor: sombra(mad, .5), r: 1, w: 2 }); }
-    for (const z of [.27, .53, .8]) { ripa(t, [.1, y0], [L, y0], z, z, .13, mad, { mancha: 0 }); }
-    for (const a of [.14, L]) { const p = q(a, 0); t.forma([[p[0] - 5.5, p[1] - .05 * ZH], [p[0] + 5.5, p[1] - .05 * ZH], [p[0] + 5.5, p[1] - .87 * ZH], [p[0] - 5.5, p[1] - .87 * ZH]], { cor: luz(mad, .2), r: 1.5, w: 2.1, sombra: [[[p[0] + 1, p[1]], [p[0] + 1, p[1] - ZH], [p[0] + 9, p[1] - ZH], [p[0] + 9, p[1]]]], curvaS: false }); for (const z of [.2, .47, .74]) t.mancha(elipse(p[0], p[1] - z * ZH, 1.5), C.traco, chapa); }
-    for (const z of [.24, .72]) { const p = q(.05, z); t.linha([[p[0] - 8, p[1] - 4], [p[0] + 14, p[1] + 7]], { w: 6 }); t.linha([[p[0] - 7, p[1] - 3.5], [p[0] + 13, p[1] + 6.5]], { w: 2.8, cor: '#8f979c' }); }
-    { const p = q(L + .01, .5); t.linha(elipse(p[0] + 7, p[1] + 1, 6, 6, 0, -1.6, 2.6), { w: 2.8, cor: '#7e858b' }); }
     poste(1); em(t, ...P(.06, 1.12), 0, () => capim(t, 0, 2, .8, '#a3b077', 4)); em(t, ...P(-.12, -.84), 0, () => capim(t, 0, 2, .7, '#a3b077', 3)); } }],
-    s: sombras(...[-1, 1].map(y => sCaixa(-.08, y - .08, .16, .16, 1.05)), sCaixa(.1, -1.03, 1.75, .06, .75, .05)) };
+    s: sombras(...[-1, 1].map(y => sCaixa(-.08, y - .08, .16, .16, 1.05))) };
 
   // ---------- casinha: a da prova, sem a fumaça (que é outra figura) ----------
   const { CASA } = g.CENA, meio = P(CASA.x + CASA.w / 2, CASA.y + CASA.d / 2);

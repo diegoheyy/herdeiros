@@ -1,0 +1,40 @@
+import { eEstrada, loteDoQuadrado, mesmoLugar, type EnderecoLote, type EnderecoQuadrado } from '../contratos';
+
+/**
+ * ONDE TEM CERCA, sem nada de tela.
+ *
+ * Toda divisa do que é do jogador (a sede, os pedaços e os lotes comprados) é cercada: cerca nova onde um lado é
+ * dele e o outro não. Entre lotes que ainda não são dele, a cerca velha marca o que está à venda. A estrada passa.
+ * Lados de quadrado: X vai de `(x, y)` a `(x + 1, y)`; Y vai de `(x, y)` a `(x, y + 1)`.
+ */
+export type Cerca = 'velha' | 'nova';
+export type Lado = 'X' | 'Y';
+
+export interface Terreno {
+  meu(quadrado: EnderecoQuadrado): boolean;
+  aVenda(lote: EnderecoLote): boolean;
+}
+
+export function cercaNaBorda(terreno: Terreno, lado: Lado, x: number, y: number): Cerca | null {
+  const a = { x, y };
+  const b = lado === 'X' ? { x, y: y - 1 } : { x: x - 1, y };
+  // Nenhuma cerca atravessa a estrada, nem a porteira.
+  if (lado === 'Y' && (eEstrada(a) || eEstrada(b))) return null;
+  const meu = terreno.meu(a);
+  if (meu !== terreno.meu(b)) return 'nova';
+  if (meu) return null;
+  const [la, lb] = [loteDoQuadrado(a), loteDoQuadrado(b)];
+  return !mesmoLugar(la, lb) && (terreno.aVenda(la) || terreno.aVenda(lb)) ? 'velha' : null;
+}
+
+/**
+ * Cada tramo traz o mourão do começo. Onde uma fileira acaba sem outro tramo começando, falta o do fim: este diz
+ * de que cerca e de que lado ele é; `null` quando não falta nada.
+ */
+export function mouraoQueFalta(terreno: Terreno, x: number, y: number): { cerca: Cerca; lado: Lado } | null {
+  if (cercaNaBorda(terreno, 'X', x, y) || cercaNaBorda(terreno, 'Y', x, y)) return null;
+  const deX = cercaNaBorda(terreno, 'X', x - 1, y);
+  if (deX) return { cerca: deX, lado: 'X' };
+  const deY = cercaNaBorda(terreno, 'Y', x, y - 1);
+  return deY && { cerca: deY, lado: 'Y' };
+}

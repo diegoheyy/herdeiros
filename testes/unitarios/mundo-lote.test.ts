@@ -7,7 +7,7 @@ import { LoteNoMapa, type Arredores } from '../../src/mundo/lote-no-mapa';
 import { regras } from './apoio';
 
 const AGORA = comoTempoDeJogo(1e9);
-const SEM_NADA: Arredores = { preco: null, cercaX: null, cercaY: null, placa: { x: 6, y: 0.9 }, quartos: null };
+const SEM_NADA: Arredores = { preco: null, terreno: { meu: () => false, aVenda: () => false }, placa: { x: 6, y: 0.9 }, quartos: null };
 
 /** Figuras sem imagem, que anotam os pedidos. Planta tem 4 quadros de 420 ms, como na arte. */
 function figurasDeMentira() {
