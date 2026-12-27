@@ -1,4 +1,5 @@
 import type { IndiceDeFiguras } from './figuras';
+import type { ChaveQuarto } from './gente';
 import type { Jogo } from './jogo';
 import type { EnderecoLote, EnderecoQuadrado, Ponto } from './medidas';
 import type { IdFerramenta } from './melhorias';
@@ -40,7 +41,18 @@ export interface Mundo {
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   /** Onde está o desenho de uma coisa da sede, em px do CSS. */
   sedeNaTela(coisa: CoisaDaSede): Ponto;
+  /** Onde está o ajudante `i`, em px do CSS. */
+  ajudanteNaTela(i: number): Ponto;
+  /** Enquanto houver pintura, o dedo marca quartos em vez de trabalhar ou mover o mapa. `null` acaba. */
+  pintar(pintura: Pintura | null): void;
   destruir(): void;
+}
+
+/** A área de um ajudante sendo pintada: avisa cada quarto por onde o dedo passa. */
+export interface Pintura {
+  readonly ajudante: number;
+  /** `comeco`: primeiro quarto desta passada do dedo, que decide se ela marca ou desmarca. */
+  aoPassar(quarto: ChaveQuarto, comeco: boolean): void;
 }
 
 /** Exemplo: `{ ferramenta: 'semente', cultura: 'milho' }`. A cultura só conta com `semente`. */
@@ -64,6 +76,8 @@ export interface Toque {
   readonly naTela: Ponto;
   /** O desenho da sede debaixo do dedo, se houver um. */
   readonly coisa: CoisaDaSede | null;
+  /** O ajudante debaixo do dedo, se houver um. */
+  readonly ajudante: number | null;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol';

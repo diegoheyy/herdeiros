@@ -1,4 +1,6 @@
 import type { IdCultura } from './planta';
+import { LADO_DO_LOTE, type EnderecoQuadrado } from './medidas';
+import { LADO_DO_QUARTO } from './quarto';
 import type { TempoDeJogo } from './tempo';
 
 /**
@@ -63,4 +65,19 @@ export interface SituacaoDaGente {
   readonly precoDoAjudante: number | null;
   /** `null` antes da casa com varanda. */
   readonly precoDoAlojamento: number | null;
+}
+
+/** Os quadrados de um quarto, na ordem das posições 0 a 35. */
+export function quadradoDoQuarto(chave: ChaveQuarto, casa: number): EnderecoQuadrado {
+  const { x, y, q } = abrirChave(chave);
+  return {
+    x: x * LADO_DO_LOTE + (q % 2) * LADO_DO_QUARTO + (casa % LADO_DO_QUARTO),
+    y: y * LADO_DO_LOTE + Math.floor(q / 2) * LADO_DO_QUARTO + Math.floor(casa / LADO_DO_QUARTO),
+  };
+}
+
+export function abrirChave(chave: string): { x: number; y: number; q: number } {
+  const [lote, q] = chave.split(':') as [string, string];
+  const [x, y] = lote.split(',').map(Number) as [number, number];
+  return { x, y, q: Number(q) };
 }

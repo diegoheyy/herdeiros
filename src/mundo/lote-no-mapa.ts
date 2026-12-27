@@ -97,6 +97,7 @@ export class LoteNoMapa {
   temPlanta = false;
   #lugares: (Lugar | null)[] = [];
   #placas: Container[] = [];
+  #fundos: readonly { fundo: number; coisa: Container }[] = [];
   /** Cercas e placas, por lugar do mundo: comprar terra mostra quais saem e quais entram. */
   readonly marcos = new Map<string, { coisa: Container; placa: boolean }>();
 
@@ -121,7 +122,19 @@ export class LoteNoMapa {
 
     naOrdem.sort((a, b) => a.fundo - b.fundo);
     for (const { coisa } of naOrdem) this.coisas.addChild(coisa);
+    this.#fundos = naOrdem;
     this.atualizar(lote, agora);
+  }
+
+  /** Põe quem anda pelo lote na altura certa: atrás do que está mais à frente. `fundo` é x + y dentro do lote. */
+  encaixar(coisa: Container, fundo: number): void {
+    const antes = this.#fundos.find((f) => f.fundo > fundo && f.coisa.parent === this.coisas);
+    if (coisa.parent === this.coisas) {
+      const eu = this.coisas.getChildIndex(coisa);
+      const ele = antes ? this.coisas.getChildIndex(antes.coisa) : this.coisas.children.length;
+      this.coisas.setChildIndex(coisa, eu < ele ? ele - 1 : ele);
+    } else if (antes) this.coisas.addChildAt(coisa, this.coisas.getChildIndex(antes.coisa));
+    else this.coisas.addChild(coisa);
   }
 
   /** Troca só o que mudou. Devolve se trocou alguma coisa. */

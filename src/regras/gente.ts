@@ -1,6 +1,7 @@
 import {
   LADO_DO_QUARTO,
   LADO_DO_LOTE,
+  abrirChave,
   comoTempoDeJogo,
   eEstrada,
   quadradoDoIndice,
@@ -86,21 +87,6 @@ export function situacaoDaGente(estado: Estado): SituacaoDaGente {
 export function precoDaVelocidade(estado: Estado, ajudante: number): number | null {
   const quem = estado.gente?.ajudantes[ajudante];
   return quem && quem.nivel < NIVEIS_DO_AJUDANTE ? preco(PRECO_DA_VELOCIDADE, SUBIDA_DA_VELOCIDADE, quem.nivel) : null;
-}
-
-/** Os quadrados de um quarto, na ordem das posições 0 a 35. */
-export function quadradoDoQuarto(chave: ChaveQuarto, casa: number): EnderecoQuadrado {
-  const { x, y, q } = abrirChave(chave);
-  return {
-    x: x * LADO_DO_LOTE + (q % 2) * LADO_DO_QUARTO + (casa % LADO_DO_QUARTO),
-    y: y * LADO_DO_LOTE + Math.floor(q / 2) * LADO_DO_QUARTO + Math.floor(casa / LADO_DO_QUARTO),
-  };
-}
-
-export function abrirChave(chave: string): { x: number; y: number; q: number } {
-  const [lote, q] = chave.split(':') as [string, string];
-  const [x, y] = lote.split(',').map(Number) as [number, number];
-  return { x, y, q: Number(q) };
 }
 
 const AREA_DE_CASA: readonly ChaveQuarto[] = ['0,0:0', '0,0:1', '0,0:2', '0,0:3'];

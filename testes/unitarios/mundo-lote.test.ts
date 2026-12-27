@@ -30,6 +30,7 @@ function figurasDeMentira() {
     enfeite: () => null,
     incompletas: false,
     giro: () => null,
+    chamarGente: () => {},
     destruir: () => {},
   };
   return { figuras, pedidos };

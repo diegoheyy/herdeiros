@@ -9,6 +9,7 @@ import {
   LADO_DO_QUARTO,
   type EnderecoLote,
   type IdCultura,
+  type IdFuncao,
   type Produtos,
   type Estado,
   type IdMelhoria,
@@ -17,6 +18,7 @@ import {
 } from '../contratos';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
+import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
 import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
@@ -32,7 +34,8 @@ export type Assunto =
   | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
   | { readonly tipo: 'quarto'; readonly quarto: IdQuarto }
   | { readonly tipo: 'pedidos' }
-  | { readonly tipo: 'paiol' };
+  | { readonly tipo: 'paiol' }
+  | { readonly tipo: 'ajudante'; readonly ajudante: number };
 
 export interface OpcoesDoPainel {
   readonly regras: Regras;
@@ -52,6 +55,12 @@ export interface OpcoesDoPainel {
   aoEntregar(vaga: number): void;
   aoTrocar(vaga: number): void;
   aoComprarLicenca(cultura: IdCultura): void;
+  aoContratar(): void;
+  aoAlojar(): void;
+  aoVerAjudante(ajudante: number): void;
+  aoDarFuncao(ajudante: number, funcao: IdFuncao, cultura?: IdCultura): void;
+  aoPintar(ajudante: number): void;
+  aoAcelerar(ajudante: number): void;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -67,6 +76,7 @@ export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement |
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
   if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
   if (assunto.tipo === 'paiol') return painelDoPaiol(o);
+  if (assunto.tipo === 'ajudante') return painelDoAjudante(assunto.ajudante, o);
   return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
 }
 
@@ -124,6 +134,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
     o,
     ...linhasDoNivel(o),
     ...linhasDaFazenda(o),
+    ...linhasDaGente(o),
     ...MELHORIAS.map((id) => {
       const preco = o.regras.precoDaMelhoria(o.estado, id);
       const nivel = o.estado.melhorias[id];

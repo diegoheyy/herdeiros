@@ -1,0 +1,201 @@
+import { Container, Graphics, type Sprite } from 'pixi.js';
+import {
+  LADO_DO_LOTE,
+  LADO_DO_QUARTO,
+  LOTE_DA_SEDE,
+  abrirChave,
+  direcaoDoPasso,
+  loteDoQuadrado,
+  quadradoDoQuarto,
+  type Ajudante,
+  type EnderecoLote,
+  type Estado,
+  type NomeDaFigura,
+  type NomeDaSequencia,
+  type Ponto,
+  type TempoDeJogo,
+} from '../contratos';
+import { SEGUNDOS_DA_TAREFA, SEGUNDOS_DE_CHEGADA } from '../dados';
+import type { Figuras } from './figuras';
+import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
+import { GALINHEIRO, PORTEIRA } from './sede';
+import { VAGA } from './viagem';
+
+/**
+ * A GENTE NO MAPA
+ *
+ * O que cada um faz e quando termina vem do estado; aqui é só o desenho: onde está agora, andando até a
+ * tarefa e trabalhando nela. Quem está fora da tela não ganha desenho. As posições são em quadrados do mundo.
+ */
+export const GENTE_MS = 66;
+const CORES = [0xffc83d, 0x4fb3ff, 0xff7ab0, 0x9d7bff, 0xff8a3d, 0x3ed1b0];
+/** O passo mais lento, em quadrados por segundo. Longe, anda mais depressa para chegar a tempo. */
+const PASSO = 2.6;
+const ROUPAS = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'] as const satisfies readonly NomeDaFigura[];
+
+const naSede = (p: Ponto): Ponto => ({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
+/** Onde espera quem acabou de chegar: na frente da casa, em fila. */
+const espera = (i: number): Ponto => naSede({ x: 4.6 + (i % 6) * 0.95, y: 8.6 - (Math.floor(i / 6) % 3) * 0.55 });
+
+export interface CenaDaGente {
+  /** Relógio do desenho, em ms. */
+  readonly t: number;
+  readonly tempo: TempoDeJogo;
+  /** O ajudante cuja área está sendo pintada. */
+  readonly pintando: number | null;
+  lote(endereco: EnderecoLote): LoteNoMapa | null;
+  naCamada(p: Ponto): Ponto;
+  aVista(p: Ponto): boolean;
+  /** Muda quando as camadas trocam de referência. */
+  readonly ancora: string;
+}
+
+interface Boneco {
+  x: number;
+  y: number;
+  visto: number;
+  desenho: { corpo: Sprite; sombra: Sprite } | null;
+}
+
+interface Meta {
+  readonly para: Ponto;
+  /** O que faz quando chega lá. */
+  readonly fazendo: NomeDaSequencia;
+  readonly olha: Ponto;
+}
+
+/** Aonde vai e o que faz. `null`: fica onde está. */
+function meta(a: Ajudante, i: number, tempo: number): Meta {
+  const olha = { x: 0, y: 1 };
+  const chegada = (tempo - a.contratadoEm) / (SEGUNDOS_DE_CHEGADA * 1000);
+  if (chegada < 1) {
+    // Vem pela estrada, entra pela porteira e para na frente da casa.
+    const k = Math.max(0, chegada);
+    const pontos = [naSede({ x: PORTEIRA.x + 9, y: 9.6 }), naSede({ x: PORTEIRA.x - 0.5, y: 9.6 }), espera(i)];
+    const [de, ate, u] = k < 0.7 ? [pontos[0]!, pontos[1]!, k / 0.7] : [pontos[1]!, pontos[2]!, (k - 0.7) / 0.3];
+    return { para: { x: de.x + (ate.x - de.x) * u, y: de.y + (ate.y - de.y) * u }, fazendo: 'andando', olha: { x: ate.x - de.x, y: ate.y - de.y } };
+  }
+  if (a.funcao === null) return { para: espera(i), fazendo: 'parada', olha };
+  const { tarefa } = a;
+  if (!tarefa) {
+    const chave = a.area[0];
+    const onde = chave ? quadradoDoQuarto(chave, 0) : null;
+    return { para: onde ? { x: onde.x + 0.6 + (i % 5) * 0.8, y: onde.y + 0.6 } : espera(i), fazendo: 'descansando', olha };
+  }
+  if (tarefa.onde === 'galinheiro') return { para: naSede({ x: GALINHEIRO.x - 0.6, y: GALINHEIRO.y + 2.4 }), fazendo: 'galinhas', olha: { x: 0, y: -1 } };
+  if (tarefa.onde === 'porteira') return { para: naSede({ x: VAGA.x - 1.2, y: VAGA.y - 0.7 }), fazendo: 'vender', olha: { x: 1, y: 0 } };
+  const parte = Math.min(0.999, Math.max(0, 1 - (a.terminaEm - tempo) / (SEGUNDOS_DA_TAREFA * 1000)));
+  const casa = tarefa.casas[Math.floor(parte * tarefa.casas.length)] ?? 0;
+  const q = quadradoDoQuarto(tarefa.onde, casa);
+  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao, olha: { x: -1, y: 0 } };
+}
+
+export function montarGente(figuras: Figuras, calmo: () => boolean) {
+  const areas = new Container();
+  const tinta = new Graphics();
+  areas.addChild(tinta);
+  const bonecos: Boneco[] = [];
+  let pintado = '';
+
+  /** O chão de cada área, numa cor suave. Só redesenha quando muda. */
+  function colorir(estado: Estado, cena: CenaDaGente): boolean {
+    const lista = estado.gente?.ajudantes ?? [];
+    const chave = `${cena.ancora}|${cena.pintando}|${lista.map((a) => a.area.join(' ')).join('|')}`;
+    if (chave === pintado) return false;
+    pintado = chave;
+    tinta.clear();
+    lista.forEach((a, i) => {
+      const forte = cena.pintando === i;
+      for (const quarto of a.area) {
+        const { x, y, q } = abrirChave(quarto);
+        const x0 = x * LADO_DO_LOTE + (q % 2) * LADO_DO_QUARTO + 0.12;
+        const y0 = y * LADO_DO_LOTE + Math.floor(q / 2) * LADO_DO_QUARTO + 0.12;
+        const l = LADO_DO_QUARTO - 0.24;
+        const cantos = [[x0, y0], [x0 + l, y0], [x0 + l, y0 + l], [x0, y0 + l]].flatMap(([cx, cy]) => {
+          const p = cena.naCamada({ x: cx!, y: cy! });
+          return [p.x, p.y];
+        });
+        const cor = CORES[i % CORES.length]!;
+        tinta.poly(cantos).fill({ color: cor, alpha: forte ? 0.34 : 0.13 });
+        tinta.poly(cantos).stroke({ color: cor, width: forte ? 6 : 3, alpha: forte ? 0.95 : 0.45 });
+      }
+    });
+    return true;
+  }
+
+  function guardar(boneco: Boneco): void {
+    if (!boneco.desenho) return;
+    const { corpo, sombra } = boneco.desenho;
+    if (!corpo.destroyed) corpo.destroy();
+    if (!sombra.destroyed) sombra.destroy();
+    boneco.desenho = null;
+  }
+
+  return {
+    areas,
+    /** Devolve se o desenho mudou. */
+    mover(estado: Estado, cena: CenaDaGente): boolean {
+      let mudou = colorir(estado, cena);
+      const lista = estado.gente?.ajudantes ?? [];
+      // Desfeita a contratação, o desenho sai junto.
+      for (const sobra of bonecos.splice(lista.length)) {
+        guardar(sobra);
+        mudou = true;
+      }
+      lista.forEach((a, i) => {
+        const { para, fazendo, olha } = meta(a, i, cena.tempo);
+        const chegando = fazendo === 'andando';
+        const boneco = (bonecos[i] ??= { x: para.x, y: para.y, visto: cena.t, desenho: null });
+        const passou = Math.min(0.25, (cena.t - boneco.visto) / 1000);
+        boneco.visto = cena.t;
+        const [dx, dy] = [para.x - boneco.x, para.y - boneco.y];
+        const falta = Math.hypot(dx, dy);
+        const passo = Math.max(PASSO, falta / 1.5) * passou;
+        let sequencia = fazendo;
+        let anda = olha;
+        if (chegando || falta <= passo || calmo()) [boneco.x, boneco.y] = [para.x, para.y];
+        else {
+          boneco.x += (dx / falta) * passo;
+          boneco.y += (dy / falta) * passo;
+          [sequencia, anda] = ['andando', { x: dx, y: dy }];
+        }
+        const item = cena.aVista(boneco) ? cena.lote(loteDoQuadrado({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
+        const peca = item && figuras.enfeite(ROUPAS[i % ROUPAS.length]!, { ms: cena.t + i * 137, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
+        if (!item || !peca) {
+          if (boneco.desenho) mudou = true;
+          return guardar(boneco);
+        }
+        if (!boneco.desenho || boneco.desenho.corpo.destroyed) {
+          boneco.desenho = { corpo: sprite(peca, { x: 0, y: 0 }), sombra: sprite(figuras.miudeza('vazio'), { x: 0, y: 0 }) };
+        }
+        const { corpo, sombra } = boneco.desenho;
+        const p = cena.naCamada(boneco);
+        const noLote = { x: p.x - item.coisas.x, y: p.y - item.coisas.y };
+        vestir(corpo, peca);
+        corpo.position.set(noLote.x, noLote.y);
+        vestir(sombra, peca.sombra ?? figuras.miudeza('vazio'));
+        sombra.position.set(noLote.x, noLote.y);
+        if (sombra.parent !== item.sombras) item.sombras.addChild(sombra);
+        item.encaixar(corpo, boneco.x + boneco.y - (item.lote.x + item.lote.y) * LADO_DO_LOTE);
+        mudou = true;
+      });
+      return mudou;
+    },
+    onde(i: number): Ponto {
+      const b = bonecos[i];
+      return b ? { x: b.x, y: b.y } : espera(i);
+    },
+    /** Quem está debaixo do dedo. */
+    quemEsta(toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): number | null {
+      let melhor: number | null = null;
+      let menor = Math.max(26, 60 * zoom);
+      bonecos.forEach((b, i) => {
+        if (!b.desenho) return;
+        const p = naTela(b);
+        const d = Math.hypot(toque.x - p.x, toque.y - (p.y - 50 * zoom));
+        if (d < menor) [melhor, menor] = [i, d];
+      });
+      return melhor;
+    },
+  };
+}

@@ -1,0 +1,194 @@
+import { FUNCOES, type Ajudante, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo } from '../contratos';
+import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
+import { el } from './elementos';
+import { icone, type NomeDoIcone } from './icones';
+import { NOME_DA_CULTURA, numero } from './textos';
+
+/**
+ * A GENTE NA TELA
+ *
+ * O painel de cada ajudante (função, área e pressa), as linhas de contratar no painel da casa, a pintura
+ * da área com o dedo e o resumo de quem voltou depois de um tempo. Toda ação passa pelo desfazer.
+ */
+
+/** Provisórios: o nome é escolha do dono do jogo. */
+export const NOMES_DOS_AJUDANTES = ['Zé', 'Bia', 'Tonho', 'Nena', 'Chico', 'Rosa', 'Duda', 'Lico'] as const;
+export const nomeDoAjudante = (i: number): string => NOMES_DOS_AJUDANTES[i] ?? `Ajudante ${i + 1}`;
+
+const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender' };
+const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete' };
+
+function oQueFaz(a: Ajudante, estado: Estado): string {
+  if (a.funcao === null) return 'Sem serviço ainda';
+  if (!a.tarefa) return estado.moedas < 1 ? 'Sentado: faltam moedas para o salário' : 'Descansando: nada para fazer agora';
+  return {
+    limpar: 'Limpando e preparando a terra',
+    plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
+    colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
+    galinhas: 'Cuidando das galinhas',
+    vender: 'Mandando a caminhonete',
+  }[a.funcao];
+}
+
+/** No painel da casa: quem já trabalha, contratar mais um e o alojamento. */
+export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
+  const situacao = o.regras.situacaoDaGente(o.estado);
+  const ajudantes = o.estado.gente?.ajudantes ?? [];
+  if (!situacao) return [];
+  const linhas = ajudantes.map((a, i) =>
+    linha(
+      a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
+      nomeDoAjudante(i),
+      oQueFaz(a, o.estado),
+      el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
+    ),
+  );
+  if (situacao.precoDoAjudante !== null) {
+    linhas.push(linha('livre', ajudantes.length ? 'Mais um ajudante' : 'Um ajudante', 'Trabalha sozinho, até com o jogo fechado', botaoDePreco(situacao.precoDoAjudante, 'Contratar ajudante', o, o.aoContratar)));
+  }
+  if (situacao.precoDoAlojamento !== null) {
+    linhas.push(linha('casa', 'Alojamento', 'Cabem mais dois ajudantes', botaoDePreco(situacao.precoDoAlojamento, 'Fazer alojamento', o, o.aoAlojar)));
+  }
+  return linhas;
+}
+
+export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | null {
+  const a = o.estado.gente?.ajudantes[i];
+  if (!a) return null;
+  const escolha = (chave: string, desenho: NomeDoIcone, nome: string, marcada: boolean, aoClicar: () => void) =>
+    el(
+      'button',
+      { type: 'button', class: 'escolha', 'data-escolha': chave, 'data-foco': chave, 'aria-pressed': String(marcada), aoClicar },
+      icone(desenho),
+      el('span', {}, nome),
+    );
+  const funcoes = el(
+    'div',
+    { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
+    ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+  );
+  const partes: HTMLElement[] = [el('p', { class: 'fazendo' }, oQueFaz(a, o.estado)), funcoes];
+  if (a.funcao === 'plantar') {
+    partes.push(
+      el(
+        'div',
+        { class: 'escolhas', role: 'group', 'aria-label': 'O que plantar' },
+        ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c))),
+      ),
+    );
+  }
+  if (a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher') {
+    const area = a.area.length ? `${numero(a.area.length)} ${a.area.length === 1 ? 'pedaço pintado' : 'pedaços pintados'}` : 'A horta perto da casa';
+    partes.push(linha('lote', 'Onde trabalha', area, el('button', { type: 'button', class: 'forte', id: 'pintar-area', 'data-foco': 'pintar', aoClicar: () => o.aoPintar(i) }, 'Pintar')));
+  }
+  const preco = o.regras.precoDaVelocidade(o.estado, i);
+  partes.push(
+    preco === null
+      ? linha('melhorar', 'Mais depressa', 'Já está no máximo', el('span', { class: 'completo' }, 'Pronto'))
+      : linha('melhorar', a.nivel ? `Mais depressa · nível ${a.nivel}` : 'Mais depressa', 'Faz um quadrado a mais de cada vez', botaoDePreco(preco, 'Melhorar a pressa', o, () => o.aoAcelerar(i))),
+  );
+  return moldura(nomeDoAjudante(i), o, ...partes);
+}
+
+export interface OpcoesDaGenteNaTela {
+  readonly jogo: Jogo;
+  readonly mundo: Mundo;
+  readonly lugar: HTMLElement;
+  hora(): number;
+  aoMudarPintura(): void;
+}
+
+/** A pintura da área: o dedo marca (ou desmarca) quartos até tocar em "Pronto". */
+export function criarPintura(o: OpcoesDaGenteNaTela) {
+  let quem: number | null = null;
+  let marcando = true;
+  const texto = el('p', {});
+  const cartao = el(
+    'div',
+    { class: 'tutorial pintura papel', id: 'pintura', role: 'status' },
+    texto,
+    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => parar() }, 'Pronto')),
+  );
+  cartao.hidden = true;
+  o.lugar.after(cartao);
+
+  function aoPassar(quarto: ChaveQuarto, comeco: boolean): void {
+    const a = quem === null ? undefined : o.jogo.estado.gente?.ajudantes[quem];
+    if (!a) return parar();
+    const tem = a.area.includes(quarto);
+    if (comeco) {
+      marcando = !tem;
+      o.jogo.comecarGesto(); // a passada inteira se desfaz de uma vez
+    }
+    if (tem === marcando) return;
+    const area = marcando ? [...a.area, quarto] : a.area.filter((q) => q !== quarto);
+    o.jogo.executar({ tipo: 'pintarArea', em: o.hora(), ajudante: quem!, area });
+  }
+
+  function parar(): void {
+    if (quem === null) return;
+    quem = null;
+    cartao.hidden = true;
+    o.mundo.pintar(null);
+    o.aoMudarPintura();
+  }
+
+  return {
+    get ativa() {
+      return quem !== null;
+    },
+    comecar(i: number): void {
+      quem = i;
+      texto.textContent = `Arraste o dedo pela terra onde ${nomeDoAjudante(i)} vai trabalhar.`;
+      cartao.hidden = false;
+      o.mundo.pintar({ ajudante: i, aoPassar });
+      o.aoMudarPintura();
+    },
+    parar,
+    /** Desfeita a contratação, a pintura acaba. */
+    conferir(): void {
+      if (quem !== null && !o.jogo.estado.gente?.ajudantes[quem]) parar();
+    },
+  };
+}
+
+/** Quanto tempo sem notícia faz valer um resumo. */
+const SUMIDO_MS = 90_000;
+
+const FEZ: Record<IdFuncao, (n: number) => string> = {
+  limpar: (n) => `arrumou ${numero(n)} ${n === 1 ? 'quadrado' : 'quadrados'}`,
+  plantar: (n) => `plantou ${numero(n)}`,
+  colher: (n) => `colheu ${numero(n)}`,
+  galinhas: (n) => `cuidou das galinhas ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
+  vender: (n) => `mandou a caminhonete ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
+};
+
+/** "Zé colheu 34": o que cada um fez enquanto o jogo esteve fechado. Vazio se não há o que contar. */
+export function resumoDaVolta(antes: Estado, depois: Estado): string[] {
+  if (depois.relogio.ultimaHora - antes.relogio.ultimaHora < SUMIDO_MS) return [];
+  return (depois.gente?.ajudantes ?? []).flatMap((a, i) => {
+    const n = a.feito - (antes.gente?.ajudantes[i]?.feito ?? a.feito);
+    return n > 0 && a.funcao ? [`${nomeDoAjudante(i)} ${FEZ[a.funcao](n)}`] : [];
+  });
+}
+
+export function criarResumo(camada: HTMLElement) {
+  const lista = el('ul', {});
+  const cartao = el(
+    'div',
+    { class: 'tutorial resumo papel', id: 'resumo', role: 'status' },
+    el('p', {}, 'Enquanto você esteve fora:'),
+    lista,
+    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'resumo-ok', aoClicar: () => (cartao.hidden = true) }, 'Que bom')),
+  );
+  cartao.hidden = true;
+  camada.querySelector('.avisos')!.prepend(cartao);
+  return {
+    mostrar(linhas: readonly string[]): void {
+      if (!linhas.length) return;
+      const mais = linhas.length - 5;
+      lista.replaceChildren(...linhas.slice(0, 5).map((t) => el('li', {}, t)), ...(mais > 0 ? [el('li', {}, `e mais ${numero(mais)}`)] : []));
+      cartao.hidden = false;
+    },
+  };
+}

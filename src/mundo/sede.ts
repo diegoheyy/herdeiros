@@ -15,6 +15,9 @@ export const COMEDOURO: Ponto = { x: 9.5, y: 5.6 };
 export const PORTEIRA: Ponto = { x: 12, y: 10 };
 export const PAIOL: Ponto = { x: 2.8, y: 3 };
 export const QUADRO: Ponto = { x: 11.2, y: 8.3 };
+export const ALOJAMENTO: Ponto = { x: 5.7, y: 1.5 };
+/** Por enquanto é o barraco antigo, menor. */
+const DO_ALOJAMENTO = 0.7;
 
 /** O paiol troca de tamanho a cada tantas melhorias. */
 export const tamanhoDoPaiol = (nivel: number): 1 | 2 | 3 => (nivel < 10 ? 1 : nivel < 30 ? 2 : 3);
@@ -30,11 +33,13 @@ export interface VidaNaSede {
   /** Todas, inclusive as que não se desenham. */
   readonly total?: number;
   readonly ovos: number;
+  /** Quantas vezes o alojamento foi feito; zero, não há. */
+  readonly alojamento?: number;
   /** Tamanho do paiol; `null` antes de os pedidos abrirem (e aí também não há quadro). */
   readonly paiol: 1 | 2 | 3 | null;
 }
 
-export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro';
+export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento';
 
 export interface SedeNoMapa {
   /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
@@ -76,7 +81,14 @@ export function montarSede(
   const comedouro = lugar(COMEDOURO);
   const paiol = lugar(PAIOL);
   const quadro = lugar(QUADRO);
-  const construcoes = { casa, galinheiro, paiol, quadro };
+  const alojamento = lugar(ALOJAMENTO);
+  const construcoes = { casa, galinheiro, paiol, quadro, alojamento };
+  /** Um prédio só: o número diz quantas vezes cresceu. */
+  const quantosAlojamentos = new Text({ text: '', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 8, join: 'round' } } });
+  quantosAlojamentos.anchor.set(0.5, 1);
+  quantosAlojamentos.position.copyFrom(paraMundo(ALOJAMENTO));
+  quantosAlojamentos.y -= 120;
+  por(ALOJAMENTO.x + ALOJAMENTO.y + 3, quantosAlojamentos);
   /** Quantas galinhas há, quando não cabem todas no desenho. */
   const total = new Text({ text: '', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 34, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 9, join: 'round' } } });
   total.anchor.set(0.5, 1);
@@ -141,6 +153,12 @@ export function montarSede(
       const vazio = { ...nada, sombra: null, sobre: [] };
       paiol(nova.paiol ? figuras.peca(`cenario/paiol${nova.paiol}`) : vazio);
       quadro(nova.paiol ? figuras.peca('cenario/quadro') : vazio);
+      alojamento(nova.alojamento ? figuras.peca('cenario/barraco') : vazio);
+      if (nova.alojamento) {
+        for (const desenho of [alojamento.corpo, alojamento.sombra]) desenho.scale.set(figuras.peca('cenario/barraco').escala * DO_ALOJAMENTO);
+      }
+      quantosAlojamentos.visible = (nova.alojamento ?? 0) > 1;
+      if (quantosAlojamentos.visible) quantosAlojamentos.text = `x${nova.alojamento}`;
       const quantas = nova.total ?? nova.galinhas.length;
       total.visible = quantas > GALINHAS;
       if (total.visible) total.text = `${quantas} galinhas`;

@@ -20,6 +20,9 @@ const AVISOS: Partial<Record<MotivoDoErroDeProgresso, string>> = {
   semLugar: 'Este navegador não deixa salvar. A fazenda se perde ao fechar.',
 };
 
+/** Com muita gente as tarefas terminam coladas: juntá-las poupa o aparelho. */
+const TURNO_MS = 500;
+
 async function iniciar(): Promise<void> {
   const raiz = document.getElementById('jogo')!;
   const endereco = new URLSearchParams(location.search);
@@ -30,7 +33,7 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegras({ gerarLote, etapa2: true });
+  const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true });
   const figuras = baixarIndice(); // já vai baixando, enquanto o progresso abre
   const progresso = await abrirProgresso({
     hora,
@@ -64,8 +67,19 @@ async function iniciar(): Promise<void> {
     if (em !== null) volta = setTimeout(passarTempo, Math.max(100, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
   };
   jogo.aoMudar(esperarAVolta);
+  // Os ajudantes trabalham sem o jogador: o tempo anda quando a próxima tarefa termina.
+  let turno: ReturnType<typeof setTimeout> | undefined;
+  const esperarOTurno = () => {
+    clearTimeout(turno);
+    const ajudantes = jogo.estado.gente?.ajudantes;
+    if (!ajudantes?.length || document.visibilityState === 'hidden') return;
+    const em = ajudantes.reduce((menor, a) => Math.min(menor, a.terminaEm), Infinity);
+    turno = setTimeout(passarTempo, Math.max(TURNO_MS, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
+  };
+  jogo.aoMudar(esperarOTurno);
   passarTempo();
   esperarAVolta();
+  esperarOTurno();
   document.addEventListener('visibilitychange', () => {
     // No celular, sair do jogo costuma ser só isto: não há aviso de fechamento.
     if (document.visibilityState === 'hidden') void salvamento.salvarAgora();

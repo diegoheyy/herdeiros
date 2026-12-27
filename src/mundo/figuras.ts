@@ -49,6 +49,8 @@ export interface Figuras {
   caminhonete(cheia: boolean, pedido: PedidoDeQuadro): PecaComSombra;
   /** Alguma figura está em forma lisa, porque a arte não baixou inteira. */
   readonly incompletas: boolean;
+  /** As folhas dos ajudantes só baixam quando houver um. */
+  chamarGente(): void;
   destruir(): void;
 }
 
@@ -82,14 +84,17 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
   /** As folhas de enfeite baixam com o jogo já aberto. */
-  daArte?.folhas.forEach((folha, i) => {
-    if (!folha.depois) return;
-    void baixarFolha(folha.arquivo).then((imagem) => {
-      if (!imagem) return;
-      imagens![i] = imagem;
-      fontesDaArte[i] = fonte(imagem);
+  const baixarDepois = (gente: boolean) =>
+    daArte?.folhas.forEach((folha, i) => {
+      if (!folha.depois || Boolean(folha.gente) !== gente) return;
+      void baixarFolha(folha.arquivo).then((imagem) => {
+        if (!imagem) return;
+        imagens![i] = imagem;
+        fontesDaArte[i] = fonte(imagem);
+      });
     });
-  });
+  baixarDepois(false);
+  let chamouAGente = false;
 
   /** O recorte da folha, guardado para não refazer a cada quadro. */
   const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
@@ -143,6 +148,10 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       return figuras.peca('movel/caminhonete', !cheia && tem ? { ...pedido, sequencia: vazia } : pedido);
     },
     incompletas: faltam.length > 0,
+    chamarGente() {
+      if (!chamouAGente) baixarDepois(true);
+      chamouAGente = true;
+    },
     destruir() {
       for (const f of [...fontesDaArte, fonteDaEmergencia, fonteMiuda]) f?.destroy();
     },
