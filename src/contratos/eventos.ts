@@ -1,4 +1,5 @@
 import type { TipoDeAcao } from './acoes';
+import type { IdBicho, IdCriacao, IdLugar } from './bichos';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
 import type { IdFuncao } from './gente';
@@ -68,6 +69,15 @@ export type Evento =
       readonly funcao: IdFuncao;
       readonly quadrados?: readonly EnderecoQuadrado[];
     }
+  | { readonly tipo: 'comprouLicencaDeBicho'; readonly bicho: IdBicho; readonly custo: number }
+  /** Curral, chiqueiro ou caixa posto ou mudado; `onde` é o primeiro quadrado. */
+  | { readonly tipo: 'pos'; readonly lugar: IdLugar | 'colmeia'; readonly onde: EnderecoQuadrado; readonly custo: number; readonly mudou: boolean }
+  | { readonly tipo: 'vendeuLugar'; readonly lugar: IdLugar | 'colmeia'; readonly moedas: number }
+  | { readonly tipo: 'comprouBicho'; readonly bicho: IdCriacao; readonly numero: number; readonly custo: number }
+  | { readonly tipo: 'bichoComeu'; readonly bicho: IdCriacao; readonly numero: number; readonly comida: IdCultura }
+  | { readonly tipo: 'bichoDeu'; readonly bicho: IdCriacao; readonly numero: number }
+  | { readonly tipo: 'recolheuDosBichos'; readonly itens: Produtos; readonly em: TempoDeJogo }
+  | { readonly tipo: 'adubou'; readonly alvo: EnderecoQuadrado }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
 
@@ -107,6 +117,11 @@ export type MotivoDaRecusa =
   | 'pedidoIndisponivel'
   | 'faltaProduto'
   /** Cultura que não está entre as oferecidas agora. */
-  | 'licencaNaoOferecida';
+  | 'licencaNaoOferecida'
+  /** O curral ou a caixa não cabe ali. */
+  | 'lugarOcupado'
+  | 'semVagaDeBicho'
+  | 'semAdubo'
+  | 'nadaNosBichos';
 
 export type TipoDeEvento = Evento['tipo'];

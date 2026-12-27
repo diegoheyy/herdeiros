@@ -1,3 +1,4 @@
+import type { IdBicho, IdCriacao, IdLugar } from './bichos';
 import type { IdRacao } from './galinha';
 import type { ChaveQuarto, IdFuncao } from './gente';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
@@ -64,6 +65,21 @@ export type Acao =
   | (AcaoSimples<'pintarArea'> & { readonly ajudante: number; readonly area: readonly ChaveQuarto[] })
   | (AcaoSimples<'melhorarAjudante'> & { readonly ajudante: number })
   | AcaoSimples<'melhorarAlojamento'>
+  /** Etapa 4. */
+  | (AcaoSimples<'comprarLicencaDeBicho'> & { readonly bicho: IdBicho })
+  /** Põe o curral ou o chiqueiro num quarto, com o primeiro bicho; se já existe, muda de lugar de graça. */
+  | (AcaoSimples<'porLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto })
+  /** Caixa de abelha nova; com `colmeia` (posição na lista), muda essa de lugar. */
+  | (AcaoSimples<'porColmeia'> & { readonly quadrado: EnderecoQuadrado; readonly colmeia?: number })
+  /** Vende o lugar e os bichos dele: devolve metade. */
+  | (AcaoSimples<'venderLugar'> & { readonly lugar: IdLugar })
+  | (AcaoSimples<'venderColmeia'> & { readonly colmeia: number })
+  | (AcaoSimples<'comprarBicho'> & { readonly bicho: IdCriacao })
+  | (AcaoSimples<'reservarRacao'> & { readonly bicho: IdCriacao; readonly reserva: number | null })
+  /** Leite, trufa e mel para o cesto, até onde couber. */
+  | AcaoSimples<'recolherDosBichos'>
+  | AcaoNosQuadrados<'adubar'>
+  | (AcaoSimples<'deixarAdubar'> & { readonly ajudante: number; readonly aduba: boolean })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>;
 

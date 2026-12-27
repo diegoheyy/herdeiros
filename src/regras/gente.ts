@@ -6,6 +6,7 @@ import {
   eEstrada,
   quadradoDoIndice,
   type Ajudante,
+  type Bichos,
   type ChaveLote,
   type ChaveQuarto,
   type EnderecoQuadrado,
@@ -23,6 +24,7 @@ import {
   type Viagem,
 } from '../contratos';
 import {
+  COLHEITAS_ADUBADAS,
   DADOS_DAS_CULTURAS,
   DADOS_DAS_CULTURAS as CULTURAS_DOS_DADOS,
   MINUTOS_DE_RESERVA,
@@ -46,6 +48,7 @@ import {
   VAGAS_DA_CASA,
   VAGAS_POR_ALOJAMENTO,
 } from '../dados';
+import { alimentarBichos, comMel, curtir, ocupados, produzir, proximoDosBichos, rendimento } from './bichos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { precoComum, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia } from './niveis';
@@ -163,13 +166,17 @@ interface Vivo {
 }
 
 export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[]): Estado {
-  const { gente } = estado;
-  if (!gente || !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
+  const { bichos } = estado;
+  const gente = estado.gente ?? SEM_GENTE;
+  const haBicho = bichos !== undefined && proximoDosBichos(bichos) <= agora;
+  if (!haBicho && !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
   const conta = new Conta(estado, gente);
   const novo = conta.ate(agora, eventos);
   if (conta.semSalarioDesde !== null) eventos.push({ tipo: 'faltouSalario', desde: comoTempoDeJogo(conta.semSalarioDesde) });
   return novo;
 }
+
+const SEM_GENTE: Gente = { ajudantes: [], alojamento: 0 };
 
 class Conta {
   private moedas: number;
@@ -177,6 +184,11 @@ class Conta {
   private readonly sementes: Record<string, number>;
   private negocio: Negocio | undefined;
   private viagem: Viagem | null;
+  private bichos: Bichos | undefined;
+  private readonly fora: ReadonlySet<string>;
+  private comeram = false;
+  private agora = 0;
+  private eventos: Evento[] = [];
   galinheiro: Estado['galinheiro'];
   private guardado: number;
   private cestoCheio: number;
@@ -201,6 +213,8 @@ class Conta {
     this.negocio = estado.negocio && { ...estado.negocio, paiol: { ...estado.negocio.paiol } };
     this.viagem = estado.viagem;
     this.galinheiro = estado.galinheiro;
+    this.bichos = estado.bichos;
+    this.fora = ocupados(estado.bichos);
     this.guardado = somar(this.negocio?.paiol ?? {});
     this.cestoCheio = somar(this.cesto);
     this.cabeNoCesto = tamanhoDoCesto(estado);
@@ -221,13 +235,22 @@ class Conta {
 
   ate(agora: number, eventos: Evento[]): Estado {
     let paradosSeguidos = 0;
+    this.agora = agora;
+    this.eventos = eventos;
+    if (this.bichos) {
+      const acaba = proximoDosBichos(this.bichos);
+      if (acaba !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, acaba);
+    }
     for (;;) {
+      if (!this.fila.length) break;
       const i = this.fila[0]!;
       const vivo = this.vivos[i]!;
       const t = vivo.terminaEm;
       if (t > agora) break;
+      this.bichosAte(t);
       if (this.viagem && this.viagem.saiuEm + VIAGEM <= t) this.chegarCaminhonete(eventos);
       const fez = this.terminar(i, vivo, t, agora, eventos);
+      if (fez) this.alimentar(t);
       this.comecar(vivo, t);
       vivo.terminaEm = t + (vivo.tarefa ? DURA : esperaDe(vivo));
       this.descer();
@@ -238,7 +261,32 @@ class Conta {
         break;
       }
     }
+    this.bichosAte(agora);
     return this.pronto();
+  }
+
+  /** Quem acaba de produzir até `t`, na ordem, e já come de novo. */
+  private bichosAte(t: number): void {
+    while (this.bichos) {
+      const quando = proximoDosBichos(this.bichos);
+      if (quando > t) return;
+      this.bichos = produzir(this.bichos, quando, (bicho, numero) => {
+        if (this.agora - quando <= RECENTE) this.eventos.push({ tipo: 'bichoDeu', bicho, numero });
+      });
+      this.alimentar(quando);
+    }
+  }
+
+  private alimentar(t: number): void {
+    if (!this.bichos || !this.negocio) return;
+    const depois = alimentarBichos(this.bichos, this.negocio.paiol as Record<string, number>, t, (bicho, numero, comida) => {
+      if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'bichoComeu', bicho, numero, comida });
+    });
+    if (depois === this.bichos) return;
+    this.bichos = depois;
+    this.comeram = true;
+    this.guardado = somar(this.negocio.paiol);
+    this.ultimaPronta = Math.max(this.ultimaPronta, proximoDosBichos(depois));
   }
 
   private pular(agora: number): void {
@@ -290,6 +338,10 @@ class Conta {
         if (eEstrada(quadradoDoIndice(lote, i))) continue;
         if (daSede && !this.estado.quartos[(i % LADO_DO_LOTE < 6 ? 0 : 1) + (i < 72 ? 0 : 2)]) continue;
         const q = lote.quadrados[i]!;
+        if (this.fora.size) {
+          const onde = quadradoDoIndice(lote, i);
+          if (this.fora.has(`${onde.x},${onde.y}`)) continue;
+        }
         tipo[i] = tipoDe(q);
         if (q.planta) {
           pronta[i] = prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm);
@@ -374,7 +426,7 @@ class Conta {
     }
     if (this.moedas < PAGA) return;
     if (vivo.funcao === 'galinhas') {
-      if (this.haNasGalinhas(t)) vivo.tarefa = { onde: 'galinheiro', casas: [] };
+      if (this.haNosBichos() || this.haNasGalinhas(t)) vivo.tarefa = { onde: 'galinheiro', casas: [] };
       return;
     }
     if (vivo.funcao === 'colher' && this.lugar() <= 0) return;
@@ -420,7 +472,7 @@ class Conta {
     let fez = 0;
     let quadrados: EnderecoQuadrado[] | undefined;
     if (tarefa.onde === 'porteira') fez = this.despachar(vivo, t, eventos, agora - t <= RECENTE);
-    else if (tarefa.onde === 'galinheiro') fez = this.cuidarDasGalinhas(t);
+    else if (tarefa.onde === 'galinheiro') fez = this.recolherDosBichos() + this.cuidarDasGalinhas(t);
     else if (vivo.pedaco) {
       const { grade, indices } = vivo.pedaco;
       for (const casa of tarefa.casas) {
@@ -459,21 +511,26 @@ class Conta {
         this.moedas -= custo;
       }
       const hora = comoTempoDeJogo(t);
-      novo = { chao: 'preparado', tralha: null, planta: { cultura, plantadaEm: hora, regadaEm: hora } };
+      let { adubo } = quadrado;
+      if (!adubo && vivo.base.aduba && this.bichos) {
+        this.bichos = curtir(this.bichos, t);
+        if (this.bichos.adubo > 0) {
+          this.bichos = { ...this.bichos, adubo: this.bichos.adubo - 1 };
+          adubo = COLHEITAS_ADUBADAS;
+        }
+      }
+      novo = { chao: 'preparado', tralha: null, planta: { cultura, plantadaEm: hora, regadaEm: hora }, ...(adubo && { adubo }) };
       grade.pronta[i] = prontaEm(cultura, t, t);
       this.ultimaPronta = Math.max(this.ultimaPronta, grade.pronta[i]!);
     } else {
-      if (this.lugar() <= 0) return false;
-      const { cultura } = quadrado.planta!;
-      if (this.negocio) {
-        const paiol = this.negocio.paiol as Record<string, number>;
-        paiol[cultura] = (paiol[cultura] ?? 0) + 1;
-        this.guardado++;
-      } else {
-        this.cesto[cultura] = (this.cesto[cultura] ?? 0) + 1;
-        this.cestoCheio++;
-      }
-      novo = { chao: 'preparado', tralha: null, planta: null };
+      const planta = quadrado.planta!;
+      const { adubo } = quadrado;
+      const { x, y } = quadradoDoIndice(grade.lote, i);
+      const { quantidade, mel } = rendimento(this.bichos?.colmeias, planta, !!adubo, x, y);
+      if (this.lugar() < quantidade) return false;
+      this.guardar(planta.cultura, quantidade);
+      if (mel && this.bichos) this.bichos = comMel(this.bichos, mel);
+      novo = { chao: 'preparado', tralha: null, planta: null, ...(adubo && adubo > 1 && { adubo: adubo - 1 }) };
     }
     const q = quartoDe(i);
     grade.quantos[q * TIPOS + grade.tipo[i]!]!--;
@@ -482,6 +539,36 @@ class Conta {
     if (grade.tipo[i] === PLANTADO) grade.cedo[q] = Math.min(grade.cedo[q]!, grade.pronta[i]!);
     grade.mexidos.set(i, novo);
     return true;
+  }
+
+  private guardar(produto: IdProduto, n: number): void {
+    if (this.negocio) {
+      const paiol = this.negocio.paiol as Record<string, number>;
+      paiol[produto] = (paiol[produto] ?? 0) + n;
+      this.guardado += n;
+    } else {
+      this.cesto[produto] = (this.cesto[produto] ?? 0) + n;
+      this.cestoCheio += n;
+    }
+  }
+
+  private haNosBichos(): boolean {
+    return this.bichos !== undefined && this.lugar() > 0 && somar(this.bichos.pronto) > 0;
+  }
+
+  private recolherDosBichos(): number {
+    if (!this.haNosBichos()) return 0;
+    const pronto: Record<string, number> = { ...this.bichos!.pronto };
+    let fez = 0;
+    for (const [produto, n] of Object.entries(pronto)) {
+      const leva = Math.min(n, this.lugar());
+      if (leva <= 0) continue;
+      this.guardar(produto as IdProduto, leva);
+      pronto[produto] = n - leva;
+      fez += leva;
+    }
+    this.bichos = { ...this.bichos!, pronto: pronto as Bichos['pronto'] };
+    return fez;
   }
 
   private temSemente(cultura: IdCultura): boolean {
@@ -520,7 +607,14 @@ class Conta {
 
   /** O estado como está no meio da conta, para as contas que já existem (mercado e estoque). */
   private vista(): Estado {
-    return { ...this.estado, cesto: this.cesto, sementes: this.sementes, galinheiro: this.galinheiro, ...(this.negocio && { negocio: this.negocio }) };
+    return {
+      ...this.estado,
+      cesto: this.cesto,
+      sementes: this.sementes,
+      galinheiro: this.galinheiro,
+      ...(this.negocio && { negocio: this.negocio }),
+      ...(this.bichos && { bichos: this.bichos }),
+    };
   }
 
   /** Primeiro o pedido que o paiol cobre, que paga mais; senão, a venda do que passa do limite. */
@@ -651,13 +745,14 @@ class Conta {
     const { negocio, viagem, galinheiro } = this;
     return {
       ...this.estado,
-      gente: { ...this.gente, ajudantes },
+      ...(this.estado.gente && { gente: { ...this.gente, ajudantes } }),
+      ...(this.bichos && { bichos: this.bichos }),
       lotes: mudou ? lotes : this.estado.lotes,
       moedas: this.moedas,
       viagem,
       galinheiro,
       ...(trabalhou && { cesto: this.cesto, sementes: this.sementes }),
-      ...(negocio && (trabalhou || viagem !== this.estado.viagem) && { negocio }),
+      ...(negocio && (trabalhou || this.comeram || viagem !== this.estado.viagem) && { negocio }),
     };
   }
 }

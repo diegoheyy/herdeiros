@@ -17,7 +17,8 @@ export const PORTEIRA: Ponto = { x: 12, y: 10 };
 export const PAIOL: Ponto = { x: 2.8, y: 3 };
 export const QUADRO: Ponto = { x: 11.2, y: 8.3 };
 export const ALOJAMENTO: Ponto = { x: 5.7, y: 1.5 };
-/** Por enquanto é o barraco antigo, menor. */
+export const ESTERQUEIRA: Ponto = { x: 10.9, y: 1.4 };
+/** Até o desenho próprio chegar, é o barraco antigo, menor. */
 const DO_ALOJAMENTO = 0.7;
 
 /** O paiol troca de tamanho a cada tantas melhorias. */
@@ -36,11 +37,15 @@ export interface VidaNaSede {
   readonly ovos: number;
   /** Quantas vezes o alojamento foi feito; zero, não há. */
   readonly alojamento?: number;
+  /** Há lugar de bicho: aparece a esterqueira. */
+  readonly esterqueira?: boolean;
+  /** As folhas dos bichos já chegaram. */
+  readonly folhaNova?: boolean;
   /** Tamanho do paiol; `null` antes de os pedidos abrirem (e aí também não há quadro). */
   readonly paiol: 1 | 2 | 3 | null;
 }
 
-export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento';
+export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento' | 'esterqueira';
 
 export interface SedeNoMapa {
   /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
@@ -91,7 +96,8 @@ export function montarSede(
   const paiol = lugar(PAIOL);
   const quadro = lugar(QUADRO);
   const alojamento = lugar(ALOJAMENTO);
-  const construcoes = { casa, galinheiro, paiol, quadro, alojamento };
+  const esterqueira = lugar(ESTERQUEIRA);
+  const construcoes = { casa, galinheiro, paiol, quadro, alojamento, esterqueira };
   /** Um prédio só: o número diz quantas vezes cresceu. */
   const quantosAlojamentos = new Text({ text: '', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 8, join: 'round' } } });
   quantosAlojamentos.anchor.set(0.5, 1);
@@ -187,10 +193,12 @@ export function montarSede(
       const vazio = { ...nada, sombra: null, sobre: [] };
       paiol(nova.paiol ? figuras.peca(`cenario/paiol${nova.paiol}`) : vazio);
       quadro(nova.paiol ? figuras.peca('cenario/quadro') : vazio);
-      alojamento(nova.alojamento ? figuras.peca('cenario/barraco') : vazio);
-      if (nova.alojamento) {
+      const proprio = figuras.enfeite('cenario/alojamento');
+      alojamento(nova.alojamento ? (proprio ?? figuras.peca('cenario/barraco')) : vazio);
+      if (nova.alojamento && !proprio) {
         for (const desenho of [alojamento.corpo, alojamento.sombra]) desenho.scale.set(figuras.peca('cenario/barraco').escala * DO_ALOJAMENTO);
       }
+      esterqueira((nova.esterqueira && figuras.enfeite('cenario/esterqueira')) || vazio);
       quantosAlojamentos.visible = (nova.alojamento ?? 0) > 1;
       if (quantosAlojamentos.visible) quantosAlojamentos.text = `x${nova.alojamento}`;
       const quantas = nova.total ?? nova.galinhas.length;

@@ -19,6 +19,10 @@ export function reservado(regras: Regras, estado: Estado): Quantias {
     total += unidades;
     for (const [p, n] of Object.entries(pedido.itens) as [IdProduto, number][]) soma[p] = (soma[p] ?? 0) + n;
   }
+  // Comida dos bichos: três refeições de cada um guardadas no paiol.
+  const b = estado.bichos;
+  if (b?.vacas.length) soma.milho = (soma.milho ?? 0) + b.vacas.length * 9;
+  if (b?.porcos.length) soma[b.porcos.length && estado.negocio?.licencas.includes('batata') ? 'batata' : 'milho'] = (soma[estado.negocio?.licencas.includes('batata') ? 'batata' : 'milho'] ?? 0) + b.porcos.length * 9;
   return soma;
 }
 

@@ -1,4 +1,4 @@
-import { PRODUTOS, tempoDeJogo, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
+import { LUGAR_DO_BICHO, PRODUTOS, quadradoDoQuarto, tempoDeJogo, type ChaveQuarto, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
 import type { Assunto } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
@@ -14,13 +14,14 @@ export interface OpcoesDaApresentacao extends Pick<Opcoes, 'raiz' | 'jogo' | 're
   readonly camada: HTMLElement;
   readonly cesto: HTMLElement;
   readonly semente: HTMLElement;
+  readonly regador: HTMLElement;
   assunto(): Assunto['tipo'] | null;
   sementesAbertas(): boolean;
   /** Menu aberto ou o tutorial do começo: espera. */
   ocupada(): boolean;
 }
 
-type Id = 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area';
+type Id = 'bicho-licenca' | 'bicho-por' | 'bicho-racao' | 'bicho-recolher' | 'bicho-adubo' | 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area';
 
 interface Novidade {
   readonly id: Id;
@@ -54,6 +55,14 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
 
   const precisa = (e: Estado) => (e.gente?.ajudantes ?? []).findIndex((a) => a.funcao === null);
   const semArea = (e: Estado) => (e.gente?.ajudantes ?? []).findIndex((a) => a.funcao !== null && a.funcao !== 'galinhas' && a.funcao !== 'vender' && a.area.length === 0);
+
+  /** Um lugar (ou a primeira caixa) que a licença já deixa pôr e ainda não foi posto. */
+  const porPor = (e: Estado) => e.bichos?.licencas.find((l) => (l === 'abelha' ? e.bichos!.colmeias.length === 0 : !e.bichos!.lugares[LUGAR_DO_BICHO[l]]));
+  const semRacao = (e: Estado) => (['vaca', 'porco'] as const).find((b) => e.bichos?.lugares[LUGAR_DO_BICHO[b]] && e.bichos.reserva[b] === null);
+  const noLugar = (quarto: ChaveQuarto) => {
+    const { x, y } = quadradoDoQuarto(quarto, 14);
+    return o.mundo.pontoNaTela({ x, y });
+  };
 
   const NOVIDADES: readonly Novidade[] = [
     {
@@ -104,6 +113,41 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
       serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.cesto[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
       feita: (eventos) => eventos.some((ev) => ev.tipo === 'caminhoneteSaiu'),
       alvo: () => meioDe(document.getElementById('vender')!),
+    },
+    {
+      id: 'bicho-licenca',
+      texto: 'Já dá para ter um bicho! Toque na casa e abra Licenças.',
+      serve: (e) => Boolean(o.regras.ofertaDeLicenca(e)?.bicho) && (o.regras.ofertaDeLicenca(e)?.precoDoBicho ?? Infinity) <= e.moedas,
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'comprouLicencaDeBicho'),
+      alvo: () => o.mundo.sedeNaTela('casa'),
+    },
+    {
+      id: 'bicho-por',
+      texto: 'Agora ponha o lugar dele: toque na casa e abra Bichos.',
+      serve: (e) => porPor(e) !== undefined,
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'pos'),
+      alvo: () => o.mundo.sedeNaTela('casa'),
+    },
+    {
+      id: 'bicho-racao',
+      texto: 'O bicho está com fome. Toque nele e escolha quanto do paiol pode comer.',
+      serve: (e) => semRacao(e) !== undefined,
+      feita: () => Object.values(o.jogo.estado.bichos?.reserva ?? {}).some((r) => r !== null),
+      alvo: () => noLugar(o.jogo.estado.bichos!.lugares[LUGAR_DO_BICHO[semRacao(o.jogo.estado) ?? 'vaca']]!),
+    },
+    {
+      id: 'bicho-recolher',
+      texto: 'Tem produto pronto! Toque no balão para recolher.',
+      serve: (e) => Boolean(e.bichos && (e.bichos.pronto.leite || e.bichos.pronto.trufa)),
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'recolheuDosBichos'),
+      alvo: () => noLugar(o.jogo.estado.bichos!.lugares[o.jogo.estado.bichos!.pronto.leite ? 'curral' : 'chiqueiro']!),
+    },
+    {
+      id: 'bicho-adubo',
+      texto: 'Saiu adubo! Toque no Regador e escolha Adubo.',
+      serve: (e) => Boolean(e.bichos?.adubo),
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'adubou'),
+      alvo: () => meioDe(o.regador),
     },
     {
       id: 'contratar',

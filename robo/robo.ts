@@ -28,6 +28,9 @@ import {
   type IdRacao,
   type Lote,
   type Regras,
+  type ChaveQuarto,
+  quadradoDoQuarto,
+  quadradoDoIndice,
 } from '../src/contratos';
 import { faltaPlantar, reservado, noEstoque, sobraParaVender } from './negocio';
 import { ate, criarOlhar, serve, type Tarefa } from './olhar';
@@ -58,6 +61,8 @@ export interface OpcoesDaPartida {
   readonly comGalinhas?: boolean;
   /** Contrata ajudantes e dá função a eles (Etapa 3). */
   readonly comGente?: boolean;
+  /** Licenças de bicho, caixas, curral, chiqueiro e adubo (Etapa 4). */
+  readonly comBichos?: boolean;
 }
 
 /** Tempos em segundos desde que o jogo abriu; `null` se não aconteceu. */
@@ -99,6 +104,8 @@ export interface Partida {
   readonly escolhasNaLoja: readonly number[];
   /** Etapa 3: quando contratou cada ajudante. Com os três primeiros, um lote roda sozinho. */
   readonly ajudantes: readonly number[];
+  /** Etapa 4: quando pôs a primeira caixa, o curral, o chiqueiro e adubou o primeiro quadrado. */
+  readonly bichos: Readonly<Partial<Record<'colmeia' | 'curral' | 'chiqueiro' | 'adubo', number>>>;
 }
 
 interface Plano {
@@ -113,6 +120,7 @@ const FERRAMENTA_DA: Readonly<Record<Tarefa, IdFerramenta>> = {
   plantar: 'semente',
   regar: 'regador',
   colher: 'cesto',
+  adubar: 'regador',
 };
 /** Onde o dedo vai para cuidar das galinhas: o galinheiro, na sede. */
 const GALINHEIRO: EnderecoQuadrado = { x: 8, y: -8 };
@@ -163,12 +171,33 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const licencas: number[] = [];
   let pedidos = 0;
   const ajudantes: number[] = [];
+  const doBicho: Partial<Record<'colmeia' | 'curral' | 'chiqueiro' | 'adubo', number>> = {};
+  /** O quarto que o robô deixou de plantar para pôr o lugar de um bicho. */
+  let esvaziando: ChaveQuarto | null = null;
+  let fora: ReadonlySet<string> = new Set();
+  let chaveFora = '';
   const escolhas: number[] = [];
   const escolhasNaLoja: number[] = [];
 
   const segundos = () => (agora - inicio) / 1000;
   const tempo = () => tempoDeJogo(jogo.estado.relogio, agora);
-  const verLote = (lote: Lote) => olhar(jogo.estado, lote);
+  const verLote = (lote: Lote) => olhar(jogo.estado, lote, foraDaHorta());
+  /** Onde não se planta. O mesmo conjunto enquanto nada muda de lugar. */
+  function foraDaHorta(): ReadonlySet<string> {
+    const b = jogo.estado.bichos;
+    const chave = b ? `${Object.values(b.lugares).join()}|${b.colmeias.length}|${esvaziando}` : `${esvaziando}`;
+    if (chave === chaveFora) return fora;
+    chaveFora = chave;
+    const novo = new Set<string>();
+    for (const quarto of [...Object.values(b?.lugares ?? {}), ...(esvaziando ? [esvaziando] : [])]) {
+      for (let i = 0; i < 36; i++) {
+        const { x, y } = quadradoDoQuarto(quarto, i);
+        novo.add(`${x},${y}`);
+      }
+    }
+    for (const { x, y } of b?.colmeias ?? []) novo.add(`${x},${y}`);
+    return (fora = novo);
+  }
   const meus = (): Lote[] => Object.values(jogo.estado.lotes).filter((l) => l.dono);
   const acabou = () => segundos() >= opcoes.minutos * 60 || lotes.length >= (opcoes.ateLotes ?? Infinity);
 
@@ -212,6 +241,8 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       else if (e.tipo === 'vizinhaAjudou') vizinha++;
       else if (e.tipo === 'entregouPedido') pedidos++;
       else if (e.tipo === 'contratou') ajudantes.push(segundos());
+      else if (e.tipo === 'pos') doBicho[e.lugar] ??= segundos();
+      else if (e.tipo === 'adubou') doBicho.adubo ??= segundos();
       else if (e.tipo === 'comprouLicenca') licencas.push(segundos());
       else if (e.tipo === 'caminhoneteVoltou' || e.tipo === 'limpou') lucrar(e.moedas);
       else if (e.tipo === 'plantou') {
@@ -269,7 +300,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
 
   function precisa(alvo: EnderecoQuadrado, lote: EnderecoLote, tarefa: Tarefa): boolean {
     const dele = loteDoQuadrado(alvo);
-    if (dele.x !== lote.x || dele.y !== lote.y || !regras.eDoJogador(jogo.estado, alvo)) return false;
+    if (dele.x !== lote.x || dele.y !== lote.y || !regras.eDoJogador(jogo.estado, alvo) || foraDaHorta().has(`${alvo.x},${alvo.y}`)) return false;
     const quadrado = jogo.estado.lotes[chaveDoLote(lote)]!.quadrados[indiceNoLote(alvo)]!;
     return serve(regras, quadrado, tarefa, tempo());
   }
@@ -277,6 +308,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   function quantosPedem(lote: Lote, tarefa: Tarefa): number {
     const resumo = verLote(lote);
     if (tarefa === 'colher') return ate(resumo.prontas, tempo());
+    if (tarefa === 'adubar') return lote.dono ? lote.quadrados.filter((_, i) => precisa(quadradoDoIndice(lote, i), lote, 'adubar')).length : 0;
     if (tarefa === 'regar') return resumo.semRega.length - ate(resumo.semRega, tempo() + 8000);
     return resumo[tarefa];
   }
@@ -315,7 +347,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
 
   /** A cultura que mais rende com esta terra, esta mão e este dinheiro, e se vale a pena regar. */
   function melhorCultura(e: Estado, moedas: number, maisTerra = 0): Plano {
-    const terra = maisTerra + Object.values(e.lotes).reduce((soma, l) => soma + (l.dono ? olhar(e, l).canteiro : 0), 0);
+    const terra = maisTerra + Object.values(e.lotes).reduce((soma, l) => soma + (l.dono ? olhar(e, l, foraDaHorta()).canteiro : 0), 0);
     const vazios = Math.max(1, total('plantar'));
     let melhor: Plano = { cultura: 'alface', rega: false, porMinuto: 0 };
     for (const rega of valeRegar() ? [false, true] : [false]) {
@@ -582,6 +614,103 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   }
 
   /** Quantas alfaces plantar para nenhuma galinha ficar sem comida na próxima volta. */
+  /** Quadrado vazio para uma caixa de abelha, perto do meio do lote da sede. */
+  function cantoDaCaixa(): EnderecoQuadrado | null {
+    const meio = [{ x: 3, y: 3 }, { x: 8, y: 3 }, { x: 3, y: 8 }, { x: 8, y: 8 }];
+    for (let raio = 0; raio < 6; raio++) {
+      for (const c of meio) {
+        for (let dx = -raio; dx <= raio; dx++) {
+          for (let dy = -raio; dy <= raio; dy++) {
+            const q = { x: c.x + dx, y: c.y + dy };
+            if (!regras.eDoJogador(jogo.estado, q) || foraDaHorta().has(`${q.x},${q.y}`)) continue;
+            const quadrado = jogo.estado.lotes[chaveDoLote(loteDoQuadrado(q))]!.quadrados[indiceNoLote(q)]!;
+            if (quadrado.chao !== 'mato' && !quadrado.planta && !quadrado.tralha) return q;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /** O quarto com menos planta: é nele que vai o lugar do bicho. */
+  function quartoParaOLugar(): ChaveQuarto {
+    let melhor: ChaveQuarto = '0,0:3';
+    let menos = Infinity;
+    for (const lote of meus()) {
+      for (const q of QUARTOS) {
+        const chave: ChaveQuarto = `${lote.x},${lote.y}:${q}`;
+        const casas = Array.from({ length: 36 }, (_, i) => quadradoDoQuarto(chave, i));
+        if (!casas.every((c) => regras.eDoJogador(jogo.estado, c) && !foraDaHorta().has(`${c.x},${c.y}`))) continue;
+        const plantas = casas.filter((c) => lote.quadrados[indiceNoLote(c)]!.planta).length;
+        // De preferência longe da sede, para a caixa de abelha ficar no meio da horta.
+        const peso = plantas + (lote.x === 0 && lote.y === 0 ? 0.5 : 0);
+        if (peso < menos) [melhor, menos] = [chave, peso];
+      }
+    }
+    return melhor;
+  }
+
+  function cuidarDosBichos(): boolean {
+    const e = jogo.estado;
+    if (!e.negocio) return false;
+    const comprar = (acao: Acao) => {
+      gastar(perfil.decidir + perfil.comprar);
+      return executar(acao).every((x) => x.tipo !== 'recusou');
+    };
+    const oferta = regras.ofertaDeLicenca(e)!;
+    if (oferta.bicho && e.moedas >= oferta.precoDoBicho!) return comprar({ tipo: 'comprarLicencaDeBicho', em: agora, bicho: oferta.bicho });
+    const b = e.bichos;
+    if (!b) return false;
+    const situacao = regras.situacaoDosBichos(e, tempo())!;
+    const caixa = situacao.precoDaColmeia;
+    if (caixa !== null && b.colmeias.length < 4 && e.moedas >= caixa * (b.colmeias.length ? 3 : 1)) {
+      const quadrado = cantoDaCaixa();
+      if (quadrado) return comprar({ tipo: 'porColmeia', em: agora, quadrado });
+    }
+    for (const [lugar, qual] of [['curral', 'vaca'], ['chiqueiro', 'porco']] as const) {
+      if (b.lugares[lugar]) {
+        if (b.reserva[qual] === null) {
+          gastar(perfil.mirar + perfil.decidir);
+          executar({ tipo: 'reservarRacao', em: agora, bicho: qual, reserva: 0 });
+          return true;
+        }
+        const preco = situacao.precoDoBicho[qual];
+        if (preco !== null && preco <= e.moedas / 4) return comprar({ tipo: 'comprarBicho', em: agora, bicho: qual });
+        continue;
+      }
+      const preco = situacao.precoDoLugar[lugar];
+      if (preco === null || e.moedas < preco) continue;
+      // Para de plantar ali e põe o lugar quando o quarto esvaziar.
+      esvaziando ??= quartoParaOLugar();
+      const lote = e.lotes[esvaziando.split(':')[0] as `${number},${number}`]!;
+      if (Array.from({ length: 36 }, (_, i) => quadradoDoQuarto(esvaziando!, i)).some((c) => lote.quadrados[indiceNoLote(c)]!.planta)) continue;
+      const quarto = esvaziando;
+      esvaziando = null;
+      return comprar({ tipo: 'porLugar', em: agora, lugar, quarto });
+    }
+    // O que está no quarto que vai virar curral se colhe como sempre.
+    if (esvaziando && cabeNoCesto() > 0) {
+      const alvos = Array.from({ length: 36 }, (_, i) => quadradoDoQuarto(esvaziando!, i));
+      const lote = e.lotes[esvaziando.split(':')[0] as `${number},${number}`]!;
+      if (alvos.some((c) => { const p = lote.quadrados[indiceNoLote(c)]!.planta; return p && regras.prontaEm(p) <= tempo(); })) {
+        gastar(perfil.decidir + perfil.mirar + 36 / perfil.quadradosPorSegundo / 2);
+        executar({ tipo: 'colher', em: agora, alvos });
+        return true;
+      }
+    }
+    const esperando = b.pronto.leite + b.pronto.trufa + b.pronto.mel;
+    if (esperando >= 4 && cabeNoCesto() >= 4) {
+      gastar(perfil.decidir + perfil.mirar);
+      executar({ tipo: 'recolherDosBichos', em: agora });
+      return true;
+    }
+    if (situacao.adubo >= 2 && total('adubar') > 0) {
+      passar('adubar', situacao.adubo);
+      return true;
+    }
+    return false;
+  }
+
   function alfacesParaAsGalinhas(): number {
     if (!opcoes.comGalinhas) return 0;
     const naTerra = meus().reduce((soma, l) => soma + verLote(l).alfaces, 0);
@@ -691,7 +820,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (estado.negocio) {
       // Pedido que só sai com planta demorada é trocado.
       const chato = regras.pedidos(estado, tempo()).findIndex(
-        (p) => p.jaChegou && (Object.keys(p.falta) as IdProduto[]).some((f) => f !== 'ovo' && tempoDeCrescer(regras, f, false) > 600),
+        (p) => p.jaChegou && (Object.keys(p.falta) as IdProduto[]).some((f) => (TODAS_AS_CULTURAS as readonly string[]).includes(f) && tempoDeCrescer(regras, f as IdCultura, false) > 600),
       );
       if (chato >= 0) {
         gastar(perfil.decidir + perfil.comprar);
@@ -700,6 +829,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       }
     }
     if (opcoes.comGente && darServico()) return true;
+    if (opcoes.comBichos && cuidarDosBichos()) return true;
     if (cuidarDasGalinhas()) return true;
     // O que sobrou no paiol só se vende voltando ao cesto.
     if (estado.negocio && naPorteira && !cheio) {
@@ -790,6 +920,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     escolhas,
     escolhasNaLoja,
     ajudantes,
+    bichos: doBicho,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Acao } from './acoes';
+import type { IdLugar, SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
@@ -94,6 +95,10 @@ export interface Regras {
 
   /** `null` sem a Etapa 3. */
   situacaoDaGente(estado: Estado): SituacaoDaGente | null;
+  /** `null` sem a Etapa 4 ou sem licença de bicho. */
+  situacaoDosBichos(estado: Estado, agora: TempoDeJogo): SituacaoDosBichos | null;
+  /** Se dá para pôr (ou mudar) para ali. No lugar, vale o quarto do quadrado; `colmeia` é a caixa que se muda. */
+  serveParaBicho(estado: Estado, o: IdLugar | 'colmeia', quadrado: EnderecoQuadrado, colmeia?: number): boolean;
   /** `null` no máximo ou sem esse ajudante. */
   precoDaVelocidade(estado: Estado, ajudante: number): number | null;
   /** Moedas guardadas para o salário: as compras só usam o que passa disso. */
@@ -120,4 +125,6 @@ export type CriarRegras = (opcoes: {
   readonly etapa2?: boolean;
   /** Ajudantes. */
   readonly etapa3?: boolean;
+  /** Bichos e adubo. */
+  readonly etapa4?: boolean;
 }) => Regras;

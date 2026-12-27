@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { eEstrada, quadradoDoIndice } from '../../src/contratos';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
-import { FORMATO_V4 } from '../../src/salvar/v4';
+import { FORMATO_V5 } from '../../src/salvar/v5';
 
 const regras = criarRegras({ gerarLote });
 
@@ -30,7 +30,7 @@ describe('estrada sem fim', () => {
   it('na conversão do progresso, a planta da faixa vira moeda e a faixa fica livre', () => {
     const mapa = Array.from({ length: 144 }, (_, i) => (i === 9 * 12 || i === 0 ? 1 : 0));
     const tipos = [{ chao: 'limpo' }, { chao: 'preparado', planta: { cultura: 'alface', plantadaEm: 1 } }];
-    const { cabecalho, lotes } = FORMATO_V4.conversoes[1]!({ formato: 'herdeiros', versao: 1, salvoEm: 1, cabecalho: { moedas: 10 }, lotes: { '1,-1': { dono: true, tipos, mapa } } });
+    const { cabecalho, lotes } = FORMATO_V5.conversoes[1]!({ formato: 'herdeiros', versao: 1, salvoEm: 1, cabecalho: { moedas: 10 }, lotes: { '1,-1': { dono: true, tipos, mapa } } });
     expect((cabecalho as { moedas: number }).moedas).toBeGreaterThan(10);
     const novo = lotes['1,-1'] as { tipos: { chao: string }[]; mapa: number[] };
     expect(novo.tipos[novo.mapa[9 * 12]!]).toEqual({ chao: 'limpo' });

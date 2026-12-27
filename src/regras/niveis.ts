@@ -1,5 +1,5 @@
-import type { Estado, Evento, IdCultura, Negocio, OfertaDeLicenca, SituacaoDoNivel } from '../contratos';
-import { CASA_LIBERA, ORDEM_DAS_LICENCAS, PRECO_DAS_LICENCAS, XP_DOS_NIVEIS } from '../dados';
+import { BICHOS, type Estado, type Evento, type IdCultura, type Negocio, type OfertaDeLicenca, type SituacaoDoNivel } from '../contratos';
+import { CASA_LIBERA, LICENCA_DO_BICHO, ORDEM_DAS_LICENCAS, PRECO_DAS_LICENCAS, XP_DOS_NIVEIS } from '../dados';
 
 /** Nível é conta em cima da experiência; licença pendente é nível menos licenças compradas. */
 export function nivelDe(experiencia: number): number {
@@ -18,12 +18,15 @@ export function culturasLiberadas({ casa, negocio }: Estado): readonly IdCultura
   return negocio?.licencas.length ? [...daCasa, ...negocio.licencas] : daCasa;
 }
 
-export function ofertaDeLicenca({ negocio }: Estado): OfertaDeLicenca | null {
+export function ofertaDeLicenca({ negocio, bichos }: Estado, comBichos = false): OfertaDeLicenca | null {
   if (!negocio) return null;
   const compradas = negocio.licencas.length;
   const sobra = nivelDe(negocio.experiencia) - 1 - compradas;
   const culturas = sobra > 0 ? ORDEM_DAS_LICENCAS.filter((c) => !negocio.licencas.includes(c)).slice(0, 2) : [];
-  return { culturas, preco: PRECO_DAS_LICENCAS[compradas] ?? 0 };
+  // Os bichos vêm um de cada vez, na ordem.
+  const proximo = comBichos ? BICHOS.find((b) => !bichos?.licencas.includes(b)) : undefined;
+  const bicho = proximo && nivelDe(negocio.experiencia) >= LICENCA_DO_BICHO[proximo].nivel ? proximo : undefined;
+  return { culturas, preco: PRECO_DAS_LICENCAS[compradas] ?? 0, ...(bicho && { bicho, precoDoBicho: LICENCA_DO_BICHO[bicho].preco }) };
 }
 
 /** Soma experiência e avisa cada nível que passar. */

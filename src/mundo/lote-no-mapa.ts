@@ -66,6 +66,8 @@ interface Lugar {
   /** `null` se nunca houve tralha aqui desde que o lote foi desenhado. */
   tralha: Sprite | null;
   sombraDaTralha: Sprite | null;
+  /** A terra adubada escurece; `null` se nunca houve adubo aqui desde que o lote foi desenhado. */
+  adubo: Sprite | null;
 }
 
 /**
@@ -187,9 +189,10 @@ export class LoteNoMapa {
       const quadrado = lote.quadrados[i]!;
       const { planta } = quadrado;
       if (planta) this.temPlanta = true;
-      const aparencia = planta
-        ? this.ctx.regras.faseDaPlanta(planta, agora) + (this.ctx.regras.estaMolhada(planta, agora) ? 10 : 0)
-        : 0;
+      // O adubo conta só quando o desenho dele já chegou: aí o quadrado se veste de novo.
+      const aparencia =
+        (planta ? this.ctx.regras.faseDaPlanta(planta, agora) + (this.ctx.regras.estaMolhada(planta, agora) ? 10 : 0) : 0) +
+        (quadrado.adubo && this.ctx.figuras.enfeite('terra/adubado') ? 100 : 0);
       if (lugar.quadrado === quadrado && lugar.aparencia === aparencia) continue;
       lugar.quadrado = quadrado;
       lugar.aparencia = aparencia;
@@ -369,7 +372,7 @@ export class LoteNoMapa {
     const corpo = sprite(this.#vazio, meio);
     this.sombras.addChild(sombra);
     por(fundo, corpo);
-    return { quadrado: null, aparencia: -1, chao, marca: sprite(this.#vazio, meio), sombra, corpo, tralha: null, sombraDaTralha: null };
+    return { quadrado: null, aparencia: -1, chao, marca: sprite(this.#vazio, meio), sombra, corpo, tralha: null, sombraDaTralha: null, adubo: null };
   }
 
   /** Some ao limpar, e volta ao desfazer: mesmo num lote que foi desenhado já limpo. */
@@ -404,7 +407,7 @@ export class LoteNoMapa {
     const { figuras } = this.ctx;
     const variacao = this.#sorte(S.variacao, indice);
     if (chao === 'mato') return this.#temSeco(indice) ? figuras.peca('terra/seco', { variacao }) : this.#vazio;
-    if (chao === 'preparado' && planta && aparencia >= 10) return figuras.peca('terra/molhado', { variacao });
+    if (chao === 'preparado' && planta && aparencia % 100 >= 10) return figuras.peca('terra/molhado', { variacao });
     return figuras.peca(`terra/${chao}`, { variacao });
   }
 
@@ -445,6 +448,11 @@ export class LoteNoMapa {
     vestir(sombra, peca?.sombra ?? this.#vazio, tamanho);
 
     this.#porTralha(lugar, indice, quadrado, meio);
+    const adubado = chao && quadrado.adubo ? figuras.enfeite('terra/adubado') : null;
+    if (adubado) {
+      if (!lugar.adubo) this.chao.addChildAt((lugar.adubo = sprite(this.#vazio, meio)), this.chao.getChildIndex(chao!) + 1);
+      vestir(lugar.adubo, adubado);
+    } else if (lugar.adubo) vestir(lugar.adubo, this.#vazio);
     if (lugar.tralha) lugar.tralha.alpha = forca;
   }
 
@@ -563,7 +571,7 @@ const meioDoQuarto = (q: (typeof QUARTOS)[number]): Ponto => {
 const mouroes = new WeakMap<Texture, Peca>();
 
 /** Só o mourão do começo do tramo, recortado dele, com o apoio no pé. */
-function mourao(tramo: Peca, lado: Lado): Peca {
+export function mourao(tramo: Peca, lado: Lado): Peca {
   let peca = mouroes.get(tramo.textura);
   if (!peca) {
     const { frame, source } = tramo.textura;

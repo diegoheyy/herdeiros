@@ -108,6 +108,20 @@ const DESENHOS = {
   casa: '<path d="M10 22L10 42L38 42L38 22" fill="#f3e5c9"/><path d="M4 25L24 7L44 25Z" fill="#e38d4f"/><path d="M20 42L20 30L28 30L28 42" fill="#987252"/>',
   galinha:
     '<path d="M8 20Q14 24 22 24Q22 10 32 10Q42 12 38 26Q38 40 24 40Q9 40 8 20Z" fill="#fbf5e8"/><path d="M29 11Q29 4 34 7Q38 4 38 12" fill="#e38d4f"/><path d="M39 17L45 19L39 22Z" fill="#efc65f"/><path d="M33 17L33 17.1" stroke-width="3.400"/><path d="M20 40L20 45M28 40L28 45"/>',
+  leite:
+    '<path d="M17 4L31 4L31 12Q37 17 37 24L37 42Q37 45 34 45L14 45Q11 45 11 42L11 24Q11 17 17 12Z" fill="#fbf5e8"/><path d="M17 4L31 4L31 10L17 10Z" fill="#9bb9c2"/><path d="M13 27L35 27L35 37L13 37Z" fill="#c3d6da"/>',
+  trufa:
+    '<path d="M10 28Q6 14 18 13Q24 7 32 13Q44 16 39 29Q42 40 28 41Q14 45 10 28Z" fill="#86624a"/><g stroke-width="1.800"><path d="M17 22L20 25"/><path d="M28 18L31 22"/><path d="M25 32L29 34"/><path d="M15 32L18 33"/></g>',
+  mel:
+    '<path d="M12 16L36 16Q42 24 40 34Q38 44 24 44Q10 44 8 34Q6 24 12 16Z" fill="#eda23d"/><path d="M11 7L37 7L37 16L11 16Z" fill="#dfc29a"/><path d="M16 26Q24 22 32 26L32 36Q24 39 16 36Z" fill="#fbf1da"/>',
+  vaca:
+    '<path d="M10 14Q3 6 8 4Q10 10 16 11M38 14Q45 6 40 4Q38 10 32 11" fill="#dfc29a"/><path d="M11 14Q24 6 37 14Q40 28 34 34L14 34Q8 28 11 14Z" fill="#fbf5e8"/><path d="M13 15Q20 12 21 20Q16 26 12 22Z" fill="#987252"/><ellipse cx="24" cy="35" rx="14" ry="9" fill="#eeb9a6"/><path d="M19 35L19 36M29 35L29 36M18 22L18 23M31 22L31 23" stroke-width="3.400"/>',
+  porco:
+    '<path d="M9 18L8 5L20 11M39 18L40 5L28 11" fill="#e8a89a"/><circle cx="24" cy="26" r="18" fill="#eeb9a6"/><ellipse cx="24" cy="31" rx="9" ry="7" fill="#e8a89a"/><path d="M21 31L21 32M27 31L27 32M16 21L16 22M32 21L32 22" stroke-width="3.400"/>',
+  abelha:
+    '<ellipse cx="16" cy="15" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="30" cy="14" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="24" cy="30" rx="18" ry="13" fill="#efc65f"/><path d="M20 18Q16 30 20 42M30 18Q27 30 30 42" stroke-width="4"/><path d="M36 27L36 28" stroke-width="4"/>',
+  adubo:
+    '<path d="M13 14Q24 18 35 14L40 40Q24 47 8 40Z" fill="#987252"/><path d="M15 7L24 11L33 7L35 14Q24 18 13 14Z" fill="#c8a076"/><path d="M24 37L24 26M24 30Q16 30 16 23Q24 22 24 30M24 29Q24 21 32 22Q32 29 24 29" fill="#b8c981"/>',
   menu: '<g stroke-width="4.400"><path d="M10 14L38 14"/><path d="M10 24L38 24"/><path d="M10 34L38 34"/></g>',
   fechar: '<g stroke-width="5"><path d="M13 13L35 35"/><path d="M35 13L13 35"/></g>',
   voltar: '<path d="M29 10L15 24L29 38" stroke-width="5"/>',

@@ -51,6 +51,8 @@ export interface Figuras {
   readonly incompletas: boolean;
   /** As folhas dos ajudantes só baixam quando houver um. */
   chamarGente(): void;
+  /** E as dos bichos, quando houver licença de um. */
+  chamarBichos(): void;
   destruir(): void;
 }
 
@@ -84,17 +86,18 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
   /** As folhas de enfeite baixam com o jogo já aberto. */
-  const baixarDepois = (gente: boolean) =>
+  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos') =>
     daArte?.folhas.forEach((folha, i) => {
-      if (!folha.depois || Boolean(folha.gente) !== gente) return;
+      if (!folha.depois || (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite') !== de) return;
       void baixarFolha(folha.arquivo).then((imagem) => {
         if (!imagem) return;
         imagens![i] = imagem;
         fontesDaArte[i] = fonte(imagem);
       });
     });
-  baixarDepois(false);
+  baixarDepois('enfeite');
   let chamouAGente = false;
+  let chamouOsBichos = false;
 
   /** O recorte da folha, guardado para não refazer a cada quadro. */
   const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
@@ -149,8 +152,12 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     },
     incompletas: faltam.length > 0,
     chamarGente() {
-      if (!chamouAGente) baixarDepois(true);
+      if (!chamouAGente) baixarDepois('gente');
       chamouAGente = true;
+    },
+    chamarBichos() {
+      if (!chamouOsBichos) baixarDepois('bichos');
+      chamouOsBichos = true;
     },
     destruir() {
       for (const f of [...fontesDaArte, fonteDaEmergencia, fonteMiuda]) f?.destroy();
