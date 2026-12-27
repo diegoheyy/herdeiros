@@ -174,7 +174,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     semente: botoes.semente,
     assunto: () => assunto?.tipo ?? null,
     sementesAbertas: () => sementesAbertas,
-    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa,
+    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || resumo.aberto,
   });
   camada.querySelector('.avisos')!.prepend(apresentacoes.cartao);
 
