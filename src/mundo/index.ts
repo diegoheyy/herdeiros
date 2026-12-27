@@ -225,6 +225,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         chao.setChildIndex(item.chao, i);
         coisas.setChildIndex(item.coisas, i);
       });
+      // As peças novas já saem com o anel e o contorno: esperar a próxima conta era aparecerem depois.
+      contar();
     }
     if (zoom !== zoomDasPlacas) {
       zoomDasPlacas = zoom;
