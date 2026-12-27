@@ -70,6 +70,7 @@ function conferirArrumacao(page: Page): Promise<string[]> {
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('herdeiros.som', 'nao')));
 
 test('nada se sobrepõe, sai da tela ou corta, nem com 9 algarismos', async ({ page, viewport }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // mede tudo já no lugar, e não chegando
   await abrir(page);
   expect(await conferirArrumacao(page), 'começo').toEqual([]);
 
