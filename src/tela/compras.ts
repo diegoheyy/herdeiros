@@ -21,7 +21,7 @@ import { el } from './elementos';
 import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
-import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
+import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
 
 /**
  * COMPRAS
@@ -212,14 +212,15 @@ export function linha(desenho: NomeDoIcone, nome: string, ganho: string, acao: H
 
 /** Sem moeda bastante o botão continua ali e responde: diz quanto falta, em vez de ficar mudo. */
 export function botaoDePreco(preco: number, rotulo: string, o: OpcoesDoPainel, comprar: () => void): HTMLElement {
-  const falta = preco - o.estado.moedas;
+  const guardado = o.regras.reservado(o.estado);
+  const falta = preco - (o.estado.moedas - guardado);
   return el(
     'button',
     {
       type: 'button',
       class: falta > 0 ? 'preco falta' : 'preco',
       'aria-disabled': falta > 0 ? 'true' : undefined,
-      'aria-label': `${rotulo} por ${moedas(preco)}${falta > 0 ? `. ${faltam(falta)}` : ''}`,
+      'aria-label': `${rotulo} por ${moedas(preco)}${falta > 0 ? `. ${faltaParaComprar(falta, guardado)}` : ''}`,
       'data-foco': rotulo,
       aoClicar: falta > 0 ? () => o.aoFaltar(falta) : comprar,
     },

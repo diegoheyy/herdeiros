@@ -13,6 +13,11 @@ export const QUADRADOS_POR_TAREFA = 6;
 export const NIVEIS_DO_AJUDANTE = 6;
 /** Moedas por tarefa que rendeu. Sem isto, senta e descansa. */
 export const SALARIO = 1;
+/**
+ * Quanto salário fica guardado: compra nenhuma do jogador usa esse dinheiro. Só a semente mais barata,
+ * para ninguém ficar sem ter o que plantar.
+ */
+export const MINUTOS_DE_RESERVA = 2;
 /** Da porteira até começar. */
 export const SEGUNDOS_DE_CHEGADA = 12;
 

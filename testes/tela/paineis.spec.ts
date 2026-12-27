@@ -43,8 +43,9 @@ async function ultimoAlcancado(page: Page, comDedo: boolean): Promise<void> {
   const botoes = page.locator('#painel .rolagem button');
   if ((await botoes.count()) === 0) return;
   await botoes.last().click({ trial: true });
-  const dentro = await botoes.last().evaluate((b) => {
-    const [r, l] = [b.getBoundingClientRect(), b.closest('.rolagem')!.getBoundingClientRect()];
+  // Mede a partir da lista: com ajudantes as linhas se refazem, e um botão guardado pode já ter saído.
+  const dentro = await page.locator('#painel .rolagem').evaluate((lista) => {
+    const [r, l] = [[...lista.querySelectorAll('button')].at(-1)!.getBoundingClientRect(), lista.getBoundingClientRect()];
     return r.top >= l.top - 1 && r.bottom <= l.bottom + 1 && l.bottom <= innerHeight;
   });
   expect(dentro).toBe(true);
@@ -109,4 +110,21 @@ test('nos outros painéis e nas sementes nada fica fora de alcance', async ({ pa
   const ultimo = menu.locator('button:visible').last();
   await ultimo.scrollIntoViewIfNeeded();
   await ultimo.click({ trial: true });
+});
+
+test('o salário guardado aparece junto das moedas, explica ao tocar e a compra respeita', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  const agora = Date.now();
+  const um: Ajudante = { funcao: 'limpar', cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: (agora + 3_600_000) as Ajudante['terminaEm'], cursor: 0, feito: 0, contratadoEm: agora as Ajudante['contratadoEm'] };
+  // Dá para o cesto maior por pouco: os 24 guardados seguram.
+  const preco = await page.evaluate(() => window.herdeiros.regras.precoDaMelhoria(window.herdeiros.jogo.estado, 'cesto')!);
+  await comProgresso(page, { casa: 3, moedas: preco + 10, gente: { ajudantes: [um, um], alojamento: 0 } });
+  await expect(page.locator('#moedas')).toContainText('24 para salário');
+  await page.locator('#moedas').click();
+  await expect(page.locator('#recado')).toContainText('as compras não usam esse dinheiro');
+  await page.locator('#melhorar').click();
+  await page.getByRole('button', { name: /^Comprar cesto maior/ }).click({ force: true });
+  await expect(page.locator('#recado')).toHaveText('Faltam 14, porque 24 está guardado para o salário');
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/reserva-${test.info().project.name}.png` });
 });

@@ -96,6 +96,8 @@ export interface Regras {
   situacaoDaGente(estado: Estado): SituacaoDaGente | null;
   /** `null` no máximo ou sem esse ajudante. */
   precoDaVelocidade(estado: Estado, ajudante: number): number | null;
+  /** Moedas guardadas para o salário: as compras só usam o que passa disso. */
+  reservado(estado: Estado): number;
 
   // Daqui para baixo, `null` ou vazio enquanto `estado.negocio` não existe.
   situacaoDoPaiol(estado: Estado): SituacaoDoPaiol | null;

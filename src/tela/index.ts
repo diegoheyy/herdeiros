@@ -37,7 +37,7 @@ import { caber, el, escrever } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { criarMenu } from './menu';
-import { NOME_DA_CULTURA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltam, moedas, numero } from './textos';
+import { NOME_DA_CULTURA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltaParaComprar, moedas, numero } from './textos';
 import { criarTutorial } from './tutorial';
 import { vigiarVersao } from './versao';
 import './tela.css';
@@ -70,7 +70,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const valorDasMoedas = el('b');
   /** O que os ajudantes que estão trabalhando levam por minuto. */
   const gastoNaTela = el('small', { class: 'gasto', id: 'gasto' });
-  const moedasNaTela = el('div', { class: 'conta papel', id: 'moedas', 'aria-hidden': 'true' }, icone('moeda'), el('span', { class: 'carteira' }, valorDasMoedas, gastoNaTela));
+  const reservaNaTela = el('small', { class: 'gasto' });
+  const moedasNaTela = el('button', { type: 'button', class: 'conta papel', id: 'moedas', aoClicar: () => explicarReserva() }, icone('moeda'), el('span', { class: 'carteira' }, valorDasMoedas, gastoNaTela, reservaNaTela));
   const valorDoCestoNaTela = el('b');
   const enchimento = el('i', { class: 'enchimento' });
   const cestoNaTela = el('button', { type: 'button', class: 'conta papel', id: 'cesto', aoClicar: () => guardarCesto() }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)), icone('paiol', 'vai-ao-paiol'));
@@ -303,7 +304,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       }
     }
     const noCesto = quantosNoCesto(estado.cesto);
-    const alcanca = (preco: number | null) => preco !== null && preco <= estado.moedas;
+    const alcanca = (preco: number | null) => preco !== null && preco <= estado.moedas - regras.reservado(estado);
     return {
       ferramenta,
       temMato,
@@ -328,10 +329,22 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const MINUTOS_DE_FOLGA = 2;
   let avisouPouco = false;
   let avisouParado = false;
+  /** O aviso de parada não se repete antes disto. */
+  const ENTRE_AVISOS_DE_PARADA_MS = 5 * 60_000;
+  let ultimoAvisoDeParada = -Infinity;
   const folga = (quantos: number) => quantos * POR_MINUTO * MINUTOS_DE_FOLGA;
+
+  function explicarReserva(): void {
+    const guardado = regras.reservado(jogo.estado);
+    if (guardado > 0) avisar(`${moedas(guardado)} ficam guardadas para 2 minutos de salário: as compras não usam esse dinheiro.`);
+  }
 
   function mostrarSalario(): void {
     const { estado } = jogo;
+    const guardado = regras.reservado(estado);
+    reservaNaTela.hidden = guardado === 0;
+    moedasNaTela.classList.toggle('explica', guardado > 0);
+    escrever(reservaNaTela, guardado ? `${numero(guardado)} para salário` : '');
     const trabalhando = estado.gente?.ajudantes.filter((a) => a.tarefa).length ?? 0;
     const pouco = trabalhando > 0 && estado.moedas < folga(trabalhando);
     gastoNaTela.hidden = trabalhando === 0;
@@ -344,8 +357,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
     const quem = estado.gente?.ajudantes.findIndex((a) => parado(a, estado)) ?? -1;
     if (quem < 0) avisouParado = false;
-    else if (!avisouParado) {
+    else if (!avisouParado && performance.now() - ultimoAvisoDeParada >= ENTRE_AVISOS_DE_PARADA_MS) {
       avisouParado = true;
+      ultimoAvisoDeParada = performance.now();
       avisar('Seus ajudantes pararam: faltam moedas. Venda a colheita e eles voltam sozinhos.', () => mundo.irAteAjudante(quem));
     }
   }
@@ -383,12 +397,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const precos = [...MELHORIAS.map((m) => regras.precoDaMelhoria(estado, m)), regras.proximaCasa(estado)?.preco ?? null, regras.precoDaGalinha(estado)];
     const oferta = regras.ofertaDeLicenca(estado);
     if (oferta?.culturas.length) precos.push(oferta.preco);
-    botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas));
+    botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas - regras.reservado(estado)));
 
     for (const { id, botao, preco } of cartoes) {
       const ganhas = estado.sementes[id] ?? 0;
       const custo = regras.precoDaSemente(id);
-      const falta = ganhas === 0 && custo > estado.moedas;
+      // A mais barata usa até o salário guardado.
+      const podeUsar = custo <= regras.precoDaSemente('alface') ? estado.moedas : estado.moedas - regras.reservado(estado);
+      const falta = ganhas === 0 && custo > podeUsar;
       const texto = ganhas > 0 ? `${numero(ganhas)} grátis` : numero(custo);
       if (preco.dataset['texto'] !== texto) {
         preco.dataset['texto'] = texto;
@@ -553,7 +569,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         aoComprarLicenca: (nova) => comprar({ tipo: 'comprarLicenca', em: hora(), cultura: nova }),
         aoFaltar: (quanto) => {
           tocarSom('recusa');
-          avisar(faltam(quanto));
+          avisar(faltaParaComprar(quanto, regras.reservado(jogo.estado)));
         },
         aoContratar: () => comprar({ tipo: 'contratar', em: hora() }),
         aoAlojar: () => comprar({ tipo: 'melhorarAlojamento', em: hora() }),
@@ -831,12 +847,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (vendeu + achou > 0) flutuar(vendeu + achou);
     if (acao.tipo === 'passarTempo') resumo.mostrar(resumoDaVolta(antes, estado, eventos, tempoDeJogo(estado.relogio, hora())));
-    // Compra que deixa pouco para o salário avisa na hora, sem impedir; depois da resposta da própria compra.
-    const minimo = folga(estado.gente?.ajudantes.length ?? 0);
-    if (acao.tipo !== 'passarTempo' && acao.tipo !== 'desfazer' && estado.moedas < antes.moedas && antes.moedas >= minimo && estado.moedas < minimo) {
-      avisouPouco = true;
-      queueMicrotask(() => avisar(`Sobraram ${moedas(jogo.estado.moedas)}: menos de 2 minutos de salário dos ajudantes.`));
-    }
     pintura.conferir();
     mostrarNumeros();
     mostrarDesfazer();
@@ -896,7 +906,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       : acao.tipo === 'melhorarPaiol' ? (regras.situacaoDoPaiol(estado)?.precoDaMelhoria ?? null)
       : acao.tipo === 'comprarLicenca' ? (regras.ofertaDeLicenca(estado)?.preco ?? null)
       : null;
-    return preco !== null && preco > estado.moedas ? faltam(preco - estado.moedas) : RECUSAS.faltaDinheiro;
+    const guardado = regras.reservado(estado);
+    const falta = preco === null ? 0 : preco - (estado.moedas - guardado);
+    return falta > 0 ? faltaParaComprar(falta, guardado) : RECUSAS.faltaDinheiro;
   }
 
   // ---------------------------------------------------------------- salvamento e versão

@@ -1,7 +1,6 @@
 import {
   LOTE_DA_SEDE,
   PRODUTOS,
-  TODAS_AS_CULTURAS,
   chaveDoLote,
   comLote,
   comoTempoDeJogo,
@@ -43,7 +42,7 @@ import {
   XP_A_CADA_COLHEITAS,
 } from '../dados';
 import { criarCrescimento } from './crescimento';
-import { avancarGente, precoDaVelocidade, situacaoDaGente } from './gente';
+import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -150,7 +149,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         if (!etapa2 || !negocio) return recusar('pedidoIndisponivel');
         const custo = precoDoPaiol(negocio);
         if (custo === null) return recusar('paiolNoMaximo');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const nivel = negocio.nivelDoPaiol + 1;
         eventos.push({ tipo: 'melhorouPaiol', nivel, custo });
         return { ...estado, moedas: estado.moedas - custo, negocio: { ...negocio, nivelDoPaiol: nivel } };
@@ -185,7 +184,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const oferta = etapa2 ? ofertaDeLicenca(estado) : null;
         if (!oferta?.culturas.includes(cultura)) return recusar('licencaNaoOferecida');
         const { preco: custo } = oferta;
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'comprouLicenca', cultura, custo });
         const negocio = estado.negocio!;
         return { ...estado, moedas: estado.moedas - custo, negocio: { ...negocio, licencas: [...negocio.licencas, cultura] } };
@@ -197,7 +196,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
           if (temOLote(estado, acao.lote) || mesmoLugar(acao.lote, LOTE_DA_SEDE)) return recusar('loteJaComprado');
           return recusar(temTodosOsQuartos(estado) ? 'loteNaoVizinho' : 'faltaQuarto');
         }
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'comprouLote', lote: acao.lote, custo });
         return comLote({ ...estado, moedas: estado.moedas - custo }, { ...lote(estado, acao.lote), dono: true });
       }
@@ -206,7 +205,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { melhoria } = acao;
         const custo = precoDaMelhoria(estado, melhoria);
         if (custo === null) return recusar('melhoriaNoMaximo');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const nivel = estado.melhorias[melhoria] + 1;
         eventos.push({ tipo: 'comprouMelhoria', melhoria, nivel, custo });
         return { ...estado, moedas: estado.moedas - custo, melhorias: { ...estado.melhorias, [melhoria]: nivel } };
@@ -216,7 +215,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { quarto } = acao;
         const custo = precoDoQuarto(estado, quarto);
         if (custo === null) return recusar(estado.quartos[quarto] ? 'quartoJaComprado' : 'quartoNaoVizinho');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'comprouQuarto', quarto, custo });
         const quartos = estado.quartos.map((tem, q) => tem || q === quarto) as unknown as QuartosDoJogador;
         return { ...estado, moedas: estado.moedas - custo, quartos };
@@ -226,7 +225,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const proxima = proximaCasa(estado);
         if (!proxima) return recusar('casaNoMaximo');
         const { nivel, preco: custo } = proxima;
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'melhorouCasa', nivel, custo });
         return { ...estado, moedas: estado.moedas - custo, casa: nivel };
       }
@@ -235,7 +234,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const situacao = etapa3 ? situacaoDaGente(estado) : null;
         const custo = situacao?.precoDoAjudante ?? null;
         if (custo === null) return recusar('semVagaDeAjudante');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const agora = tempoDeJogo(estado.relogio, acao.em);
         const gente = estado.gente ?? { ajudantes: [], alojamento: 0 };
         eventos.push({ tipo: 'contratou', ajudante: gente.ajudantes.length, custo });
@@ -270,7 +269,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'melhorarAjudante': {
         const custo = precoDaVelocidade(estado, acao.ajudante);
         if (custo === null) return recusar('melhoriaNoMaximo');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const gente = estado.gente!;
         const quem = gente.ajudantes[acao.ajudante]!;
         const nivel = quem.nivel + 1;
@@ -282,7 +281,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'melhorarAlojamento': {
         const custo = etapa3 ? situacaoDaGente(estado).precoDoAlojamento : null;
         if (custo === null) return recusar('semVagaDeAjudante');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const gente = estado.gente ?? { ajudantes: [], alojamento: 0 };
         const nivel = gente.alojamento + 1;
         eventos.push({ tipo: 'melhorouAlojamento', nivel, custo });
@@ -297,7 +296,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'comprarGalinha': {
         const custo = precoDaGalinha(estado);
         if (custo === null) return recusar(estado.galinheiro.arrumado ? 'semVagaNaCasa' : 'galinheiroBaguncado');
-        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const { galinhas } = estado.galinheiro;
         eventos.push({ tipo: 'comprouGalinha', galinha: galinhas.length, custo });
         return comGalinheiro({ ...estado, moedas: estado.moedas - custo }, { galinhas: [...galinhas, COM_FOME] });
@@ -418,6 +417,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     rendeRacao: (racao) => RENDE_RACAO[racao],
     situacaoDaGente: (estado) => (etapa3 ? situacaoDaGente(estado) : null),
     precoDaVelocidade,
+    reservado,
   };
 };
 
@@ -524,7 +524,7 @@ function noQuadrado(
       const { cultura } = acao;
       const ganhas = rascunho.sementes[cultura] ?? 0;
       const custo = ganhas > 0 ? 0 : DADOS_DAS_CULTURAS[cultura].semente;
-      if (rascunho.moedas < custo) return 'faltaDinheiro';
+      if (!podeSemear(rascunho.moedas, custo, rascunho.reserva)) return 'faltaDinheiro';
       rascunho.moedas -= custo;
       if (ganhas > 0) rascunho.sementes[cultura] = ganhas - 1;
       rascunho.gravar(alvo, { chao, tralha: null, planta: { cultura, plantadaEm: agora, regadaEm: null } });
@@ -557,8 +557,6 @@ function comAjudaDaVizinha(estado: Estado, eventos: Evento[]): Estado {
   eventos.push({ tipo: 'vizinhaAjudou', cultura, quantidade });
   return { ...estado, sementes: { ...estado.sementes, [cultura]: quantidade } };
 }
-
-const SEMENTE_MAIS_BARATA = Math.min(...TODAS_AS_CULTURAS.map((c) => DADOS_DAS_CULTURAS[c].semente));
 
 function semSaida(estado: Estado): boolean {
   return (

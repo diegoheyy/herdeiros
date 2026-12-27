@@ -184,6 +184,9 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     }
   }
 
+  /** O que dá para gastar em compra: o salário guardado não conta. */
+  const livre = (): number => jogo.estado.moedas - regras.reservado(jogo.estado);
+
   function lucrar(moedas: number): void {
     const minuto = Math.floor(segundos() / 60);
     while (lucroPorMinuto.length <= minuto) lucroPorMinuto.push(0);
@@ -416,7 +419,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       const [a, b] = opcoes.map((o) => o.paga).sort((x, y) => x - y);
       return b !== undefined && Number.isFinite(a!) ? b / a! : Infinity;
     };
-    escolhas.push(vezes(lista.filter((o) => o.custo <= jogo.estado.moedas)));
+    escolhas.push(vezes(lista.filter((o) => o.custo <= livre())));
     escolhasNaLoja.push(vezes(lista));
   }
 
@@ -432,17 +435,17 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const { estado } = jogo;
     if (estado.negocio && perfil.seEmMinutos !== null) {
       const lista = ondeGastar();
-      const licenca = lista.find((o) => o.custo <= estado.moedas && o.acao().tipo === 'comprarLicenca');
+      const licenca = lista.find((o) => o.custo <= livre() && o.acao().tipo === 'comprarLicenca');
       if (licenca) return gastarNa(lista, licenca);
-      const serve = lista.filter((o) => o.custo <= estado.moedas && o.paga < Infinity);
+      const serve = lista.filter((o) => o.custo <= livre() && o.paga < Infinity);
       const melhor = serve.sort((x, y) => x.paga - y.paga)[0];
       return melhor ? gastarNa(lista, melhor) : false;
     }
     if (estado.negocio) {
       const lista = ondeGastar();
-      const doDistraido = lista.find((o) => o.custo <= estado.moedas && o.acao().tipo === 'comprarLicenca')
+      const doDistraido = lista.find((o) => o.custo <= livre() && o.acao().tipo === 'comprarLicenca')
         ?? (regras.situacaoDoPaiol(estado)!.quaseCheio
-          ? lista.find((o) => o.custo <= estado.moedas / 2 && o.acao().tipo === 'melhorarPaiol')
+          ? lista.find((o) => o.custo <= livre() / 2 && o.acao().tipo === 'melhorarPaiol')
           : undefined);
       if (doDistraido) return gastarNa(lista, doDistraido);
     }
@@ -452,7 +455,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const daMelhoria = melhoria ? regras.precoDaMelhoria(estado, melhoria)! : Infinity;
     // Guarda no máximo o que custa plantar a terra vazia com a semente mais cara.
     const paraSemente = total('plantar') * Math.max(...liberadas(estado).map((c) => regras.precoDaSemente(c)));
-    const sobra = estado.moedas - Math.min(perfil.guarda * doLote, Math.max(10, paraSemente));
+    const sobra = livre() - Math.min(perfil.guarda * doLote, Math.max(10, paraSemente));
 
     const daGalinha = galinhaDesejada();
     if (daGalinha !== null && daGalinha <= perfil.gostaDeMelhoria * doLote && daGalinha <= sobra) {
