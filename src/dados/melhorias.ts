@@ -23,17 +23,26 @@ export const PRECO_DA_MELHORIA: Readonly<Record<IdMelhoria, number>> = {
 export const NIVEIS_DA_MAO: readonly (readonly IdFerramenta[])[] = [
   ['cesto'], //          1: colhe 2x2
   ['semente'], //        2: planta 2x2
-  ['pano', 'enxada'], // 3: limpa e prepara 2x2
+  ['enxada'], //         3: prepara 2x2 (a foice já começa assim)
   ['cesto'], //          4: colhe 3x3
   ['semente'], //        5: planta 3x3
-  ['pano', 'enxada'], // 6: limpa e prepara 3x3
+  ['foice', 'enxada'], // 6: limpa e prepara 3x3
   ['cesto'], //          7: colhe 4x4
   ['semente'], //        8: planta 4x4
-  ['pano', 'enxada'], // 9: limpa e prepara 4x4
+  ['foice', 'enxada'], // 9: limpa e prepara 4x4
   ['cesto'], //          10: colhe 5x5
   ['semente'], //        11: planta 5x5
-  ['pano', 'enxada'], // 12: limpa e prepara 5x5
+  ['foice', 'enxada'], // 12: limpa e prepara 5x5
 ];
+
+/**
+ * Lado do que cada ferramenta pega sem melhoria nenhuma; quem não está aqui começa em 1. A foice começa em 2 x 2:
+ * de um em um, limpar era trabalho e não prazer.
+ */
+export const LADO_NO_COMECO: Readonly<Partial<Record<IdFerramenta, number>>> = { foice: 2 };
+
+/** Quanto a caminhonete demora para vender e voltar. */
+export const SEGUNDOS_DA_VIAGEM = 8;
 
 /** REGADOR: cada nível aumenta em um quadrado o lado do que se molha de uma vez. */
 export const NIVEIS_DO_REGADOR = 4;

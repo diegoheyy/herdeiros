@@ -7,7 +7,6 @@ const PUROS = globSync([
   'src/regras/**/*.ts',
   'src/dados/**/*.ts',
   'src/mundo/gerador.ts',
-  'src/provisorio/{regras,gerador}.ts',
 ]);
 
 const codigo = (arquivo: string) =>

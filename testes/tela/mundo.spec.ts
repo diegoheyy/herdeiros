@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Lote, Ponto, Quadrado, Selecao } from '../../src/contratos';
-import { abrir, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, abrirInteira, descansar, diferenca, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
 
 const usar = (page: Page, ferramenta: Selecao['ferramenta']) =>
   page.evaluate((ferramenta) => window.herdeiros.mundo.usar({ ferramenta, cultura: 'alface' }), ferramenta);
@@ -50,8 +50,8 @@ async function montarFazenda(page: Page, lado: number, cultura: 'milho' | null):
 test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', async ({ page, viewport }, info) => {
   await abrir(page);
   const antes = await camera(page);
-  expect(antes.zoom * 128).toBeGreaterThanOrEqual(64);
-  const casa = await ondeEsta(page, 1, -3);
+  expect(antes.zoom * 128).toBeGreaterThanOrEqual(40); // cabe a horta de 6 x 6 e a caminhonete inteira
+  const casa = await ondeEsta(page, 2, -4);
   expect(casa.x).toBeGreaterThan(0);
   expect(casa.x).toBeLessThan(viewport!.width);
   expect(casa.y).toBeGreaterThan(0);
@@ -63,8 +63,8 @@ test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', as
 });
 
 test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, viewport, hasTouch }) => {
-  await abrir(page);
-  await usar(page, 'pano');
+  await abrirInteira(page);
+  await usar(page, 'foice');
   const antes = await camera(page);
   // Vai e volta por fileiras do lote; só as pontas de cada fileira são avisadas.
   const cabe = (p: Ponto) => p.x > 8 && p.y > 8 && p.x < viewport!.width - 8 && p.y < viewport!.height - 8;
@@ -90,10 +90,10 @@ test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, view
 });
 
 test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   const caminho = [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)];
   const fila = () => page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados.slice(4 * 12 + 4, 4 * 12 + 7));
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   await gesto(page, hasTouch, caminho);
   expect((await fila()).map((q) => q.chao)).toEqual(['limpo', 'limpo', 'limpo']);
   await usar(page, 'enxada');
@@ -105,7 +105,7 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
   await usar(page, 'regador');
   await gesto(page, hasTouch, caminho);
   expect((await fila()).every((q) => q.planta!.regadaEm !== null)).toBe(true);
-  // A alface leva 20 s: adianta o relógio do aparelho.
+  // A alface leva 18 s: adianta o relógio do aparelho.
   await page.evaluate(() => {
     const deVerdade = Date.now;
     Date.now = () => deVerdade() + 60_000;
@@ -115,10 +115,200 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.cesto)).toEqual({ alface: 3 });
 });
 
+/**
+ * Joga o mapa: o dedo solta ainda em movimento. A hora de cada aviso vai escrita, de 16 em 16 ms, porque a placa
+ * simulada é lenta e o teste não consegue mandar os avisos no ritmo de um dedo.
+ */
+async function jogar(page: Page, comDedo: boolean, de: Ponto, dx: number, passos = 8, semEsperar = false): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const comeco = Date.now();
+  const mandar = (qual: 'Start' | 'Move' | 'End', i: number) => {
+    const [x, y, timestamp] = [de.x + (dx * i) / passos, de.y, (comeco + i * 16) / 1000];
+    if (comDedo) return cdp.send('Input.dispatchTouchEvent', { type: `touch${qual}`, touchPoints: qual === 'End' ? [] : [{ x, y, id: 0 }], timestamp });
+    const type = ({ Start: 'mousePressed', Move: 'mouseMoved', End: 'mouseReleased' } as const)[qual];
+    return cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: qual === 'End' ? 0 : 1, clickCount: 1, timestamp });
+  };
+  const mandados: Promise<unknown>[] = [];
+  const mandarEsperando = async (qual: 'Start' | 'Move' | 'End', i: number) => {
+    const mandado = mandar(qual, i);
+    mandados.push(mandado);
+    if (!semEsperar) await mandado;
+  };
+  await mandarEsperando('Start', 0);
+  for (let i = 1; i <= passos; i++) await mandarEsperando('Move', i);
+  await mandarEsperando('End', passos);
+  await Promise.all(mandados);
+}
+
+test('solto em movimento, o mapa desliza um pouco e para; encostar o dedo para na hora', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  const onde = () => ondeEsta(page, 3, 4);
+  const meio = { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 };
+  const antes = await onde();
+  await jogar(page, hasTouch, meio, 120);
+  await expect.poll(async () => (await onde()).x - antes.x).toBeGreaterThan(121);
+  await page.waitForTimeout(1200);
+  const parado = await onde();
+  expect(parado.x - antes.x).toBeLessThan(120 + 1.8 * 170 + 1);
+  expect(parado.y).toBeCloseTo(antes.y, 3);
+  await page.waitForTimeout(300);
+  expect(await onde()).toEqual(parado); // parou de vez
+
+  await jogar(page, hasTouch, meio, 120);
+  // O segundo toque é num botão: também para. Dali em diante o mapa não anda mais nada.
+  const [logo, depois] = await page.evaluate(async () => {
+    const { mundo } = window.herdeiros;
+    document.getElementById('melhorar')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77 }));
+    const logo = mundo.pontoNaTela({ x: 3, y: 4 });
+    await new Promise((ok) => setTimeout(ok, 400));
+    return [logo, mundo.pontoNaTela({ x: 3, y: 4 })];
+  });
+  expect(depois).toEqual(logo);
+});
+
+test('com a tela travada, o arrasto que chega num aviso só também desliza', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  await page.evaluate(() => {
+    const tela = document.querySelector('canvas')!;
+    Object.assign(window, { avisos: 0 });
+    tela.addEventListener('pointermove', () => (window as unknown as { avisos: number }).avisos++);
+    // O dedo encosta e o aparelho engasga: quando volta, o arrasto inteiro já aconteceu.
+    tela.addEventListener('pointerdown', () => { const fim = performance.now() + 500; while (performance.now() < fim); });
+  });
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 120, 8, true);
+  await page.waitForTimeout(1000);
+  const andou = (await ondeEsta(page, 3, 4)).x - antes.x;
+  console.log(`avisos: ${await page.evaluate(() => (window as unknown as { avisos: number }).avisos)}, andou ${andou.toFixed(0)} px`);
+  expect(andou).toBeGreaterThan(160);
+});
+
+test('arrasto rápido que chega num passo só, sem nada no meio, também desliza', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 60, 1);
+  await page.waitForTimeout(1000);
+  expect((await ondeEsta(page, 3, 4)).x - antes.x).toBeGreaterThan(100);
+});
+
+test('com menos movimento pedido, o mapa fica onde o dedo soltou', async ({ page, viewport, hasTouch }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 120);
+  await page.waitForTimeout(300);
+  expect((await ondeEsta(page, 3, 4)).x - antes.x).toBeCloseTo(120, 3);
+});
+
+test('o toque no mapa logo depois de jogar o mapa não se perde, e pega o quadrado que está debaixo do dedo', async ({ page, viewport, hasTouch }) => {
+  test.skip(!hasTouch, 'o toque engolido é do navegador do celular');
+  await abrir(page);
+  await jogar(page, true, { x: viewport!.width / 2 + 30, y: viewport!.height * 0.42 }, -60);
+  const cdp = await page.context().newCDPSession(page);
+  await page.evaluate(() => {
+    window.herdeiros.mundo.aoTocar(({ quadrado, naTela }) => {
+      const p = window.herdeiros.mundo.pontoNaTela(quadrado);
+      Object.assign(window, { longe: Math.hypot((p.x - naTela.x) / 2, p.y - naTela.y) / window.herdeiros.mundo.camera.zoom });
+    });
+  });
+  await tocar(cdp, 'touchStart', [{ x: viewport!.width / 2, y: viewport!.height * 0.42 }]);
+  await page.waitForTimeout(60);
+  await tocar(cdp, 'touchEnd', []);
+  // Do centro do quadrado até a ponta são 32 unidades do mundo.
+  expect(await page.evaluate(() => (window as unknown as { longe?: number }).longe)).toBeLessThanOrEqual(32.01);
+});
+
+test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote comprado', async ({ page, hasTouch }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
+  await abrirInteira(page);
+  await page.addStyleTag({ content: '#tela { display: none !important }' });
+  await usar(page, 'foice');
+  const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
+  // A placa arredonda a cor um pouquinho diferente conforme a ordem do desenho: não se vê, e não conta.
+  const [IGUAL, MUDOU] = [0.00002, 0.002];
+  const foto = async () => {
+    await page.waitForTimeout(400);
+    return page.screenshot();
+  };
+  await gesto(page, hasTouch, caminho); // a luva fica no fim do caminho
+  expect(await limpos(page)).toBe(12); // cinco quadrados de caminho, com a foice de 2 x 2
+  const feito = await foto();
+  expect(await desfazer()).toBe(true);
+  expect(await limpos(page)).toBe(0);
+  const sujo = await foto();
+  expect(await diferenca(page, sujo, feito)).toBeGreaterThan(MUDOU);
+  expect(await desfazer()).toBe(false);
+
+  await gesto(page, hasTouch, caminho);
+  expect(await diferenca(page, await foto(), feito)).toBeLessThan(IGUAL);
+  await desfazer();
+  expect(await diferenca(page, await foto(), sujo)).toBeLessThan(IGUAL);
+
+  // Comprar refaz os lotes da tela, e desfazer também: a placa e a cerca velha voltam.
+  await page.evaluate(() => {
+    const { jogo, regras } = window.herdeiros;
+    const aplicar = regras.aplicar;
+    regras.aplicar = (estado, acao) => aplicar({ ...estado, moedas: 1000 }, acao);
+    jogo.comecarGesto();
+    jogo.executar({ tipo: 'comprarLote', em: Date.now(), lote: { x: 1, y: 0 } });
+    regras.aplicar = aplicar;
+  });
+  const comprado = await foto();
+  expect(await diferenca(page, comprado, sujo)).toBeGreaterThan(MUDOU);
+  await desfazer();
+  const devolvido = await foto();
+  expect(await diferenca(page, devolvido, sujo)).toBeLessThan(IGUAL);
+  await info.attach('desfeito', { body: devolvido, contentType: 'image/png' });
+});
+
+test('desfazer a venda chama a caminhonete de volta antes da hora, e desfazer outra coisa não', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
+  const naEstrada = () => page.evaluate(() => window.herdeiros.mundo.caminhonete.naEstrada);
+  const agir = (acao: object) =>
+    page.evaluate((a) => {
+      const { jogo, regras } = window.herdeiros;
+      const aplicar = regras.aplicar;
+      if ((a as { tipo: string }).tipo === 'vender') regras.aplicar = (estado, acao) => aplicar({ ...estado, cesto: { alface: 3 } }, acao);
+      jogo.comecarGesto();
+      jogo.executar({ em: Date.now(), ...a } as never);
+      regras.aplicar = aplicar;
+    }, acao);
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
+  // A partir daqui, a hora é do teste: a placa simulada é lenta demais para contar com a de verdade.
+  await page.evaluate(() => {
+    const comeco = Date.now();
+    Object.assign(window, { passou: 0 });
+    Date.now = () => comeco + (window as unknown as { passou: number }).passou;
+  });
+  const aos = async (ms: number) => {
+    await page.evaluate((ms) => Object.assign(window, { passou: ms }), ms);
+    await doisQuadros(page);
+  };
+  await agir({ tipo: 'vender' });
+  expect(await naEstrada()).toBe(true);
+  await agir({ tipo: 'limpar', alvos: [{ x: 1, y: 1 }] });
+  await aos(1500);
+  await desfazer(); // só a limpeza
+  await aos(4000);
+  expect(await naEstrada()).toBe(true);
+  await aos(9000);
+  await agir({ tipo: 'passarTempo' }); // a moeda da volta, que encerra a viagem
+  expect(await naEstrada()).toBe(false);
+
+  await agir({ tipo: 'vender' });
+  await aos(9000 + 1200);
+  await desfazer();
+  expect(await naEstrada()).toBe(true); // vem de ré, sem pular para a vaga
+  await aos(9000 + 1200 + 1500);
+  expect(await naEstrada()).toBe(false);
+});
+
 test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, viewport, hasTouch }) => {
   test.skip(!hasTouch, 'só existe no toque');
   await abrir(page);
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   const cdp = await page.context().newCDPSession(page);
   const meio = { x: viewport!.width / 2, y: viewport!.height / 2 };
   const antes = await ondeEsta(page, 3, 3);
@@ -127,6 +317,7 @@ test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, 
   await tocar(cdp, 'touchStart', dedos(0));
   for (const d of [10, 20, 30]) await tocar(cdp, 'touchMove', dedos(d));
   await tocar(cdp, 'touchMove', dedos(30));
+  await descansar(page);
   await tocar(cdp, 'touchEnd', []);
   await page.waitForTimeout(200);
   expect(await limpos(page)).toBe(0);
@@ -152,7 +343,7 @@ test('25 lotes comprados e plantados: poucos desenhos por quadro', async ({ page
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 2, y: 2 }));
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(async () => (await camera(page)).zoom).toBe(0.175);
+  await expect.poll(async () => (await camera(page)).zoom, { timeout: 20_000 }).toBe(0.175); // a placa do GitHub é lenta
   await page.locator('#medidor').click();
   await usar(page, 'cesto');
   // São sempre os mesmos lotes: poucos quadros já dão a conta, e a placa simulada demora em cada um.
@@ -190,7 +381,7 @@ test('parado e longe de casa, a tela não é redesenhada', async ({ page }) => {
 });
 
 test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page }, info) => {
-  await abrir(page);
+  await abrirInteira(page);
   await montarFazenda(page, 1, null);
   const desenhadosAntes = await page.evaluate(() => window.herdeiros.mundo.lotesDesenhados);
   const eventos = await page.evaluate(() =>
@@ -205,12 +396,27 @@ test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page
 test('com menos movimento pedido, trabalha igual e nada se mexe sozinho', async ({ page, hasTouch }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrir(page);
-  await usar(page, 'pano');
+  await usar(page, 'foice');
   await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 7, 4)]);
   expect(await limpos(page)).toBe(4);
-  await page.addStyleTag({ content: '#barra, #recado { display: none !important }' }); // são da tela, e o recado some sozinho
+  await page.addStyleTag({ content: '#tela { display: none !important }' }); // o recado some sozinho
   await page.waitForTimeout(500);
   const uma = await page.screenshot();
   await page.waitForTimeout(500);
   expect((await page.screenshot()).equals(uma)).toBe(true);
+});
+
+test.describe('sem as folhas de figuras', () => {
+  test.use({ reclamacaoEsperada: /Failed to load resource|figuras/ });
+  for (const [qual, arquivo] of [['uma folha', '**/folha-2.webp*'], ['nada', '**/figuras/**']] as const) {
+    test(`baixando ${qual === 'nada' ? 'nada' : 'só parte'}, o jogo abre em formas lisas, avisa e funciona`, async ({ page, hasTouch }, info) => {
+      await page.route(arquivo, (rota) => rota.abort());
+      await abrir(page);
+      await expect(page.locator('#recado')).toContainText('Os desenhos não baixaram');
+      await usar(page, 'foice');
+      await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)]);
+      expect(await limpos(page)).toBeGreaterThanOrEqual(3); // a foice pega 2 x 2
+      await info.attach('formas lisas', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
 });

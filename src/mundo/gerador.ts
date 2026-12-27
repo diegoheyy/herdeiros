@@ -3,6 +3,7 @@ import {
   LOTE_DA_SEDE,
   QUADRADOS_NO_LOTE,
   TRALHAS,
+  eEstrada,
   mesmoLugar,
   quadradoDoIndice,
   sortear,
@@ -70,6 +71,9 @@ export const gerarLote: GeradorDeLote = (semente, endereco) => {
     const tipos = montes[dono]!.tipos;
     quadrados[indice] = COM_TRALHA[tipos[Math.floor(sortear(semente, S.qual, q.x, q.y) * tipos.length)]!];
   }
+  quadrados.forEach((_, indice) => {
+    if (eEstrada(quadradoDoIndice(endereco, indice))) quadrados[indice] = LIMPO;
+  });
   return { x, y, dono: false, quadrados };
 };
 

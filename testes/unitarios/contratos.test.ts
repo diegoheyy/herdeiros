@@ -116,14 +116,14 @@ describe('figuras', () => {
 
   it('aceita o exemplo e aponta o que falta', () => {
     expect(conferirIndice(exemplo, ['planta/alface/3', 'movel/galinha'])).toEqual([]);
-    expect(conferirIndice(exemplo, ['mao/pano'])).toEqual(['falta a figura mao/pano']);
+    expect(conferirIndice(exemplo, ['mao/foice'])).toEqual(['falta a figura mao/foice']);
   });
 
   it('aponta quadro e sombra fora da folha, e direção que falta', () => {
     const torto: IndiceDeFiguras = {
       ...exemplo,
       figuras: {
-        'mao/pano': { modo: 'parada', folha: 0, quadros: [{ ...quadro(2040), sombra: quadro(-1) }] },
+        'mao/foice': { modo: 'parada', folha: 0, quadros: [{ ...quadro(2040), sombra: quadro(-1) }] },
         'mao/cesto': { modo: 'parada', folha: 7, quadros: [quadro(0)] },
         'movel/caminhonete': {
           modo: 'movel',
@@ -133,8 +133,8 @@ describe('figuras', () => {
       },
     };
     expect(conferirIndice(torto)).toEqual([
-      'mao/pano: o quadro 0 sai da folha',
-      'mao/pano: a sombra do quadro 0 sai da folha',
+      'mao/foice: o quadro 0 sai da folha',
+      'mao/foice: a sombra do quadro 0 sai da folha',
       'mao/cesto: a folha 7 não existe',
       'movel/caminhonete parada: falta a direção NE',
       'movel/caminhonete parada NO: sem nenhum quadro',
@@ -175,8 +175,8 @@ describe('figuras', () => {
   });
 
   it('a lista da etapa 1 bate com o plano, sem repetição', () => {
-    // 4 terras, 3 culturas em 4 fases, 15 tralhas, 6 mãos, 6 do cenário e 2 que andam.
-    expect(FIGURAS_DA_ETAPA_1).toHaveLength(4 + 12 + 15 + 6 + 6 + 2);
+    // 7 chãos, 3 culturas em 4 fases, 15 tralhas, 6 mãos, 6 do cenário e 2 que andam.
+    expect(FIGURAS_DA_ETAPA_1).toHaveLength(7 + 12 + 15 + 6 + 8 + 2);
     expect(new Set(FIGURAS_DA_ETAPA_1).size).toBe(FIGURAS_DA_ETAPA_1.length);
   });
 });

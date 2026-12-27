@@ -1,100 +1,141 @@
-import { Graphics, type Container, type Sprite } from 'pixi.js';
-import { direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
-import type { Figuras } from './figuras';
+import { Container, type Sprite } from 'pixi.js';
+import { direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
+import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
 
 /**
- * A SEDE: casinha virada para a horta, caminhonete na estrada, porteira na divisa. Os lugares são em
- * quadrados, contados do canto do lote da sede.
+ * A SEDE: casa virada para a horta, galinheiro, ninho, comedouro, galinhas e porteira na divisa. Os lugares são
+ * em quadrados, contados do canto do lote da sede. A caminhonete é de `caminhonete.ts`.
  */
-const CASA: Ponto = { x: 2.2, y: 8 };
-const CAMINHONETE: Ponto = { x: 7.6, y: 10 };
-const PORTEIRA: Ponto = { x: 12, y: 10 };
+export const CASA: Ponto = { x: 2.2, y: 8 };
+export const GALINHEIRO: Ponto = { x: 8.5, y: 3 };
+export const NINHO: Ponto = { x: 7, y: 5 };
+export const COMEDOURO: Ponto = { x: 9.5, y: 5.6 };
+export const PORTEIRA: Ponto = { x: 12, y: 10 };
+
+const CASAS: Readonly<Record<NivelDaCasa, NomeDaFigura>> = { 1: 'cenario/barraco', 2: 'cenario/casinha', 3: 'cenario/casaVaranda' };
+
+/** O que a fazenda diz sobre a sede agora. */
+export interface VidaNaSede {
+  readonly casa: NivelDaCasa;
+  readonly arrumado: boolean;
+  /** Uma por galinha, na ordem do estado. */
+  readonly galinhas: readonly (SituacaoDaGalinha | 'comendo')[];
+  readonly ovos: number;
+}
 
 export interface SedeNoMapa {
+  /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
+  mostrar(vida: VidaNaSede): boolean;
   /** Fumaça e galinhas no instante `ms`. Conta pura: não depende de quando foi chamado antes. */
   mexer(ms: number): void;
+  /** Os desenhos de uma construção, para a obra mexer neles. */
+  construcao(qual: 'casa' | 'galinheiro'): { readonly corpo: Sprite; readonly sombra: Sprite };
+  /** A galinha `i` sai pela porta do galinheiro e vai para o lugar dela; `k` vai de 0 a 1, e `null` acaba. */
+  chegar(i: number, k: number | null): void;
 }
+
+/** A porta do galinheiro, e a parte da chegada em que a galinha ainda está lá dentro. */
+const PORTA: Ponto = { x: GALINHEIRO.x - 0.2, y: GALINHEIRO.y + 1.3 };
+const LA_DENTRO = 0.4;
 
 export function montarSede(
   figuras: Figuras,
-  chao: Container,
   sombras: Container,
   por: (fundo: number, coisa: Container) => void,
 ): SedeNoMapa {
-  chao.addChild(desenharEstrada());
-
-  const casa = paraMundo(CASA);
-  const pecaDaCasa = figuras.peca('cenario/casinha');
-  por(CASA.x + CASA.y, sprite(pecaDaCasa, casa));
-  if (pecaDaCasa.sombra) sombras.addChild(sprite(pecaDaCasa.sombra, casa));
-  const fumaca = sprite(figuras.peca('cenario/fumaca'), casa);
+  const nada = figuras.miudeza('vazio');
+  /** Um lugar fixo cuja figura troca. */
+  const lugar = (em: Ponto) => {
+    const p = paraMundo(em);
+    const corpo = sprite(nada, p);
+    const sombra = sprite(nada, p);
+    por(em.x + em.y, corpo);
+    sombras.addChild(sombra);
+    const vestirLugar = (peca: PecaComSombra) => {
+      vestir(corpo, peca);
+      vestir(sombra, peca.sombra ?? nada);
+    };
+    return Object.assign(vestirLugar, { corpo, sombra });
+  };
+  const casa = lugar(CASA);
+  const galinheiro = lugar(GALINHEIRO);
+  const ninho = lugar(NINHO);
+  const comedouro = lugar(COMEDOURO);
+  const fumaca = sprite(figuras.peca('cenario/fumaca'), paraMundo(CASA));
   por(CASA.x + CASA.y + 0.01, fumaca);
-
-  const caminhonete = figuras.peca('movel/caminhonete', { direcao: 'SE' });
-  por(CAMINHONETE.x + CAMINHONETE.y, sprite(caminhonete, paraMundo(CAMINHONETE)));
-  if (caminhonete.sombra) sombras.addChild(sprite(caminhonete.sombra, paraMundo(CAMINHONETE)));
 
   const porteira = figuras.peca('cenario/porteira');
   por(PORTEIRA.x + PORTEIRA.y, sprite(porteira, paraMundo(PORTEIRA)));
   if (porteira.sombra) sombras.addChild(sprite(porteira.sombra, paraMundo(PORTEIRA)));
 
   const galinhas = Array.from({ length: GALINHAS }, (_, i) => {
-    const peca = figuras.peca('movel/galinha');
-    const corpo = sprite(peca, { x: 0, y: 0 });
-    const sombra: Sprite | null = peca.sombra ? sprite(peca.sombra, { x: 0, y: 0 }) : null;
+    const corpo = sprite(nada, { x: 0, y: 0 });
+    const sombra: Sprite = sprite(nada, { x: 0, y: 0 });
     por(CASA.x + CASA.y + 1 + i / 100, corpo);
-    if (sombra) sombras.addChild(sombra);
+    sombras.addChild(sombra);
     return { corpo, sombra };
   });
 
+  let vida: VidaNaSede | null = null;
+  let quando = 0;
+  const chegando = new Map<number, number>();
   const mexer = (ms: number): void => {
+    quando = ms;
     vestir(fumaca, figuras.peca('cenario/fumaca', { ms }));
     galinhas.forEach(({ corpo, sombra }, i) => {
-      const { lugar, sequencia, anda } = ondeAnda(i, ms);
+      const situacao = vida?.galinhas[i];
+      corpo.visible = sombra.visible = situacao !== undefined;
+      if (!situacao) return;
+      let { lugar: onde, sequencia, anda } = ondeAnda(i, ms, situacao);
+      const k = chegando.get(i);
+      if (k !== undefined) {
+        corpo.visible = sombra.visible = k >= LA_DENTRO;
+        const u = Math.max(0, (k - LA_DENTRO) / (1 - LA_DENTRO));
+        anda = { x: onde.x - PORTA.x, y: onde.y - PORTA.y };
+        onde = { x: PORTA.x + anda.x * u, y: PORTA.y + anda.y * u };
+        sequencia = 'andando';
+      }
       const peca = figuras.peca('movel/galinha', { ms, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
-      const p = paraMundo(lugar);
+      const p = paraMundo(onde);
       vestir(corpo, peca);
       corpo.position.set(p.x, p.y);
-      if (sombra && peca.sombra) {
-        vestir(sombra, peca.sombra);
-        sombra.position.set(p.x, p.y);
-      }
+      vestir(sombra, peca.sombra ?? nada);
+      sombra.position.set(p.x, p.y);
     });
   };
-  mexer(0);
-  return { mexer };
+
+  let chave = '';
+  return {
+    mostrar(nova) {
+      const agora = JSON.stringify(nova);
+      if (agora === chave) return false;
+      chave = agora;
+      vida = nova;
+      casa(figuras.peca(CASAS[nova.casa]));
+      galinheiro(figuras.peca(nova.arrumado ? 'cenario/galinheiro' : 'cenario/galinheiroVelho'));
+      ninho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
+      comedouro(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
+      mexer(quando);
+      return true;
+    },
+    mexer,
+    construcao: (qual) => (qual === 'casa' ? casa : galinheiro),
+    chegar(i, k) {
+      if (k === null) chegando.delete(i);
+      else chegando.set(i, k);
+      if (!fumaca.destroyed) mexer(quando + 16);
+    },
+  };
 }
 
-/** Estrada de terra clara, com as duas marcas de roda, e o caminho até a porta. */
-function desenharEstrada(): Graphics {
-  const g = new Graphics();
-  const beira = (x: number, y: number, i: number): Ponto => paraMundo({ x, y: y + 0.09 * Math.sin(i * 1.7) });
-  const faixa = (x0: number, x1: number, y0: number, y1: number): Ponto[] => {
-    const [ida, volta]: [Ponto[], Ponto[]] = [[], []];
-    for (let i = 0; i <= 14; i++) {
-      const x = x0 + ((x1 - x0) * i) / 14;
-      ida.push(beira(x, y0, i));
-      volta.unshift(beira(x, y1, i + 4));
-    }
-    return [...ida, ...volta];
-  };
-  g.poly(faixa(4.6, 12, 9.05, 10.95)).fill(0xf2e4c8);
-  // Da porta à estrada, em curva.
-  const inicio = paraMundo({ x: 1.55, y: 9.15 });
-  const curva = (cx: number, cy: number, x: number, y: number) => {
-    const [c, p] = [paraMundo({ x: cx, y: cy }), paraMundo({ x, y })];
-    g.quadraticCurveTo(c.x, c.y, p.x, p.y);
-  };
-  g.moveTo(inicio.x, inicio.y);
-  curva(1.7, 10.5, 3.2, 10.75);
-  curva(4.2, 11.05, 5.2, 10.95);
-  const quina = paraMundo({ x: 5.2, y: 9.05 });
-  g.lineTo(quina.x, quina.y);
-  curva(4.2, 9.1, 3.6, 9.55);
-  curva(2.7, 10.05, 2.55, 9.15);
-  g.closePath().fill(0xf2e4c8);
-  for (const y of [9.5, 10.5]) g.poly(faixa(4.9, 12, y - 0.09, y + 0.09)).fill(0xe6d2ad);
-  return g;
+/**
+ * O chão de cada quadrado da sede. A estrada entra pela porteira e passa na frente da casa; dela sai um
+ * ramo até a horta, que é por onde a colheita chega à caminhonete.
+ */
+export function chaoDaSede(coluna: number, linha: number): 'terra/limpo' | 'terra/estradaX' | 'terra/estradaY' {
+  if (coluna >= 1 && (linha === 9 || linha === 10)) return 'terra/estradaX';
+  if (linha === 11 && (coluna === 4 || coluna === 5)) return 'terra/estradaY';
+  return 'terra/limpo';
 }

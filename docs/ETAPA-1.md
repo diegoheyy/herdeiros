@@ -30,6 +30,17 @@ Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e u
 - **Mão livre:** tocar num quadrado do jogador faz o próximo passo dele (limpar, preparar, plantar ou colher). Tocar na sede vende o cesto.
 - **Números:** os do robô são estimativa até alguém jogar num celular de verdade.
 
+## Decidido na Junção (falta o ok do Diego)
+
+- **Começo e preços:** com o gerador de lotes definitivo, o jogo começa com 18 moedas, o 2º lote custa 580 e a subida é 1,7. Sem isso, o distraído passava dos 27 min no 5º lote.
+- **2º lote do aplicado:** o teste passa com 15 partidas (4,6 min), mas em outras 45 deu 4,0, abaixo dos 4,5 do alvo. Os dois perfis ficam 1,8 vez distantes, e a folga de 25% só aceita 1,67. É o mesmo caso do 5º lote: ou a folga vai a 35%, ou espera-se a medida com gente.
+- **Toque depois de varrida:** o navegador engolia o toque seguinte a um arrasto rápido. Mapa e botões recusam o gesto dele (`touchstart` e `touchmove`). Não tirar.
+- **Sem figuras:** se a arte não baixar, o jogo abre em formas lisas (`src/mundo/sem-arte.ts`) e avisa.
+
+## Segunda volta
+
+Depois de jogar, o Diego pediu mudanças antes de publicar. Estão em [ETAPA-1-AJUSTES.md](ETAPA-1-AJUSTES.md).
+
 ## A. Fundação
 
 **Donos:** raiz do projeto, `src/main.ts`, `src/contratos/`, `src/salvar/`, `.github/`, `testes/`.

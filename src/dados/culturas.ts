@@ -20,7 +20,7 @@ export interface DadosDaCultura {
 
 export const DADOS_DAS_CULTURAS: Readonly<Record<IdCultura, DadosDaCultura>> = {
   /** Para começar do nada, e para recomeçar com pouca moeda logo depois de comprar um lote. */
-  alface: { semente: 2, venda: 6, segundos: 18 },
+  alface: { semente: 2, venda: 6, segundos: 17 },
   /** Para quem está jogando, do primeiro lote cheio até uns poucos lotes. */
   cenoura: { semente: 5, venda: 16, segundos: 60 },
   /**

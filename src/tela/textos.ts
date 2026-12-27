@@ -10,7 +10,7 @@ import type {
 /** Todo texto que o jogador lê e que não depende de conta. Curto, em português simples. */
 export const NOME_DA_FERRAMENTA: Record<IdFerramenta, string> = {
   livre: 'Mão',
-  pano: 'Pano',
+  foice: 'Foice',
   enxada: 'Enxada',
   semente: 'Semente',
   regador: 'Regador',
@@ -20,7 +20,7 @@ export const NOME_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 /** Para quem usa leitor de tela, e para o balão do mouse. */
 export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
   livre: 'mover o mapa',
-  pano: 'limpar',
+  foice: 'cortar o mato e tirar a tralha',
   enxada: 'preparar a terra',
   semente: 'plantar',
   regador: 'regar',
@@ -28,6 +28,8 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 };
 
 export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho' };
+
+export const NOME_DA_CASA = { 1: 'Barraco', 2: 'Casinha', 3: 'Casa com varanda' } as const;
 
 export const NOME_DA_MELHORIA: Record<IdMelhoria, string> = {
   mao: 'Mão maior',
@@ -39,10 +41,23 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   faltaDinheiro: 'Faltam moedas',
   cestoCheio: 'Cesto cheio. Toque em Vender.',
   cestoVazio: 'O cesto está vazio',
+  caminhoneteFora: 'A caminhonete ainda não voltou',
   loteNaoVizinho: 'Este lote ainda não encosta no seu',
   loteJaComprado: 'Este lote já é seu',
   loteDeOutro: 'Este lote ainda não é seu',
   melhoriaNoMaximo: 'Já está no máximo',
+  faltaQuarto: 'Complete o seu lote primeiro',
+  quartoJaComprado: 'Este pedaço já é seu',
+  quartoNaoVizinho: 'Este pedaço ainda não encosta no seu',
+  quartoDeOutro: 'Este pedaço ainda não é seu',
+  casaNoMaximo: 'A casa já está do maior tamanho',
+  culturaNaoLiberada: 'Precisa de uma casa maior',
+  galinheiroJaArrumado: 'O galinheiro já está arrumado',
+  galinheiroBaguncado: 'Arrume o galinheiro primeiro',
+  semVagaNaCasa: 'Para mais galinhas, aumente a casa',
+  galinhaCheia: 'Esta galinha já comeu',
+  semComidaNoCesto: 'Não há comida no cesto',
+  semOvos: 'Ainda não há ovos',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {

@@ -1,22 +1,38 @@
 import { CULTURAS } from '../src/contratos';
-import { SITUACOES, comparar } from './momentos';
+import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
-import { LINHAS, SEMENTES, escreverLinha, partidas, projecao, semMelhorias } from './tabela';
+import {
+  LINHAS_NOVAS,
+  PARTIDAS_NOVAS,
+  escreverLinha,
+  partidasNovas,
+  projecao,
+} from './tabela';
 
 /**
- * `npm run robo` escreve três tabelas: os tempos do começo do jogo, o momento de cada cultura e a
- * projeção até o 50º lote. Rode sempre que mudar algo em `src/dados/`.
+ * `npm run robo` escreve quatro tabelas: os tempos do começo, quanto valem as galinhas,
+ * o momento de cada cultura e a projeção até o 50º lote.
+ * Rode sempre que mudar algo em `src/dados/`.
  */
 const linha = (nome: string, ...colunas: string[]) =>
-  console.log(nome.padEnd(30) + colunas.map((c) => c.padStart(22)).join(''));
+  console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
 
-console.log(`\nCOMEÇO DO JOGO: valor do meio de ${SEMENTES.length} partidas (menor a maior)\n`);
+console.log(`\nTEMPOS DO COMEÇO: valor do meio de ${PARTIDAS_NOVAS} partidas (tirando um décimo de cada ponta)\n`);
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
-const jogadas = PERFIS.map((p) => partidas(p));
-for (const l of LINHAS) linha(l.nome, ...jogadas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+const novas = PERFIS.map((p) => partidasNovas(p));
+for (const l of LINHAS_NOVAS) linha(l.nome, ...novas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
 
-const quinto = LINHAS.find((l) => l.nome === '5º lote')!;
-linha('5º lote, sem comprar melhoria', ...PERFIS.map((p) => escreverLinha(quinto, partidas(semMelhorias(p)))), 'depois de quem compra');
+console.log('\nGALINHAS: moedas por minuto da mesma fazenda, com e sem elas, já contando o tempo do dedo\n');
+linha('', ...PERFIS.map((p) => p.nome));
+for (const c of CRIACOES) {
+  linha(
+    c.nome,
+    ...PERFIS.map((p) => {
+      const { com, sem } = compararCriacao(c, p);
+      return `${com.toFixed(0)}, sem ${sem.toFixed(0)} (${((com / sem - 1) * 100).toFixed(0)}%)`;
+    }),
+  );
+}
 
 console.log('\nMOMENTO DE CADA CULTURA: lucro por minuto jogado, plantando só ela\n');
 linha('', ...CULTURAS, 'melhor', 'regar rende a mais');

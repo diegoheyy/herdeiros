@@ -37,12 +37,12 @@ describe('partitura', () => {
 
   it('tralha que rende moeda soa diferente de mato', () => {
     const lata: Evento = { tipo: 'limpou', alvo, tralha: 'lata', moedas: 1 };
-    expect(criarPartitura()([lata], 0).map((n) => n.som)).toEqual(['pano', 'moeda']);
-    expect(criarPartitura()([limpou], 0).map((n) => n.som)).toEqual(['pano']);
+    expect(criarPartitura()([lata], 0).map((n) => n.som)).toEqual(['foice', 'moeda']);
+    expect(criarPartitura()([limpou], 0).map((n) => n.som)).toEqual(['foice']);
   });
 
   it('venda maior cai mais moeda, até um limite', () => {
-    const vender = (alface: number) => criarPartitura()([{ tipo: 'vendeu', itens: { alface }, moedas: 1 }], 0)[0]?.passo;
+    const vender = (alface: number) => criarPartitura()([{ tipo: 'caminhoneteVoltou', itens: { alface }, moedas: 1 }], 0)[0]?.passo;
     expect([1, 6, 500].map(vender)).toEqual([2, 3, 6]);
   });
 });

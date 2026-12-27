@@ -1,7 +1,10 @@
 import type { TipoDeAcao } from './acoes';
+import type { NivelDaCasa } from './casa';
+import type { IdRacao } from './galinha';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
-import type { IdCultura, Quantidades } from './planta';
+import type { IdCultura, Produtos } from './planta';
+import type { IdQuarto } from './quarto';
 import type { IdTralha } from './tralha';
 
 /**
@@ -24,9 +27,19 @@ export type Evento =
   | { readonly tipo: 'plantou'; readonly alvo: EnderecoQuadrado; readonly cultura: IdCultura; readonly custo: number }
   | { readonly tipo: 'regou'; readonly alvo: EnderecoQuadrado }
   | { readonly tipo: 'colheu'; readonly alvo: EnderecoQuadrado; readonly cultura: IdCultura; readonly quantidade: number }
-  | { readonly tipo: 'vendeu'; readonly itens: Quantidades; readonly moedas: number }
+  /** `moedas` é o que vai entrar na volta. */
+  | { readonly tipo: 'caminhoneteSaiu'; readonly itens: Produtos; readonly moedas: number }
+  /** A moeda entrou. Pode vir junto com qualquer ação, antes dos eventos dela. */
+  | { readonly tipo: 'caminhoneteVoltou'; readonly itens: Produtos; readonly moedas: number }
   | { readonly tipo: 'comprouLote'; readonly lote: EnderecoLote; readonly custo: number }
   | { readonly tipo: 'comprouMelhoria'; readonly melhoria: IdMelhoria; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'comprouQuarto'; readonly quarto: IdQuarto; readonly custo: number }
+  | { readonly tipo: 'melhorouCasa'; readonly nivel: NivelDaCasa; readonly custo: number }
+  /** A primeira galinha chega junto. */
+  | { readonly tipo: 'arrumouGalinheiro' }
+  | { readonly tipo: 'comprouGalinha'; readonly galinha: number; readonly custo: number }
+  | { readonly tipo: 'alimentou'; readonly galinha: number; readonly racao: IdRacao }
+  | { readonly tipo: 'recolheuOvos'; readonly quantidade: number }
   /** Sem dinheiro e sem semente: a vizinha deu semente. As regras decidem quando. */
   | { readonly tipo: 'vizinhaAjudou'; readonly cultura: IdCultura; readonly quantidade: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
@@ -36,10 +49,30 @@ export type MotivoDaRecusa =
   | 'faltaDinheiro'
   | 'cestoCheio'
   | 'cestoVazio'
+  /** Vender com a caminhonete na estrada. */
+  | 'caminhoneteFora'
   | 'loteNaoVizinho'
   | 'loteJaComprado'
   /** Tentou trabalhar num lote que ainda não comprou. */
   | 'loteDeOutro'
-  | 'melhoriaNoMaximo';
+  | 'melhoriaNoMaximo'
+  /** O lote (0, 0) ainda não está inteiro: os vizinhos esperam. */
+  | 'faltaQuarto'
+  | 'quartoJaComprado'
+  | 'quartoNaoVizinho'
+  /** Tentou trabalhar num pedaço do lote (0, 0) que ainda não comprou. */
+  | 'quartoDeOutro'
+  | 'casaNoMaximo'
+  /** A casa de hoje ainda não planta isto. */
+  | 'culturaNaoLiberada'
+  | 'galinheiroJaArrumado'
+  /** Galinha nova ou comida, com o galinheiro ainda bagunçado. */
+  | 'galinheiroBaguncado'
+  /** Já tem todas as galinhas que esta casa comporta. */
+  | 'semVagaNaCasa'
+  /** Já comeu e ainda não botou. */
+  | 'galinhaCheia'
+  | 'semComidaNoCesto'
+  | 'semOvos';
 
 export type TipoDeEvento = Evento['tipo'];

@@ -1,9 +1,14 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import {
   LADO_DO_LOTE,
+  LINHAS_DA_ESTRADA,
   LOTE_DA_SEDE,
   QUADRADOS_NO_LOTE,
+  QUARTOS,
+  LADO_DO_QUARTO,
+  cantoDoQuarto,
   chaveDoLote,
+  eEstrada,
   mesmoLugar,
   paraMundo,
   quadradoDoIndice,
@@ -15,6 +20,7 @@ import {
   type Lote,
   type Ponto,
   type Quadrado,
+  type QuartosDoJogador,
   type Regras,
   type TempoDeJogo,
 } from '../contratos';
@@ -22,16 +28,20 @@ import { cantoDoLote } from './camera';
 import type { Figuras, Peca, PecaComSombra } from './figuras';
 import { alturaDoMato } from './gerador';
 import { precoCurto, type NomeDaMiudeza } from './miudezas';
-import { montarSede, type SedeNoMapa } from './sede';
+import { chaoDaSede, montarSede, type SedeNoMapa } from './sede';
+
+export type Cerca = 'velha' | 'nova';
 
 /** O que muda em volta do lote quando alguém compra terra. */
 export interface Arredores {
   readonly preco: number | null;
-  /** Cerca na beira de trás ao longo de x (`y = 0`) e ao longo de y (`x = 0`). */
-  readonly cercaX: boolean;
-  readonly cercaY: boolean;
+  /** Cerca na beira de trás ao longo de x (`y = 0`) e ao longo de y (`x = 0`). Nova é a do jogador. */
+  readonly cercaX: Cerca | null;
+  readonly cercaY: Cerca | null;
   /** Para que lado do lote está a terra do jogador: é onde fica a placa. */
   readonly placa: Ponto;
+  /** Só no lote (0, 0) ainda não inteiro: quais pedaços são do jogador e quanto custam os que estão à venda. */
+  readonly quartos: { readonly donos: QuartosDoJogador; readonly precos: readonly (number | null)[] } | null;
 }
 
 export interface Contexto {
@@ -50,14 +60,19 @@ interface Lugar {
   readonly sombra: Sprite;
   /** Mato ou planta. */
   readonly corpo: Sprite;
-  readonly tralha: Sprite | null;
-  readonly sombraDaTralha: Sprite | null;
+  /** `null` se nunca houve tralha aqui desde que o lote foi desenhado. */
+  tralha: Sprite | null;
+  sombraDaTralha: Sprite | null;
 }
 
-const TONS_DO_CAMPO = [0xf3ecdb, 0xe2dcbf, 0xdddcbc, 0xf1e8d2];
+/**
+ * Parte do campo seco que recebe desenho. O resto é a cor de fundo do mapa, que é a mesma: dá áreas de
+ * descanso, e metade das figuras a menos nos lotes abandonados, que são a maioria na tela.
+ */
+const PARTE_DO_SECO = 0.5;
 /** Mato de terra sem dono é mais alto. */
 const CRESCIDO = 1.12;
-const S = { variacao: 201, lugar: 202, mancha: 203, capim: 204 } as const;
+const S = { variacao: 201, lugar: 202, seco: 203 } as const;
 
 /** Do fundo para a frente. */
 const ORDEM = Array.from({ length: QUADRADOS_NO_LOTE }, (_, i) => i).sort((a, b) => profundidade(a) - profundidade(b));
@@ -81,7 +96,9 @@ export class LoteNoMapa {
   /** Se há planta crescendo: só estes lotes precisam ser olhados de tempo em tempo. */
   temPlanta = false;
   #lugares: (Lugar | null)[] = [];
-  #placa: Container | null = null;
+  #placas: Container[] = [];
+  /** Cercas e placas, por lugar do mundo: comprar terra mostra quais saem e quais entram. */
+  readonly marcos = new Map<string, { coisa: Container; placa: boolean }>();
 
   constructor(
     private readonly ctx: Contexto,
@@ -96,11 +113,11 @@ export class LoteNoMapa {
     const por = (fundo: number, coisa: Container) => naOrdem.push({ fundo, coisa });
 
     const eSede = mesmoLugar(lote, LOTE_DA_SEDE);
-    if (!eSede) this.#manchar();
     for (const indice of ORDEM) this.#lugares[indice] = this.#criarLugar(indice, eSede, por);
     this.#cercar(por);
-    if (arredores.preco !== null) this.#placa = this.#criarPlaca(arredores.preco, arredores.placa, por);
-    this.sede = eSede ? montarSede(ctx.figuras, this.chao, this.sombras, por) : null;
+    if (arredores.preco !== null) this.#placas.push(this.#criarPlaca(arredores.preco, arredores.placa, por));
+    this.#dividir(por);
+    this.sede = eSede ? montarSede(ctx.figuras, this.sombras, por) : null;
 
     naOrdem.sort((a, b) => a.fundo - b.fundo);
     for (const { coisa } of naOrdem) this.coisas.addChild(coisa);
@@ -156,11 +173,13 @@ export class LoteNoMapa {
 
   /** De longe a placa cresce, para o preço continuar legível. */
   ajustarPlaca(zoom: number): void {
-    this.#placa?.scale.set(Math.min(2.6, Math.max(1, 0.5 / zoom)));
+    // As dos pedaços são vizinhas: crescem menos, para não se cobrirem.
+    const maior = this.arredores.quartos ? 1.5 : 2.6;
+    for (const placa of this.#placas) placa.scale.set(Math.min(maior, Math.max(1, 0.5 / zoom)));
   }
 
   destruir(): void {
-    for (const camada of [this.chao, this.sombras, this.coisas]) camada.destroy({ children: true });
+    for (const camada of [this.chao, this.sombras, this.coisas]) camada?.destroy({ children: true });
   }
 
   #sorte(assunto: number, indice: number, vez = 0): number {
@@ -170,15 +189,20 @@ export class LoteNoMapa {
 
   #criarLugar(indice: number, eSede: boolean, por: (fundo: number, coisa: Container) => void): Lugar | null {
     const quadrado = this.lote.quadrados[indice]!;
-    const { dono } = this.lote;
     const [coluna, linha] = [indice % LADO_DO_LOTE, Math.floor(indice / LADO_DO_LOTE)];
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
     const fundo = coluna + linha + 1;
 
-    const chao = dono || quadrado.chao !== 'mato' ? sprite(this.#vazio, meio) : null;
+    const naEstrada = eEstrada(quadradoDoIndice(this.lote, indice));
+    const chao = eSede || naEstrada || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
     if (chao) this.chao.addChild(chao);
     if (eSede) {
-      vestir(chao!, this.#chaoDe(quadrado, 0, indice));
+      vestir(chao!, this.ctx.figuras.peca(chaoDaSede(coluna, linha), { variacao: this.#sorte(S.variacao, indice) }));
+      return null;
+    }
+    // Estrada de verdade: sem mato, sem tralha, e nada se põe nela.
+    if (naEstrada) {
+      vestir(chao!, this.ctx.figuras.peca('terra/estradaX', { variacao: this.#sorte(S.variacao, indice) }));
       return null;
     }
 
@@ -186,27 +210,41 @@ export class LoteNoMapa {
     const corpo = sprite(this.#vazio, meio);
     this.sombras.addChild(sombra);
     por(fundo, corpo);
-    let tralha: Sprite | null = null;
-    let sombraDaTralha: Sprite | null = null;
-    if (quadrado.tralha) {
-      const peca = this.ctx.figuras.peca(`tralha/${quadrado.tralha.tipo}`, { variacao: this.#sorte(S.variacao, indice) });
+    return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha: null, sombraDaTralha: null };
+  }
+
+  /** Some ao limpar, e volta ao desfazer: mesmo num lote que foi desenhado já limpo. */
+  #porTralha(lugar: Lugar, indice: number, { tralha }: Quadrado, meio: Ponto): void {
+    if (!tralha) {
+      if (lugar.tralha) vestir(lugar.tralha, this.#vazio);
+      if (lugar.sombraDaTralha) vestir(lugar.sombraDaTralha, this.#vazio);
+      return;
+    }
+    const peca = this.ctx.figuras.peca(`tralha/${tralha.tipo}`, { variacao: this.#sorte(S.variacao, indice) });
+    if (!lugar.tralha) {
       // Largada, e não arrumada em fila.
       const largada = { x: meio.x + (this.#sorte(S.lugar, indice, 2) - 0.5) * 30, y: meio.y + (this.#sorte(S.lugar, indice, 3) - 0.5) * 15 };
-      tralha = sprite(peca, largada);
-      por(fundo + 0.01, tralha);
-      if (peca.sombra) this.sombras.addChild((sombraDaTralha = sprite(peca.sombra, largada)));
+      lugar.tralha = sprite(this.#vazio, largada);
+      lugar.sombraDaTralha = sprite(this.#vazio, largada);
+      this.coisas.addChildAt(lugar.tralha, this.coisas.getChildIndex(lugar.corpo) + 1); // na frente do mato dela
+      this.sombras.addChild(lugar.sombraDaTralha);
     }
-    return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha, sombraDaTralha };
+    vestir(lugar.tralha, peca);
+    vestir(lugar.sombraDaTralha!, peca.sombra ?? this.#vazio);
   }
 
   get #vazio(): Peca {
     return this.ctx.figuras.miudeza('vazio');
   }
 
+  #temSeco(indice: number): boolean {
+    return this.#sorte(S.seco, indice) < PARTE_DO_SECO;
+  }
+
   #chaoDe({ chao, planta }: Quadrado, aparencia: number, indice: number): Peca {
     const { figuras } = this.ctx;
-    if (chao === 'mato') return this.#vazio;
     const variacao = this.#sorte(S.variacao, indice);
+    if (chao === 'mato') return this.#temSeco(indice) ? figuras.peca('terra/seco', { variacao }) : this.#vazio;
     if (chao === 'preparado' && planta && aparencia >= 10) return figuras.peca('terra/molhado', { variacao });
     return figuras.peca(`terra/${chao}`, { variacao });
   }
@@ -223,12 +261,13 @@ export class LoteNoMapa {
     corpo.position.copyFrom(meio);
     if (quadrado.chao === 'mato') {
       const altura = alturaDoMato(this.ctx.semente, quadradoDoIndice(this.lote, indice));
-      const folga = this.lote.dono ? 0 : 0.18;
+      const meu = this.#meu(coluna, linha);
+      const folga = meu ? 0 : 0.18;
       // Debaixo da tralha o mato é baixo, para ela aparecer.
       const baixo = this.#pertoDaPlaca(coluna, linha) ? 0.2 : quadrado.tralha ? 0.45 : null;
       const variacao = Math.min(0.999, baixo === null ? altura + folga : altura * baixo);
       peca = figuras.peca('terra/mato', { variacao });
-      tamanho = this.lote.dono ? 1 : CRESCIDO;
+      tamanho = meu ? 1 : CRESCIDO;
       corpo.position.x += (this.#sorte(S.lugar, indice, 0) - 0.5) * 22;
       corpo.position.y += (this.#sorte(S.lugar, indice, 1) - 0.5) * 11;
     } else if (quadrado.planta) {
@@ -239,18 +278,48 @@ export class LoteNoMapa {
     sombra.position.copyFrom(corpo.position);
     vestir(sombra, peca?.sombra ?? this.#vazio, tamanho);
 
-    if (!quadrado.tralha && lugar.tralha) {
-      vestir(lugar.tralha, this.#vazio);
-      if (lugar.sombraDaTralha) vestir(lugar.sombraDaTralha, this.#vazio);
-    }
+    this.#porTralha(lugar, indice, quadrado, meio);
   }
 
   /** Em volta da placa, e na frente dela, o mato é baixo: o preço tem de se ler. */
   #pertoDaPlaca(coluna: number, linha: number): boolean {
-    const { preco, placa } = this.arredores;
-    if (preco === null) return false;
-    const [dx, dy] = [coluna + 0.5 - placa.x, linha + 0.5 - placa.y];
-    return Math.abs(dx - dy) < 2.2 && dx + dy > -1 && dx + dy < 3.2;
+    const { preco, placa, quartos } = this.arredores;
+    const placas = preco === null ? [] : [placa];
+    if (quartos) for (const q of QUARTOS) if (quartos.precos[q] !== null) placas.push(meioDoQuarto(q));
+    return placas.some((p) => {
+      const [dx, dy] = [coluna + 0.5 - p.x, linha + 0.5 - p.y];
+      return Math.abs(dx - dy) < 2.2 && dx + dy > -1 && dx + dy < 3.2;
+    });
+  }
+
+  #meu(coluna: number, linha: number): boolean {
+    const { quartos } = this.arredores;
+    return this.lote.dono && (!quartos || quartos.donos[(coluna < LADO_DO_QUARTO ? 0 : 1) + (linha < LADO_DO_QUARTO ? 0 : 2)]!);
+  }
+
+  /** A cerca entre um pedaço do jogador e um que ainda não é, e a placa de cada um à venda. */
+  #dividir(por: (fundo: number, coisa: Container) => void): void {
+    const { quartos } = this.arredores;
+    if (!quartos) return;
+    const { donos, precos } = quartos;
+    const m = LADO_DO_QUARTO;
+    for (let k = 0; k < LADO_DO_LOTE; k++) {
+      if (donos[k < m ? 0 : 2] !== donos[k < m ? 1 : 3]) this.#tramo('Y', 'nova', { x: m, y: k + 0.5 }, k, por);
+      if (donos[k < m ? 0 : 1] !== donos[k < m ? 2 : 3]) this.#tramo('X', 'nova', { x: k + 0.5, y: m }, k, por);
+    }
+    for (const q of QUARTOS) {
+      const preco = precos[q]!;
+      if (preco !== null) this.#placas.push(this.#criarPlaca(preco, meioDoQuarto(q), por));
+    }
+  }
+
+  #tramo(lado: 'X' | 'Y', cerca: Cerca, p: Ponto, k: number, por: (fundo: number, coisa: Container) => void): void {
+    const variacao = this.#sorte(S.variacao, lado === 'X' ? k : k * LADO_DO_LOTE, 7);
+    const peca = this.ctx.figuras.peca(`cenario/cerca${cerca === 'nova' ? 'Nova' : ''}${lado}`, { variacao });
+    const tramo = sprite(peca, paraMundo(p));
+    this.marcos.set(`${cerca}${lado}:${this.lote.x * LADO_DO_LOTE + p.x}:${this.lote.y * LADO_DO_LOTE + p.y}`, { coisa: tramo, placa: false });
+    por(p.x + p.y, tramo);
+    if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(p)));
   }
 
   #planta(cultura: IdCultura, aparencia: number, indice: number, ms: number): PecaComSombra {
@@ -260,34 +329,15 @@ export class LoteNoMapa {
     return this.ctx.figuras.peca(`planta/${cultura}/${fase}`, { variacao, ms: ms + variacao * 10_000 });
   }
 
-  /** Manchas grandes e calmas no campo seco: dão variedade sem encher. */
-  #manchar(): void {
-    const { figuras, semente } = this.ctx;
-    const { x, y } = this.lote;
-    for (let i = 0; i < 6; i++) {
-      const sorte = (vez: number) => sortear(semente, S.mancha, x, y, i, vez);
-      const p = paraMundo({ x: 1 + sorte(0) * 10, y: 1 + sorte(1) * 10 });
-      const mancha = sprite(figuras.miudeza('mancha'), p, 0.9 + sorte(2) * 1.3);
-      mancha.tint = TONS_DO_CAMPO[Math.floor(sorte(3) * TONS_DO_CAMPO.length)]!;
-      this.chao.addChild(mancha);
-    }
-    for (let i = 0; i < 9; i++) {
-      const sorte = (vez: number) => sortear(semente, S.capim, x, y, i, vez);
-      this.chao.addChild(sprite(figuras.miudeza('capim'), paraMundo({ x: sorte(0) * 12, y: sorte(1) * 12 }), 0.9));
-    }
-  }
-
   #cercar(por: (fundo: number, coisa: Container) => void): void {
-    const { figuras } = this.ctx;
-    const passagem = mesmoLugar({ x: this.lote.x - 1, y: this.lote.y }, LOTE_DA_SEDE); // a porteira ocupa dois tramos
+    // Nenhuma cerca atravessa a estrada, nem a porteira.
+    const passagem = eEstrada({ x: this.lote.x * LADO_DO_LOTE, y: this.lote.y * LADO_DO_LOTE + LINHAS_DA_ESTRADA[0]! });
     for (let k = 0; k < LADO_DO_LOTE; k++) {
       for (const lado of ['X', 'Y'] as const) {
-        if (!(lado === 'X' ? this.arredores.cercaX : this.arredores.cercaY)) continue;
-        if (lado === 'Y' && passagem && (k === 9 || k === 10)) continue;
-        const p = lado === 'X' ? { x: k + 0.5, y: 0 } : { x: 0, y: k + 0.5 };
-        const peca = figuras.peca(`cenario/cerca${lado}`, { variacao: this.#sorte(S.variacao, lado === 'X' ? k : k * LADO_DO_LOTE, 7) });
-        por(p.x + p.y, sprite(peca, paraMundo(p)));
-        if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(p)));
+        const cerca = lado === 'X' ? this.arredores.cercaX : this.arredores.cercaY;
+        if (!cerca) continue;
+        if (lado === 'Y' && passagem && LINHAS_DA_ESTRADA.includes(k)) continue;
+        this.#tramo(lado, cerca, lado === 'X' ? { x: k + 0.5, y: 0 } : { x: 0, y: k + 0.5 }, k, por);
       }
     }
   }
@@ -311,11 +361,17 @@ export class LoteNoMapa {
     for (const l of letras) l.x -= x / 2;
     conta.addChild(...letras);
     placa.addChild(conta);
+    this.marcos.set(`placa:${this.lote.x * LADO_DO_LOTE + lugar.x}:${this.lote.y * LADO_DO_LOTE + lugar.y}`, { coisa: placa, placa: true });
     por(lugar.x + lugar.y, placa);
     if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(lugar)));
     return placa;
   }
 }
+
+const meioDoQuarto = (q: (typeof QUARTOS)[number]): Ponto => {
+  const canto = cantoDoQuarto(q);
+  return { x: canto.x + LADO_DO_QUARTO / 2, y: canto.y + LADO_DO_QUARTO / 2 };
+};
 
 const LARGURAS: Readonly<Record<string, number>> = { '.': 9, ',': 9, ' ': 8, i: 9, l: 9, m: 26, r: 13, t: 12 };
 

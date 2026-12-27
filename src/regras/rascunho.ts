@@ -8,6 +8,7 @@ import {
   type Lote,
   type Quadrado,
 } from '../contratos';
+import { eDoJogador } from './precos';
 
 /**
  * Cópia de trabalho de um estado durante uma ação. Com a mão grande são 25 quadrados por vez; aqui
@@ -26,11 +27,11 @@ export class Rascunho {
     this.sementes = { ...estado.sementes };
   }
 
-  /** `null` se o quadrado não está num lote do jogador. */
+  /** `null` se o quadrado não é do jogador. */
   ler(alvo: EnderecoQuadrado): Quadrado | null {
+    if (!eDoJogador(this.estado, alvo)) return null;
     const chave = chaveDoLote(loteDoQuadrado(alvo));
-    const lote = this.estado.lotes[chave];
-    if (!lote?.dono) return null;
+    const lote = this.estado.lotes[chave]!;
     return (this.mudados.get(chave)?.quadrados ?? lote.quadrados)[indiceNoLote(alvo)] ?? null;
   }
 

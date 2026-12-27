@@ -3,53 +3,92 @@ import {
   CULTURAS,
   ErroDeProgresso,
   MELHORIAS,
+  NIVEIS_DA_CASA,
+  PRODUTOS,
   QUADRADOS_NO_LOTE,
+  QUARTOS,
+  RACOES,
   TRALHAS,
   comoTempoDeJogo,
+  eEstrada,
+  quadradoDoIndice,
   type ChaveLote,
   type Estado,
+  type Galinha,
+  type Galinheiro,
   type Lote,
   type NiveisDasMelhorias,
   type Quadrado,
-  type Quantidades,
+  type QuartosDoJogador,
+  type Viagem,
 } from '../contratos';
+import { DADOS_DAS_CULTURAS } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 1 do progresso salvo.
+ * VERSÃO 2 do progresso salvo. A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV1 {
+interface CabecalhoV2 {
   semente: number;
   relogio: { ultimaHora: number; ajuste: number };
   moedas: number;
   cesto: Record<string, number>;
   sementes: Record<string, number>;
   melhorias: Record<string, number>;
+  /** Na ordem dos quartos: 0, 1, 2, 3. */
+  quartos: boolean[];
+  casa: number;
+  galinheiro: { arrumado: boolean; galinhas: GalinhaV2[]; ovosGuardados: number };
+  /** `null`: a caminhonete está na porteira. */
+  viagem: { saiuEm: number; itens: Record<string, number>; moedas: number } | null;
 }
 
-interface LoteV1 {
+/** Sem `comeu`: está com fome. */
+interface GalinhaV2 {
+  comeu?: { racao: string; quando: number };
+}
+
+interface LoteV2 {
   dono: boolean;
   /** Quadrados diferentes entre si... */
-  tipos: QuadradoV1[];
+  tipos: QuadradoV2[];
   /** ...e qual deles está em cada uma das 144 posições. */
   mapa: number[];
 }
 
-interface QuadradoV1 {
+interface QuadradoV2 {
   chao: string;
   tralha?: string;
   planta?: { cultura: string; plantadaEm: number; regadaEm?: number };
 }
 
-export const FORMATO_V1: FormatoDeProgresso = {
-  versao: 1,
-  conversoes: {},
+export const FORMATO_V2: FormatoDeProgresso = {
+  versao: 2,
+  conversoes: {
+    // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
+    1: ({ cabecalho, lotes }) => {
+      const antes = cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro' | 'viagem'>;
+      const { livres, devolvido } = abrirAEstrada(lotes);
+      return {
+        cabecalho: {
+          ...antes,
+          moedas: antes.moedas + devolvido,
+          quartos: [true, true, true, true],
+          casa: 3,
+          galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+          viagem: null,
+        } satisfies CabecalhoV2,
+        lotes: livres,
+      };
+    },
+  },
 
-  guardarCabecalho(estado: Estado): CabecalhoV1 {
-    const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...sobrou } = estado;
+  guardarCabecalho(estado: Estado): CabecalhoV2 {
+    const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
+    const { quartos, casa, galinheiro, viagem, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -59,11 +98,19 @@ export const FORMATO_V1: FormatoDeProgresso = {
       cesto: { ...cesto },
       sementes: { ...sementes },
       melhorias: { ...melhorias },
+      quartos: [...quartos],
+      casa,
+      galinheiro: {
+        arrumado: galinheiro.arrumado,
+        galinhas: galinheiro.galinhas.map(({ comeu }) => (comeu ? { comeu: { ...comeu } } : {})),
+        ovosGuardados: galinheiro.ovosGuardados,
+      },
+      viagem: viagem && { ...viagem, itens: { ...viagem.itens } },
     };
   },
 
-  guardarLote(lote: Lote): LoteV1 {
-    const tipos: QuadradoV1[] = [];
+  guardarLote(lote: Lote): LoteV2 {
+    const tipos: QuadradoV2[] = [];
     const posicoes = new Map<string, number>();
     const mapa = lote.quadrados.map((quadrado) => {
       const salvo = guardarQuadrado(quadrado);
@@ -87,15 +134,40 @@ export const FORMATO_V1: FormatoDeProgresso = {
       semente: inteiro(c['semente'], 'semente', 0, 2 ** 32 - 1),
       relogio: { ultimaHora: numero(relogio['ultimaHora'], 'ultimaHora'), ajuste: numero(relogio['ajuste'], 'ajuste') },
       moedas: inteiro(c['moedas'], 'moedas'),
-      cesto: abrirQuantidades(c['cesto'], 'cesto'),
-      sementes: abrirQuantidades(c['sementes'], 'sementes'),
+      cesto: abrirQuantidades(PRODUTOS, c['cesto'], 'cesto'),
+      sementes: abrirQuantidades(CULTURAS, c['sementes'], 'sementes'),
       melhorias: abrirMelhorias(c['melhorias']),
+      quartos: abrirQuartos(c['quartos']),
+      casa: NIVEIS_DA_CASA.find((n) => n === c['casa']) ?? falhar('casa'),
+      galinheiro: abrirGalinheiro(c['galinheiro']),
+      viagem: abrirViagem(c['viagem']),
       lotes,
     };
   },
 };
 
-function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV1 {
+/** A estrada passou a existir: o que estava na faixa dela sai, e a semente de cada planta volta em moedas. */
+function abrirAEstrada(lotes: ProgressoBruto['lotes']): { livres: ProgressoBruto['lotes']; devolvido: number } {
+  let devolvido = 0;
+  const livres = Object.fromEntries(
+    Object.entries(lotes).map(([chave, salvo]) => {
+      const [x, y] = chave.split(',').map(Number) as [number, number];
+      const faixa = Array.from({ length: QUADRADOS_NO_LOTE }, (_, i) => i).filter((i) => eEstrada(quadradoDoIndice({ x, y }, i)));
+      const lote = salvo as LoteV2;
+      if (faixa.length === 0 || !Array.isArray(lote?.mapa) || !Array.isArray(lote.tipos)) return [chave, salvo];
+      const mapa = [...lote.mapa];
+      for (const i of faixa) {
+        const cultura = lote.tipos[mapa[i]!]?.planta?.cultura;
+        if (cultura) devolvido += DADOS_DAS_CULTURAS[umDe(CULTURAS, cultura, chave)].semente;
+        mapa[i] = lote.tipos.length;
+      }
+      return [chave, { ...lote, tipos: [...lote.tipos, { chao: 'limpo' }], mapa }];
+    }),
+  );
+  return { livres, devolvido };
+}
+
+function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV2 {
   return {
     chao,
     ...(tralha && { tralha: tralha.tipo }),
@@ -142,9 +214,50 @@ function abrirQuadrado(salvo: unknown, onde: string): Quadrado {
   };
 }
 
-function abrirQuantidades(salvo: unknown, onde: string): Quantidades {
+function abrirQuantidades<T extends string>(
+  ids: readonly T[],
+  salvo: unknown,
+  onde: string,
+): Readonly<Partial<Record<T, number>>> {
   const pares = Object.entries(objeto(salvo, onde));
-  return Object.fromEntries(pares.map(([id, n]) => [umDe(CULTURAS, id, onde), inteiro(n, onde)]));
+  return Object.fromEntries(pares.map(([id, n]) => [umDe(ids, id, onde), inteiro(n, onde)])) as Partial<Record<T, number>>;
+}
+
+function abrirQuartos(salvo: unknown): QuartosDoJogador {
+  const quartos = lista(salvo, 'quartos');
+  if (quartos.length !== QUARTOS.length || !quartos.every((q) => typeof q === 'boolean')) falhar('quartos');
+  return quartos as unknown as QuartosDoJogador;
+}
+
+function abrirGalinheiro(salvo: unknown): Galinheiro {
+  const g = objeto(salvo, 'galinheiro');
+  return {
+    arrumado: typeof g['arrumado'] === 'boolean' ? g['arrumado'] : falhar('galinheiro: arrumado'),
+    galinhas: lista(g['galinhas'], 'galinhas').map(abrirGalinha),
+    ovosGuardados: inteiro(g['ovosGuardados'], 'ovosGuardados'),
+  };
+}
+
+function abrirViagem(salvo: unknown): Viagem | null {
+  if (salvo === null) return null;
+  const v = objeto(salvo, 'viagem');
+  return {
+    saiuEm: comoTempoDeJogo(numero(v['saiuEm'], 'viagem')),
+    itens: abrirQuantidades(PRODUTOS, v['itens'], 'viagem'),
+    moedas: inteiro(v['moedas'], 'viagem'),
+  };
+}
+
+function abrirGalinha(salvo: unknown): Galinha {
+  const { comeu } = objeto(salvo, 'galinha');
+  if (comeu === undefined) return { comeu: null };
+  const refeicao = objeto(comeu, 'galinha');
+  return {
+    comeu: {
+      racao: umDe(RACOES, refeicao['racao'], 'galinha'),
+      quando: comoTempoDeJogo(numero(refeicao['quando'], 'galinha')),
+    },
+  };
 }
 
 /** Melhoria que ainda não existia quando foi salvo começa no nível 0. */

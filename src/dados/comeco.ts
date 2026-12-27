@@ -2,8 +2,8 @@ import type { IdCultura, IdTralha } from '../contratos';
 
 /** COMEÇO, SUCATA E VIZINHA */
 
-/** Dá para cinco alfaces. */
-export const MOEDAS_NO_COMECO = 10;
+/** Dá para nove alfaces. */
+export const MOEDAS_NO_COMECO = 18;
 
 /**
  * Moedas que cada tralha rende ao ser limpa (vai para o ferro-velho). O mato não rende nada, só

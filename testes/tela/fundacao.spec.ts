@@ -1,12 +1,12 @@
-import type { Page } from '@playwright/test';
-import { abrir, arrastar, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, arrastar, diferenca, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
 
 test('abre, ocupa a tela toda e nada sai da borda', async ({ page, viewport }, info) => {
   await abrir(page);
   const { width, height } = viewport!;
   await expect(page).toHaveTitle('Herdeiros');
   expect(await page.locator('#jogo canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height });
-  for (const item of ['#barra', '#recado', '#barra button']) {
+  await expect(page.locator('#recado')).toBeVisible();
+  for (const item of ['#barra', '#recado', '#barra button', '#ferramentas', '#melhorar']) {
     const caixa = (await page.locator(item).boundingBox())!;
     expect(caixa.x, item).toBeGreaterThanOrEqual(0);
     expect(caixa.y, item).toBeGreaterThanOrEqual(0);
@@ -50,14 +50,15 @@ test('zoom com dois dedos ou roda do mouse, preso no ponto tocado', async ({ pag
   } else {
     await page.mouse.move(alvo.x, alvo.y);
     await page.mouse.wheel(0, -300);
-    await expect.poll(zoom).toBeGreaterThan(antes * 1.3);
+    // O zoom chega macio, em mais de um quadro: na placa simulada em tela grande, cada quadro pode levar segundos.
+    await expect.poll(zoom, { timeout: 20_000 }).toBeGreaterThan(antes * 1.3);
   }
   const depois = await ondeEsta(page, 5, 5);
   expect(Math.hypot(depois.x - alvo.x, depois.y - alvo.y)).toBeLessThan(0.5);
 
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(zoom).toBe(0.175);
+  await expect.poll(zoom, { timeout: 20_000 }).toBe(0.175);
 });
 
 test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ page, hasTouch }) => {
@@ -70,11 +71,14 @@ test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ p
   await expect.poll(async () => (await quadrado()).chao).toBe('limpo');
   await tocarNoQuadrado();
   await expect.poll(async () => (await quadrado()).chao).toBe('preparado');
+  // Se o quadrado sorteado tinha tralha, a sucata já rendeu alguma coisa.
+  const comPlantar = await page.evaluate(() => window.herdeiros.jogo.estado.moedas - window.herdeiros.regras.precoDaSemente('alface'));
   await tocarNoQuadrado();
   await expect.poll(async () => (await quadrado()).planta?.cultura).toBe('alface');
-  await expect(page.locator('#numeros')).toContainText('8 moedas');
+  await expect(page.locator('#numeros')).toContainText(`${comPlantar} moedas`);
 
-  await expect.poll(() => page.evaluate(() => window.herdeiros.salvamento.situacao)).toBe('emDia');
+  // Leva 1 s; na placa simulada do GitHub, em tela grande, os quadros atrasam tudo.
+  await expect.poll(() => page.evaluate(() => window.herdeiros.salvamento.situacao), { timeout: 20_000 }).toBe('emDia');
   const antes = await page.evaluate(() => window.herdeiros.jogo.estado.lotes);
   await abrir(page);
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.lotes)).toEqual(antes);
@@ -96,7 +100,7 @@ test('exporta, estraga, importa e volta como estava', async ({ page }) => {
 
 test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouch }) => {
   await abrir(page, 'teste&lote=1000000,-1000000');
-  await page.addStyleTag({ content: '#barra, #recado { display: none !important }' });
+  await page.addStyleTag({ content: '#tela { display: none !important }' });
   const lote = await page.evaluate(() => window.herdeiros.mundo.camera.centro);
   expect(lote).toEqual({ x: 12_000_006, y: -11_999_994 });
 
@@ -116,8 +120,9 @@ test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouc
   const depois = await page.screenshot();
 
   const lugares = await page.evaluate(() => (window as unknown as { lugares: number[] }).lugares);
-  // O começo do arrasto tem a folga do toque; depois dela, um passo por vez.
-  const andando = lugares.filter((x, i) => i > 0 && x !== lugares[0]);
+  // Desde o primeiro ponto do arrasto, um passo por vez: o mapa não espera o dedo se afastar.
+  const andando = lugares.filter((x, i) => i === 0 || x !== lugares[i - 1]);
+  expect(andando[1]! - andando[0]!).toBeLessThan(8);
   expect(andando.length).toBeGreaterThan(20);
   for (let i = 1; i < andando.length; i++) expect(andando[i]! - andando[i - 1]!).toBeCloseTo(Math.round(andando[i]! - andando[i - 1]!), 4);
 
@@ -150,31 +155,3 @@ test('?fps mostra média, pior momento e desenhos por quadro', async ({ page }) 
   await expect(medidor).toHaveText(/média [1-9]\d* fps\s+pior\s+\d+ fps \(\d+ ms\)\s+desenhos\/quadro [1-9]\d*\s+lotes [1-9]\d* · versão \w+/);
   expect((await medidor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
-
-/** Parte dos pontos que mudou, comparando a imagem com ela mesma deslocada para a direita. */
-function diferenca(page: Page, a: Buffer, b: Buffer, pxDeTela: number): Promise<number> {
-  return page.evaluate(
-    async ([a, b, pxDeTela]) => {
-      const abrirImagem = async (base64: string) => {
-        const imagem = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-        const tela = new OffscreenCanvas(imagem.width, imagem.height).getContext('2d')!;
-        tela.drawImage(imagem, 0, 0);
-        return tela.getImageData(0, 0, imagem.width, imagem.height);
-      };
-      const [antes, depois] = [await abrirImagem(a), await abrirImagem(b)];
-      const desloca = pxDeTela * window.devicePixelRatio;
-      let mudou = 0;
-      let total = 0;
-      for (let y = 0; y < antes.height; y++) {
-        for (let x = 0; x + desloca < antes.width; x++) {
-          const i = (y * antes.width + x) * 4;
-          const j = i + desloca * 4;
-          total++;
-          if ([0, 1, 2].some((c) => Math.abs(antes.data[i + c]! - depois.data[j + c]!) > 24)) mudou++;
-        }
-      }
-      return mudou / total;
-    },
-    [a.toString('base64'), b.toString('base64'), pxDeTela] as const,
-  );
-}

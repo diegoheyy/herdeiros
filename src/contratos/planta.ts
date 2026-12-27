@@ -26,5 +26,12 @@ export interface Planta {
   readonly regadaEm: TempoDeJogo | null;
 }
 
+/** O que cabe no cesto e se vende: as culturas e o que a galinha bota. */
+export const PRODUTOS = [...CULTURAS, 'ovo'] as const;
+export type IdProduto = (typeof PRODUTOS)[number];
+
+/** Quantidade por produto. Produto ausente vale zero. */
+export type Produtos = Readonly<Partial<Record<IdProduto, number>>>;
+
 /** Quantidade por cultura. Cultura ausente vale zero. */
 export type Quantidades = Readonly<Partial<Record<IdCultura, number>>>;

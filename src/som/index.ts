@@ -14,8 +14,9 @@ export { preferenciaDoSom } from './preferencia';
  * preferenciaDoSom.mudar(false);
  * ```
  *
- * O navegador só deixa tocar depois do primeiro toque do jogador: o contexto nasce ali, e antes
- * disso nada é criado. Com o jogo escondido ou o som desligado, o contexto fica suspenso, que é o
+ * O navegador só deixa tocar depois do primeiro toque do jogador. O contexto nasce antes, enquanto o jogo
+ * abre, e espera parado: criá-lo trava a tela por até 0,4 s, e no primeiro toque isso caía bem no meio do
+ * primeiro gesto. Com o jogo escondido ou o som desligado, o contexto fica suspenso, que é o
  * que para de verdade o fundo e a bateria.
  */
 let tocar: (som: NomeDoSom, passo?: number, depois?: number) => void = () => {};
@@ -31,29 +32,43 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   let ctx: AudioContext | null = null;
   let canais: ReturnType<typeof mesa> | null = null;
   let proximoPio: ReturnType<typeof setTimeout> | undefined;
+  /** Até o jogador tocar, o som só espera. */
+  let jaTocou = false;
+  /** Vento e passarinho, uma vez por contexto. */
+  let temFundo = false;
   const partitura = criarPartitura();
 
   const querTocar = () => preferenciaDoSom.ligado && document.visibilityState === 'visible';
 
+  function criar(): void {
+    if (ctx) return;
+    try {
+      ctx = new AudioContext({ latencyHint: 'interactive' });
+    } catch (erro) {
+      console.warn('Este aparelho não deixou criar o som', erro);
+      soltarGestos();
+      return;
+    }
+    // Fone que sai no meio do jogo, por exemplo: larga este e faz outro no próximo toque.
+    const este = ctx;
+    este.addEventListener('error', () => {
+      if (ctx !== este) return;
+      clearTimeout(proximoPio);
+      ctx = null;
+      canais = null;
+      temFundo = false;
+    });
+    canais = mesa(ctx, ctx.destination);
+    if (!jaTocou) ctx.suspend().catch(() => {}); // há navegador que o deixaria ligado antes do primeiro toque
+  }
+
   function acordar(): void {
     if (!querTocar()) return;
-    if (!ctx) {
-      try {
-        ctx = new AudioContext({ latencyHint: 'interactive' });
-      } catch (erro) {
-        console.warn('Este aparelho não deixou criar o som', erro);
-        soltarGestos();
-        return;
-      }
-      // Fone que sai no meio do jogo, por exemplo: larga este e faz outro no próximo toque.
-      const este = ctx;
-      este.addEventListener('error', () => {
-        if (ctx !== este) return;
-        clearTimeout(proximoPio);
-        ctx = null;
-        canais = null;
-      });
-      canais = mesa(ctx, ctx.destination);
+    jaTocou = true;
+    criar();
+    if (!ctx || !canais) return;
+    if (!temFundo) {
+      temFundo = true;
       vento(ctx, canais.fundo, ctx.currentTime);
       agendarPio();
     }
@@ -62,7 +77,7 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   }
 
   function acertar(): void {
-    if (!ctx) return;
+    if (!ctx || !jaTocou) return;
     if (querTocar()) ctx.resume().catch(() => {});
     else ctx.suspend().catch(() => {});
   }
@@ -84,10 +99,12 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   }
   for (const gesto of GESTOS) window.addEventListener(gesto, acordar, { capture: true, passive: true });
   document.addEventListener('visibilitychange', acertar);
+  if (querTocar()) criar();
 
   const cancelar = [
     preferenciaDoSom.aoMudar((ligado) => (ligado ? acordar() : acertar())),
-    jogo.aoMudar(({ eventos }) => {
+    jogo.aoMudar(({ acao, eventos }) => {
+      if (acao.tipo === 'desfazer') return tocar('desfazer');
       if (eventos.length === 0) return;
       for (const nota of partitura(eventos, performance.now())) tocar(nota.som, nota.passo, nota.depois);
     }),

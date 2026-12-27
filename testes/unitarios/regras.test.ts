@@ -23,14 +23,14 @@ import {
   SUCATA,
   VIZINHA_DA,
 } from '../../src/dados';
-import { gerarLoteProvisorio } from '../../src/provisorio/gerador';
+import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
 import { desempacotar, empacotar } from '../../src/salvar/formato';
-import { COMECO, congelar, partida } from './apoio';
+import { fazendaInteira, COMECO, congelar, partida } from './apoio';
 
-const regras = criarRegras({ gerarLote: gerarLoteProvisorio });
-const inicio = regras.estadoInicial(1, COMECO);
+const regras = criarRegras({ gerarLote });
+const inicio = fazendaInteira();
 const HORA = 3_600_000;
 const TERRA: Quadrado = { chao: 'preparado', tralha: null, planta: null };
 const A: EnderecoQuadrado = { x: 0, y: 0 };
@@ -60,8 +60,9 @@ describe('trabalho na terra', () => {
       ...jogo.executar({ tipo: 'colher', em: COMECO + ms('alface') - 1, alvos }),
       ...jogo.executar({ tipo: 'colher', em: COMECO + ms('alface'), alvos }),
       ...jogo.executar({ tipo: 'vender', em: COMECO + ms('alface') }),
+      ...jogo.executar({ tipo: 'passarTempo', em: COMECO + ms('alface') + 8000 }),
     ].map((e) => e.tipo);
-    expect(tipos).toEqual(['limpou', 'preparou', 'plantou', 'colheu', 'vendeu']);
+    expect(tipos).toEqual(['limpou', 'preparou', 'plantou', 'colheu', 'caminhoneteSaiu', 'caminhoneteVoltou']);
     const { semente, venda } = DADOS_DAS_CULTURAS.alface;
     expect(jogo.estado.moedas).toBeGreaterThanOrEqual(MOEDAS_NO_COMECO + venda - semente);
     expect(noQuadrado(jogo.estado, A)).toEqual(TERRA);
@@ -144,7 +145,7 @@ describe('compras', () => {
   });
 
   it('todo nível de toda melhoria muda alguma coisa, até o máximo', () => {
-    const FERRAMENTAS_QUE_MUDAM = ['pano', 'enxada', 'semente', 'regador', 'cesto'] as const;
+    const FERRAMENTAS_QUE_MUDAM = ['foice', 'enxada', 'semente', 'regador', 'cesto'] as const;
     for (const melhoria of ['mao', 'cesto', 'regador'] as const) {
       let estado: Estado = { ...inicio, moedas: 1e9 };
       let antes = 0;
@@ -271,6 +272,7 @@ describe('vizinha', () => {
       { tipo: 'plantar', em: COMECO, alvos, cultura: 'alface' },
       { tipo: 'colher', em: COMECO + ms('alface'), alvos },
       { tipo: 'vender', em: COMECO + ms('alface') },
+      { tipo: 'passarTempo', em: COMECO + ms('alface') + 8000 },
     ]);
     expect(fim.moedas).toBe(VIZINHA_DA.quantidade * DADOS_DAS_CULTURAS.alface.venda);
   });
@@ -295,13 +297,13 @@ describe('partida qualquer', () => {
   it('é sempre igual, não mexe no estado recebido e mantém tudo no lugar', () => {
     for (const semente of [1, 2, 3]) {
       const acoes: Acao[] = partida(1500, semente);
-      let estado = congelar(regras.estadoInicial(semente, COMECO));
+      let estado = congelar(fazendaInteira(semente));
       acoes.forEach((acao, i) => {
         estado = congelar(regras.aplicar(estado, congelar(acao)).estado);
         if (i % 50 === 0) conferir(estado);
       });
       conferir(estado);
-      expect(repetir(regras, regras.estadoInicial(semente, COMECO), acoes)).toEqual(estado);
+      expect(repetir(regras, fazendaInteira(semente), acoes)).toEqual(estado);
     }
   });
 

@@ -16,7 +16,7 @@
  * ```
  *
  * CUIDADO ao desenhar longe da origem: a placa de vídeo só tem 7 algarismos de precisão. Nunca
- * mande a ela um ponto do mundo inteiro; subtraia a câmera antes (`src/provisorio/mundo.ts` mostra).
+ * mande a ela um ponto do mundo inteiro; subtraia a câmera antes (`src/mundo/index.ts` mostra).
  */
 
 /** Quadrados em cada lado do lote. */
@@ -64,6 +64,17 @@ export function mesmoLugar(a: Ponto, b: Ponto): boolean {
  * nasce limpa, sem mato nem tralha.
  */
 export const LOTE_DA_SEDE: EnderecoLote = { x: 0, y: -1 };
+
+/**
+ * A ESTRADA sai da porteira e segue sem fim para o lado de x crescente, pelas linhas 9 e 10 dos lotes à direita
+ * da sede. Ali não nasce mato nem tralha, não há cerca atravessada e não se planta.
+ */
+export const LINHAS_DA_ESTRADA: readonly number[] = [9, 10];
+
+export function eEstrada(quadrado: EnderecoQuadrado): boolean {
+  const lote = loteDoQuadrado(quadrado);
+  return lote.y === LOTE_DA_SEDE.y && lote.x > LOTE_DA_SEDE.x && LINHAS_DA_ESTRADA.includes(quadrado.y - lote.y * LADO_DO_LOTE);
+}
 
 export function loteDoQuadrado(quadrado: EnderecoQuadrado): EnderecoLote {
   // "+ 0" troca -0 por 0.

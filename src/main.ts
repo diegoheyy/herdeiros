@@ -1,15 +1,15 @@
-import { criarJogo, type EnderecoLote, type MotivoDoErroDeProgresso } from './contratos';
+import { criarJogo, tempoDeJogo, type EnderecoLote, type MotivoDoErroDeProgresso } from './contratos';
 import { ligarMedidor } from './medidor';
 import { criarMundo } from './mundo';
+import { baixarIndice } from './mundo/figuras';
 import { gerarLote } from './mundo/gerador';
-import { criarRegrasProvisorias } from './provisorio/regras';
-import { criarTelaProvisoria } from './provisorio/tela';
+import { criarRegras } from './regras';
 import { abrirProgresso } from './salvar';
 import { ligarSom } from './som';
 import { criarTela } from './tela';
 
 /**
- * Liga as partes. As que vêm de `provisorio/` serão trocadas pelas de verdade na Junção.
+ * Liga as partes: regras, progresso guardado, mapa, tela e som.
  *
  * No endereço: `?fps` mostra o medidor, `?lote=1000000,-3` abre nesse lote, e `?teste` deixa o jogo
  * ao alcance dos testes de tela, em `window.herdeiros`.
@@ -30,7 +30,8 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegrasProvisorias({ gerarLote });
+  const regras = criarRegras({ gerarLote });
+  const figuras = baixarIndice(); // já vai baixando, enquanto o progresso abre
   const progresso = await abrirProgresso({
     hora,
     pedirPermanencia: async () => navigator.storage?.persist?.(),
@@ -38,11 +39,9 @@ async function iniciar(): Promise<void> {
   const jogo = criarJogo(regras, progresso.leitura?.estado ?? regras.estadoInicial(semente(), hora()));
   const salvamento = progresso.ligar(jogo);
 
-  // Imagens da folha entram aqui quando a Arte do MVP entregar `public/figuras/indice.json`.
-  const mundo = await criarMundo({ raiz, jogo, regras, figuras: null, hora });
+  const mundo = await criarMundo({ raiz, jogo, regras, figuras: await figuras, hora });
   lotesDesenhados = () => mundo.lotesDesenhados;
-  // `?tela` liga a tela definitiva. Na Junção ela fica sempre ligada, e a provisória sai.
-  const tela = (endereco.has('tela') ? criarTela : criarTelaProvisoria)({ raiz, jogo, regras, mundo, salvamento, hora });
+  const tela = criarTela({ raiz, jogo, regras, mundo, salvamento, hora });
   ligarSom({ jogo });
 
   const pedido = lotePedido(endereco.get('lote'));
@@ -52,10 +51,21 @@ async function iniciar(): Promise<void> {
   if (aviso) {
     console.warn(progresso.erro);
     tela.avisar(aviso);
+  } else if (mundo.semArte) {
+    tela.avisar('Os desenhos não baixaram inteiros. Dá para jogar; recarregue quando a internet voltar.');
   }
 
   const passarTempo = () => jogo.executar({ tipo: 'passarTempo', em: hora() });
+  // A moeda da venda entra quando a caminhonete volta, mesmo sem o jogador tocar em nada.
+  let volta: ReturnType<typeof setTimeout> | undefined;
+  const esperarAVolta = () => {
+    clearTimeout(volta);
+    const em = regras.viagemVoltaEm(jogo.estado);
+    if (em !== null) volta = setTimeout(passarTempo, Math.max(100, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
+  };
+  jogo.aoMudar(esperarAVolta);
   passarTempo();
+  esperarAVolta();
   document.addEventListener('visibilitychange', () => {
     // No celular, sair do jogo costuma ser só isto: não há aviso de fechamento.
     if (document.visibilityState === 'hidden') void salvamento.salvarAgora();

@@ -1,17 +1,15 @@
 import type { Ponto } from '../contratos';
+import { TOQUE } from './suavidade';
 
 /**
  * O que os dedos querem dizer, sem saber de mapa nem de desenho.
  *
- * - Mão livre: um dedo move o mapa; toque curto é toque.
+ * - Mão livre: um dedo move o mapa, desde o primeiro ponto. Se ele quase não saiu do lugar, era um toque.
  * - Com ferramenta: um dedo trabalha e dois movem o mapa.
  * - Quem vai pôr dois dedos põe um antes do outro. Por isso o primeiro espera um instante antes de
  *   trabalhar: se o segundo chegar nesse tempo, nada foi feito. A espera acaba logo que o dedo anda.
  * - Depois que o segundo dedo chega, só se volta a trabalhar levantando todos.
  */
-export const FOLGA_DO_TOQUE = 8;
-export const ESPERA_DO_SEGUNDO_DEDO_MS = 90;
-
 export interface OuvinteDoGesto {
   /** O dedo encostou ou andou. A luva vai para lá, mesmo antes de trabalhar. */
   aoApontar(ponto: Ponto): void;
@@ -22,6 +20,8 @@ export interface OuvinteDoGesto {
   /** O chão que estava em `de` passa para `para`, crescendo `fator` vezes. */
   aoMoverMapa(de: Ponto, para: Ponto, fator: number): void;
   aoTocar(ponto: Ponto): void;
+  /** O último dedo soltou o mapa: se vinha andando, ele pode deslizar. Não vem se o sistema tomou o dedo. */
+  aoSoltarMapa(): void;
   /** Não há mais nenhum dedo na tela. */
   aoLargar(): void;
 }
@@ -67,7 +67,7 @@ export class Gesto {
     this.#modo = soMapa ? 'mapa' : 'esperando';
     this.ouvinte.aoApontar(ponto);
     if (this.#modo === 'esperando' && this.comFerramenta()) {
-      if (espera) this.#relogio = setTimeout(() => this.#trabalhar(), ESPERA_DO_SEGUNDO_DEDO_MS);
+      if (espera) this.#relogio = setTimeout(() => this.#trabalhar(), TOQUE.espera);
       else this.#trabalhar();
     }
   }
@@ -76,16 +76,20 @@ export class Gesto {
     const antes = this.#dedos.get(id);
     if (!antes) return;
 
+    this.#dedos.set(id, ponto);
+
     if (this.#modo === 'esperando') {
-      // Dentro da folga nada anda; ao passar dela, anda tudo de uma vez e alcança o dedo.
-      if (this.#inicio && distancia(this.#inicio, ponto) < FOLGA_DO_TOQUE) {
+      const andou = this.#inicio ? distancia(this.#inicio, ponto) : Infinity;
+      if (!this.comFerramenta()) {
+        // O mapa já anda aqui dentro: esperar a folga passar daria um pulo.
+        if (andou >= TOQUE.folga) this.#modo = 'mapa';
+      } else if (andou >= TOQUE.folgaDoTrabalho) {
+        this.#trabalhar();
+      } else {
         this.ouvinte.aoApontar(ponto);
         return;
       }
-      if (this.comFerramenta()) this.#trabalhar();
-      else this.#modo = 'mapa';
     }
-    this.#dedos.set(id, ponto);
 
     if (this.#modo === 'trabalho') {
       this.ouvinte.aoApontar(ponto);
@@ -94,7 +98,7 @@ export class Gesto {
     }
     const outro = [...this.#dedos].find(([i]) => i !== id)?.[1];
     if (outro) {
-      const fator = distancia(ponto, outro) / Math.max(1, distancia(antes, outro));
+      const fator = abertura(ponto, outro) / abertura(antes, outro);
       this.ouvinte.aoMoverMapa(meio(antes, outro), meio(ponto, outro), fator);
     } else {
       this.ouvinte.aoApontar(ponto);
@@ -110,8 +114,10 @@ export class Gesto {
     else if (eraToque) this.ouvinte.aoTocar(ponto);
 
     if (this.#dedos.size > 0) return; // ainda há um dedo: segue movendo o mapa
+    const largouOMapa = this.#modo === 'mapa' && !cancelado;
     this.#parar();
     this.#modo = 'nada';
+    if (largouOMapa) this.ouvinte.aoSoltarMapa();
     this.ouvinte.aoLargar();
   }
 
@@ -138,6 +144,8 @@ export class Gesto {
 function distancia(a: Ponto, b: Ponto): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+const abertura = (a: Ponto, b: Ponto): number => Math.max(TOQUE.pincaMinima, distancia(a, b));
 
 function meio(a: Ponto, b: Ponto): Ponto {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };

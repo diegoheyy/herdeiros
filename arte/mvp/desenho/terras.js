@@ -14,7 +14,7 @@
   function chao(t, semente, cor, f) { const r = rng(semente * 97 + 5), c = t.c; c.save(); t.caminho(g.T.curva(recorte(r), true, 4)); c.fillStyle = cor; c.fill(); c.clip(); f(r); c.restore(); }
   const nodoa = (t, r, x, y, rx, ry, cor) => { const p = U(x, y), a = r() * 7, b = r() * 7, s = []; for (let i = 0; i < 24; i++) { const q = i / 24 * 2 * PI, k = 1 + .16 * Math.sin(q * 2 + a) + .1 * Math.sin(q * 3 + b); s.push([p[0] + Math.cos(q) * rx * k, p[1] + Math.sin(q) * ry * k]); } t.mancha(s, cor, { trem: .3 }); };
 
-  // ---------- abandonado: o chão seco (a mais: ainda sem nome no contrato) e, por cima, o capim ----------
+  // ---------- abandonado: o chão seco e, por cima, o capim ----------
   const seco = C.gramaSeca;
   const farelo = (t, r, n) => { for (let i = 0; i < n; i++) { const p = U(.2 + r() * .6, .2 + r() * .6), s = 1.5 + r() * 1.6; t.forma(elipse(p[0], p[1], s * 1.4, s * .8, r() * 3, 0, 7, 7), { cor: ['#c98a62', '#a3b077', '#d9b45f', '#a8896a'][r() * 4 | 0], r: 0, w: .8, trem: .2 }); } };
   const racha = (t, r, x, y) => t.linha([U(x, y), U(x + .13, y + .06), U(x + .17, y + .2), U(x + .32, y + .24)], { w: 1.2, cor: '#b9a67e' });
@@ -65,7 +65,7 @@
       for (const [x, y, s] of q) { const p = U(x, y); t.forma(bolha(r, p[0], p[1] - s * .3, s * 1.25, s * .85, 8, .16), { cor: luz(claro, molhada ? .06 : .18), curva: true, w: 1.1, traco: molhada ? '#553b2f' : '#7a5842', trem: .2, sombra: [[[p[0] + s * .2, p[1] - s * 2], [p[0] + s * 2, p[1] - s * 2], [p[0] + s * 2, p[1] + s], [p[0], p[1] + s]]], curvaS: false }); }
       if (molhada) for (const [x, k, l] of BRILHOS[i]) t.linha([U(x - l / 90, (k + .3) / 3), U(x + l / 90, (k + .3) / 3)], { w: 2.2, cor: '#a08c86', trem: .2 }); }); };
 
-  // ---------- estrada (a mais: ainda sem nome no contrato). Um sulco de roda por quadrado: 2 quadrados fazem a estrada ----------
+  // ---------- estrada. Um sulco de roda por quadrado: 2 quadrados fazem a estrada ----------
   const estrada = (eixo, i) => t => chao(t, i + 60, C.estrada, r => { const E = (a, b) => eixo === 'x' ? U(a, b) : U(b, a), L = []; for (let j = -4; j <= 44; j++) L.push(j / 40);
     t.c.fillStyle = '#e8d6b3'; t.caminho([...L.map(a => E(a, .43 + onda(a, 1))), ...L.slice().reverse().map(a => E(a, .57 + onda(a, 2.2)))]); t.c.fill();
     if (i === 1) { const p = E(.4, .78); t.forma(bolha(r, p[0], p[1], 4.4, 3, 7, .12), { cor: '#ddd2bd', curva: true, w: 1.1, traco: '#a48b68', trem: .2 }); } if (i === 0) t.linha([E(.3, .24), E(.42, .27), E(.5, .22)], { w: 1.2, cor: '#cdb78f' }); if (i === 0) t.linha([E(.55, .5), E(.74, .5)], { w: 1.3, cor: '#d4bd93', trem: .2 }); });

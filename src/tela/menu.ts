@@ -4,9 +4,6 @@ import {
   type Regras,
   type Salvamento,
 } from '../contratos';
-import { FORMATO_ATUAL } from '../salvar';
-import { paraCodigo } from '../salvar/codigo';
-import { empacotar } from '../salvar/formato';
 import { preferenciaDoSom, tocarSom } from '../som';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -28,6 +25,8 @@ export interface OpcoesDoMenu {
   readonly salvamento: Salvamento;
   readonly hora: () => HoraDoAparelho;
   aoAtualizar(): void;
+  /** Mostra o mini tutorial de novo. */
+  aoRever(): void;
   /** A fazenda guardada mudou: o jogo precisa recarregar. */
   aoTrocarFazenda(nova: boolean): void;
 }
@@ -97,6 +96,7 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
       item('guardar', 'Guardar uma cópia', 'Um código com a fazenda toda', () => void copia(), 'guardar-copia'),
       item('trazer', 'Trazer uma cópia', 'De outro aparelho ou antiga', () => trazer(), 'trazer-copia'),
       jaInstalado() ? null : item('instalar', 'Pôr na tela inicial', 'Abre como aplicativo', () => void comoInstalar(), 'instalar'),
+      item('livre', 'Como se joga', 'Rever os primeiros passos', o.aoRever, 'rever'),
       item('recomecar', 'Começar de novo', 'Outra fazenda, do zero', () => recomecar(), 'recomecar'),
       el('p', { class: 'rodape' }, `${SITUACOES[o.salvamento.situacao]} · versão ${__VERSAO__}`),
     );
@@ -143,7 +143,7 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
         erro.textContent = 'Cole o código primeiro.';
         return;
       }
-      await trocar(caixa.value, false, botao, erro);
+      await trocar(() => o.salvamento.importar(caixa.value), false, botao, erro);
     }
     mostrar(
       'Trazer uma cópia',
@@ -168,9 +168,7 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
       const sim = el('button', { type: 'button', class: 'perigo', id: 'recomecar-2', aoClicar: () => void apagar() }, 'Sim, apagar e recomeçar');
       async function apagar(): Promise<void> {
         const nova = o.regras.estadoInicial(crypto.getRandomValues(new Uint32Array(1))[0]!, o.hora());
-        // O contrato não tem "recomeçar". Trazer uma fazenda recém-nascida dá no mesmo, e a de antes
-        // fica guardada à parte, como em qualquer troca.
-        await trocar(await paraCodigo(empacotar(nova, o.hora(), FORMATO_ATUAL)), true, sim, erro);
+        await trocar(() => o.salvamento.recomecar(nova), true, sim, erro);
       }
       // O "não" fica onde estava o "quero": dois toques no mesmo lugar não apagam nada.
       mostrar(
@@ -184,11 +182,11 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
     }
   }
 
-  async function trocar(codigo: string, nova: boolean, botao: HTMLButtonElement, erro: HTMLElement): Promise<void> {
+  async function trocar(como: () => Promise<void>, nova: boolean, botao: HTMLButtonElement, erro: HTMLElement): Promise<void> {
     botao.disabled = true;
     erro.textContent = '';
     try {
-      await o.salvamento.importar(codigo);
+      await como();
       o.aoTrocarFazenda(nova);
     } catch (causa) {
       botao.disabled = false;

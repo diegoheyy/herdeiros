@@ -51,7 +51,6 @@
     // alça: C grande, passa por dentro do punho
     const al = [[bx + 22, -14], [bx + 38, -42], [-22, -52], [-2, -38], [2, -8], [0, 26], [-16, 48], [bx + 30, 36]]; { const q = t.prep(al, { curva: true, trem: .3 }, false), c = t.c; c.lineCap = c.lineJoin = 'round'; for (const [w, cor] of [[12.4, C.traco], [7.6, z]]) { c.beginPath(); q.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.lineWidth = w; c.strokeStyle = cor; c.stroke(); } }
     t.forma([...elipse(bx, 40, 37, 14, 0, 0, PI, 16), ...elipse(bx, -14, 31, 12, 0, PI, 2 * PI, 16)], { cor: z, r: 0, w: W, curvaS: false, sombra: [[[bx + 12, -40], [bx + 60, -40], [bx + 60, 70], [bx + 16, 70]]] }); t.linha(elipse(bx, 27, 36, 13.5, 0, .12, PI - .12, 14), { w: 1.7, cor: e }); t.forma(elipse(bx, -14, 31, 12), { cor: '#cfe0e2', r: 0, w: 2 }); t.forma(elipse(bx, -12, 25, 8.5), { cor: '#8fb6c4', r: 0, w: 1.4 }); t.linha([[bx - 24, 4], [bx - 25, 20]], { w: 4, cor: '#d8e6e6' }); }
-  function pano(t) { const cor = '#fbf5e8'; t.forma([[-74, 6], [-6, -34], [72, 4], [70, 13], [2, 53], [-72, 16]], { cor: '#d9d3d8', r: 4, w: W }); t.forma([[-74, 6], [-6, -34], [72, 4], [2, 43]], { cor, r: 5, w: W, dentro: () => { for (const k of [.2, .32, .7, .82]) { t.linha([[-74 + 68 * k, 6 - 40 * k], [2 + 70 * k, 43 - 39 * k]], { w: 3.4, cor: '#a9c6cd' }); t.linha([[-74 + 76 * k, 6 + 37 * k], [-6 + 78 * k, -34 + 38 * k]], { w: 3.4, cor: '#a9c6cd' }); } } }); }
   function gotas(t, X, Y, q) { for (const [a, b, l] of q) t.forma([[X + a, Y + b - l], [X + a + 4.2, Y + b + l * .2], [X + a, Y + b + l * .55], [X + a - 4.2, Y + b + l * .2]], { cor: '#a9cfdb', curva: true, w: 1.4, traco: '#5f8794' }); }
   function matoTras(t) { for (const [u, h] of [[-.85, 62], [.8, 60], [-.5, 76], [.5, 74], [-.18, 86], [.18, 82]]) t.folha(u * 3, -18, -PI / 2 + u * .75, h, 6.5, u < 0 ? '#b3bd7d' : '#94a868', { k: u * .55, nervura: false, w: 1.7 }); }
   function raiz(t) { for (const u of [-1, -.4, .3, .95]) t.linha([[u * 7, 52], [u * 13, 64], [u * 17 - 3, 76 - Math.abs(u) * 6]], { curva: true, w: 2, cor: '#8a6a4e' }); t.uniao([elipse(-8, 50, 11, 9), elipse(8, 51, 11, 9), elipse(0, 57, 11, 8)], { cor: '#a98463', w: 2, r: 0 }); for (const [a, b, s] of [[-22, 70, 3.4], [16, 76, 3], [27, 62, 3.6], [-4, 86, 2.8]]) t.forma(elipse(a, b, s, s * .85), { cor: '#a98463', r: 0, w: 1.3 }); }
@@ -80,16 +79,53 @@
         for (let j = 0; j < 4; j++) { const k0 = j / 4, k1 = (j + 1) / 4, a = B(k0), b = B(k1); for (let i = (j % 2); i < 18; i += 2) { t.linha([[(a[i][0] + b[i][0]) / 2, (a[i][1] + b[i][1]) / 2 - 4], [(a[i][0] + b[i][0]) / 2, (a[i][1] + b[i][1]) / 2 + 4]], { w: 1.3, cor: e, trem: .15 }); } if (j) t.linha(B(k0), { w: 1.5, cor: '#8a6547', trem: .2 }); } t.linha(B(.62).slice(11, 16), { w: 3, cor: '#ecd0a0', trem: .2 }); } });
     { const a = elipse(0, topo, R + 1.5, (R + 1.5) * A, 0, 0, PI, 18), q = t.prep(a, { trem: .3 }, false), x = t.c; x.lineCap = x.lineJoin = 'round'; for (const [w, cor] of [[12.4, C.traco], [7.6, '#dfbb88']]) { x.beginPath(); q.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.lineWidth = w; x.strokeStyle = cor; x.stroke(); } for (let i = 3; i < q.length - 2; i += 4) t.linha([[q[i][0] - 2, q[i][1] - 3], [q[i][0] + 2, q[i][1] + 3]], { w: 1.3, cor: e, trem: .1 }); } }
 
-  // ---------- as seis ferramentas ----------
+  // o cesto em camadas: mao/cestoFundo, o que foi colhido (colheita/*) e mao/cestoFrente por cima. Lugares: arrumarNoCesto, em src/contratos/figuras.ts
+  function dentroDoCesto(t) { t.forma(elipse(0, -42, 47, 47 * .4), { cor: '#7d5c44', r: 0, w: W, dentro: () => { t.mancha(elipse(3, -33, 42, 14), '#96714f', { r: 0 }); for (const x of [-34, -21, -7, 7, 21, 34]) t.linha([[x, -60 + Math.abs(x) * .22], [x * .94, -45 + Math.abs(x) * .1]], { w: 1.4, cor: '#5f4433', trem: .2 }); t.linha(elipse(0, -36, 44, 17, 0, PI * 1.08, PI * 1.92, 14), { w: 1.4, cor: '#5f4433', trem: .2 }); } }); }
+  const COLHEITA = {
+    alface: t => { t.uniao([[-13, 3, 9], [-11, -6, 8], [-3, -12, 8.5], [7, -10, 8.5], [14, -3, 8], [12, 5, 8.5], [0, 6, 10], [0, -2, 11]].map(([x, y, r]) => elipse(x, y, r, r * .86)), { cor: '#9cb96c', r: 0, w: 2 }); for (const [x, y] of [[-16, 1], [-10, -11], [3, -16], [15, -6], [14, 7]]) t.linha([[x * .55, y * .55], [x * .95, y * .95]], { w: 1.2, cor: '#7c9a50', trem: .1 });
+      t.uniao([[-6, 0, 6.5], [-2, -6, 6.5], [6, -4, 6.5], [5, 3, 6.5], [-1, 4, 6.5]].map(([x, y, r]) => elipse(x, y, r, r * .86)), { cor: '#cfe0a0', r: 0, w: 1.5, traco: '#6f8a47' }); t.linha([[-3, 1], [0, -4], [5, -2], [3, 2]], { curva: true, w: 1.3, cor: '#93a863' }); },
+    cenoura: t => { for (const u of [-.45, 0, .45]) t.folha(0, -11, -PI / 2 + u, 16, 3.6, C.folhaClara, { w: 1.4, nervura: false }); t.forma([[-8, -9], [0, -13], [8, -9], [5, 9], [1, 19], [-1, 19], [-5, 9]], { cor: '#ea9148', curva: true, w: 2, sombra: [[[2, -18], [14, -18], [14, 24], [1, 24]]], curvaS: false }); for (const [a, b, y] of [[-5, 0, -4], [0, 5, 2]]) t.linha([[a, y], [b, y + .6]], { w: 1.2, cor: '#b0622f' }); },
+    milho: t => { t.forma([[-7.5, 14], [-8, -6], [0, -21], [8, -6], [7.5, 14]], { cor: '#f4c74f', curva: true, w: 2, dentro: () => { t.mancha([[3, -24], [12, -24], [12, 18], [2, 18]], '#d59f41', chapa); for (const y of [-12, -7, -2, 3, 8]) t.linha([[-9, y], [9, y + 1]], { w: 1, cor: '#b98434' }); t.linha([[0, -18], [0, 12]], { w: 1, cor: '#b98434' }); } }); t.forma([[-10, 17], [-11, 1], [-4, 8], [0, 13], [5, 7], [11, 0], [10, 17]], { cor: C.folhaClara, curva: true, w: 1.7 }); },
+    ovo: t => t.forma([[0, -12], [7, -6], [9.5, 2], [6, 9], [0, 11], [-6, 9], [-9.5, 2], [-7, -6]], { cor: '#fdf1dc', curva: true, w: 2, sombra: [[[3, -14], [14, -14], [14, 14], [-6, 14], [4, 6]]], curvaS: true }),
+  };
+  for (const [n, d] of Object.entries(COLHEITA)) LISTA['colheita/' + n] = { modo: 'parada', novo: true, area: [80, 80, 40, 44], quadros: [{ semente: 5, d }] };
+
+  /** Pá de ração com milho e folha de alface. Cabo na vertical x = 0, de y0 a y1; a boca da pá fica embaixo. */
+  function paDeRacao(t, y0, y1) { const z = '#b9cdd2', L = 37, h = 76, yb = y1 + h;
+    t.forma([[-6.6, y0 + 6], [-4.5, y0 - 1], [4.5, y0 - 1], [6.6, y0 + 6], [5.8, y1 + 4], [-5.8, y1 + 4]], { cor: C.madeira, r: 3, w: W, trem: .3, sombra: [[[2, y0 - 5], [12, y0 - 5], [12, y1 + 9], [2, y1 + 9]]], curvaS: false }); t.linha([[-3, y0 + 8], [-2.6, y1 - 4]], { w: 2.4, cor: C.madeiraClara, trem: .2 });
+    t.forma([[-9, y1 - 6], [9, y1 - 6], [10, y1 + 7], [-10, y1 + 7]], { cor: '#8fa7ae', r: 3, w: 2.2 });
+    const corpo = [[-L + 7, y1 + 6], [L - 7, y1 + 6], [L, y1 + 17], [L + 2, yb - 12], [L - 3, yb], [0, yb + 7], [-L + 3, yb], [-L - 2, yb - 12], [-L, y1 + 17]];
+    t.forma(corpo, { cor: z, r: 7, w: W, dentro: () => { t.mancha([[-L + 6, y1 + 13], [L - 6, y1 + 13], [L - 5, yb + 14], [-L + 5, yb + 14]], '#8fa7ae', { curva: false, r: 6 }); t.linha([[-L + 1.5, y1 + 22], [-L, yb - 12]], { w: 3.4, cor: '#e6efec' }); } });
+    // folha atrás do monte, milho por cima
+    t.folha(-6, y1 + 34, -2.45, 33, 12, C.folha, { w: 1.9, k: .15 }); t.folha(6, y1 + 30, -1.0, 27, 10, C.folhaClara, { w: 1.9, k: -.1 });
+    const monte = [[-L + 11, yb - 3], [-L + 9, y1 + 47], [-15, y1 + 34], [1, y1 + 30], [16, y1 + 35], [L - 10, y1 + 48], [L - 11, yb - 3], [0, yb + 5]];
+    t.forma(monte, { cor: '#f0c65c', curva: true, r: 0, w: 2, dentro: () => { t.mancha([[11, y1 + 10], [44, y1 + 10], [44, yb + 20], [-4, yb + 20], [12, yb - 10]], '#d9a648', chapa); for (let i = 0; i < 30; i++) { const u = (i * .618) % 1, v = (i + .5) / 30, X = (u - .5) * 44, Y = y1 + 36 + v * (h - 37); t.forma(elipse(X, Y, 3.7, 3, (i % 5) * .6), { cor: ['#fbdc86', '#f3c95c', '#e2ac47', '#f8d272'][i % 4], r: 0, w: 1, traco: '#a87632', trem: .1 }); } } });
+    // beiço da pá, por cima do milho: é ele que mostra que isto é uma pá
+    t.forma([[-L - 1, yb - 14], [-L + 8, yb - 12], [-L + 13, yb - 5], [0, yb + 1], [L - 13, yb - 5], [L - 8, yb - 12], [L + 1, yb - 14], [L - 2, yb + 1], [0, yb + 9], [-L + 2, yb + 1]], { cor: '#d3e0e0', r: 3, w: 2.1 }); }
+
+  /** Foice de mão: cabo na vertical x = 0, lâmina em gancho embaixo, com o fio por dentro da curva. */
+  function foice(t, y0, y1) { t.forma([[-7, y0 + 6], [-5, y0 - 1], [5, y0 - 1], [7, y0 + 6], [5.6, y0 + 22], [6.4, y1 - 4], [-6.4, y1 - 4], [-5.4, y0 + 22]], { cor: C.madeira, r: 3, w: W, trem: .3, sombra: [[[2, y0 - 5], [12, y0 - 5], [12, y1], [2, y1]]], curvaS: false }); t.linha([[-3, y0 + 8], [-2.6, y1 - 12]], { w: 2.4, cor: C.madeiraClara, trem: .2 });
+    // por fora, um arco grande; por dentro, um arco menor e deslocado: a lâmina engorda no meio e acaba em ponta
+    const cx = 41, cy = y1 + 32, a0 = PI * 1.17, a1 = -PI * .13, n = 26, fora = [], dentro = []; for (let i = 0; i <= n; i++) { const k = i / n, a = a0 + (a1 - a0) * k, g = 8 + 14 * Math.sin(PI * Math.min(1, k * .8 + .12)) * (1 - k ** 5) - 8 * k ** 2, R = 50 + 3 * Math.sin(PI * k); fora.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); dentro.push([cx + Math.cos(a) * (R - Math.max(.5, g)), cy + Math.sin(a) * (R - Math.max(.5, g))]); }
+    const meio = k => fora.map((p, i) => [p[0] + (dentro[i][0] - p[0]) * k, p[1] + (dentro[i][1] - p[1]) * k]);
+    t.forma([...fora, ...dentro.slice().reverse()], { cor: '#b4bfc2', r: 0, w: W, trem: .3, dentro: () => { t.mancha([...meio(.66), ...meio(1.2).reverse()], '#eef2ee', chapa); t.mancha([...meio(-.1), ...meio(.24).reverse()], '#8e9aa3', chapa); const m = meio(.45); t.linha(m.slice(6, 12), { w: 2.6, cor: '#dfe6e4', trem: .1 }); t.mancha(bolha(t.r, ...m[17], 5, 3.4), '#b98a6c', { trem: .1 }); } });
+    t.forma([[-8, y1 - 10], [8, y1 - 10], [9, y1 + 8], [-9, y1 + 8]], { cor: '#8f979c', r: 3, w: 2.2 }); }
+
+  // ---------- as oito ferramentas ----------
   const GOTAS = [[0, 0, 12], [-13, 14, 12], [11, 22, 11], [-4, 36, 12], [-20, 44, 10], [12, 50, 10], [-10, 64, 10]];
   const area = [540, 480, 230, 320];
   const FER = {
     livre: t => { const a = -2.62, x = -15, y = -65; em(t, -(x * Math.cos(a) - y * Math.sin(a)), -(x * Math.sin(a) + y * Math.cos(a)), 0, () => mao(t, 'aponta', a)); },
-    pano: t => { t.c.translate(4, -50); em(t, -6, 6, 0, () => pano(t)); mao(t, 'aberta', -.7); },
     regador: t => { t.c.scale(.92, .92); t.c.translate(168, -70); em(t, 0, 0, -.16, () => { regador(t); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .12)); }); gotas(t, -167, 11, GOTAS); },
     enxada: t => { torroes(t, [[-30, -9, 3], [21, 5, 4.4]]); em(t, 128, -116, .66, () => { enxada(t, -60, 118); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); torroes(t, [[-14, 5, 5.4], [2, 9, 6], [15, 13, 3.4], [-28, 7, 3]]); },
     semente: t => { semente(t, 0, 0, .5, 1.1); semente(t, 12, -9, -.7, 1.1); semente(t, -9, -12, 1.1, 1.1); em(t, 11, -84, 0, () => mao(t, 'pinca', -2.55)); semente(t, 3, -29, 1.3, 1.25); },
     cesto: t => { cesto(t, -138, 'fundo'); cesto(t, -138, 'frente'); cesto(t, -138, 'alca'); em(t, 5, -119, 0, () => mao(t, 'punho', PI + .3)); },
   };
-  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }] };
+  // dar comida: não é ferramenta da barra, é o gesto de alimentar a galinha
+  FER.racao = t => { semente(t, 1, 0, .5, 1.35); semente(t, 14, -7, -.7, 1.3); semente(t, -10, -11, 1.1, 1.3); em(t, 101, -106, .93, () => { paDeRacao(t, -56, 38); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); semente(t, 5, -21, 1.3, 1.4); semente(t, -6, -30, .2, 1.35); };
+  // cortar o mato: O apoio fica na barriga da lâmina, onde o capim é cortado
+  FER.foice = t => { for (const [x, y, a, l, c] of [[-58, -12, -2.3, 26, '#a8b272'], [-44, 4, 2.8, 22, '#c9bd7c'], [48, 2, -.4, 24, '#94a868'], [-62, -44, -1.9, 20, '#b9ba83']]) t.folha(x, y, a, l, 4, c, { k: .3, w: 1.6, nervura: false }); em(t, 40, -133, .8, () => { foice(t, -58, 42); em(t, 20, 0, 0, () => mao(t, 'punho', -PI / 2 + .08)); }); };
+  FER.cestoFundo = dentroDoCesto;
+  FER.cestoFrente = t => { cesto(t, -138, 'frente'); cesto(t, -138, 'alca'); em(t, 5, -119, 0, () => mao(t, 'punho', PI + .3)); };
+  for (const [n, d] of Object.entries(FER)) LISTA['mao/' + n] = { modo: 'parada', area, quadros: [{ d, semente: 5 }], ...(['racao', 'foice', 'cestoFundo', 'cestoFrente'].includes(n) ? { novo: true } : {}) };
 })(window);

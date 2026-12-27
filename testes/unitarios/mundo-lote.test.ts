@@ -7,7 +7,7 @@ import { LoteNoMapa, type Arredores } from '../../src/mundo/lote-no-mapa';
 import { regras } from './apoio';
 
 const AGORA = comoTempoDeJogo(1e9);
-const SEM_NADA: Arredores = { preco: null, cercaX: false, cercaY: false, placa: { x: 6, y: 0.9 } };
+const SEM_NADA: Arredores = { preco: null, cercaX: null, cercaY: null, placa: { x: 6, y: 0.9 }, quartos: null };
 
 /** Figuras sem imagem, que anotam os pedidos. Planta tem 4 quadros de 420 ms, como na arte. */
 function figurasDeMentira() {
@@ -21,9 +21,15 @@ function figurasDeMentira() {
     peca(nome, { ms = 0, variacao = 0 } = {}) {
       pedidos.push({ nome, variacao });
       const quadro = nome.startsWith('planta/') ? Math.floor(ms / 420) % 4 : 0;
-      return { ...dar(`${nome}#${quadro}`), sombra: null };
+      return { ...dar(`${nome}#${quadro}`), sombra: null, sobre: [] };
     },
     miudeza: dar,
+    mao: () => dar('mao'),
+    caminhonete: () => ({ ...dar('caminhonete'), sombra: null, sobre: [] }),
+    pulsoDaFoice: { x: 0, y: 0 },
+    enfeite: () => null,
+    incompletas: false,
+    giro: () => null,
     destruir: () => {},
   };
   return { figuras, pedidos };
@@ -64,6 +70,24 @@ describe('lote no mapa', () => {
     pedidos.length = 0;
     expect(item.ventar(420)).toBe(false);
     expect(pedidos).toEqual([]);
+  });
+
+  it('a tralha que volta ao desfazer aparece, mesmo num lote desenhado já limpo', () => {
+    const { figuras } = figurasDeMentira();
+    const sujo: Quadrado = { chao: 'mato', tralha: { tipo: 'lata' }, planta: null };
+    const limpo: Quadrado = { chao: 'limpo', tralha: null, planta: null };
+    const lote = (quadrado: Quadrado): Lote => ({ x: 3, y: 3, dono: true, quadrados: Array.from({ length: 144 }, () => quadrado) });
+    const lata = figuras.peca('tralha/lata').textura;
+    for (const comeco of [sujo, limpo]) {
+      const item = new LoteNoMapa({ figuras, regras, semente: 1 }, lote(comeco), SEM_NADA, AGORA);
+      item.atualizar(lote(limpo), AGORA);
+      expect(item.noQuadrado(7)!.tralha?.texture).not.toBe(lata);
+      item.atualizar(lote(sujo), AGORA);
+      const { tralha, corpo } = item.noQuadrado(7)!;
+      expect(tralha!.texture).toBe(lata);
+      expect(item.coisas.getChildIndex(tralha!)).toBe(item.coisas.getChildIndex(corpo) + 1); // na frente do mato dela
+      expect(tralha!.position.x).not.toBe(0);
+    }
   });
 
   it('o mato é baixo em volta da placa, e só com placa', () => {

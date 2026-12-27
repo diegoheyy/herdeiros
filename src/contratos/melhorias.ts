@@ -16,7 +16,7 @@ export type NiveisDasMelhorias = Readonly<Record<IdMelhoria, number>>;
 
 /**
  * O que está na mão. `livre` move o mapa; as outras fazem a ação ao lado:
- * pano → limpar, enxada → preparar, semente → plantar, regador → regar, cesto → colher.
+ * foice → limpar, enxada → preparar, semente → plantar, regador → regar, cesto → colher.
  */
-export const FERRAMENTAS = ['livre', 'pano', 'enxada', 'semente', 'regador', 'cesto'] as const;
+export const FERRAMENTAS = ['livre', 'foice', 'enxada', 'semente', 'regador', 'cesto'] as const;
 export type IdFerramenta = (typeof FERRAMENTAS)[number];

@@ -34,6 +34,12 @@ export interface Mundo {
   aoTocar(ouvinte: (toque: Toque) => void): () => void;
   /** Quantos lotes estão desenhados agora. Vai para o medidor. */
   readonly lotesDesenhados: number;
+  /** A arte não baixou inteira, e parte do mapa está em formas lisas. */
+  readonly semArte: boolean;
+  /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
+  readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
+  /** Onde está o desenho de uma coisa da sede, em px do CSS. */
+  sedeNaTela(coisa: CoisaDaSede): Ponto;
   destruir(): void;
 }
 
@@ -43,7 +49,7 @@ export interface Selecao {
   readonly cultura: IdCultura;
 }
 
-/** Só o dedo do jogador muda a câmera. */
+/** Só o dedo do jogador muda a câmera: arrastando, e no deslize curto que vem depois de soltar em movimento. */
 export interface Camera {
   /** Ponto no centro da tela, em quadrados e com fração. */
   readonly centro: Ponto;
@@ -56,13 +62,17 @@ export interface Toque {
   readonly lote: EnderecoLote;
   /** Em px do CSS. */
   readonly naTela: Ponto;
+  /** O desenho da sede debaixo do dedo, se houver um. */
+  readonly coisa: CoisaDaSede | null;
 }
+
+export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete';
 
 export interface OpcoesDoMundo {
   readonly raiz: HTMLElement;
   readonly jogo: Jogo;
   readonly regras: Regras;
-  /** `null` enquanto não há arte: usar desenho provisório. */
+  /** `null` se não deu para baixar: o mapa sai em formas lisas. */
   readonly figuras: IndiceDeFiguras | null;
   readonly hora: () => HoraDoAparelho;
 }

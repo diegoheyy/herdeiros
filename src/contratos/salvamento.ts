@@ -1,3 +1,5 @@
+import type { Estado } from './estado';
+
 /**
  * SALVAMENTO, visto pela tela
  *
@@ -24,6 +26,8 @@ export interface Salvamento {
    * Depois disso é preciso recarregar a página.
    */
   importar(codigo: string): Promise<void>;
+  /** Troca o progresso por uma fazenda nova. No resto, igual a `importar`: a de antes fica guardada à parte. */
+  recomecar(nova: Estado): Promise<void>;
 }
 
 export type SituacaoDoSalvamento =

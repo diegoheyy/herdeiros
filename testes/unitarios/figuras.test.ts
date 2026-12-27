@@ -1,13 +1,20 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CAVALO_DE_PAU_MS,
   DIRECOES_DO_CHAO,
   FERRAMENTAS,
   FIGURAS_DA_ETAPA_1,
+  FIGURAS_DO_COMECO_NOVO,
+  ITENS_DO_CESTO,
   TRALHAS,
+  arrumarNoCesto,
+  cavaloDePau,
   conferirIndice,
   escolherQuadro,
+  quadroDoGiro,
+  type FiguraFixa,
   type IndiceDeFiguras,
   type NomeDaFigura,
   type Quadro,
@@ -16,9 +23,6 @@ import {
 // A arte de verdade, gerada por `npm run figuras`. Aqui só se confere o que foi gravado.
 const pasta = join(process.cwd(), 'public/figuras');
 const indice = JSON.parse(readFileSync(join(pasta, 'indice.json'), 'utf8')) as IndiceDeFiguras;
-
-/** Figura a mais, ainda sem nome no contrato: o chão por baixo do capim de `terra/mato`. */
-const CHAO_SECO = 'terra/seco' as NomeDaFigura;
 
 const quadrosFixos = (nome: NomeDaFigura): readonly Quadro[] => {
   const figura = indice.figuras[nome]!;
@@ -35,23 +39,32 @@ function medidaDoWebp(arquivo: string): { largura: number; altura: number } {
 
 describe('figuras da etapa 1', () => {
   it('tem todas as figuras, sem problema nenhum no índice', () => {
-    expect(conferirIndice(indice, FIGURAS_DA_ETAPA_1)).toEqual([]);
+    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO])).toEqual([]);
   });
 
-  it('cabe em duas folhas de 2048 x 2048, e o índice diz o tamanho certo delas', () => {
-    expect(indice.folhas.length).toBeLessThanOrEqual(2);
-    for (const { arquivo, largura, altura, pixelsPorQuadrado } of indice.folhas) {
+  it('para abrir, baixa até quatro folhas e 1,6 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
+    const peso = (arquivos: readonly string[]) => arquivos.reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0);
+    const [abrir, depois] = [indice.folhas.filter((f) => !f.depois), indice.folhas.filter((f) => f.depois)].map((l) => l.map((f) => f.arquivo)) as [string[], string[]];
+    expect(abrir.length).toBeLessThanOrEqual(4);
+    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(1_600_000);
+    expect(peso(depois)).toBeLessThanOrEqual(500_000);
+    const enfeites = Object.entries(indice.figuras).filter(([, f]) => indice.folhas[f.folha]!.depois).map(([nome]) => nome);
+    expect(enfeites.sort()).toEqual(['cenario/marcaDePneu', 'cenario/poeira', 'movel/caminhoneteGirando']);
+  });
+
+  it('as folhas têm até 2048 x 2048, e o índice diz o tamanho certo delas', () => {
+    for (const { arquivo, largura, altura, pixelsPorQuadrado, depois } of indice.folhas) {
       expect(existsSync(join(pasta, arquivo))).toBe(true);
       expect(medidaDoWebp(join(pasta, arquivo))).toEqual({ largura, altura });
       expect(Math.max(largura, altura)).toBeLessThanOrEqual(2048);
-      expect(pixelsPorQuadrado).toBe(256);
+      expect(pixelsPorQuadrado).toBe(depois ? 160 : 256);
     }
     const noDisco = readdirSync(pasta).filter((f) => f.endsWith('.webp')).sort();
     expect(noDisco).toEqual(indice.folhas.map((f) => f.arquivo).sort());
   });
 
   it('a terra cobre o losango inteiro com sobra, para não aparecer costura, e varia', () => {
-    for (const nome of [CHAO_SECO, 'terra/limpo', 'terra/preparado', 'terra/molhado'] as const) {
+    for (const nome of ['terra/seco', 'terra/limpo', 'terra/preparado', 'terra/molhado'] as const) {
       const quadros = quadrosFixos(nome);
       expect(new Set(quadros.map((q) => `${q.x},${q.y}`)).size).toBeGreaterThanOrEqual(5);
       for (const { largura, altura, apoio } of quadros) {
@@ -69,7 +82,7 @@ describe('figuras da etapa 1', () => {
   });
 
   it('a luva fica acima do ponto do dedo, para o dedo não tapar', () => {
-    for (const ferramenta of FERRAMENTAS) {
+    for (const ferramenta of [...FERRAMENTAS, 'racao', 'foice'] as const) {
       const { altura, apoio } = quadrosFixos(`mao/${ferramenta}`)[0]!;
       expect(altura - apoio.y, ferramenta).toBeLessThan(altura * 0.2);
     }
@@ -80,6 +93,82 @@ describe('figuras da etapa 1', () => {
     for (const nome of ['cenario/casinha', 'cenario/cercaX', 'cenario/cercaY', 'cenario/porteira', 'cenario/placa'] as const) {
       expect(quadrosFixos(nome)[0]!.sombra).toBeDefined();
     }
+    for (const nome of FIGURAS_DO_COMECO_NOVO) {
+      if (/^(cenario|movel)/.test(nome) && !['cenario/porteiraFrente', 'cenario/marcaDePneu', 'cenario/poeira'].includes(nome)) expect(quadrosFixos(nome)[0]!.sombra, nome).toBeDefined();
+    }
+  });
+
+  it('a casa cresce a cada nível, e nenhuma passa do canto de 4 x 3 quadrados, que é o lugar dela', () => {
+    const [barraco, casinha, casaVaranda] = (['cenario/barraco', 'cenario/casinha', 'cenario/casaVaranda'] as const).map((n) => quadrosFixos(n)[0]!);
+    expect(barraco!.largura).toBeLessThan(casinha!.largura);
+    expect(casinha!.largura).toBeLessThan(casaVaranda!.largura);
+    // Canto da frente: 2 quadrados para o lado e 1,3 para a frente (degrau). Cada um desce 64 px na folha.
+    for (const { altura, apoio } of [barraco!, casinha!, casaVaranda!]) expect(altura - apoio.y).toBeLessThanOrEqual((2 + 1.3) * 64);
+  });
+
+  it('a boca da chaminé fica no mesmo ponto nas três casas: a fumaça sai dela', () => {
+    // 43 px à esquerda e 268 px acima do apoio, no zoom 1: a figura tem de chegar até ali.
+    for (const nome of ['cenario/barraco', 'cenario/casinha', 'cenario/casaVaranda'] as const) {
+      const { apoio } = quadrosFixos(nome)[0]!;
+      expect(apoio.x, nome).toBeGreaterThan(43 * 2);
+      expect(apoio.y, nome).toBeGreaterThanOrEqual(268 * 2);
+    }
+  });
+
+  it('a caminhonete anda e fica vazia nas quatro direções: só a roda e o balanço mudam', () => {
+    const carro = indice.figuras['movel/caminhonete']!;
+    const lugar = (r: { x: number; y: number }) => `${r.x},${r.y}`;
+    for (const [parada, andando] of [['parada', 'andando'], ['paradaVazia', 'andandoVazia']] as const) {
+      for (const direcao of DIRECOES_DO_CHAO) {
+        const quieta = escolherQuadro(carro, { ms: 0, sequencia: parada, direcao });
+        const passos = Array.from({ length: 4 }, (_, i) => escolherQuadro(carro, { ms: i * 70, sequencia: andando, direcao }));
+        expect(quieta.sobre).toBeUndefined();
+        for (const q of passos) expect(lugar(q)).toBe(lugar(quieta));
+        for (const roda of [0, 1]) expect(new Set(passos.map((q) => lugar(q.sobre![roda]!))).size, `${andando} ${direcao}`).toBe(4);
+        expect(new Set(passos.map((q) => q.apoio.y)).size).toBeGreaterThan(1);
+      }
+    }
+    const [cheia, vazia] = (['parada', 'paradaVazia'] as const).map((sequencia) => escolherQuadro(carro, { ms: 0, sequencia }));
+    expect(lugar(cheia!)).not.toBe(lugar(vazia!));
+  });
+
+  it('o cavalo de pau vira 180 graus sem salto, e termina parado na vaga olhando SE', () => {
+    const giro = indice.figuras['movel/caminhoneteGirando'] as FiguraFixa;
+    const quadros = Array.from({ length: 67 }, (_, i) => cavaloDePau((i * 1000) / 60 / CAVALO_DE_PAU_MS)); // a 60 por segundo
+    expect(quadros[0]!.volta).toBe(0.5); // chega olhando NO
+    for (const [i, q] of quadros.entries()) {
+      if (i === 0) continue;
+      const antes = quadros[i - 1]!;
+      const virou = antes.volta - q.volta;
+      expect(virou).toBeGreaterThanOrEqual(0); // só para um lado
+      expect(virou).toBeLessThanOrEqual(1 / 48); // nunca pula um desenho
+      expect(Math.hypot(q.x - antes.x, q.y - antes.y)).toBeLessThan(0.12);
+    }
+    const fim = cavaloDePau(1);
+    expect([fim.x, fim.y, fim.volta].map((n) => Math.abs(n))).toEqual([0, 0, 0].map((n) => expect.closeTo(n)));
+    // Um desenho para cada ângulo, do NO ao SE, passando por SO.
+    expect(new Set(giro.quadros.map((q) => `${q.x},${q.y}`)).size).toBe(25);
+    expect(quadroDoGiro(giro, 0.5)).toBe(giro.quadros[0]);
+    expect(quadroDoGiro(giro, 0.25)).toBe(giro.quadros[12]);
+    expect(quadroDoGiro(giro, 0)).toBe(giro.quadros[24]);
+  });
+
+  it('o cesto começa vazio, enche sem diminuir e mostra o que foi colhido', () => {
+    expect(arrumarNoCesto({}, 27)).toEqual([]);
+    expect(arrumarNoCesto({ alface: 0 }, 27)).toEqual([]);
+    expect(arrumarNoCesto({ cenoura: 1 }, 800).map((p) => p.item)).toEqual(['cenoura']);
+    for (const cabe of [27, 827]) {
+      let antes = 0;
+      for (let n = 1; n <= cabe; n++) {
+        const pecas = arrumarNoCesto({ alface: n }, cabe);
+        expect(pecas.length).toBeGreaterThanOrEqual(antes);
+        expect(pecas.length).toBeLessThanOrEqual(n);
+        antes = pecas.length;
+      }
+      expect(antes).toBe(14);
+    }
+    const cheio = arrumarNoCesto({ alface: 9, cenoura: 9, milho: 6, ovo: 3 }, 27);
+    expect(new Set(cheio.map((p) => p.item))).toEqual(new Set(ITENS_DO_CESTO));
   });
 
   it('o que é vivo se mexe', () => {
@@ -89,10 +178,10 @@ describe('figuras da etapa 1', () => {
       expect(vistos.size, nome).toBeGreaterThan(1);
     }
     const galinha = indice.figuras['movel/galinha']!;
-    for (const sequencia of ['andando', 'ciscando'] as const) {
+    for (const sequencia of ['andando', 'ciscando', 'comendo', 'comFome'] as const) {
       for (const direcao of DIRECOES_DO_CHAO) {
-        const quadros = Array.from({ length: 8 }, (_, i) => escolherQuadro(galinha, { ms: i * 130, sequencia, direcao }));
-        expect(new Set(quadros).size, `${sequencia} ${direcao}`).toBeGreaterThan(1);
+        const quadros = Array.from({ length: 8 }, (_, i) => escolherQuadro(galinha, { ms: i * 260, sequencia, direcao }));
+        expect(new Set(quadros.map((q) => `${q.x},${q.y}`)).size, `${sequencia} ${direcao}`).toBeGreaterThan(1);
       }
     }
   });

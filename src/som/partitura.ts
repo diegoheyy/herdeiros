@@ -16,13 +16,20 @@ const INTERVALO_MS = 45;
 /** Colhendo 2 x 2 saem quatro eventos de uma vez. Mais que isso não se ouve. */
 const JUNTOS = 4;
 
-const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'vendeu'>, NomeDoSom> = {
-  limpou: 'pano',
+const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVoltou'>, NomeDoSom> = {
+  limpou: 'foice',
   preparou: 'enxada',
   plantou: 'semente',
   regou: 'agua',
   comprouLote: 'compra',
   comprouMelhoria: 'compra',
+  caminhoneteSaiu: 'motor',
+  comprouQuarto: 'compra',
+  melhorouCasa: 'compra',
+  comprouGalinha: 'compra',
+  arrumouGalinheiro: 'martelo',
+  alimentou: 'semente',
+  recolheuOvos: 'colher',
   vizinhaAjudou: 'presente',
   recusou: 'recusa',
 };
@@ -51,14 +58,16 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
         if (juntos < JUNTOS) notas.push({ som: 'colher', depois: juntos * 0.05, passo: colhidos });
         juntos++;
         colhidos++;
-      } else if (evento.tipo === 'vendeu') {
+      } else if (evento.tipo === 'caminhoneteVoltou') {
         const quantos = Object.values(evento.itens).reduce((soma, n) => soma + n, 0);
         notas.push({ som: 'moeda', depois: 0, passo: Math.min(6, 1 + Math.ceil(quantos / 3)) });
       } else {
         const som = SOM_DO_EVENTO[evento.tipo];
         // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
-        // Tralha que vira sucata: uma moedinha por cima do pano.
+        // A casa nova, além da compra, se ouve sendo erguida.
+        if (evento.tipo === 'melhorouCasa' && pode('martelo', INTERVALO_MS)) notas.push({ som: 'martelo', depois: 0.3 });
+        // Tralha que vira sucata: uma moedinha por cima do corte.
         if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
       }
     }

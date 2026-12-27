@@ -1,8 +1,8 @@
 import { repetir, sortear, type Acao, type Estado } from '../../src/contratos';
-import { gerarLoteProvisorio } from '../../src/provisorio/gerador';
-import { criarRegrasProvisorias } from '../../src/provisorio/regras';
+import { gerarLote } from '../../src/mundo/gerador';
+import { criarRegras } from '../../src/regras';
 
-export const regras = criarRegrasProvisorias({ gerarLote: gerarLoteProvisorio });
+export const regras = criarRegras({ gerarLote });
 export const COMECO = Date.UTC(2026, 11, 26, 12);
 
 /** Partida inventada, sempre igual: mexe em todo tipo de ação, inclusive as que são recusadas. */
@@ -30,8 +30,14 @@ export function partida(quantas: number, semente = 1): Acao[] {
   });
 }
 
+/** O lote (0, 0) já inteiro e a casa que planta tudo: o ponto de partida de quem testa o resto do jogo. */
+export const fazendaInteira = (semente = 1, em = COMECO): Estado => ({ ...regras.estadoInicial(semente, em), quartos: [true, true, true, true], casa: 3 });
+
+/** Com moedas para comprar uns lotes e melhorias: na partida inventada, o dinheiro do começo não chegaria. */
+export const comecoFolgado = (): Estado => ({ ...fazendaInteira(), moedas: 5000 });
+
 export function fazendaJogada(quantas = 3000): Estado {
-  return repetir(regras, regras.estadoInicial(1, COMECO), partida(quantas));
+  return repetir(regras, comecoFolgado(), partida(quantas));
 }
 
 export function congelar<T>(valor: T): T {

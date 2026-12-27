@@ -27,6 +27,8 @@
 }
 .tela *, .tela *::before { box-sizing: border-box; }
 .tela [hidden] { display: none !important; }
+/* O vão entre dois botões da mesma barra não é mapa: dedo que erra por pouco não mexe na horta. */
+.ferramentas, .sementes { pointer-events: auto; }
 .tela button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .tela button:focus-visible, .tela textarea:focus-visible { outline: 3px solid #2f6d86; outline-offset: 2px; }
 .tela button:active:not(:disabled) { transform: translateY(2px); }
@@ -58,6 +60,17 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .flutua { position: absolute; left: 40px; top: 100%; padding: 1px 8px; border-radius: 10px; background: var(--traco); color: var(--papel); font-size: 17px; animation: flutua 1.1s ease-out forwards; }
 @keyframes flutua { from, 70% { transform: translateY(6px); opacity: 1; } to { transform: translateY(-2px); opacity: 0; } }
 
+/* O mini tutorial: um cartão em cima, a mãozinha no mapa, e embaixo só o botão do passo. */
+.tutorial { pointer-events: auto; display: grid; gap: 4px; justify-items: center; max-width: min(100%, 340px); padding: 9px 14px; text-align: center; text-wrap: balance; }
+.tutorial[hidden] { display: none; }
+.tutorial p { margin: 0; font-weight: 700; }
+.tutorial div { display: flex; gap: 8px; }
+.tutorial button { min-height: 36px; min-width: 72px; }
+.tutorial .pular { border: 2px solid var(--traco); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.maozinha { position: absolute; left: 0; top: 0; z-index: 5; width: 48px; height: 48px; pointer-events: none; transform-origin: 20px 6px; }
+.maozinha .icone, .maozinha svg { width: 100%; height: 100%; }
+.tela[data-tutorial] :is(.ferramenta, #melhorar, #vender, #desfazer):not(.do-passo) { visibility: hidden; }
+
 .avisos { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 auto; }
 .recado { max-width: min(100%, 340px); padding: 9px 14px; text-align: center; text-wrap: balance; animation: chega 0.18s ease-out; }
 .recado.dica { background: #fdf0c4; }
@@ -72,10 +85,21 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .acao { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 0 13px 0 9px; white-space: nowrap; }
 .tela .acao { font-size: calc(1em * var(--encolhe, 1)); } /* mais forte que o "font: inherit" dos botões */
 .acao .icone { width: 30px; height: 30px; }
+/* Fica no meio, entre comprar e vender: o lugar está sempre guardado, para nada pular quando ele aparece. */
+.desfazer { flex-direction: column; justify-content: center; gap: 1px; min-width: 60px; padding: 0 7px; }
+.desfazer .icone { width: 23px; height: 23px; }
+.tela .desfazer span:last-child { font-size: 12px; line-height: 1; }
+.acabou { opacity: 0.45; transition: opacity 0.2s; }
 .vender { background: var(--amarelo); }
 .vender b { font-size: 1.12em; font-variant-numeric: tabular-nums; }
+.na-estrada { border-style: dashed; background: var(--creme); }
 .sumido { visibility: hidden; }
 .tem { background: #e4ebc6; }
+
+/* Comprando, o botão de desfazer sobe para cima do painel: se ficasse embaixo, empurraria os preços na hora de tocar. */
+.comprando .baixo { grid-template: "linha" "painel" "sementes" "ferramentas" / minmax(0, 1fr); }
+.comprando .linha { justify-content: center; }
+.comprando .linha > :not(.desfazer), .comprando .desfazer.sumido { display: none; }
 
 .ferramentas { grid-area: ferramentas; display: grid; grid-template-columns: repeat(6, minmax(44px, auto)); gap: 2px; width: 100%; max-width: 400px; padding: 4px; }
 .ferramenta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: calc(var(--botao) + 6px); padding: 0; border: 2px solid transparent; border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px; background: none; }
@@ -102,6 +126,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
+/* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
+.painel { max-height: calc(100dvh - 330px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
@@ -147,6 +173,10 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* ---------- celular estreito ---------- */
 @media (max-width: 379px) {
+  /* Três botões na linha: aqui a seta basta, e o nome continua para quem usa leitor de tela. */
+  .desfazer { min-width: 50px; }
+  .desfazer .icone { width: 29px; height: 29px; }
+  .desfazer span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .conta { gap: 4px; padding: 0 8px 0 5px; font-size: calc(17px * var(--encolhe, 1)); }
   .conta .icone { width: 25px; height: 25px; }
   .medida { font-size: calc(15px * var(--encolhe, 1)); }
@@ -161,12 +191,15 @@ body:has(#medidor) .topo { margin-top: 88px; }
   /* Encostado no menu, e não no meio: com 9 algarismos as moedas e o cesto passam do meio da tela. */
   .avisos { position: absolute; right: calc(max(var(--folga), env(safe-area-inset-right)) + 56px); top: max(var(--folga), env(safe-area-inset-top)); margin: 0; width: min(330px, 100vw - 370px); align-items: flex-end; }
   .versao { font-size: 14px; }
-  .baixo { grid-template: "linha centro ferramentas" / auto minmax(0, 1fr) auto; gap: 0 10px; margin-top: auto; }
+  .baixo, .comprando .baixo { grid-template: "linha centro ferramentas" / auto minmax(0, 1fr) auto; gap: 0 10px; margin-top: auto; }
   .linha { flex-direction: column-reverse; align-items: flex-start; width: auto; }
-  .linha[hidden] { display: flex !important; visibility: hidden; }
+  .comprando .linha { justify-content: normal; }
+  .comprando .linha > :not(.desfazer), .comprando .desfazer.sumido { display: flex; visibility: hidden; }
   .ferramentas { grid-template-columns: repeat(2, minmax(60px, auto)); width: auto; }
   .sementes, .lugar-do-painel { grid-area: centro; max-width: 390px; }
-  .painel { padding-bottom: 6px; }
+  /* Deitado sobra pouca altura: o painel rola por dentro, sem encostar no aviso de cima. */
+  .painel { padding-bottom: 6px; max-height: calc(100dvh - 132px); }
+  .comprando .versao { display: none; } /* volta quando o painel fechar */
   .painel header { min-height: 40px; margin-bottom: -4px; }
   .menu { width: min(620px, calc(100vw - 24px)); }
   .pagina.itens { grid-template-columns: 1fr 1fr; }
@@ -195,4 +228,13 @@ body:has(#medidor) .topo { margin-top: 88px; }
 @media (prefers-reduced-motion: reduce) {
   .tela *, .tela { animation: none !important; transition: none !important; }
   .chama { outline: 3px solid var(--traco); }
+}
+
+/* Ficou melhor: o botão pulsa. */
+@keyframes pulsa {
+  30%, 70% { transform: scale(1.18); filter: brightness(1.25); }
+  50% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ferramenta.pulsa { animation: pulsa 1.2s ease-in-out; }
 }

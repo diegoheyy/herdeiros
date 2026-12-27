@@ -1,14 +1,32 @@
-import { sortear, type NomeDaSequencia, type Ponto } from '../contratos';
+import { sortear, type NomeDaSequencia, type Ponto, type SituacaoDaGalinha } from '../contratos';
 
-/** Quintal das galinhas: atrás da caminhonete, longe da parede. */
-export const QUINTAL = { x: 5.4, y: 4.4, largura: 5, altura: 3.4 };
-export const GALINHAS = 3;
+/** Quintal das galinhas: na frente do ninho e do comedouro, longe da parede. */
+export const QUINTAL = { x: 5.2, y: 6.1, largura: 5.2, altura: 1.65 }; // abaixo de y = 7,8: a traseira da caminhonete varre ali
+export const GALINHAS = 8;
+
+/** Os três lugares em que se bica DENTRO do comedouro, e para onde a galinha olha em cada um. */
+const NO_COMEDOURO: readonly { lugar: Ponto; anda: Ponto }[] = [
+  { lugar: { x: 8.4, y: 5.55 }, anda: { x: 1, y: 0 } },
+  { lugar: { x: 9.45, y: 6.45 }, anda: { x: 0, y: -1 } },
+  { lugar: { x: 10.35, y: 5.3 }, anda: { x: -1, y: 0 } },
+];
 
 /** Cada galinha tem uma vida em turnos de 6 s: anda até um lugar, cisca um pouco e escolhe outro. */
 const TURNO_MS = 6000;
 const ANDANDO = 0.45;
 
-export function ondeAnda(galinha: number, ms: number): { lugar: Ponto; sequencia: NomeDaSequencia; anda: Ponto } {
+export interface OndeAndaAGalinha {
+  readonly lugar: Ponto;
+  readonly sequencia: NomeDaSequencia;
+  readonly anda: Ponto;
+}
+
+export function ondeAnda(galinha: number, ms: number, situacao: SituacaoDaGalinha | 'comendo' = 'chocando'): OndeAndaAGalinha {
+  if (situacao === 'comendo') return { ...NO_COMEDOURO[galinha % NO_COMEDOURO.length]!, sequencia: 'comendo' };
+  // Com fome, murcha e parada perto do comedouro vazio.
+  if (situacao === 'comFome') {
+    return { lugar: { x: 8.35 - (galinha % 4) * 0.75, y: 5.75 + Math.floor(galinha / 4) * 0.6 }, anda: { x: 1, y: 0 }, sequencia: 'comFome' };
+  }
   const tempo = ms / TURNO_MS + galinha * 0.37;
   const turno = Math.floor(tempo);
   const parte = tempo - turno;
