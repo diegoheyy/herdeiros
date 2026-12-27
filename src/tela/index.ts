@@ -1,0 +1,524 @@
+import {
+  CULTURAS,
+  FERRAMENTAS,
+  LOTE_DA_SEDE,
+  MELHORIAS,
+  mesmoLugar,
+  quadradoNoLote,
+  tempoDeJogo,
+  vizinhosDoLote,
+  type Acao,
+  type CriarTela,
+  type EnderecoLote,
+  type EnderecoQuadrado,
+  type Evento,
+  type IdCultura,
+  type IdFerramenta,
+  type Lote,
+  type Mudanca,
+  type Toque,
+} from '../contratos';
+import { tocarSom } from '../som';
+import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
+import { quantosNoCesto, tempoDaCultura, valorDoCesto } from './contas';
+import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
+import { el, escrever } from './elementos';
+import { icone } from './icones';
+import { guardar, lembrar } from './memoria';
+import { criarMenu } from './menu';
+import { NOME_DA_CULTURA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltam, moedas, numero } from './textos';
+import { vigiarVersao } from './versao';
+import './tela.css';
+
+/**
+ * TELA
+ *
+ * Moedas e cesto em cima; ferramentas, sementes e compras embaixo, ao alcance do polegar. A camada
+ * não recebe toque (`pointer-events: none`), só os botões: o resto do dedo chega ao mapa.
+ *
+ * Com a mão livre, tocar num quadrado seu faz o próximo passo dele. É o jeito de começar sem saber
+ * de nada; as ferramentas fazem o mesmo em vários quadrados, arrastando.
+ */
+const RECADO_MS = 4000;
+const DICA_MS = 9000;
+/** Dica que ninguém seguiu descansa antes de voltar, e desiste depois de algumas vezes. */
+const DESCANSO_DA_DICA_MS = 25_000;
+const VEZES_DA_DICA = 4;
+
+export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, hora }) => {
+  let ferramenta: IdFerramenta = 'livre';
+  let cultura: IdCultura = 'alface';
+  let sementesAbertas = false;
+  let assunto: Assunto | null = null;
+
+  // ---------------------------------------------------------------- em cima
+  const numeros = el('span', { id: 'numeros', class: 'so-leitor' });
+  const valorDasMoedas = el('b');
+  const moedasNaTela = el('div', { class: 'conta papel', id: 'moedas', 'aria-hidden': 'true' }, icone('moeda'), valorDasMoedas);
+  const valorDoCestoNaTela = el('b');
+  const enchimento = el('i', { class: 'enchimento' });
+  const cestoNaTela = el('div', { class: 'conta papel', id: 'cesto', 'aria-hidden': 'true' }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)));
+  const botaoDoMenu = el('button', { type: 'button', class: 'redondo papel', id: 'abrir-menu', 'aria-label': 'Menu', title: 'Menu', aoClicar: () => menu.abrir() }, icone('menu'));
+  const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDoMenu);
+
+  const recado = el('div', { class: 'recado papel', id: 'recado', role: 'status' });
+  recado.hidden = true;
+  const versaoNova = el(
+    'div',
+    { class: 'versao papel', id: 'versao-nova' },
+    el('span', {}, 'Tem versão nova'),
+    el('button', { type: 'button', class: 'forte', aoClicar: () => void atualizar() }, 'Atualizar'),
+    el('button', { type: 'button', class: 'fechar', 'aria-label': 'Depois', aoClicar: () => (versaoNova.hidden = true) }, icone('fechar')),
+  );
+  versaoNova.hidden = true;
+
+  // ---------------------------------------------------------------- embaixo
+  const botoes = Object.fromEntries(
+    FERRAMENTAS.map((id, i) => [
+      id,
+      el(
+        'button',
+        { type: 'button', class: 'ferramenta', 'data-ferramenta': id, 'aria-label': `${NOME_DA_FERRAMENTA[id]}: ${USO_DA_FERRAMENTA[id]}`, title: `${NOME_DA_FERRAMENTA[id]}: ${USO_DA_FERRAMENTA[id]} (${i + 1})`, aoClicar: () => aoTocarFerramenta(id) },
+        icone(id),
+        el('span', { class: 'nome' }, NOME_DA_FERRAMENTA[id]),
+        el('kbd', {}, String(i + 1)),
+      ),
+    ]),
+  ) as Record<IdFerramenta, HTMLButtonElement>;
+  let etiqueta = icone(cultura, 'etiqueta');
+  botoes.semente.append(etiqueta);
+  const ferramentas = el('div', { class: 'ferramentas papel', id: 'ferramentas', role: 'toolbar', 'aria-label': 'Ferramentas' }, ...FERRAMENTAS.map((id) => botoes[id]));
+
+  const cartoes = CULTURAS.map((id) => {
+    const preco = el('span', { class: 'valor' });
+    const botao = el(
+      'button',
+      { type: 'button', class: 'cartao', 'data-cultura': id, aoClicar: () => escolherCultura(id) },
+      icone(id),
+      el('strong', {}, NOME_DA_CULTURA[id]),
+      preco,
+      el('small', {}, duracao(tempoDaCultura(regras, id))),
+    );
+    return { id, botao, preco };
+  });
+  const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, ...cartoes.map((c) => c.botao));
+
+  const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
+  const ganhoDaVenda = el('b');
+  const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: vender }, icone('caminhonete'), el('span', {}, 'Vender'), ganhoDaVenda);
+  const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoVender);
+  const lugarDoPainel = el('div', { class: 'lugar-do-painel' });
+
+  const camada = el(
+    'div',
+    { class: 'tela', id: 'tela' },
+    barra,
+    el('div', { class: 'avisos' }, recado, versaoNova),
+    el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, ferramentas),
+  );
+  // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
+  for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
+    camada.addEventListener(tipo, (e) => e.stopPropagation(), { passive: true });
+  }
+  raiz.append(camada);
+
+  const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda });
+
+  // ---------------------------------------------------------------- recados e dicas
+  const alvos: Record<AlvoDaDica, HTMLElement> = { ...botoes, vender: botaoVender, melhorar: botaoMelhorar };
+  const feitas = new Set<string>((lembrar('dicas') ?? '').split(',').filter(Boolean));
+  const descanso = new Map<IdDica, { vezes: number; voltaEm: number }>();
+  let recadoAte = 0;
+  let dica: { qual: Dica; ate: number } | null = null;
+  let jaLimpou = 0;
+  let trocando = false;
+
+  function avisar(texto: string): void {
+    esconderDica();
+    recadoAte = performance.now() + Math.max(RECADO_MS, texto.length * 75);
+    mostrarRecado(texto, false);
+  }
+
+  function mostrarRecado(texto: string, eDica: boolean): void {
+    escrever(recado, texto);
+    recado.classList.toggle('dica', eDica);
+    recado.hidden = false;
+  }
+
+  function esconderDica(): void {
+    if (!dica) return;
+    if (dica.qual.alvo) alvos[dica.qual.alvo].classList.remove('chama');
+    dica = null;
+    recado.hidden = true;
+  }
+
+  function aprender(ids: readonly IdDica[]): void {
+    const novas = ids.filter((id) => !feitas.has(id));
+    if (novas.length === 0) return;
+    for (const id of novas) feitas.add(id);
+    guardar('dicas', [...feitas].join(','));
+    if (dica && feitas.has(dica.qual.id)) esconderDica();
+  }
+
+  /** Meio segundo por vez: some o recado vencido e vê se cabe uma dica. */
+  function cuidarDosRecados(): void {
+    const agora = performance.now();
+    if (recadoAte > 0) {
+      if (agora < recadoAte) return;
+      recadoAte = 0;
+      recado.hidden = true;
+    }
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto) return esconderDica();
+    if (feitas.size >= DICAS.length) return;
+
+    const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
+    const qual = escolherDica(olharFazenda(), new Set([...feitas, ...cansadas]));
+    if (dica) {
+      const venceu = agora >= dica.ate;
+      if (venceu) {
+        descanso.set(dica.qual.id, { vezes: (descanso.get(dica.qual.id)?.vezes ?? 0) + 1, voltaEm: agora + DESCANSO_DA_DICA_MS });
+        if (dica.qual.soAviso) aprender([dica.qual.id]);
+      }
+      if (!venceu && qual?.id === dica.qual.id) return;
+      esconderDica();
+      if (venceu) return;
+    }
+    if (!qual) return;
+    dica = { qual, ate: agora + DICA_MS };
+    mostrarRecado(qual.texto, true);
+    if (qual.alvo) alvos[qual.alvo].classList.add('chama');
+  }
+
+  /** Só olha os primeiros lotes: dica é para o começo do jogo, e a fazenda não tem limite. */
+  function olharFazenda(): Momento {
+    const { estado } = jogo;
+    const agora = tempoDeJogo(estado.relogio, hora());
+    const meus = meusLotes().slice(0, 4);
+    let temMato = false;
+    let limpos = 0;
+    let temCanteiroVazio = false;
+    let temPlantaSeca = false;
+    let temPronta = false;
+    for (const lote of meus) {
+      for (const q of lote.quadrados) {
+        if (q.chao === 'mato') temMato = true;
+        else if (q.chao === 'limpo') limpos++;
+        else if (!q.planta) temCanteiroVazio = true;
+        else if (regras.faseDaPlanta(q.planta, agora) === 3) temPronta = true;
+        else if (!regras.estaMolhada(q.planta, agora)) temPlantaSeca = true;
+      }
+    }
+    const noCesto = quantosNoCesto(estado.cesto);
+    const alcanca = (preco: number | null) => preco !== null && preco <= estado.moedas;
+    return {
+      ferramenta,
+      temMato,
+      limpos,
+      jaLimpou,
+      temCanteiroVazio,
+      temPlantaSeca,
+      temPronta,
+      noCesto,
+      cestoCheio: noCesto >= regras.tamanhoDoCesto(estado),
+      podeComprarLote: !feitas.has('lote') && meus.flatMap(vizinhosDoLote).some((v) => alcanca(regras.precoDoLote(estado, v))),
+      podeMelhorar: MELHORIAS.some((m) => alcanca(regras.precoDaMelhoria(estado, m))),
+      comDedo: matchMedia('(pointer: coarse)').matches,
+    };
+  }
+
+  /** `estado.lotes` serve só de lista de endereços: o conteúdo vem das regras. */
+  function meusLotes(): Lote[] {
+    const lista: Lote[] = [];
+    for (const chave in jogo.estado.lotes) {
+      const [x, y] = chave.split(',').map(Number) as [number, number];
+      const lote = regras.lote(jogo.estado, { x, y });
+      if (lote.dono) lista.push(lote);
+      if (lista.length >= 4) break;
+    }
+    return lista;
+  }
+
+  // ---------------------------------------------------------------- mostrar
+  let moedasMostradas = jogo.estado.moedas;
+  let contagem = 0;
+
+  function mostrarNumeros(): void {
+    const { estado } = jogo;
+    const noCesto = quantosNoCesto(estado.cesto);
+    const cabem = regras.tamanhoDoCesto(estado);
+    escrever(numeros, `${moedas(estado.moedas)}, cesto ${noCesto} de ${cabem}`);
+    escrever(valorDoCestoNaTela, `${numero(noCesto)}/${numero(cabem)}`);
+    enchimento.style.width = `${Math.min(100, (noCesto / Math.max(1, cabem)) * 100)}%`;
+    cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
+
+    botaoVender.classList.toggle('sumido', noCesto === 0);
+    escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(valorDoCesto(regras, estado))}`);
+    botaoMelhorar.classList.toggle('tem', MELHORIAS.some((m) => (regras.precoDaMelhoria(estado, m) ?? Infinity) <= estado.moedas));
+
+    for (const { id, botao, preco } of cartoes) {
+      const ganhas = estado.sementes[id] ?? 0;
+      const custo = regras.precoDaSemente(id);
+      const falta = ganhas === 0 && custo > estado.moedas;
+      const texto = ganhas > 0 ? `${numero(ganhas)} grátis` : numero(custo);
+      if (preco.dataset['texto'] !== texto) {
+        preco.dataset['texto'] = texto;
+        preco.replaceChildren(...(ganhas > 0 ? [texto] : [icone('moeda'), texto]));
+      }
+      botao.classList.toggle('falta', falta);
+    }
+  }
+
+  /** As moedas sobem contando na venda; gastando, trocam na hora. */
+  function mostrarMoedas(contando: boolean): void {
+    cancelAnimationFrame(contagem);
+    const [de, para] = [moedasMostradas, jogo.estado.moedas];
+    if (!contando || para <= de || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      moedasMostradas = para;
+      escrever(valorDasMoedas, numero(para));
+      return;
+    }
+    const inicio = performance.now();
+    const passo = (agora: number) => {
+      const parte = Math.min(1, Math.max(0, (agora - inicio) / 550));
+      moedasMostradas = Math.round(de + (para - de) * (1 - (1 - parte) ** 2));
+      escrever(valorDasMoedas, numero(moedasMostradas));
+      if (parte < 1) contagem = requestAnimationFrame(passo);
+    };
+    contagem = requestAnimationFrame(passo);
+  }
+
+  function flutuar(texto: string): void {
+    const bolha = el('span', { class: 'flutua', 'aria-hidden': 'true' }, texto);
+    bolha.addEventListener('animationend', () => bolha.remove());
+    moedasNaTela.append(bolha);
+    setTimeout(() => bolha.remove(), 1500); // sem movimento no aparelho, o fim da animação não vem
+  }
+
+  function mostrarEscolhas(): void {
+    for (const id of FERRAMENTAS) botoes[id].setAttribute('aria-pressed', String(id === ferramenta));
+    botoes.semente.setAttribute('aria-expanded', String(sementesAbertas));
+    const nova = icone(cultura, 'etiqueta');
+    etiqueta.replaceWith(nova);
+    etiqueta = nova;
+    for (const { id, botao } of cartoes) botao.setAttribute('aria-pressed', String(id === cultura));
+    sementes.hidden = !sementesAbertas || assunto !== null;
+    linha.hidden = assunto !== null;
+    raiz.dataset['ferramenta'] = ferramenta;
+  }
+
+  function mostrarPainel(): void {
+    const foco = document.activeElement instanceof HTMLElement && lugarDoPainel.contains(document.activeElement) ? document.activeElement.dataset['foco'] : undefined;
+    const painel =
+      assunto &&
+      montarPainel(assunto, {
+        regras,
+        estado: jogo.estado,
+        aoFechar: () => abrirPainel(null),
+        aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
+        aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
+        aoFaltar: (quanto) => {
+          tocarSom('recusa');
+          avisar(faltam(quanto));
+        },
+      });
+    if (!painel) assunto = null;
+    lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+    if (foco) painel?.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus();
+  }
+
+  // ---------------------------------------------------------------- escolher e comprar
+  function usar(nova: IdFerramenta): void {
+    ferramenta = nova;
+    mundo.usar({ ferramenta, cultura });
+  }
+
+  function aoTocarFerramenta(id: IdFerramenta): void {
+    tocarSom('botao');
+    const jaEstava = ferramenta === id;
+    assunto = null;
+    mostrarPainel();
+    if (id === 'semente') {
+      sementesAbertas = jaEstava ? !sementesAbertas : true;
+      usar('semente');
+    } else {
+      sementesAbertas = false;
+      usar(jaEstava ? 'livre' : id); // tocar de novo guarda a ferramenta
+    }
+    mostrarEscolhas();
+  }
+
+  function escolherCultura(id: IdCultura): void {
+    tocarSom('botao');
+    cultura = id;
+    sementesAbertas = false;
+    usar('semente');
+    mostrarEscolhas();
+  }
+
+  function abrirPainel(novo: Assunto | null): void {
+    if (novo?.tipo === 'melhorias') aprender(['melhorar']);
+    if (novo || assunto) tocarSom('botao');
+    assunto = novo;
+    mostrarPainel();
+    mostrarEscolhas();
+  }
+
+  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' }>): void {
+    const comprou = jogo.executar(acao).some((e) => e.tipo === 'comprouLote' || e.tipo === 'comprouMelhoria');
+    if (!comprou) return;
+    if (acao.tipo === 'comprarLote') {
+      abrirPainel(null);
+      avisar('O lote é seu! Pode começar a limpar.');
+    }
+  }
+
+  function vender(): void {
+    jogo.executar({ tipo: 'vender', em: hora() });
+  }
+
+  // ---------------------------------------------------------------- toque no mapa
+  let fechouAgora = false;
+
+  function aoEncostarNoMapa(e: PointerEvent): void {
+    if (e.target instanceof Node && camada.contains(e.target)) return;
+    fechouAgora = assunto !== null;
+    if (!assunto && !sementesAbertas) return;
+    assunto = null;
+    sementesAbertas = false;
+    mostrarPainel();
+    mostrarEscolhas();
+  }
+
+  function aoTocarNoMapa({ quadrado, lote }: Toque): void {
+    if (ferramenta !== 'livre') return;
+    if (mesmoLugar(lote, LOTE_DA_SEDE)) {
+      if (quantosNoCesto(jogo.estado.cesto) > 0) vender();
+      else if (!fechouAgora) avisar('Aqui é a sua casa. A caminhonete leva o que você colher.');
+      return;
+    }
+    if (!regras.lote(jogo.estado, lote).dono) {
+      const impedimento = impedimentoDoLote(regras, jogo.estado, lote);
+      if (impedimento) avisar(impedimento);
+      else abrirPainel({ tipo: 'lote', lote });
+      return;
+    }
+    // Tocou fora só para fechar o painel: não mexer na horta sem querer.
+    if (!fechouAgora) proximoPasso(quadrado, lote);
+  }
+
+  function proximoPasso(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
+    const em = hora();
+    const alvos = [alvo];
+    const { chao, tralha, planta } = quadradoNoLote(regras.lote(jogo.estado, lote), alvo);
+    if (chao === 'mato' || tralha) jogo.executar({ tipo: 'limpar', em, alvos });
+    else if (chao === 'limpo') jogo.executar({ tipo: 'preparar', em, alvos });
+    else if (!planta) jogo.executar({ tipo: 'plantar', em, alvos, cultura });
+    else {
+      const agora = tempoDeJogo(jogo.estado.relogio, em);
+      if (regras.faseDaPlanta(planta, agora) === 3) jogo.executar({ tipo: 'colher', em, alvos });
+      else avisar(`${NOME_DA_CULTURA[planta.cultura]}: pronta em ${duracao(regras.prontaEm(planta) - agora)}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- o que o jogo conta
+  function aoMudar({ acao, estado, antes, eventos }: Mudanca): void {
+    aprender(aprendidas(eventos, ferramenta));
+    let vendeu = 0;
+    for (const evento of eventos) {
+      if (evento.tipo === 'limpou') jaLimpou++;
+      if (evento.tipo === 'vendeu') vendeu += evento.moedas;
+      if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
+      if (evento.tipo === 'comprouMelhoria') avisar('Melhoria comprada!');
+      if (evento.tipo === 'recusou') avisar(textoDaRecusa(evento, acao));
+    }
+    if (estado.moedas !== antes.moedas) mostrarMoedas(vendeu > 0);
+    if (vendeu > 0) flutuar(`+${numero(vendeu)}`);
+    mostrarNumeros();
+    if (assunto && (estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
+      mostrarPainel();
+      mostrarEscolhas();
+    }
+  }
+
+  function textoDaRecusa({ motivo }: Extract<Evento, { tipo: 'recusou' }>, acao: Acao): string {
+    if (motivo !== 'faltaDinheiro') return RECUSAS[motivo];
+    const { estado } = jogo;
+    const preco =
+      acao.tipo === 'plantar' ? regras.precoDaSemente(acao.cultura)
+      : acao.tipo === 'comprarLote' ? regras.precoDoLote(estado, acao.lote)
+      : acao.tipo === 'comprarMelhoria' ? regras.precoDaMelhoria(estado, acao.melhoria)
+      : null;
+    return preco !== null && preco > estado.moedas ? faltam(preco - estado.moedas) : RECUSAS.faltaDinheiro;
+  }
+
+  // ---------------------------------------------------------------- salvamento e versão
+  const guarda = vigiarVersao(() => {
+    versaoNova.hidden = false;
+    menu.haVersaoNova();
+  });
+
+  async function atualizar(): Promise<void> {
+    await salvamento.salvarAgora();
+    guarda.atualizar();
+  }
+
+  function aoTrocarFazenda(nova: boolean): void {
+    trocando = true;
+    if (nova) guardar('dicas', null);
+    location.reload();
+  }
+
+  // ---------------------------------------------------------------- teclado
+  function aoApertarTecla(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || menu.aberto) return;
+    if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) return;
+    const daVez = FERRAMENTAS[Number(e.key) - 1];
+    if (daVez === 'semente' && ferramenta === 'semente') {
+      // De novo no 4: passa para a próxima cultura.
+      escolherCultura(CULTURAS[(CULTURAS.indexOf(cultura) + 1) % CULTURAS.length]!);
+      sementesAbertas = true;
+      mostrarEscolhas();
+    } else if (daVez) {
+      if (daVez !== ferramenta) aoTocarFerramenta(daVez);
+    } else if (e.key === 'v' || e.key === 'V') vender();
+    else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
+    else if (e.key === 'Escape') {
+      if (assunto) abrirPainel(null);
+      else if (ferramenta !== 'livre') aoTocarFerramenta('livre');
+      else menu.abrir();
+    }
+  }
+
+  raiz.addEventListener('pointerdown', aoEncostarNoMapa, true);
+  window.addEventListener('keydown', aoApertarTecla);
+  const relogio = setInterval(cuidarDosRecados, 500);
+  const cancelar = [
+    jogo.aoMudar(aoMudar),
+    mundo.aoTocar(aoTocarNoMapa),
+    salvamento.aoMudarSituacao((situacao) => {
+      if (trocando || situacao === 'emDia' || situacao === 'pendente') return;
+      avisar(SITUACOES[situacao]);
+    }),
+  ];
+
+  usar('livre');
+  mostrarMoedas(false);
+  mostrarNumeros();
+  mostrarEscolhas();
+  cuidarDosRecados();
+
+  return {
+    avisar,
+    destruir() {
+      for (const parar of cancelar) parar();
+      guarda.parar();
+      clearInterval(relogio);
+      cancelAnimationFrame(contagem);
+      raiz.removeEventListener('pointerdown', aoEncostarNoMapa, true);
+      window.removeEventListener('keydown', aoApertarTecla);
+      delete raiz.dataset['ferramenta'];
+      menu.destruir();
+      camada.remove();
+    },
+  };
+};

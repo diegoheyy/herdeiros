@@ -5,6 +5,8 @@ import { criarMundoProvisorio } from './provisorio/mundo';
 import { criarRegrasProvisorias } from './provisorio/regras';
 import { criarTelaProvisoria } from './provisorio/tela';
 import { abrirProgresso } from './salvar';
+import { ligarSom } from './som';
+import { criarTela } from './tela';
 
 /**
  * Liga as partes. As que vêm de `provisorio/` serão trocadas pelas de verdade na Junção.
@@ -39,7 +41,9 @@ async function iniciar(): Promise<void> {
   // Imagens da folha entram aqui quando a Arte do MVP entregar `public/figuras/indice.json`.
   const mundo = await criarMundoProvisorio({ raiz, jogo, regras, figuras: null, hora });
   lotesDesenhados = () => mundo.lotesDesenhados;
-  const tela = criarTelaProvisoria({ raiz, jogo, regras, mundo, salvamento, hora });
+  // `?tela` liga a tela definitiva. Na Junção ela fica sempre ligada, e a provisória sai.
+  const tela = (endereco.has('tela') ? criarTela : criarTelaProvisoria)({ raiz, jogo, regras, mundo, salvamento, hora });
+  ligarSom({ jogo });
 
   const pedido = lotePedido(endereco.get('lote'));
   if (pedido) mundo.irPara(pedido);
