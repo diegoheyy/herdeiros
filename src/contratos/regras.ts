@@ -95,7 +95,7 @@ export interface Regras {
   situacaoDoPaiol(estado: Estado): SituacaoDoPaiol | null;
   pedidos(estado: Estado, agora: TempoDeJogo): readonly PedidoNoQuadro[];
   precoDeHoje(estado: Estado, produto: IdProduto, agora: TempoDeJogo): PrecoDeHoje;
-  /** Quanto entra se vender agora `itens`, ou tudo do cesto e do paiol, aos preços de hoje. */
+  /** Quanto entra se vender agora `itens`, ou o cesto todo, aos preços de hoje. */
   valorDaVenda(estado: Estado, agora: TempoDeJogo, itens?: Produtos): number;
   situacaoDoNivel(estado: Estado): SituacaoDoNivel | null;
   ofertaDeLicenca(estado: Estado): OfertaDeLicenca | null;

@@ -50,11 +50,15 @@ export interface SedeNoMapa {
 /** A porta do galinheiro, e a parte da chegada em que a galinha ainda está lá dentro. */
 const PORTA: Ponto = { x: GALINHEIRO.x - 0.2, y: GALINHEIRO.y + 1.3 };
 const LA_DENTRO = 0.4;
+const DESVIO: Ponto = { x: 8.2, y: 6.2 };
+/** Quanto o balão de "Arrumar" fica acima do pé do galinheiro. */
+export const ALTURA_DO_CONSERTO = 170;
 
 export function montarSede(
   figuras: Figuras,
   sombras: Container,
   por: (fundo: number, coisa: Container) => void,
+  alerta: Container,
 ): SedeNoMapa {
   const nada = figuras.miudeza('vazio');
   /** Um lugar fixo cuja figura troca. */
@@ -91,6 +95,16 @@ export function montarSede(
   por(PORTEIRA.x + PORTEIRA.y, sprite(porteira, paraMundo(PORTEIRA)));
   if (porteira.sombra) sombras.addChild(sprite(porteira.sombra, paraMundo(PORTEIRA)));
 
+  const aviso = (nome: 'arrumar' | 'ovoPronto', em: Ponto, alto: number) => {
+    const p = paraMundo(em);
+    const novo = sprite(figuras.miudeza(nome), { x: p.x, y: p.y - alto });
+    novo.visible = false;
+    alerta.addChild(novo);
+    return novo;
+  };
+  const conserto = aviso('arrumar', GALINHEIRO, ALTURA_DO_CONSERTO);
+  const ovoNoNinho = aviso('ovoPronto', NINHO, 44);
+
   const galinhas = Array.from({ length: GALINHAS }, (_, i) => {
     const corpo = sprite(nada, { x: 0, y: 0 });
     const sombra: Sprite = sprite(nada, { x: 0, y: 0 });
@@ -114,10 +128,13 @@ export function montarSede(
       if (k !== undefined) {
         corpo.visible = sombra.visible = k >= LA_DENTRO;
         const u = Math.max(0, (k - LA_DENTRO) / (1 - LA_DENTRO));
-        anda = { x: onde.x - PORTA.x, y: onde.y - PORTA.y };
-        onde = { x: PORTA.x + anda.x * u, y: PORTA.y + anda.y * u };
+        // Passa entre o ninho e o cocho, e só então vai para o lugar dela.
+        const [de, ate, v] = u < 0.5 ? [PORTA, DESVIO, u * 2] : [DESVIO, onde, u * 2 - 1];
+        anda = { x: ate.x - de.x, y: ate.y - de.y };
+        onde = { x: de.x + anda.x * v, y: de.y + anda.y * v };
         sequencia = 'andando';
       }
+      corpo.zIndex = onde.x + onde.y;
       const peca = figuras.peca('movel/galinha', { ms, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
       const p = paraMundo(onde);
       vestir(corpo, peca);
@@ -144,6 +161,8 @@ export function montarSede(
       const quantas = nova.total ?? nova.galinhas.length;
       total.visible = quantas > GALINHAS;
       if (total.visible) total.text = `${quantas} galinhas`;
+      conserto.visible = !nova.arrumado;
+      ovoNoNinho.visible = nova.ovos > 0;
       mexer(quando);
       return true;
     },

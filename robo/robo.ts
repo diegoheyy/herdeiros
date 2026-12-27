@@ -29,7 +29,7 @@ import {
   type Lote,
   type Regras,
 } from '../src/contratos';
-import { faltaPlantar, reservado, sobraParaVender } from './negocio';
+import { faltaPlantar, reservado, noEstoque, sobraParaVender } from './negocio';
 import { ate, criarOlhar, serve, type Tarefa } from './olhar';
 import type { Perfil } from './perfis';
 
@@ -616,7 +616,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const cheio = noCesto >= regras.tamanhoDoCesto(estado);
     const paraPedidos = reservado(regras, estado);
     const aVender = estado.negocio ? sobraParaVender(estado, paraPedidos) : estado.cesto;
-    const vendavel = Math.min(noCesto + (estado.negocio ? 1e9 : 0), Object.values(aVender).reduce((a, b) => a + b, 0));
+    const vendavel = Object.values(aVender).reduce((a, b) => a + b, 0);
     const paiol = regras.situacaoDoPaiol(estado);
     const guardar = () => {
       gastar(perfil.decidir + perfil.mirar);
@@ -672,6 +672,15 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       }
     }
     if (cuidarDasGalinhas()) return true;
+    // O que sobrou no paiol só se vende voltando ao cesto.
+    if (estado.negocio && naPorteira && !cheio) {
+      const preso = (Object.keys(estado.negocio.paiol) as IdProduto[]).find((p) => noEstoque(estado, p) - (paraPedidos[p] ?? 0) > (estado.cesto[p] ?? 0));
+      if (preso) {
+        gastar(perfil.decidir + perfil.mirar);
+        executar({ tipo: 'pegar', produto: preso, em: agora });
+        return true;
+      }
+    }
     if (cheio && naPorteira && vendavel > 0) return vender();
     if (cheio && cabeNoPaiol) return guardar();
     if (comprar()) return true;

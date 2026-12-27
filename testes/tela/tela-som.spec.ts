@@ -72,7 +72,7 @@ test('cada receita soa, não estoura e termina', async ({ page }, info) => {
   const medidas = await page.evaluate(async () => {
     const { RECEITAS, mesa } = window.SOM;
     const medir = async (tocar: (ctx: OfflineAudioContext, saida: AudioNode) => void) => {
-      const ctx = new OfflineAudioContext(1, 44100 * 2.5, 44100);
+      const ctx = new OfflineAudioContext(1, 44100 * 4.5, 44100);
       tocar(ctx, mesa(ctx, ctx.destination).efeitos);
       const canal = (await ctx.startRendering()).getChannelData(0);
       let pico = 0;
@@ -97,6 +97,7 @@ test('cada receita soa, não estoura e termina', async ({ page }, info) => {
   for (const [nome, { pico, fim }] of Object.entries(medidas)) {
     expect(pico, `${nome} se ouve`).toBeGreaterThan(0.04);
     expect(pico, `${nome} não estoura`).toBeLessThan(0.98);
-    expect(fim, `${nome} termina`).toBeLessThan(2.4);
+    // A caminhonete sai, some na distância, volta e desliga: os dois sons dela são mais longos.
+    expect(fim, `${nome} termina`).toBeLessThan(nome === 'motor' || nome === 'chegada' ? 4 : 2.4);
   }
 });

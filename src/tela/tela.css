@@ -67,9 +67,23 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tutorial div { display: flex; gap: 8px; }
 .tutorial button { min-height: 36px; min-width: 72px; }
 .tutorial .pular { border: 2px solid var(--traco); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
-.maozinha { position: absolute; left: 0; top: 0; z-index: 5; width: 48px; height: 48px; pointer-events: none; transform-origin: 20px 6px; }
+.maozinha { position: absolute; left: 0; top: 0; z-index: 5; width: 64px; height: 64px; pointer-events: none; transform-origin: 26px 8px; }
 .maozinha .icone, .maozinha svg { width: 100%; height: 100%; }
-.tela[data-tutorial] :is(.ferramenta, #melhorar, #vender, #desfazer):not(.do-passo) { visibility: hidden; }
+.maozinha[hidden] { display: none; }
+.ovo-voando { position: absolute; left: 0; top: 0; z-index: 6; width: 22px; height: 28px; border: 2px solid var(--traco); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #fffaf0; pointer-events: none; }
+.ganhou-ovo { position: absolute; z-index: 6; width: max-content; max-width: 210px; padding: 6px 12px; transform: translate(-50%, -100%); text-align: center; font-weight: 700; pointer-events: none; }
+.rastro { position: absolute; left: 0; top: 0; z-index: 4; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rastro .caminho { stroke: #fffaf0; stroke-width: 6; stroke-dasharray: 1 14; }
+.rastro .borda { stroke: var(--traco); stroke-width: 14; opacity: 0.55; }
+.rastro .miolo { stroke: #ffe9a3; stroke-width: 8; }
+/* Todas à vista: a do passo acesa, as outras apagadas (e ainda tocam, para ninguém ficar preso). */
+.tela[data-tutorial] :is(.ferramenta, #melhorar, #vender, #desfazer):not(.do-passo) { opacity: 0.4; filter: grayscale(0.7); }
+.tela[data-tutorial] .ferramenta.do-passo { border-color: var(--traco); background: var(--amarelo); box-shadow: 0 0 0 4px #ffe9a3; }
+.tela[data-tutorial] .acao.do-passo { box-shadow: 0 0 0 4px #ffe9a3; }
+/* Em pé, o cartão fica embaixo, junto dos botões: em cima ficam a casa e a horta. */
+.baixo > .tutorial { grid-area: cartao; }
+/* Na tela larga, no canto. */
+@media (min-width: 700px) { .baixo > .tutorial { position: absolute; left: var(--folga, 8px); top: 92px; grid-area: auto; max-width: 232px; } }
 
 .avisos { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 auto; }
 .recado { max-width: min(100%, 340px); padding: 9px 14px; text-align: center; text-wrap: balance; animation: chega 0.18s ease-out; }
@@ -78,7 +92,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 @keyframes chega { from { transform: translateY(-8px); opacity: 0; } }
 
 /* ---------- embaixo ---------- */
-.baixo { display: grid; grid-template: "painel" "linha" "sementes" "ferramentas" / minmax(0, 1fr); gap: 7px; justify-items: center; align-items: end; }
+.baixo { display: grid; grid-template: "cartao" "painel" "linha" "sementes" "ferramentas" / minmax(0, 1fr); gap: 7px; justify-items: center; align-items: end; }
 .lugar-do-painel { grid-area: painel; width: 100%; max-width: 400px; }
 .lugar-do-painel:empty { display: none; }
 .linha { grid-area: linha; display: flex; justify-content: space-between; gap: 8px; width: 100%; max-width: 400px; }
@@ -97,7 +111,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tem { background: #e4ebc6; }
 
 /* Comprando, o botão de desfazer sobe para cima do painel: se ficasse embaixo, empurraria os preços na hora de tocar. */
-.comprando .baixo { grid-template: "linha" "painel" "sementes" "ferramentas" / minmax(0, 1fr); }
+.comprando .baixo { grid-template: "cartao" "linha" "painel" "sementes" "ferramentas" / minmax(0, 1fr); }
 .comprando .linha { justify-content: center; }
 .comprando .linha > :not(.desfazer), .comprando .desfazer.sumido { display: none; }
 
@@ -127,7 +141,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
 /* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
-.painel { max-height: calc(100dvh - 330px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.painel { max-height: calc(100dvh - 337px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }

@@ -1,4 +1,4 @@
-import { PRODUTOS, type Estado, type Negocio, type Produtos, type SituacaoDoPaiol } from '../contratos';
+import { PRODUTOS, type Estado, type IdProduto, type Negocio, type Produtos, type SituacaoDoPaiol } from '../contratos';
 import {
   NIVEIS_DO_PAIOL,
   PAIOL_NO_COMECO,
@@ -39,17 +39,17 @@ export function estoque({ cesto, negocio }: Estado): Produtos {
   );
 }
 
-/** Tira `itens`, primeiro do cesto e o resto do paiol. Quem chama já conferiu que há. */
+/** Tira `itens`, primeiro do paiol e o resto do cesto. Quem chama já conferiu que há. */
 export function semOsItens(estado: Estado, itens: Produtos): Estado {
   const cesto = { ...estado.cesto };
   const paiol = { ...estado.negocio?.paiol };
   for (const produto of PRODUTOS) {
     let falta = itens[produto] ?? 0;
     if (!falta) continue;
-    const doCesto = Math.min(falta, cesto[produto] ?? 0);
-    falta -= doCesto;
-    tirar(cesto, produto, doCesto);
-    tirar(paiol, produto, falta);
+    const doPaiol = Math.min(falta, paiol[produto] ?? 0);
+    falta -= doPaiol;
+    tirar(paiol, produto, doPaiol);
+    tirar(cesto, produto, falta);
   }
   return { ...estado, cesto, ...(estado.negocio && { negocio: { ...estado.negocio, paiol } }) };
 }
@@ -77,4 +77,15 @@ export function guardarNoPaiol(estado: Estado): { estado: Estado; itens: Produto
     vaga -= n;
   }
   return somar(itens) ? { estado: { ...estado, cesto, negocio: { ...negocio, paiol } }, itens } : null;
+}
+
+/** Traz do paiol o que couber nas `vagas` do cesto. `null`: não há o produto, ou não há vaga. */
+export function pegarDoPaiol(estado: Estado, produto: IdProduto, vagas: number): { estado: Estado; itens: Produtos } | null {
+  const { negocio } = estado;
+  const n = Math.min(vagas, negocio?.paiol[produto] ?? 0);
+  if (!negocio || n <= 0) return null;
+  const paiol: Record<string, number> = { ...negocio.paiol };
+  tirar(paiol, produto, n);
+  const cesto = { ...estado.cesto, [produto]: (estado.cesto[produto] ?? 0) + n };
+  return { estado: { ...estado, cesto, negocio: { ...negocio, paiol } }, itens: { [produto]: n } };
 }

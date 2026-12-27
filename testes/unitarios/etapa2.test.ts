@@ -103,12 +103,34 @@ describe('paiol', () => {
     expect(motivos(regras.aplicar(r, { tipo: 'guardar', em: COMECO }).eventos)).toEqual(['paiolCheio']);
   });
 
-  it('pedido e venda usam os dois juntos', () => {
+  it('a venda leva só o cesto; o paiol fica', () => {
     const e = com({ ...aberta(), cesto: { alface: 5 } }, { paiol: { alface: 7 } });
-    const r = regras.aplicar(e, { tipo: 'vender', itens: { alface: 8 }, em: COMECO }).estado;
+    const r = regras.aplicar(e, { tipo: 'vender', em: COMECO }).estado;
+    expect(r.viagem!.itens).toEqual({ alface: 5 });
     expect(r.cesto).toEqual({});
+    expect(r.negocio!.paiol).toEqual({ alface: 7 });
+    expect(motivos(regras.aplicar(e, { tipo: 'vender', itens: { alface: 8 }, em: COMECO }).eventos)).toEqual(['faltaProduto']);
+    const vazio = com({ ...aberta(), cesto: {} }, { paiol: { alface: 7 } });
+    expect(motivos(regras.aplicar(vazio, { tipo: 'vender', em: COMECO }).eventos)).toEqual(['cestoVazio']);
+  });
+
+  it('pegar traz de volta até onde couber no cesto', () => {
+    const cabem = regras.tamanhoDoCesto(aberta());
+    const e = com({ ...aberta(), cesto: { milho: cabem - 3 } }, { paiol: { alface: 7 } });
+    const r = regras.aplicar(e, { tipo: 'pegar', produto: 'alface', em: COMECO }).estado;
+    expect(r.cesto).toEqual({ milho: cabem - 3, alface: 3 });
     expect(r.negocio!.paiol).toEqual({ alface: 4 });
-    expect(regras.aplicar(e, { tipo: 'vender', em: COMECO }).estado.viagem!.itens).toEqual({ alface: 12 });
+    expect(motivos(regras.aplicar(r, { tipo: 'pegar', produto: 'alface', em: COMECO }).eventos)).toEqual(['cestoCheio']);
+    expect(motivos(regras.aplicar(r, { tipo: 'pegar', produto: 'tomate', em: COMECO }).eventos)).toEqual(['faltaProduto']);
+  });
+
+  it('o pedido gasta primeiro o paiol', () => {
+    const base = paraEntregar(com(aberta(), { licencas: ['tomate'] }));
+    const pedido = base.negocio!.quadro[0]!.pedido.itens;
+    const e = com({ ...base, cesto: { ...pedido } }, { paiol: { ...pedido } });
+    const r = regras.aplicar(e, { tipo: 'entregarPedido', vaga: 0, em: COMECO }).estado;
+    expect(r.cesto).toEqual(pedido);
+    expect(r.negocio!.paiol).toEqual({});
   });
 });
 
@@ -190,6 +212,7 @@ describe('quem já jogava', () => {
   it('o que é novo vai e volta pelo salvamento', () => {
     let e = paraEntregar(com(aberta(), { licencas: ['tomate'], paiol: { tomate: 3 } }));
     e = regras.aplicar(e, { tipo: 'entregarPedido', vaga: 0, em: COMECO }).estado;
+    e = { ...e, cesto: { ...e.cesto, tomate: 1 } };
     e = regras.aplicar(e, { tipo: 'vender', itens: { tomate: 1 }, em: COMECO + 60_000 }).estado;
     expect(e.viagem).not.toBeNull();
     const texto = JSON.stringify(empacotar(e, COMECO, FORMATO_ATUAL));

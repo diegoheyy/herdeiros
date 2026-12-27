@@ -97,12 +97,47 @@ const foice: Receita = (ctx, saida, t) => {
   sopro(ctx, saida, t + 0.11, { filtro: 'bandpass', de: 1500 * v, ate: 650, q: 0.9, pico: 0.2, subida: 0.03, descida: 0.13 });
 };
 
-/** A caminhonete velha: o motor pega e ela vai embora. */
+/** Um pipoco do motor velho. */
+function pipoco(ctx: BaseAudioContext, saida: AudioNode, t: number, forca: number, altura: number): void {
+  tom(ctx, saida, t, { forma: 'triangle', de: altura * pouco(0.08), ate: 46, pico: 0.42 * forca, subida: 0.004, descida: 0.075 });
+  sopro(ctx, saida, t, { filtro: 'lowpass', de: 420, pico: 0.16 * forca, subida: 0.004, descida: 0.06 });
+}
+
+/** A caminhonete velha: a partida engasga, o motor pega, ela arranca e some na distância. */
 const motor: Receita = (ctx, saida, t) => {
+  // A partida: três voltas do arranque.
+  for (let i = 0; i < 3; i++) {
+    tom(ctx, saida, t + i * 0.16, { forma: 'sawtooth', de: 150, ate: 210, pico: 0.14, subida: 0.02, descida: 0.09 });
+    sopro(ctx, saida, t + i * 0.16, { filtro: 'bandpass', de: 900, q: 2, pico: 0.12, subida: 0.02, descida: 0.09 });
+  }
+  // Pegou: os pipocos se juntam (acelera) e depois vão ficando fracos e abafados.
+  let quando = t + 0.52;
+  for (let i = 0; i < 34; i++) {
+    const longe = Math.max(0, (i - 10) / 24);
+    pipoco(ctx, saida, quando, (1 - longe) ** 1.6, 70 + Math.min(i, 12) * 5 - longe * 40);
+    quando += Math.max(0.062, 0.13 - i * 0.006);
+  }
+};
+
+/** A volta: a derrapada do cavalo de pau, o motor morrendo e o último engasgo. */
+const chegada: Receita = (ctx, saida, t) => {
+  sopro(ctx, saida, t, { filtro: 'bandpass', de: 1500, ate: 750, q: 7, pico: 0.9, subida: 0.12, descida: 0.85 });
+  sopro(ctx, saida, t + 0.05, { filtro: 'bandpass', de: 2300, ate: 1300, q: 9, pico: 0.5, subida: 0.1, descida: 0.7 });
+  sopro(ctx, saida, t + 0.15, { filtro: 'lowpass', de: 900, ate: 250, pico: 0.3, subida: 0.2, descida: 0.9 });
+  let quando = t + 1.1;
   for (let i = 0; i < 9; i++) {
-    const quando = t + 0.13 * i - 0.0055 * i * i; // cada vez mais junto: acelera
-    tom(ctx, saida, quando, { forma: 'triangle', de: (74 + i * 4) * pouco(0.08), ate: 46, pico: 0.42 * (1 - i / 14), subida: 0.004, descida: 0.075 });
-    sopro(ctx, saida, quando, { filtro: 'lowpass', de: 420, pico: 0.16 * (1 - i / 14), subida: 0.004, descida: 0.06 });
+    pipoco(ctx, saida, quando, 0.8 - i * 0.05, 70 - i * 3);
+    quando += 0.09 + i * 0.016; // cada vez mais devagar, até desligar
+  }
+  sopro(ctx, saida, quando + 0.1, { filtro: 'lowpass', de: 600, ate: 120, pico: 0.22, subida: 0.02, descida: 0.3 });
+};
+
+/** Serrote: vai e vem na madeira. */
+const serra: Receita = (ctx, saida, t) => {
+  for (let i = 0; i < 4; i++) {
+    const vai = i % 2 === 0;
+    sopro(ctx, saida, t + i * 0.2, { filtro: 'bandpass', de: vai ? 1800 : 3000, ate: vai ? 3200 : 1700, q: 3, pico: 0.5, subida: 0.06, descida: 0.13 });
+    tom(ctx, saida, t + i * 0.2, { forma: 'sawtooth', de: vai ? 96 : 118, pico: 0.07, subida: 0.05, descida: 0.13 });
   }
 };
 
@@ -230,7 +265,7 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, martelo, recusa, presente, botao, desfazer, motor } as const;
+export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, martelo, recusa, presente, botao, desfazer, motor, chegada, serra } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */

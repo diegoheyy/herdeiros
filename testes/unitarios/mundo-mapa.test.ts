@@ -75,6 +75,19 @@ describe('preço na placa', () => {
 });
 
 describe('galinhas', () => {
+  it('nunca uma em cima da outra, nem no ninho, no cocho ou no galinheiro', () => {
+    const situacoes = ['chocando', 'comFome', 'comendo'] as const;
+    for (let ms = 0; ms < 60_000; ms += 130) {
+      const onde = Array.from({ length: GALINHAS }, (_, g) => ondeAnda(g, ms, situacoes[(g + Math.floor(ms / 9000)) % 3]).lugar);
+      for (const [i, a] of onde.entries()) {
+        expect(Math.hypot(a.x - 7, a.y - 5)).toBeGreaterThan(0.7); // ninho
+        expect(a.x > 8.7 && a.x < 10.3 && a.y > 5.2 && a.y < 6).toBe(false); // cocho
+        expect(a.y).toBeGreaterThan(4.5); // galinheiro
+        for (const b of onde.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.2);
+      }
+    }
+  });
+
   it('ficam no quintal e não dão salto', () => {
     for (let g = 0; g < GALINHAS; g++) {
       let antes = ondeAnda(g, 0).lugar;

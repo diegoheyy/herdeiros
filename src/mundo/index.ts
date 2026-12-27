@@ -36,15 +36,15 @@ import { Luva } from '../mao/luva';
 import { Deslize, falta } from '../mao/movimento';
 import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
-import { cercar, erguer, reformar, type Marco } from './obras';
+import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
-import { CASA, COMEDOURO, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
+import { ALTURA_DO_CONSERTO, CASA, COMEDOURO, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
-import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Cerca } from './lote-no-mapa';
+import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 
 /**
  * O MUNDO: o mapa desenhado e os gestos.
@@ -107,7 +107,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const efeitos = new Efeitos(figuras, calmo, agora);
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
-  porCima.addChild(alvo, efeitos.camada);
+  const alertas = new Container();
+  porCima.addChild(alvo, alertas, efeitos.camada);
   // As sombras se juntam opacas e só depois ficam transparentes: duas sobrepostas não escurecem.
   const sombraUnida = new Container();
   const areaDaTela = new Rectangle();
@@ -132,17 +133,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const aVenda = (lote: EnderecoLote) => regras.precoDoLote(jogo.estado, lote) !== null;
 
   function arredoresDe(lote: EnderecoLote): Arredores {
-    // Toda cerca é da beira de trás de alguém: assim nenhuma sai em dobro, e a ordem fica certa.
-    const cercado = (vizinho: EnderecoLote): Cerca | null => {
-      const daSede = mesmoLugar(lote, LOTE_DA_SEDE) || mesmoLugar(vizinho, LOTE_DA_SEDE);
-      if (daSede) return mesmoLugar(lote, { x: 0, y: 0 }) ? null : 'nova'; // a casa se abre para a horta
-      if (!aVenda(lote) && !aVenda(vizinho)) return null;
-      return eMeu(lote) || eMeu(vizinho) ? 'nova' : 'velha';
+    const terreno: Terreno = {
+      meu: (q) => mesmoLugar(loteDoQuadrado(q), LOTE_DA_SEDE) || regras.eDoJogador(jogo.estado, q),
+      aVenda,
     };
     return {
       preco: regras.precoDoLote(jogo.estado, lote),
-      cercaX: cercado({ x: lote.x, y: lote.y - 1 }),
-      cercaY: cercado({ x: lote.x - 1, y: lote.y }),
+      terreno,
       placa: lugarDaPlaca(lote, eMeu),
       quartos:
         mesmoLugar(lote, { x: 0, y: 0 }) && !jogo.estado.quartos.every(Boolean)
@@ -159,7 +156,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function posicionar(item: LoteNoMapa): void {
     const { x, y } = naCamada(item.canto);
-    for (const camada of [item.chao, item.sombras, item.coisas]) camada.position.set(x, y);
+    for (const camada of [item.chao, item.sombras, item.coisas, item.alerta]) camada.position.set(x, y);
   }
 
   function tirar(item: LoteNoMapa): void {
@@ -192,6 +189,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       chao.addChild(item.chao);
       sombras.addChild(item.sombras);
       coisas.addChild(item.coisas);
+      alertas.addChild(item.alerta);
       item.sede?.mostrar(vidaNaSede());
       entrou = true;
     }
@@ -331,6 +329,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const alvos: [CoisaDaSede, Ponto, number, number][] = [
       ['casa', CASA, 110, 170],
       ['galinheiro', GALINHEIRO, 70, 130],
+      // O balão de "Arrumar" também é o galinheiro.
+      ...(vida.arrumado ? [] : ([['galinheiro', GALINHEIRO, ALTURA_DO_CONSERTO + 38, 90]] as [CoisaDaSede, Ponto, number, number][])),
       ['ninho', NINHO, 20, 62],
       ['comedouro', COMEDOURO, 16, 70],
       ['caminhonete', VAGA, 50, 110],
@@ -404,11 +404,19 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (t < proximaVida || calmo()) return;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
     sede?.mexer(t);
+    // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos.
+    alertas.y = -7 * Math.abs(Math.sin(t / 260));
+    const brilha = t % 2000 < 300;
+    let avisando = false;
+    for (const item of desenhados.values()) {
+      item.brilhos.visible = brilha;
+      avisando ||= item.avisando;
+    }
     let ventou = false;
     // De longe o balanço não se vê: não gasta.
     if (camera.zoom >= ZOOM_DO_VENTO) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
     proximaVida = t + VIDA_MS;
-    if (!sede && !ventou) return;
+    if (!sede && !ventou && !avisando) return;
     enfeitou = t;
     sujo = true;
   }
@@ -483,9 +491,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
     const sede = item.sede!;
     // Depois da última que se desenha, quem sai pela porta é ela: a chegada sempre se vê.
-    const galinhaSai = (i: number, ms: number) => {
+    const galinhaSai = (i: number, ms: number, espera = 0) => {
       const quem = Math.min(i, GALINHAS - 1);
-      efeitos.obra(ms, (k) => sede.chegar(quem, k < 1 ? k : null));
+      efeitos.obra(espera + ms, (k) => sede.chegar(quem, k < 1 ? Math.max(0, (k * (espera + ms) - espera) / ms) : null));
     };
     if (evento.tipo === 'comprouGalinha') return galinhaSai(evento.galinha, 1600);
     const levantar = (qual: Construcao) => {
@@ -498,8 +506,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     if (evento.tipo === 'trocouPedido') return levantar('quadro');
     const { corpo, sombra } = sede.construcao(OBRA[evento.tipo]!);
-    if (velha) reformar(efeitos, corpo, sombra, velha, { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y });
-    if (evento.tipo === 'arrumouGalinheiro') galinhaSai(0, 2200); // sai depois que o galinheiro fica de pé
+    const em = { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y };
+    if (velha) {
+      if (evento.tipo === 'melhorouPaiol') reformar(efeitos, corpo, sombra, velha, em);
+      else fumacar(efeitos, corpo, sombra, velha, em, figuras.miudeza('nuvem'), evento.tipo === 'melhorouCasa' ? 300 : 250);
+    }
+    if (evento.tipo === 'arrumouGalinheiro') galinhaSai(0, 2200, FUMACA_MS); // sai depois que a fumaça baixa
   }
 
   /** Comprou terra: cercas e placas mudam em volta. Refaz os lotes e mostra o que saiu e o que entrou. */
@@ -556,19 +568,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       voar(produtos, naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.72 })), () => naCamada(naSede(PAIOL)));
       efeitos.racao(naCamada(naSede(PAIOL)), false);
     }
+    if (evento.tipo === 'pegou') {
+      const produtos = Object.entries(evento.itens).flatMap(([p, n]) => Array.from({ length: Math.min(3, n) }, () => p as IdProduto));
+      voar(produtos, naCamada(naSede(PAIOL)), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 40 })));
+    }
     if (evento.tipo === 'comprouLicenca') {
       voar([evento.cultura, evento.cultura, evento.cultura], naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.4 })), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura - 40 })));
     }
     if (evento.tipo === 'alimentou') efeitos.racao(naCamada(naSede(COMEDOURO)));
-    if (evento.tipo === 'recolheuOvos') {
-      const ovo = figuras.enfeite('cenario/ovo');
-      for (let i = 0; i < Math.min(3, evento.quantidade); i++) {
-        efeitos.proximoQuadrado();
-        efeitos.colheu(naCamada(naSede(NINHO)), ovo && { ...ovo, escala: ovo.escala * 0.63 }, () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 30 })));
       }
-    }
-    if (evento.tipo === 'arrumouGalinheiro' || evento.tipo === 'melhorouCasa') efeitos.racao(naCamada(naSede(evento.tipo === 'melhorouCasa' ? CASA : GALINHEIRO)), false);
-  }
 
   function mostrarVolta(item: LoteNoMapa, havia: Lote): void {
     havia.quadrados.forEach((quadrado, i) => {

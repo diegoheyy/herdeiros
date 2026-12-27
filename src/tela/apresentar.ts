@@ -83,10 +83,10 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     },
     {
       id: 'preco',
-      texto: 'O preço muda: a seta no paiol mostra quanto pagam hoje.',
-      serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.negocio!.paiol[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
-      feita: () => o.assunto() === 'paiol',
-      alvo: () => o.mundo.sedeNaTela('paiol'),
+      texto: 'O preço muda: a seta no Vender mostra se hoje pagam mais ou menos.',
+      serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.cesto[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'caminhoneteSaiu'),
+      alvo: () => meioDe(document.getElementById('vender')!),
     },
   ];
 
