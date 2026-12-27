@@ -51,6 +51,7 @@ import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 import { montarContornos } from './contorno';
 import { desdeQueVi, encher } from './relogios';
+import { qualidadeDoAparelho } from './qualidade';
 
 /**
  * O MUNDO: o mapa desenhado e os gestos.
@@ -92,12 +93,15 @@ import { GENTE_MS, montarGente } from './gente';
 export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indice, hora }) => {
   Batcher.defaultOptions.maxTextures = FOLHAS_JUNTAS;
   const app = new Application();
+  const nivel = qualidadeDoAparelho(Math.min(window.devicePixelRatio, 2));
+  /** Quando foi o último quadro da volta anterior do relógio, se houve desenho nela. */
+  let seguido: number | null = null;
   await app.init({
     preference: 'webgl',
     resizeTo: raiz,
     antialias: false, // as figuras já têm a borda lisa
     autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio, 2),
+    resolution: nivel.qualidade.resolucao,
     background: CAMPO,
   });
   app.stage.eventMode = 'none'; // os gestos são tratados aqui, direto no canvas
@@ -384,6 +388,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     ruaMudou = dirigir() || ruaMudou;
     if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (efeitos.ativos) sujo = true;
+    const antes = seguido;
+    seguido = null;
     if (!sujo) {
       if (!luva.ativa && !ruaMudou) return;
       // Aparelho sem fôlego: a luva que termina de chegar e a caminhonete cedem a vez ao dedo. Elas são conta do
@@ -409,6 +415,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     contornar();
     desenhouEm = agora();
     medirCusto = true;
+    // Trocar a resolução limpa a tela: troca aqui, para o desenho novo sair no mesmo instante, sem piscar.
+    const nova = nivel.automatica && antes !== null ? nivel.qualidade.registrar(desenhouEm - antes) : null;
+    if (nova !== null) app.renderer.resize(app.screen.width, app.screen.height, nova);
+    seguido = desenhouEm;
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
@@ -1023,6 +1033,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return desenhados.size;
     },
     semArte: figuras.incompletas,
+    get resolucao() {
+      return app.renderer.resolution;
+    },
     get caminhonete() {
       const { x, y } = camera.naTela(naSede(ondeEsta));
       return { naEstrada: naRua || jogo.estado.viagem !== null, aVista: x > 0 && x < camera.largura && y > 0 && y < camera.altura };

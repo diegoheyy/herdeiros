@@ -29,8 +29,9 @@ async function iniciar(): Promise<void> {
   const hora = () => Date.now();
 
   let lotesDesenhados = () => 0;
+  let nivel = () => 0;
   if (endereco.has('fps')) {
-    ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
+    ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · nível ${nivel()} · versão ${__VERSAO__}`);
   }
 
   const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true });
@@ -44,6 +45,7 @@ async function iniciar(): Promise<void> {
 
   const mundo = await criarMundo({ raiz, jogo, regras, figuras: await figuras, hora });
   lotesDesenhados = () => mundo.lotesDesenhados;
+  nivel = () => mundo.resolucao;
   const tela = criarTela({ raiz, jogo, regras, mundo, salvamento, hora });
   ligarSom({ jogo });
 

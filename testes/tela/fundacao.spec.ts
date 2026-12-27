@@ -152,6 +152,6 @@ test('?fps mostra média, pior momento e desenhos por quadro', async ({ page }) 
   await expect(page.locator('#medidor')).toHaveCount(0);
   await abrir(page, 'teste&fps');
   const medidor = page.locator('#medidor');
-  await expect(medidor).toHaveText(/média [1-9]\d* fps\s+pior\s+\d+ fps \(\d+ ms\)\s+desenhos\/quadro [1-9]\d*\s+lotes [1-9]\d* · versão \w+/);
+  await expect(medidor).toHaveText(/média [1-9]\d* fps\s+pior\s+\d+ fps \(\d+ ms\)\s+desenhos\/quadro [1-9]\d*\s+lotes [1-9]\d* · nível [\d.]+ · versão \w+/);
   expect((await medidor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
