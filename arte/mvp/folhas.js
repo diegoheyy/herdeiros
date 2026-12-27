@@ -22,11 +22,14 @@
     for (const nome of nomes) { const qs = quadrosDe(nome).map(q => ({ q, a: registra(q.im, ''), b: q.sombra && registra(q.sombra.im, '') })); usos.push({ nome, qs }); }
     // a folha é da figura inteira: primeiro as maiores
     const custo = u => { const v = new Set(); let s = 0, m = 0; for (const { a, b } of u.qs) for (const k of [a, b]) if (k && !v.has(k)) { v.add(k); const im = pecas.get(k).im; s += im.width * im.height; m = Math.max(m, im.width, im.height); } return [m, s]; };
-    usos.forEach(u => { [u.lado, u.area] = custo(u); }); usos.sort((a, b) => b.lado - a.lado || b.area - a.area);
+    // o que é `novo` (a figura toda, ou só alguns quadros dela) entra depois: assim os recortes que já existiam não saem do lugar.
+    // quadro novo de figura antiga vai na frente, porque só serve a folha dela
+    const vez = usos.flatMap(u => { const eNovo = (_, i) => LISTA[u.nome].novo || LISTA[u.nome].quadros[i].novo; return [{ u, novo: false, qs: u.qs.filter((q, i) => !eNovo(q, i)) }, { u, novo: true, qs: u.qs.filter(eNovo) }]; }).filter(v => v.qs.length);
+    vez.forEach(v => { [v.lado, v.area] = custo(v); }); const ordem = v => !v.novo ? 0 : LISTA[v.u.nome].novo ? 2 : 1; vez.sort((a, b) => ordem(a) - ordem(b) || b.lado - a.lado || b.area - a.area);
     const folhas = [];
-    for (const u of usos) {
-      const chaves = [...new Set(u.qs.flatMap(({ a, b }) => b ? [a, b] : [a]))].sort((a, b) => pecas.get(b).im.height - pecas.get(a).im.height);
-      for (let i = 0; ; i++) {
+    for (const { u, qs } of vez) {
+      const chaves = [...new Set(qs.flatMap(({ a, b }) => b ? [a, b] : [a]))].sort((a, b) => pecas.get(b).im.height - pecas.get(a).im.height);
+      for (let i = u.folha ?? 0; ; i++) { if (u.folha !== undefined && i !== u.folha) throw new Error('os quadros novos não couberam na folha de ' + u.nome);
         if (!folhas[i]) folhas[i] = { enc: new Encaixe(LADO, LADO), onde: new Map() };
         const f = folhas[i], enc = new Encaixe(LADO, LADO); enc.livres = f.enc.livres; enc.fundo = f.enc.fundo; const novo = new Map(); let ok = true;
         for (const k of chaves) { if (f.onde.has(k)) continue; const im = pecas.get(k).im, m = enc.melhor(im.width + FOLGA, im.height + FOLGA); if (!m) { ok = false; break; } enc.poe(m); novo.set(k, m); }

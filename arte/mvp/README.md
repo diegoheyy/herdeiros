@@ -1,6 +1,6 @@
 # Arte do MVP (etapa 1, tarefa F)
 
-`npm run figuras` desenha tudo e grava `public/figuras/`: duas folhas WebP e o `indice.json` do contrato (`src/contratos/figuras.ts`). Leva uns 20 segundos e usa o Chrome instalado. Regras de desenho: `docs/ESTILO.md`.
+`npm run figuras` desenha tudo e grava `public/figuras/`: três folhas WebP e o `indice.json` do contrato (`src/contratos/figuras.ts`). Leva uns 20 segundos e usa o Chrome instalado. Regras de desenho: `docs/ESTILO.md`.
 
 | Comando | O que sai |
 |---|---|
@@ -10,8 +10,8 @@
 
 ## Pastas
 
-- `desenho/base.js`: blocos comuns e o corte de cada quadro. `terras.js`, `plantas.js`, `tralhas.js`, `maos.js`, `cenario.js`, `moveis.js`: as figuras.
-- `folhas.js`: junta nas folhas e escreve o índice. Quadro repetido ocupa um lugar só.
+- `desenho/base.js`: blocos comuns e o corte de cada quadro. `terras.js`, `plantas.js`, `tralhas.js`, `maos.js`, `cenario.js`, `casas.js`, `quintal.js`, `moveis.js`: as figuras.
+- `folhas.js`: junta nas folhas e escreve o índice. Quadro repetido ocupa um lugar só. O que leva `novo: true` entra depois do resto, e os recortes antigos não mudam de lugar.
 - `cena.js`: as cenas de conferência. O motor do traço e o do modelo 3D continuam em `arte/prova/`, sem mudança.
 
 ## Figura nova
@@ -26,5 +26,9 @@ Pôr uma entrada em `LISTA['grupo/nome']` com `modo` e `quadros: [{ d, s }]`. `d
 - **Planta**: somar ao `ms` um valor sorteado por quadrado, senão a horta balança toda junta.
 - **`cercaX` / `cercaY`**: a velha, 3 variações. `cercaNovaX` / `cercaNovaY`: a nova. Apoio no meio do tramo; mourão nas duas pontas, igual ao do vizinho, então a cerca fecha em qualquer canto.
 - **`fumaca`**: mesmo apoio da casinha. A boca da chaminé fica 43 px à esquerda e 268 px acima dele (zoom 1).
+- **Casa em 3 tamanhos** (`barraco`, `casinha`, `casaVaranda`): mesmo apoio e mesma boca de chaminé. Trocar a figura e deixar a `fumaca` onde está.
+- **`ninho0` a `ninho3`**, **`comedouroVazio` / `comedouroCheio`**, **`galinheiroVelho` / `galinheiro`**: mesmo apoio dentro de cada grupo, é só trocar.
+- **`ovo`**: grande, para botão (43 x 53 px no zoom 1). O do ninho tem 0,63 do tamanho dele.
+- **Galinha**: `comendo` bica na altura do cocho; `comFome` é murcha, com rabo, asa e crista caídos e olho meio fechado.
 - **`placa`**: área de escrita, em px do zoom 1 a partir do apoio: x de -56 a 56, y de -82 a -42.
 - **Luva**: o apoio é o ponto do dedo do jogador, e a luva fica acima dele.
