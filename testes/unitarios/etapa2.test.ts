@@ -210,8 +210,9 @@ describe('quem já jogava', () => {
   });
 
   it('o que é novo vai e volta pelo salvamento', () => {
-    let e = paraEntregar(com({ ...aberta(), cesto: { tomate: 1 } }, { licencas: ['tomate'], paiol: { tomate: 3 } }));
+    let e = paraEntregar(com(aberta(), { licencas: ['tomate'], paiol: { tomate: 3 } }));
     e = regras.aplicar(e, { tipo: 'entregarPedido', vaga: 0, em: COMECO }).estado;
+    e = { ...e, cesto: { ...e.cesto, tomate: 1 } };
     e = regras.aplicar(e, { tipo: 'vender', itens: { tomate: 1 }, em: COMECO + 60_000 }).estado;
     expect(e.viagem).not.toBeNull();
     const texto = JSON.stringify(empacotar(e, COMECO, FORMATO_ATUAL));
