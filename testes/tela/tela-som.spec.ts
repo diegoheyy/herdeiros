@@ -29,7 +29,7 @@ const situacoes = (page: Page) => page.evaluate(() => window.contextos.map((c) =
 
 test('só toca depois do primeiro toque, obedece o menu e para com o jogo escondido', async ({ page }) => {
   await espiar(page);
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   expect(await situacoes(page)).toEqual([]);
   await page.locator('[data-ferramenta=pano]').click();
   await expect.poll(() => situacoes(page)).toEqual(['running']);
@@ -50,7 +50,7 @@ test('só toca depois do primeiro toque, obedece o menu e para com o jogo escond
   await expect.poll(() => situacoes(page)).toEqual(['suspended']);
 
   // Desligado continua desligado na próxima vez, e nem chega a criar o som.
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   await page.locator('[data-ferramenta=pano]').click();
   await page.waitForTimeout(200);
   expect(await situacoes(page)).toEqual([]);

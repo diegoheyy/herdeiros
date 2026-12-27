@@ -26,4 +26,4 @@ npm run robo
 
 - Os tempos de gente são estimativa, ainda não medidos num celular.
 - Não se cansa, não explora e não se distrai com enfeite.
-- O terreno é o de `src/provisorio/gerador.ts`. Na Junção, trocar em `tabela.ts` pelo de `src/mundo/`.
+- O terreno é o do jogo (`src/mundo/gerador.ts`), em 15 sementes.

@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
 import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
-import { abrir as abrirJogo, arrastar, expect, ondeEsta, test } from './apoio';
+import { abrir, arrastar, expect, ondeEsta, test, tocar } from './apoio';
 
-const abrir = (page: Page, busca = 'teste&tela') => abrirJogo(page, busca);
 const executar = (page: Page, acao: object) =>
   page.evaluate((a) => void window.herdeiros.jogo.executar({ em: Date.now(), ...a } as never), acao);
 const quadrados = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i % 12, y: Math.floor(i / 12) }));
@@ -83,9 +82,9 @@ test(`nada se sobrepõe, sai da tela ou corta, nem com 9 algarismos, com ${qual}
   await abrir(page);
   expect(await conferirArrumacao(page), 'começo').toEqual([]);
 
-  await comProgresso(page, { moedas: 987_654_321, cesto: { milho: 108 }, sementes: { alface: 3 }, melhorias: { mao: 1, cesto: 12, regador: 5 } });
+  await comProgresso(page, { moedas: 987_654_321, cesto: { milho: 267 }, sementes: { alface: 3 }, melhorias: { mao: 1, cesto: 12, regador: 4 } });
   await expect(page.locator('#moedas')).toHaveText('987.654.321');
-  await expect(page.locator('#cesto')).toHaveText('108/108');
+  await expect(page.locator('#cesto')).toHaveText('267/267');
   expect(await page.locator('#moedas').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), 'legível').toBeGreaterThanOrEqual(12);
   await page.evaluate(() => (document.getElementById('versao-nova')!.hidden = false));
   await page.locator('[data-ferramenta=semente]').click();
@@ -148,9 +147,9 @@ test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mu
   await expect(page.locator('#recado')).not.toHaveText('Toque no mato para limpar');
   await tocarNoMapa(page, hasTouch, x, y);
   await tocarNoMapa(page, hasTouch, x, y);
-  await expect(page.locator('#moedas')).toHaveText('8');
+  await expect(page.locator('#moedas')).toHaveText('16');
   await tocarNoMapa(page, hasTouch, x, y);
-  await expect(page.locator('#recado')).toHaveText(/^Alface: pronta em (1\d|20) s$/);
+  await expect(page.locator('#recado')).toHaveText(/^Alface: pronta em 1\d s$/);
 
   await page.locator('[data-ferramenta=semente]').click();
   await page.locator('[data-cultura=milho]').click();
@@ -169,9 +168,9 @@ test('vende o cesto pelo valor que o botão mostra', async ({ page }) => {
   await abrir(page);
   await expect(page.locator('#vender')).toBeHidden();
   await comProgresso(page, { cesto: { alface: 2, milho: 1 } });
-  await expect(page.locator('#vender')).toContainText('+44');
+  await expect(page.locator('#vender')).toContainText('+66');
   await page.locator('#vender').click();
-  await expect(page.locator('#moedas b')).toHaveText('54');
+  await expect(page.locator('#moedas b')).toHaveText('84');
   await expect(page.locator('#vender')).toBeHidden();
   expect((await estado(page)).cesto).toEqual({});
 });
@@ -182,10 +181,10 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
   await tocarNoMapa(page, hasTouch, vizinho.x, vizinho.y);
   const painel = page.locator('#painel');
   await expect(painel).toContainText('Mais 144 quadrados');
-  await expect(painel).toContainText('faltam 90');
+  await expect(painel).toContainText('faltam 562');
   await painel.locator('.preco').click({ force: true }); // responde mesmo sem moeda
-  await expect(page.locator('#recado')).toHaveText('Faltam 90 moedas');
-  expect((await estado(page)).moedas).toBe(10);
+  await expect(page.locator('#recado')).toHaveText('Faltam 562 moedas');
+  expect((await estado(page)).moedas).toBe(18);
 
   // Tocar no mapa fecha o painel e não mexe na horta.
   const meu = await quadradoLivre(page, { x: 0, y: 0 });
@@ -193,7 +192,7 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
   await expect(painel).toHaveCount(0);
   expect((await estado(page)).lotes['0,0']!.quadrados.every((q) => q.chao === 'mato')).toBe(true);
 
-  await comProgresso(page, { moedas: 160 });
+  await comProgresso(page, { moedas: 640 });
   await tocarNoMapa(page, hasTouch, vizinho.x, vizinho.y);
   await painel.locator('.preco').click();
   await expect(painel).toHaveCount(0);
@@ -202,16 +201,16 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
 
   await page.locator('#melhorar').click();
   await painel.getByRole('button', { name: /^Comprar cesto maior/ }).click();
-  await expect(page.locator('#cesto')).toHaveText('0/20');
+  await expect(page.locator('#cesto')).toHaveText('0/47');
   await expect(painel).toContainText('Cesto maior · nível 1');
   const { moedas, melhorias, lotes } = await estado(page);
-  expect({ moedas, cesto: melhorias.cesto, dono: lotes['1,0']!.dono }).toEqual({ moedas: 10, cesto: 1, dono: true });
+  expect({ moedas, cesto: melhorias.cesto, dono: lotes['1,0']!.dono }).toEqual({ moedas: 20, cesto: 1, dono: true });
 });
 
 test('um toque só no mapa nunca aperta o botão que abriu debaixo do dedo', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'só o toque manda um clique depois de soltar o dedo');
   await abrir(page);
-  await comProgresso(page, { moedas: 160 });
+  await comProgresso(page, { moedas: 640 });
   // O clique atrasado do navegador cai no que estiver no ponto: aqui, o "comprar" do painel recém-aberto.
   await page.evaluate(() => {
     document.addEventListener('click', () => (document.body.dataset['cliques'] = 'sim'), true);
@@ -221,7 +220,27 @@ test('um toque só no mapa nunca aperta o botão que abriu debaixo do dedo', asy
   await expect(page.locator('#painel')).toContainText('Mais 144 quadrados');
   await page.waitForTimeout(400); // tempo de sobra para o clique atrasado chegar
   expect(await page.evaluate(() => document.body.dataset['cliques'])).toBeUndefined();
-  expect((await estado(page)).moedas).toBe(160);
+  expect((await estado(page)).moedas).toBe(640);
+});
+
+test('logo depois de uma varrida rápida no mapa, o botão responde ao primeiro toque', async ({ page, viewport, hasTouch }) => {
+  test.skip(!hasTouch, 'só o toque tem embalo');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  const cdp = await page.context().newCDPSession(page);
+  const cesto = page.locator('[data-ferramenta=cesto]');
+  const { x, y, width, height } = (await cesto.boundingBox())!;
+  const meio = { x: 60, y: viewport!.height * 0.45 };
+  for (const apertado of ['true', 'false', 'true', 'false']) {
+    await tocar(cdp, 'touchStart', [meio]);
+    for (let i = 1; i <= 8; i++) await tocar(cdp, 'touchMove', [{ x: meio.x + i * 28, y: meio.y }]);
+    await tocar(cdp, 'touchEnd', []);
+    // Dedo de gente: encosta e solta 60 ms depois.
+    await tocar(cdp, 'touchStart', [{ x: x + width / 2, y: y + height / 2 }]);
+    await page.waitForTimeout(60);
+    await tocar(cdp, 'touchEnd', []);
+    await expect(cesto).toHaveAttribute('aria-pressed', apertado);
+  }
 });
 
 test('guarda e traz a fazenda pelo menu, e código ruim não troca nada', async ({ page }) => {

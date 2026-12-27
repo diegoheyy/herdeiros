@@ -7,7 +7,7 @@ const guardado = (page: Page) => page.evaluate(async () => void (await navigator
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('herdeiros.som', 'nao')));
 
 test('manifesto completo e ícones do tamanho que dizem', async ({ page, request, baseURL }) => {
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   const manifesto = await (await request.get('./manifesto.webmanifest')).json();
   expect(manifesto).toMatchObject({ name: 'Herdeiros', display: 'standalone', start_url: './', scope: './' });
   expect(manifesto.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
@@ -24,20 +24,20 @@ test('manifesto completo e ícones do tamanho que dizem', async ({ page, request
 });
 
 test('depois de aberto uma vez, abre sem internet com a fazenda como estava', async ({ page, context }) => {
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   await guardado(page);
   await page.evaluate(async () => {
     window.herdeiros.jogo.executar({ tipo: 'limpar', em: Date.now(), alvos: [{ x: 0, y: 0 }] });
     await window.herdeiros.salvamento.salvarAgora();
   });
   await context.setOffline(true);
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados[0]!.chao)).toBe('limpo');
   await expect(page.locator('#ferramentas')).toBeVisible();
 });
 
 test('versão nova avisa, não interrompe, e só troca quando o jogador quer', async ({ page }) => {
-  await abrir(page, 'teste&tela');
+  await abrir(page, 'teste');
   await guardado(page);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await expect(page.locator('#versao-nova')).toBeHidden(); // a primeira visita não é novidade

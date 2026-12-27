@@ -48,7 +48,7 @@ interface Lugar {
   quadrado: Quadrado | null;
   /** Fase da planta e se está molhada, para saber se o desenho ficou velho. */
   aparencia: number;
-  readonly chao: Sprite;
+  readonly chao: Sprite | null;
   readonly sombra: Sprite;
   /** Mato ou planta. */
   readonly corpo: Sprite;
@@ -56,9 +56,14 @@ interface Lugar {
   readonly sombraDaTralha: Sprite | null;
 }
 
+/**
+ * Parte do campo seco que recebe desenho. O resto é a cor de fundo do mapa, que é a mesma: dá áreas de
+ * descanso, e metade das figuras a menos nos lotes abandonados, que são a maioria na tela.
+ */
+const PARTE_DO_SECO = 0.5;
 /** Mato de terra sem dono é mais alto. */
 const CRESCIDO = 1.12;
-const S = { variacao: 201, lugar: 202, } as const;
+const S = { variacao: 201, lugar: 202, seco: 203 } as const;
 
 /** Do fundo para a frente. */
 const ORDEM = Array.from({ length: QUADRADOS_NO_LOTE }, (_, i) => i).sort((a, b) => profundidade(a) - profundidade(b));
@@ -147,7 +152,7 @@ export class LoteNoMapa {
   }
 
   /** O que está de pé no quadrado agora, para os efeitos. */
-  noQuadrado(indice: number): { chao: Sprite; corpo: Sprite; tralha: Sprite | null; vazio: boolean } | null {
+  noQuadrado(indice: number): { chao: Sprite | null; corpo: Sprite; tralha: Sprite | null; vazio: boolean } | null {
     const lugar = this.#lugares[indice];
     if (!lugar) return null;
     const { quadrado } = lugar;
@@ -174,10 +179,10 @@ export class LoteNoMapa {
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
     const fundo = coluna + linha + 1;
 
-    const chao = sprite(this.#vazio, meio);
-    this.chao.addChild(chao);
+    const chao = eSede || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
+    if (chao) this.chao.addChild(chao);
     if (eSede) {
-      vestir(chao, this.ctx.figuras.peca(chaoDaSede(coluna, linha), { variacao: this.#sorte(S.variacao, indice) }));
+      vestir(chao!, this.ctx.figuras.peca(chaoDaSede(coluna, linha), { variacao: this.#sorte(S.variacao, indice) }));
       return null;
     }
 
@@ -202,10 +207,14 @@ export class LoteNoMapa {
     return this.ctx.figuras.miudeza('vazio');
   }
 
+  #temSeco(indice: number): boolean {
+    return this.#sorte(S.seco, indice) < PARTE_DO_SECO;
+  }
+
   #chaoDe({ chao, planta }: Quadrado, aparencia: number, indice: number): Peca {
     const { figuras } = this.ctx;
     const variacao = this.#sorte(S.variacao, indice);
-    if (chao === 'mato') return figuras.peca('terra/seco', { variacao });
+    if (chao === 'mato') return this.#temSeco(indice) ? figuras.peca('terra/seco', { variacao }) : this.#vazio;
     if (chao === 'preparado' && planta && aparencia >= 10) return figuras.peca('terra/molhado', { variacao });
     return figuras.peca(`terra/${chao}`, { variacao });
   }
@@ -215,7 +224,7 @@ export class LoteNoMapa {
     const { aparencia, chao, corpo, sombra } = lugar;
     const [coluna, linha] = [indice % LADO_DO_LOTE, Math.floor(indice / LADO_DO_LOTE)];
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
-    vestir(chao, this.#chaoDe(quadrado, aparencia, indice));
+    if (chao) vestir(chao, this.#chaoDe(quadrado, aparencia, indice));
 
     let peca: PecaComSombra | null = null;
     let tamanho = 1;

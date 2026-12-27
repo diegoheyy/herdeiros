@@ -418,6 +418,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   tela.addEventListener('contextmenu', semMenu);
   // Sem isto, o navegador manda um clique depois do toque, no botão que o próprio toque acabou de abrir.
   tela.addEventListener('touchend', semClique, { passive: false });
+  // E sem isto, ele acha que uma varrida rápida é rolagem com embalo, e engole o toque seguinte para
+  // "parar a rolagem": o jogador colhe varrendo, toca em Vender e nada acontece.
+  tela.addEventListener('touchstart', semClique, { passive: false });
   mostrarCursor();
 
   // ---------- tamanho da tela ----------

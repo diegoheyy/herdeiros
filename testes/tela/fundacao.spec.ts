@@ -6,7 +6,8 @@ test('abre, ocupa a tela toda e nada sai da borda', async ({ page, viewport }, i
   const { width, height } = viewport!;
   await expect(page).toHaveTitle('Herdeiros');
   expect(await page.locator('#jogo canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height });
-  for (const item of ['#barra', '#recado', '#barra button']) {
+  await expect(page.locator('#recado')).toBeVisible();
+  for (const item of ['#barra', '#recado', '#barra button', '#ferramentas', '#melhorar']) {
     const caixa = (await page.locator(item).boundingBox())!;
     expect(caixa.x, item).toBeGreaterThanOrEqual(0);
     expect(caixa.y, item).toBeGreaterThanOrEqual(0);
@@ -72,7 +73,7 @@ test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ p
   await expect.poll(async () => (await quadrado()).chao).toBe('preparado');
   await tocarNoQuadrado();
   await expect.poll(async () => (await quadrado()).planta?.cultura).toBe('alface');
-  await expect(page.locator('#numeros')).toContainText('8 moedas');
+  await expect(page.locator('#numeros')).toContainText('16 moedas');
 
   await expect.poll(() => page.evaluate(() => window.herdeiros.salvamento.situacao)).toBe('emDia');
   const antes = await page.evaluate(() => window.herdeiros.jogo.estado.lotes);
@@ -96,7 +97,7 @@ test('exporta, estraga, importa e volta como estava', async ({ page }) => {
 
 test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouch }) => {
   await abrir(page, 'teste&lote=1000000,-1000000');
-  await page.addStyleTag({ content: '#barra, #recado { display: none !important }' });
+  await page.addStyleTag({ content: '#tela { display: none !important }' });
   const lote = await page.evaluate(() => window.herdeiros.mundo.camera.centro);
   expect(lote).toEqual({ x: 12_000_006, y: -11_999_994 });
 

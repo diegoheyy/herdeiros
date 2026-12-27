@@ -105,7 +105,7 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
   await usar(page, 'regador');
   await gesto(page, hasTouch, caminho);
   expect((await fila()).every((q) => q.planta!.regadaEm !== null)).toBe(true);
-  // A alface leva 20 s: adianta o relógio do aparelho.
+  // A alface leva 18 s: adianta o relógio do aparelho.
   await page.evaluate(() => {
     const deVerdade = Date.now;
     Date.now = () => deVerdade() + 60_000;
@@ -208,7 +208,7 @@ test('com menos movimento pedido, trabalha igual e nada se mexe sozinho', async 
   await usar(page, 'pano');
   await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 7, 4)]);
   expect(await limpos(page)).toBe(4);
-  await page.addStyleTag({ content: '#barra, #recado { display: none !important }' }); // são da tela, e o recado some sozinho
+  await page.addStyleTag({ content: '#tela { display: none !important }' }); // o recado some sozinho
   await page.waitForTimeout(500);
   const uma = await page.screenshot();
   await page.waitForTimeout(500);
