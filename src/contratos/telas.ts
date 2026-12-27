@@ -39,6 +39,8 @@ export interface Mundo {
   readonly semArte: boolean;
   /** Pontos desenhados por ponto da tela: cai sozinho em aparelho sem fôlego. */
   readonly resolucao: number;
+  /** Para os testes: o lugar das nuvens é conta do horário, e aqui se fixa. */
+  porNuvens(onde: 'naTela' | 'fora'): void;
   /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   /** Onde está o desenho de uma coisa da sede, em px do CSS. */

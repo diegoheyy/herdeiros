@@ -103,6 +103,8 @@ test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouc
   await page.addStyleTag({ content: '#tela { display: none !important }' });
   const lote = await page.evaluate(() => window.herdeiros.mundo.camera.centro);
   expect(lote).toEqual({ x: 12_000_006, y: -11_999_994 });
+  // As nuvens andam sozinhas, e entre uma foto e outra mudariam a imagem.
+  await page.evaluate(() => window.herdeiros.mundo.porNuvens('fora'));
 
   // Anda de 1 em 1 px: a cada passo o quadrado tem de andar 1 px, nem mais nem menos.
   const meio = { x: Math.round(viewport!.width / 2), y: Math.round(viewport!.height / 2) };

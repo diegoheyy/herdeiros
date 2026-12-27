@@ -75,6 +75,9 @@ const ZOOM_DO_VENTO = 0.35;
 const ZOOM_DE_PERTO = 0.3;
 /** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
+/** Sozinhas, as nuvens redesenham o mapa de tanto em tanto, e param quando ninguém mexe há um tempo: é bateria. */
+const NUVEM_SOZINHA_MS = 500;
+const NUVEM_SEM_TOQUE_MS = 10_000;
 const ESPERA_DO_ENFEITE_MS = 2500;
 /** O enfeite usa no máximo esta parte do tempo. Em aparelho sem fôlego, ele fica mais devagar. */
 const PARTE_DO_ENFEITE = 0.2;
@@ -141,6 +144,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const nuvens = montarNuvens();
   app.stage.addChild(chao, sombraUnida, coisas, nuvens.camada, porCima, luva.corpo);
   let comNuvem = false;
+  /** Quando o jogador mexeu pela última vez; abrir o jogo conta. */
+  let toque = agora();
+  const mexeu = () => {
+    toque = agora();
+  };
+  const TOQUES = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
+  for (const tipo of TOQUES) window.addEventListener(tipo, mexeu, { capture: true, passive: true });
   const gente = montarGente(figuras, calmo);
   relogios.addChild(gente.relogios);
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
@@ -594,7 +604,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     proximaVida = t + VIDA_MS;
     const chama = perto && chamando.length > 0;
     pulso = 0.3 + 0.6 * Math.abs(Math.sin(t / 450));
-    if (!sede && !ventou && !avisando && !chama && !comNuvem) return;
+    const soNuvem = comNuvem && t - toque < NUVEM_SEM_TOQUE_MS && t - desenhouEm >= NUVEM_SOZINHA_MS;
+    if (!sede && !ventou && !avisando && !chama && !soNuvem) return;
     enfeitou = t;
     sujo = true;
   }
@@ -1054,6 +1065,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return desenhados.size;
     },
     semArte: figuras.incompletas,
+    porNuvens(onde) {
+      nuvens.fixar(onde);
+      sujo = true;
+    },
     get resolucao() {
       return app.renderer.resolution;
     },
@@ -1065,6 +1080,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       pararDeOuvir();
       gesto.interromper();
       raiz.removeEventListener('pointerdown', pararOMapa, true);
+      for (const tipo of TOQUES) window.removeEventListener(tipo, mexeu, true);
       clearInterval(crescimento);
       clearInterval(contagem);
       if (largou !== null) clearTimeout(largou);

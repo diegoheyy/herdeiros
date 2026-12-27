@@ -378,21 +378,50 @@ test('25 lotes comprados e plantados: poucos desenhos por quadro', async ({ page
 
 test('parado e longe de casa, a tela não é redesenhada', async ({ page }) => {
   await page.addInitScript(() => {
-    const conta = { desenhos: 0 };
+    // Conta os quadros em que houve desenho.
+    const conta = { quadros: 0 };
     Object.assign(window, { conta });
+    let desenhou = false;
     const { drawElements } = WebGL2RenderingContext.prototype;
     WebGL2RenderingContext.prototype.drawElements = function (...args) {
-      conta.desenhos++;
+      if (!desenhou) {
+        desenhou = true;
+        conta.quadros++;
+        requestAnimationFrame(() => (desenhou = false));
+      }
       return drawElements.apply(this, args);
     };
   });
-  const desenhos = () => page.evaluate(() => (window as unknown as { conta: { desenhos: number } }).conta.desenhos);
+  const quadros = () => page.evaluate(() => (window as unknown as { conta: { quadros: number } }).conta.quadros);
+  const durante = async (ms: number) => {
+    const antes = await quadros();
+    await page.waitForTimeout(ms);
+    return (await quadros()) - antes;
+  };
+  /** Fixa as nuvens e espera sair o desenho que isso pede: sem placa de vídeo, um quadro pode demorar. */
+  const porNuvens = async (onde: 'naTela' | 'fora') => {
+    await page.evaluate((o) => window.herdeiros.mundo.porNuvens(o), onde);
+    await doisQuadros(page);
+  };
   await abrir(page, 'teste&lote=500,500');
+  expect(await quadros()).toBeGreaterThan(0);
+
+  // Sem nuvem à vista, para logo.
+  await porNuvens('fora');
   await page.waitForTimeout(300);
-  const antes = await desenhos();
-  expect(antes).toBeGreaterThan(0);
-  await page.waitForTimeout(700);
-  expect(await desenhos()).toBe(antes);
+  expect(await durante(700)).toBe(0);
+
+  // Com nuvem à vista, redesenha pouco (no máximo 2 por segundo)...
+  await porNuvens('naTela');
+  await page.mouse.move(10, 200);
+  await page.waitForTimeout(300);
+  const comNuvem = await durante(2000);
+  expect(comNuvem).toBeGreaterThan(0);
+  expect(comNuvem).toBeLessThanOrEqual(5);
+
+  // ...e, sem toque há mais de 10 s, para de vez.
+  await page.waitForTimeout(8500);
+  expect(await durante(1500)).toBe(0);
 });
 
 test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page }, info) => {
