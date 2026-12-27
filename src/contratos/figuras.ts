@@ -72,6 +72,8 @@ export interface Folha {
   readonly pixelsPorQuadrado: number;
   /** Só enfeite em movimento: o jogo pode abrir sem ela e baixar depois. Enquanto não chega, fica sem o enfeite. */
   readonly depois?: true;
+  /** Os ajudantes: só se baixa quando há algum. */
+  readonly gente?: true;
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -244,7 +246,7 @@ export type NomeDaFigura =
   | `mao/${IdFerramenta | 'racao' | 'cestoFundo' | 'cestoFrente'}`
   | `colheita/${ItemDoCesto}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number] | (typeof CENARIO_DA_ETAPA_2)[number]}`
-  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando'}`;
+  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando' | `ajudante${1 | 2 | 3}`}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
 export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
@@ -270,6 +272,9 @@ export const FIGURAS_DA_ETAPA_2: readonly NomeDaFigura[] = [
   ...CULTURAS_COM_LICENCA.flatMap((c) => FASES.map((f) => `planta/${c}/${f}` as const)),
   ...CENARIO_DA_ETAPA_2.map((c) => `cenario/${c}` as const),
 ];
+
+/** Os ajudantes: o mesmo corpo com três roupas. */
+export const FIGURAS_DA_ETAPA_3: readonly NomeDaFigura[] = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'];
 
 export interface PecaNoCesto {
   readonly item: ItemDoCesto;
