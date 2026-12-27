@@ -31,6 +31,7 @@ function figurasDeMentira() {
     incompletas: false,
     giro: () => null,
     chamarGente: () => {},
+    chamarBichos: () => {},
     destruir: () => {},
   };
   return { figuras, pedidos };
