@@ -224,6 +224,8 @@ async function paraFotografar(page: Page) {
   if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
+  // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
+  await page.clock.setFixedTime(Date.now());
   await page.addStyleTag({ content: '#tela { display: none !important }' });
   return async () => {
     await page.waitForTimeout(400);

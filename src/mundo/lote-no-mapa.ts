@@ -27,6 +27,7 @@ import { cantoDoLote } from './camera';
 import { cercaNaBorda, mouraoQueFalta, type Cerca, type Lado, type Terreno } from './cercas';
 import type { Figuras, Peca, PecaComSombra } from './figuras';
 import { alturaDoMato } from './gerador';
+import { ZOOM_DE_LONGE, lugarDoAviso, manchas, repartir } from './manchas';
 import { precoCurto, type NomeDaMiudeza } from './miudezas';
 import { encher } from './relogios';
 import { PORTEIRA, chaoDaSede, montarSede, type SedeNoMapa } from './sede';
@@ -106,6 +107,10 @@ export class LoteNoMapa {
   #grupos: { plantadaEm: number; prontaEm: number; anel: Sprite }[] = [];
   #prontos = '';
   #zoom = 1;
+  /** O aviso de colher de cada mancha, pelo quadrado onde está. */
+  #avisos = new Map<number, Sprite>();
+  /** Mudou algo que pode mover os avisos: quem desenha chama `avisar`. */
+  avisosVelhos = false;
   readonly sede: SedeNoMapa | null;
   lote: Lote;
   /** Se há planta crescendo: só estes lotes precisam ser olhados de tempo em tempo. */
@@ -192,45 +197,27 @@ export class LoteNoMapa {
       mudou = true;
     }
     if (mudou) {
-      this.#avisarProntos();
+      this.avisosVelhos = true;
+      this.#brilhar();
       this.#agrupar(agora);
     }
     return mudou;
   }
 
-  /** Vizinhos da mesma cultura, que ficam prontos quase juntos, dividem um anel. */
+  /** Vizinhos da mesma cultura, que ficam prontos quase juntos, dividem um anel (ou um por quarto). */
   #agrupar(agora: TempoDeJogo): void {
     for (const velho of this.relogios.removeChildren()) velho.destroy();
     this.#grupos = [];
-    const planta = (i: number) => {
-      const p = this.#lugares[i]?.quadrado?.planta;
-      return p && this.ctx.regras.prontaEm(p) > agora ? p : null;
-    };
-    const vistos = new Set<number>();
-    for (let inicio = 0; inicio < QUADRADOS_NO_LOTE; inicio++) {
-      const primeira = vistos.has(inicio) ? null : planta(inicio);
-      if (!primeira) continue;
-      const prontaEm = this.ctx.regras.prontaEm(primeira);
-      const juntos = [inicio];
-      vistos.add(inicio);
-      for (const i of juntos) {
-        const x = i % LADO_DO_LOTE;
-        for (const v of [x > 0 ? i - 1 : -1, x < LADO_DO_LOTE - 1 ? i + 1 : -1, i - LADO_DO_LOTE, i + LADO_DO_LOTE]) {
-          if (v < 0 || v >= QUADRADOS_NO_LOTE || vistos.has(v)) continue;
-          const p = planta(v);
-          if (p?.cultura !== primeira.cultura || Math.abs(this.ctx.regras.prontaEm(p) - prontaEm) > 5000) continue;
-          vistos.add(v);
-          juntos.push(v);
-        }
-      }
-      const media = (f: (i: number) => number) => juntos.reduce((s, i) => s + f(i), 0) / juntos.length;
-      const [mx, my] = [media((i) => i % LADO_DO_LOTE), media((i) => Math.floor(i / LADO_DO_LOTE))];
-      const longe = (i: number) => Math.hypot((i % LADO_DO_LOTE) - mx, Math.floor(i / LADO_DO_LOTE) - my);
-      const meio = juntos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
-      const p = paraMundo({ x: (meio % LADO_DO_LOTE) + 0.5, y: Math.floor(meio / LADO_DO_LOTE) + 0.5 });
+    const planta = (i: number) => this.#lugares[i]!.quadrado!.planta!;
+    const prontaEm = (i: number) => this.ctx.regras.prontaEm(planta(i));
+    const crescendo = this.#lugares.flatMap((l, i) => (l?.quadrado?.planta && prontaEm(i) > agora ? [i] : []));
+    const iguais = (a: number, b: number) => planta(a).cultura === planta(b).cultura && Math.abs(prontaEm(a) - prontaEm(b)) <= 5000;
+    for (const juntos of manchas(crescendo, iguais).flatMap(repartir)) {
+      const meio = lugarDoAviso(juntos, [])!;
+      const p = paraMundo(meioDoIndice(meio));
       const anel = sprite(this.#vazio, { x: p.x, y: p.y - 34 });
       this.relogios.addChild(anel);
-      this.#grupos.push({ plantadaEm: primeira.plantadaEm, prontaEm, anel });
+      this.#grupos.push({ plantadaEm: planta(juntos[0]!).plantadaEm, prontaEm: prontaEm(juntos[0]!), anel });
     }
     this.medir(agora);
   }
@@ -248,34 +235,70 @@ export class LoteNoMapa {
     return this.alerta.children.some((c) => c.visible && c !== this.brilhos);
   }
 
-  /** Um aviso por canto de 2 x 2 que tenha planta pronta: vê-se de longe e continua leve com tudo cheio. */
-  #avisarProntos(): void {
+  get #prontas(): number[] {
+    return this.#lugares.flatMap((l, i) => (l?.quadrado?.planta && l.aparencia % 10 === 3 ? [i] : []));
+  }
+
+  /** Um brilho por canto de 2 x 2 com planta pronta: de perto é a própria planta que mostra. */
+  #brilhar(): void {
     const meios = new Map<string, Ponto>();
-    this.#lugares.forEach((lugar, i) => {
-      if (!lugar?.quadrado?.planta || lugar.aparencia % 10 !== 3) return;
+    for (const i of this.#prontas) {
       const [x, y] = [Math.floor((i % LADO_DO_LOTE) / 2) * 2 + 1, Math.floor(i / LADO_DO_LOTE / 2) * 2 + 1];
       meios.set(`${x},${y}`, { x, y });
-    });
+    }
     const chave = [...meios.keys()].join(';');
     if (chave === this.#prontos) return;
     this.#prontos = chave;
-    for (const velho of this.alerta.children.filter((c) => c.label === 'pronto')) velho.destroy();
     for (const velho of this.brilhos.removeChildren()) velho.destroy();
     for (const meio of meios.values()) {
       const p = paraMundo(meio);
-      const aviso = sprite(this.ctx.figuras.miudeza('colher'), { x: p.x, y: p.y - 34 });
-      aviso.label = 'pronto';
-      this.alerta.addChild(aviso);
       this.brilhos.addChild(sprite(this.ctx.figuras.miudeza('faisca'), { x: p.x + 24, y: p.y - 86 }));
     }
-    this.#escalarAvisos();
   }
 
-  #escalarAvisos(): void {
-    // De longe crescem, para continuar à vista.
+  /** As placas e, na sede, a casa e o galinheiro: o que o aviso não pode cobrir. No desenho do lote. */
+  obstaculos(): Rectangle[] {
+    const lista = this.precos.map(({ figura }) => {
+      const placa = figura.parent!;
+      return caixa(figura, placa.position, placa.scale.x);
+    });
+    if (this.sede) for (const qual of ['casa', 'galinheiro'] as const) lista.push(caixa(this.sede.construcao(qual).corpo));
+    return lista;
+  }
+
+  /** Põe um aviso por mancha de plantas prontas, fora dos `obstaculos` (no desenho deste lote). */
+  avisar(obstaculos: readonly Rectangle[]): void {
+    this.avisosVelhos = false;
+    const prontas = this.#prontas;
+    const peca = this.ctx.figuras.miudeza('colher');
+    // De longe cresce, para continuar à vista.
     const tamanho = Math.min(2.2, Math.max(1, 0.55 / this.#zoom));
-    const meia = this.ctx.figuras.miudeza('colher').escala * tamanho;
-    for (const c of this.alerta.children) if (c.label === 'pronto') c.scale.set(meia);
+    const [largura, altura] = [peca.textura.width * peca.escala * tamanho, peca.textura.height * peca.escala * tamanho];
+    const lugar = (i: number) => {
+      const p = paraMundo(meioDoIndice(i));
+      return { x: p.x, y: p.y - 34 };
+    };
+    const livre = (i: number) => {
+      const { x, y } = lugar(i);
+      const aviso = new Rectangle(x - peca.ax * largura, y - peca.ay * altura - 8, largura, altura + 8);
+      return !obstaculos.some((o) => o.intersects(aviso));
+    };
+    const grupos = !prontas.length ? [] : this.#zoom < ZOOM_DE_LONGE ? [prontas] : manchas(prontas).flatMap(repartir);
+    const novos = new Map<number, Sprite>();
+    for (const grupo of grupos) {
+      const i = lugarDoAviso(grupo, this.#avisos.keys(), livre, prontas);
+      if (i === null || novos.has(i)) continue;
+      let aviso = this.#avisos.get(i);
+      if (!aviso) {
+        aviso = sprite(peca, lugar(i));
+        aviso.label = 'pronto';
+        this.alerta.addChild(aviso);
+      }
+      aviso.scale.set(peca.escala * tamanho);
+      novos.set(i, aviso);
+    }
+    for (const [i, velho] of this.#avisos) if (!novos.has(i)) velho.destroy();
+    this.#avisos = novos;
   }
 
   /** Plantas ao vento, para figura `animada`. Troca só o quadro: tamanho e inclinação são dos efeitos. */
@@ -305,7 +328,7 @@ export class LoteNoMapa {
   /** De longe a placa cresce, para o preço continuar legível. */
   ajustarPlaca(zoom: number): void {
     this.#zoom = zoom;
-    this.#escalarAvisos();
+    this.avisosVelhos = true;
     // As dos pedaços são vizinhas: crescem menos, para não se cobrirem.
     const maior = this.arredores.quartos ? 1.5 : 2.6;
     for (const placa of this.#placas) placa.scale.set(Math.min(maior, Math.max(1, 0.5 / zoom)));
@@ -522,6 +545,14 @@ export class LoteNoMapa {
     if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(lugar)));
     return placa;
   }
+}
+
+const meioDoIndice = (i: number): Ponto => ({ x: (i % LADO_DO_LOTE) + 0.5, y: Math.floor(i / LADO_DO_LOTE) + 0.5 });
+
+/** O retângulo que a figura ocupa, contando que ela esteja dentro de algo em `em`, ampliado `vezes`. */
+function caixa(s: Sprite, em: Ponto = { x: 0, y: 0 }, vezes = 1): Rectangle {
+  const [largura, altura] = [s.texture.width * Math.abs(s.scale.x) * vezes, s.texture.height * Math.abs(s.scale.y) * vezes];
+  return new Rectangle(em.x + s.x * vezes - s.anchor.x * largura, em.y + s.y * vezes - s.anchor.y * altura, largura, altura);
 }
 
 const meioDoQuarto = (q: (typeof QUARTOS)[number]): Ponto => {
