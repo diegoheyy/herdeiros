@@ -231,6 +231,22 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sujo = efeitos.ativos || luva.ativa;
   }
 
+  /**
+   * Há placa de vídeo que só acaba de se preparar na segunda vez que a cena muda, e trava uns 0,3 s. Sem isto, a
+   * trava caía no primeiro gesto do jogador. Aqui ela acontece com o jogo ainda abrindo.
+   */
+  function aquecer(): void {
+    const { centro } = camera;
+    // Vai e volta uma tela para cada lado: entram e saem lotes, como no arrasto. Ninguém vê, porque o navegador só mostra o último.
+    for (const lado of [0, -1, 1, 0]) {
+      camera.centro = { x: centro.x + (lado * camera.largura) / camera.zoom, y: centro.y };
+      sujo = true;
+      quadro();
+    }
+    camera.centro = centro;
+    sujo = true;
+  }
+
   /** As plantas crescem sem ninguém mandar ação. */
   const crescimento = setInterval(() => {
     const t = tempo();
@@ -503,6 +519,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   camera.zoom = CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura);
   app.renderer.on('resize', medir);
   const pararDeOuvir = jogo.aoMudar(aoMudar);
+  aquecer();
   app.ticker.add(quadro);
 
   return {

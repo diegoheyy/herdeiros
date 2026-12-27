@@ -1,5 +1,4 @@
-import type { Page } from '@playwright/test';
-import { abrir, arrastar, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, arrastar, diferenca, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
 
 test('abre, ocupa a tela toda e nada sai da borda', async ({ page, viewport }, info) => {
   await abrir(page);
@@ -153,31 +152,3 @@ test('?fps mostra média, pior momento e desenhos por quadro', async ({ page }) 
   await expect(medidor).toHaveText(/média [1-9]\d* fps\s+pior\s+\d+ fps \(\d+ ms\)\s+desenhos\/quadro [1-9]\d*\s+lotes [1-9]\d* · versão \w+/);
   expect((await medidor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
-
-/** Parte dos pontos que mudou, comparando a imagem com ela mesma deslocada para a direita. */
-function diferenca(page: Page, a: Buffer, b: Buffer, pxDeTela: number): Promise<number> {
-  return page.evaluate(
-    async ([a, b, pxDeTela]) => {
-      const abrirImagem = async (base64: string) => {
-        const imagem = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-        const tela = new OffscreenCanvas(imagem.width, imagem.height).getContext('2d')!;
-        tela.drawImage(imagem, 0, 0);
-        return tela.getImageData(0, 0, imagem.width, imagem.height);
-      };
-      const [antes, depois] = [await abrirImagem(a), await abrirImagem(b)];
-      const desloca = pxDeTela * window.devicePixelRatio;
-      let mudou = 0;
-      let total = 0;
-      for (let y = 0; y < antes.height; y++) {
-        for (let x = 0; x + desloca < antes.width; x++) {
-          const i = (y * antes.width + x) * 4;
-          const j = i + desloca * 4;
-          total++;
-          if ([0, 1, 2].some((c) => Math.abs(antes.data[i + c]! - depois.data[j + c]!) > 24)) mudou++;
-        }
-      }
-      return mudou / total;
-    },
-    [a.toString('base64'), b.toString('base64'), pxDeTela] as const,
-  );
-}
