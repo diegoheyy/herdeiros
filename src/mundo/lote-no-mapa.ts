@@ -28,6 +28,7 @@ import { cercaNaBorda, mouraoQueFalta, type Cerca, type Lado, type Terreno } fro
 import type { Figuras, Peca, PecaComSombra } from './figuras';
 import { alturaDoMato } from './gerador';
 import { precoCurto, type NomeDaMiudeza } from './miudezas';
+import { encher } from './relogios';
 import { PORTEIRA, chaoDaSede, montarSede, type SedeNoMapa } from './sede';
 
 export type { Cerca, Terreno } from './cercas';
@@ -100,6 +101,9 @@ export class LoteNoMapa {
   readonly alerta = new Container();
   /** O brilho curto dos avisos de colheita: acende e apaga o grupo de uma vez. */
   readonly brilhos = new Container();
+  /** Um anel por grupo de canteiros iguais, crescendo. */
+  readonly relogios = new Container();
+  #grupos: { plantadaEm: number; prontaEm: number; anel: Sprite }[] = [];
   #prontos = '';
   #zoom = 1;
   readonly sede: SedeNoMapa | null;
@@ -108,6 +112,8 @@ export class LoteNoMapa {
   temPlanta = false;
   #lugares: (Lugar | null)[] = [];
   #placas: Container[] = [];
+  /** O desenho de cada placa e o que ela cobra. */
+  readonly precos: { figura: Sprite; preco: number }[] = [];
   #fundos: readonly { fundo: number; coisa: Container }[] = [];
   /** Cercas e placas, por lugar do mundo: comprar terra mostra quais saem e quais entram. */
   readonly marcos = new Map<string, { coisa: Container; placa: boolean }>();
@@ -136,7 +142,7 @@ export class LoteNoMapa {
     this.#dividir(por);
     this.alerta.addChild(this.brilhos);
     this.brilhos.visible = false;
-    this.sede = eSede ? montarSede(ctx.figuras, this.sombras, por, this.alerta) : null;
+    this.sede = eSede ? montarSede(ctx.figuras, this.sombras, por, this.alerta, this.relogios) : null;
 
     naOrdem.sort((a, b) => a.fundo - b.fundo);
     for (const { coisa } of naOrdem) this.coisas.addChild(coisa);
@@ -185,7 +191,56 @@ export class LoteNoMapa {
       this.#vestir(lugar, i, quadrado);
       mudou = true;
     }
-    if (mudou) this.#avisarProntos();
+    if (mudou) {
+      this.#avisarProntos();
+      this.#agrupar(agora);
+    }
+    return mudou;
+  }
+
+  /** Vizinhos da mesma cultura, que ficam prontos quase juntos, dividem um anel. */
+  #agrupar(agora: TempoDeJogo): void {
+    for (const velho of this.relogios.removeChildren()) velho.destroy();
+    this.#grupos = [];
+    const planta = (i: number) => {
+      const p = this.#lugares[i]?.quadrado?.planta;
+      return p && this.ctx.regras.prontaEm(p) > agora ? p : null;
+    };
+    const vistos = new Set<number>();
+    for (let inicio = 0; inicio < QUADRADOS_NO_LOTE; inicio++) {
+      const primeira = vistos.has(inicio) ? null : planta(inicio);
+      if (!primeira) continue;
+      const prontaEm = this.ctx.regras.prontaEm(primeira);
+      const juntos = [inicio];
+      vistos.add(inicio);
+      for (const i of juntos) {
+        const x = i % LADO_DO_LOTE;
+        for (const v of [x > 0 ? i - 1 : -1, x < LADO_DO_LOTE - 1 ? i + 1 : -1, i - LADO_DO_LOTE, i + LADO_DO_LOTE]) {
+          if (v < 0 || v >= QUADRADOS_NO_LOTE || vistos.has(v)) continue;
+          const p = planta(v);
+          if (p?.cultura !== primeira.cultura || Math.abs(this.ctx.regras.prontaEm(p) - prontaEm) > 5000) continue;
+          vistos.add(v);
+          juntos.push(v);
+        }
+      }
+      const media = (f: (i: number) => number) => juntos.reduce((s, i) => s + f(i), 0) / juntos.length;
+      const [mx, my] = [media((i) => i % LADO_DO_LOTE), media((i) => Math.floor(i / LADO_DO_LOTE))];
+      const longe = (i: number) => Math.hypot((i % LADO_DO_LOTE) - mx, Math.floor(i / LADO_DO_LOTE) - my);
+      const meio = juntos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
+      const p = paraMundo({ x: (meio % LADO_DO_LOTE) + 0.5, y: Math.floor(meio / LADO_DO_LOTE) + 0.5 });
+      const anel = sprite(this.#vazio, { x: p.x, y: p.y - 34 });
+      this.relogios.addChild(anel);
+      this.#grupos.push({ plantadaEm: primeira.plantadaEm, prontaEm, anel });
+    }
+    this.medir(agora);
+  }
+
+  /** Enche os anéis. Devolve se o desenho mudou. */
+  medir(agora: TempoDeJogo): boolean {
+    let mudou = false;
+    for (const { plantadaEm, prontaEm, anel } of this.#grupos) {
+      mudou = encher(this.ctx.figuras, anel, agora < prontaEm ? (agora - plantadaEm) / (prontaEm - plantadaEm) : null) || mudou;
+    }
     return mudou;
   }
 
@@ -257,7 +312,7 @@ export class LoteNoMapa {
   }
 
   destruir(): void {
-    for (const camada of [this.chao, this.sombras, this.coisas, this.alerta]) camada?.destroy({ children: true });
+    for (const camada of [this.chao, this.sombras, this.coisas, this.alerta, this.relogios]) camada?.destroy({ children: true });
   }
 
   #sorte(assunto: number, indice: number, vez = 0): number {
@@ -445,7 +500,9 @@ export class LoteNoMapa {
     const { figuras } = this.ctx;
     const peca = figuras.peca('cenario/placa');
     const placa = new Container({ position: paraMundo(lugar) });
-    placa.addChild(sprite(peca, { x: 0, y: 0 }));
+    const tabua = sprite(peca, { x: 0, y: 0 });
+    placa.addChild(tabua);
+    this.precos.push({ figura: tabua, preco });
 
     const conta = new Container({ position: { x: 1, y: -62 } });
     let x = 34;

@@ -23,6 +23,7 @@ import { type IdMelhoria,
   type IdCultura,
   type IdFerramenta,
   type Mudanca,
+  type TempoDeJogo,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
@@ -365,6 +366,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     // Com o cesto cheio e ela fora, o botão também diz por que não vende.
     botaoVender.classList.toggle('na-estrada', naEstrada && (!vazio || conta));
     escrever(nomeDaVenda, naEstrada && (!vazio || conta) ? 'Na estrada' : 'Vender');
+    const { viagem, relogio } = jogo.estado;
+    const volta = regras.viagemVoltaEm(jogo.estado);
+    const andou = viagem && volta !== null ? (tempoDeJogo(relogio, hora()) - viagem.saiuEm) / (volta - viagem.saiuEm) : 1;
+    botaoVender.style.setProperty('--volta', `${Math.round(Math.min(1, Math.max(0, andou)) * 100)}%`);
   }
 
   /** O que a caminhonete leva se vender agora: só o cesto. */
@@ -616,7 +621,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
 
   function vender(): void {
-    if (mundo.caminhonete.naEstrada) return avisar('A caminhonete foi vender e já volta.');
+    if (mundo.caminhonete.naEstrada) {
+      const volta = regras.viagemVoltaEm(jogo.estado);
+      const falta = volta === null ? 0 : volta - tempoDeJogo(jogo.estado.relogio, hora());
+      return avisar(falta > 0 ? `A caminhonete foi vender e volta em ${duracao(falta)}.` : 'A caminhonete foi vender e já volta.');
+    }
     fazer({ tipo: 'vender', em: hora() });
   }
 
@@ -677,9 +686,20 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (coisa === 'paiol') return abrirPainel({ tipo: 'paiol' });
     if (!arrumado) return abrirPainel({ tipo: 'galinheiro' });
     const agora = tempoDeJogo(estado.relogio, hora());
-    if (coisa === 'ninho') return void fazer({ tipo: 'recolherOvos', em: hora() });
+    if (coisa === 'ninho') {
+      if (regras.ovosNoNinho(estado, agora) === 0 && proximoOvo(agora)) return avisar(`Ninho vazio.${proximoOvo(agora)}`);
+      return void fazer({ tipo: 'recolherOvos', em: hora() });
+    }
     if (coisa === 'galinheiro' && regras.ovosNoNinho(estado, agora) > 0) return void fazer({ tipo: 'recolherOvos', em: hora() });
     darComida();
+  }
+
+  function proximoOvo(agora: TempoDeJogo): string {
+    const vem = jogo.estado.galinheiro.galinhas.flatMap((g) => {
+      const bota = regras.botaEm(g);
+      return bota !== null && bota > agora ? [bota] : [];
+    });
+    return vem.length ? ` O próximo ovo sai em ${duracao(Math.min(...vem) - agora)}.` : '';
   }
 
   /** Um toque dá de comer a todas as que estão esperando. O milho rende mais, então vai primeiro. */
@@ -687,7 +707,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const em = hora();
     const agora = tempoDeJogo(jogo.estado.relogio, em);
     const esperando = jogo.estado.galinheiro.galinhas.flatMap((g, i) => (regras.situacaoDaGalinha(g, agora) === 'chocando' ? [] : [i]));
-    if (esperando.length === 0) return avisar('As galinhas já comeram.');
+    if (esperando.length === 0) return avisar(`As galinhas já comeram.${proximoOvo(agora)}`);
     const tem = (r: IdRacao) => (jogo.estado.cesto[r] ?? 0) + (jogo.estado.negocio?.paiol[r] ?? 0) > 0;
     const comida = (): IdRacao | null => (tem('milho') ? 'milho' : tem('alface') ? 'alface' : null);
     if (!comida()) return avisar('Galinha come alface ou milho do cesto. Colha primeiro.');

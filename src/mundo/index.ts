@@ -1,8 +1,9 @@
-import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite, type Texture } from 'pixi.js';
+import { AlphaFilter, Application, Batcher, Container, Rectangle, Sprite, type Texture } from 'pixi.js';
 import {
   TODAS_AS_CULTURAS,
   arrumarNoCesto,
   LADO_DO_LOTE,
+  MELHORIAS,
   LOTE_DA_SEDE,
   QUARTOS,
   chaveDoLote,
@@ -48,6 +49,8 @@ import { GALINHAS, ondeAnda } from './galinhas';
 import { ALTURA_DO_CONSERTO, CASA, COMEDOURO, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
+import { montarContornos } from './contorno';
+import { desdeQueVi, encher } from './relogios';
 
 /**
  * O MUNDO: o mapa desenhado e os gestos.
@@ -66,6 +69,8 @@ const ALTURA_DAS_COISAS = 230;
 /** A que distância da âncora, em lotes, se escolhe outra. */
 const LONGE_DA_ANCORA = 24;
 const ZOOM_DO_VENTO = 0.35;
+/** Daqui para perto se veem os anéis, o contorno que chama e o balanço dos avisos. O celular em pé abre em 0,34. */
+const ZOOM_DE_PERTO = 0.3;
 /** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
 const ESPERA_DO_ENFEITE_MS = 2500;
@@ -113,7 +118,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
   const alertas = new Container();
-  porCima.addChild(alvo, alertas, efeitos.camada);
+  /** Quanto falta de cada coisa. De longe somem, para o mapa continuar leve. */
+  const relogios = new Container();
+  const anelDaCaminhonete = new Sprite({ visible: false });
+  relogios.addChild(anelDaCaminhonete);
+  const contornos = montarContornos();
+  porCima.addChild(alvo, contornos.camada, relogios, alertas, efeitos.camada);
   // As sombras se juntam opacas e só depois ficam transparentes: duas sobrepostas não escurecem.
   const sombraUnida = new Container();
   const areaDaTela = new Rectangle();
@@ -123,6 +133,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const luva = new Luva(figuras, calmo, agora);
   app.stage.addChild(chao, sombraUnida, coisas, porCima, luva.corpo);
   const gente = montarGente(figuras, calmo);
+  relogios.addChild(gente.relogios);
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
   const camadasDoMapa = [chao, gente.areas, sombras, coisas, porCima];
   let pintura: Pintura | null = null;
@@ -165,7 +176,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function posicionar(item: LoteNoMapa): void {
     const { x, y } = naCamada(item.canto);
-    for (const camada of [item.chao, item.sombras, item.coisas, item.alerta]) camada.position.set(x, y);
+    for (const camada of [item.chao, item.sombras, item.coisas, item.alerta, item.relogios]) camada.position.set(x, y);
   }
 
   function tirar(item: LoteNoMapa): void {
@@ -199,6 +210,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sombras.addChild(item.sombras);
       coisas.addChild(item.coisas);
       alertas.addChild(item.alerta);
+      relogios.addChild(item.relogios);
       item.sede?.mostrar(vidaNaSede());
       entrou = true;
     }
@@ -388,6 +400,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camada.position.set(x, y);
       camada.scale.set(camera.zoom);
     }
+    relogios.visible = camera.zoom >= ZOOM_DE_PERTO;
+    const viagem = viagemNoEstado(jogo.estado);
+    const andou = viagem && tempo() < viagem.saiu + viagem.dura ? (tempo() - viagem.saiu) / viagem.dura : null;
+    encher(figuras, anelDaCaminhonete, andou);
+    const onde = naCamada(naSede(ondeEsta));
+    anelDaCaminhonete.position.set(onde.x, onde.y - 120);
+    contornar();
     desenhouEm = agora();
     medirCusto = true;
     app.render();
@@ -416,6 +435,63 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     });
   }
 
+  /** O que está debaixo do ponteiro ou do dedo, se tiver contorno. */
+  let apontado: Sprite | null = null;
+  let largou: ReturnType<typeof setTimeout> | null = null;
+  /** Força do contorno que chama sozinho, no instante de agora. */
+  let pulso = 0.7;
+  let chamando: Sprite[] = [];
+
+  function figuraDa(coisa: CoisaDaSede): Sprite | null {
+    if (coisa === 'caminhonete') return caminhonete.corpo;
+    const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
+    if (!sede) return null;
+    if (coisa === 'ninho') return sede.ninho;
+    return coisa === 'casa' || coisa === 'galinheiro' || coisa === 'paiol' || coisa === 'quadro' ? sede.construcao(coisa).corpo : null;
+  }
+
+  function figuraEm(ponto: Ponto): Sprite | null {
+    const ajudante = gente.quemEsta(ponto, (p) => camera.naTela(paraMundo(p)), camera.zoom);
+    if (ajudante !== null) return gente.corpo(ajudante);
+    const coisa = coisaNa(ponto);
+    if (coisa) return figuraDa(coisa);
+    for (const item of desenhados.values()) {
+      for (const { figura } of item.precos) {
+        const p = figura.toGlobal({ x: 0, y: 0 });
+        if (Math.hypot(ponto.x - p.x, ponto.y - (p.y - 45 * camera.zoom)) < Math.max(28, 65 * camera.zoom)) return figura;
+      }
+    }
+    return null;
+  }
+
+  function apontar(figura: Sprite | null): void {
+    if (largou !== null) clearTimeout(largou);
+    largou = null;
+    if (figura === apontado) return;
+    apontado = figura;
+    sujo = true;
+  }
+
+  /** O que tem coisa para fazer agora. */
+  function chamados(): Sprite[] {
+    const { estado } = jogo;
+    const t = tempo();
+    const tem = (preco: number | null | undefined) => preco !== null && preco !== undefined && preco <= estado.moedas;
+    const lista: (Sprite | null)[] = [];
+    if (!estado.galinheiro.arrumado) lista.push(figuraDa('galinheiro'));
+    else if (regras.ovosNoNinho(estado, t) > 0) lista.push(figuraDa('ninho'));
+    if (!estado.viagem && regras.pedidos(estado, t).some((p) => p.jaChegou && Object.keys(p.falta).length === 0)) lista.push(figuraDa('quadro'));
+    if (MELHORIAS.some((m) => tem(regras.precoDaMelhoria(estado, m))) || tem(regras.proximaCasa(estado)?.preco)) lista.push(figuraDa('casa'));
+    for (const item of desenhados.values()) for (const { figura, preco } of item.precos) if (tem(preco)) lista.push(figura);
+    return lista.filter((s) => s !== null);
+  }
+
+  function contornar(): void {
+    const perto = camera.zoom >= ZOOM_DE_PERTO;
+    const lista = perto ? chamando.filter((f) => f !== apontado).map((figura) => ({ figura, forca: pulso })) : [];
+    contornos.mostrar(apontado ? [...lista, { figura: apontado, forca: 1 }] : lista);
+  }
+
   /** Um quarto por vez, sem repetir na mesma passada. */
   function pintarEm(ponto: Ponto, comeco: boolean): void {
     const q = inteiro(camera.noChao(ponto));
@@ -428,6 +504,29 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sujo = true;
     gentes = 0;
   }
+
+  const doPedido = desdeQueVi();
+  /** Enche os anéis da sede e dos canteiros. */
+  function contar(): void {
+    const t = tempo();
+    let mudou = false;
+    for (const item of desenhados.values()) mudou = item.medir(t) || mudou;
+    const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
+    if (sede) {
+      const ovos = jogo.estado.galinheiro.galinhas.slice(0, GALINHAS).map((g) => {
+        const bota = regras.botaEm(g);
+        return g.comeu && bota !== null && t < bota ? (t - g.comeu.quando) / (bota - g.comeu.quando) : null;
+      });
+      const pedidos = regras.pedidos(jogo.estado, t).filter((p) => !p.jaChegou);
+      const proximo = pedidos.length ? doPedido(Math.min(...pedidos.map((p) => p.chegaEm)), t) : null;
+      mudou = sede.medir(ovos, proximo) || mudou;
+    }
+    const antes = chamando;
+    chamando = chamados();
+    if (antes.length !== chamando.length || antes.some((f, i) => f !== chamando[i])) mudou = true;
+    if (mudou && camera.zoom >= ZOOM_DE_PERTO) sujo = true;
+  }
+  const contagem = setInterval(contar, 500);
 
   /** As plantas crescem sem ninguém mandar ação. */
   const crescimento = setInterval(() => {
@@ -450,7 +549,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sede?.mexer(t);
     // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos. De longe o
     // balanço é de um pixel e redesenharia o mapa inteiro sem parar: ficam quietos.
-    const perto = camera.zoom >= ZOOM_DO_VENTO;
+    const perto = camera.zoom >= ZOOM_DE_PERTO;
     alertas.y = perto ? -7 * Math.abs(Math.sin(t / 260)) : 0;
     const brilha = perto && t % 2000 < 300;
     let avisando = false;
@@ -460,9 +559,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     let ventou = false;
     // De longe o balanço não se vê: não gasta.
-    if (perto) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
+    if (camera.zoom >= ZOOM_DO_VENTO) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
     proximaVida = t + VIDA_MS;
-    if (!sede && !ventou && !avisando) return;
+    const chama = perto && chamando.length > 0;
+    pulso = 0.3 + 0.6 * Math.abs(Math.sin(t / 450));
+    if (!sede && !ventou && !avisando && !chama) return;
     enfeitou = t;
     sujo = true;
   }
@@ -523,6 +624,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return qual && e.tipo !== 'abriuOsPedidos' && sede?.sede ? foto(sede.sede.construcao(qual).corpo) : null;
     });
     mostrarSede();
+    contar();
     if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
     for (const evento of eventos) if (evento.tipo === 'comprouMelhoria') luva.festejar(FERRAMENTA_DA_MELHORIA[evento.melhoria], { x: camera.largura / 2, y: camera.altura * 0.36 });
     sujo = true;
@@ -677,7 +779,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   }
 
   // ---------- a mão ----------
-  let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean; avisouDeOutro: boolean } | null = null;
+  let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean } | null = null;
 
   const alcance = (ferramenta: Selecao['ferramenta']) => regras.alcance(jogo.estado, ferramenta);
   const eMeuQuadrado = (q: EnderecoQuadrado) => regras.eDoJogador(jogo.estado, q);
@@ -699,15 +801,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function trabalharEm(quadrado: EnderecoQuadrado): void {
     if (!trabalho || trabalho.parou) return;
     if (trabalho.ultimo && mesmoLugar(trabalho.ultimo, quadrado)) return;
+    const comeco = trabalho.ultimo === null;
     trabalho.ultimo = quadrado;
 
     const todos = quadradosAoAlcance(quadrado, alcance(selecao.ferramenta));
     const meus = todos.filter(eMeuQuadrado);
-    if (meus.length === 0) {
-      // Terra dos outros: as regras avisam, mas uma vez só por gesto.
-      if (trabalho.avisouDeOutro) return;
-      trabalho.avisouDeOutro = true;
-    }
+    // Fora da terra dele nada acontece, e o gesto segue: cerca, estrada, quintal ou lote alheio não o
+    // encerram. Só quem começa ali ouve o porquê, das regras.
+    if (meus.length === 0 && !comeco) return;
     for (const q of meus) {
       const item = desenhados.get(chaveDoLote(loteDoQuadrado(q)));
       if (item && quadradoNoLote(item.lote, q).planta) efeitos.balancou(item.noQuadrado(indiceNoLote(q))!.corpo);
@@ -718,7 +819,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     for (const evento of jogo.executar(acao)) {
       if (evento.tipo === 'recusou') {
         // Sem dinheiro ou de cesto cheio, insistir no resto do gesto só repetiria o aviso.
-        if (evento.motivo !== 'loteDeOutro') trabalho.parou = true;
+        if (evento.motivo === 'faltaDinheiro' || evento.motivo === 'cestoCheio') trabalho.parou = true;
       } else luva.bater();
     }
     sujo = true;
@@ -737,7 +838,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         const coisa = coisaNa(ponto);
         if (coisa) return avisarToque(ponto, coisa);
         const p = camera.noChao(ponto);
-        trabalho = { ponto: p, ultimo: null, parou: false, avisouDeOutro: false };
+        trabalho = { ponto: p, ultimo: null, parou: false };
         jogo.comecarGesto(); // a varrida inteira se desfaz de uma vez
         trabalharEm(inteiro(p));
       },
@@ -752,6 +853,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         trabalho = null;
       },
       aoMoverMapa(de, para, fator) {
+        apontar(null);
         camera.mover(de, para, fator);
         deslize.anotar(de, para, fator, momento);
         marcarAlvo(null);
@@ -763,6 +865,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         avisarToque(ponto, coisaNa(ponto));
       },
       aoLargar() {
+        // No dedo o contorno fica um instante depois de soltar, para dar tempo de ver.
+        if (largou !== null) clearTimeout(largou);
+        largou = setTimeout(() => apontar(null), 250);
         luva.largar();
         marcarAlvo(null);
       },
@@ -786,13 +891,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     tela.setPointerCapture(e.pointerId);
     const mouse = e.pointerType === 'mouse';
     deslize.encostar(e.timeStamp);
+    apontar(figuraEm(lugarDoEvento(e)));
     gesto.encostar(e.pointerId, lugarDoEvento(e), { espera: !mouse, soMapa: mouse && e.button !== 0 });
     mostrarCursor();
   }
 
   function aoMover(e: PointerEvent): void {
     if (gesto.dedos === 0) {
-      if (e.pointerType !== 'mouse' || selecao.ferramenta === 'livre') return;
+      if (e.pointerType !== 'mouse') return;
+      apontar(figuraEm(lugarDoEvento(e)));
+      if (selecao.ferramenta === 'livre') return;
       luva.apontar(lugarDoEvento(e)); // o mouse leva a luva mesmo sem apertar
       marcarAlvo(lugarDoEvento(e));
       return;
@@ -924,6 +1032,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       gesto.interromper();
       raiz.removeEventListener('pointerdown', pararOMapa, true);
       clearInterval(crescimento);
+      clearInterval(contagem);
+      if (largou !== null) clearTimeout(largou);
       if (enchendo !== null) clearTimeout(enchendo);
       app.destroy({ removeView: true }, { children: true });
       figuras.destruir();

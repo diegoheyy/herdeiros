@@ -3,6 +3,7 @@ import { direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Po
 import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
+import { encher } from './relogios';
 
 /**
  * A SEDE: casa virada para a horta, galinheiro, ninho, comedouro, galinhas e porteira na divisa. Os lugares são
@@ -50,6 +51,9 @@ export interface SedeNoMapa {
   construcao(qual: Construcao): { readonly corpo: Sprite; readonly sombra: Sprite };
   /** A galinha `i` sai pela porta do galinheiro e vai para o lugar dela; `k` vai de 0 a 1, e `null` acaba. */
   chegar(i: number, k: number | null): void;
+  readonly ninho: Sprite;
+  /** Quanto já andou o ovo de cada galinha e o pedido que está para chegar; `null` sem o que contar. */
+  medir(ovos: readonly (number | null)[], pedido: number | null): boolean;
 }
 
 /** A porta do galinheiro, e a parte da chegada em que a galinha ainda está lá dentro. */
@@ -64,6 +68,7 @@ export function montarSede(
   sombras: Container,
   por: (fundo: number, coisa: Container) => void,
   alerta: Container,
+  relogios: Container,
 ): SedeNoMapa {
   const nada = figuras.miudeza('vazio');
   /** Um lugar fixo cuja figura troca. */
@@ -125,6 +130,17 @@ export function montarSede(
     return { corpo, sombra };
   });
 
+  const anel = () => {
+    const novo = sprite(nada, { x: 0, y: 0 });
+    novo.visible = false;
+    relogios.addChild(novo);
+    return novo;
+  };
+  const aneisDosOvos = galinhas.map(anel);
+  const anelDoPedido = anel();
+  anelDoPedido.position.copyFrom(paraMundo(QUADRO));
+  anelDoPedido.y -= 135;
+
   let vida: VidaNaSede | null = null;
   let quando = 0;
   const chegando = new Map<number, number>();
@@ -151,6 +167,7 @@ export function montarSede(
       const p = paraMundo(onde);
       vestir(corpo, peca);
       corpo.position.set(p.x, p.y);
+      aneisDosOvos[i]!.position.set(p.x, p.y - 62);
       vestir(sombra, peca.sombra ?? nada);
       sombra.position.set(p.x, p.y);
     });
@@ -186,6 +203,12 @@ export function montarSede(
     },
     mexer,
     construcao: (qual) => construcoes[qual],
+    ninho: ninho.corpo,
+    medir(ovos, pedido) {
+      let mudou = encher(figuras, anelDoPedido, pedido);
+      aneisDosOvos.forEach((a, i) => (mudou = encher(figuras, a, ovos[i] ?? null) || mudou));
+      return mudou;
+    },
     chegar(i, k) {
       if (k === null) chegando.delete(i);
       else chegando.set(i, k);

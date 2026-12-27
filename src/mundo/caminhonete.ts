@@ -18,6 +18,7 @@ export const RASTRO_MS = CAVALO_DE_PAU_MS + MARCA.ficaMs + MARCA.apagaMs;
  */
 export interface CaminhoneteNoMapa {
   readonly rua: Container;
+  readonly corpo: Sprite;
   /** Põe a caminhonete onde `ondeVai` disser. Devolve se mudou alguma coisa. */
   dirigir(onde: OndeVai, ms: number): boolean;
   /** Marca de pneu, poeira e o tranco da parada, `ha` ms depois de começar o cavalo de pau; `null` limpa. */
@@ -102,5 +103,5 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
     return true;
   };
   dirigir(NA_VAGA, 0);
-  return { rua, dirigir, rastro };
+  return { rua, corpo, dirigir, rastro };
 }
