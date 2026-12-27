@@ -1,6 +1,8 @@
 import { Sprite, type Container, type Texture } from 'pixi.js';
 import type { Ponto } from '../contratos';
 import type { Efeitos } from './efeitos';
+import type { Peca } from './figuras';
+import { vestir } from './lote-no-mapa';
 
 /**
  * AS OBRAS
@@ -44,6 +46,50 @@ export function reformar(efeitos: Efeitos, novo: Sprite, sombra: Sprite, velha: 
       }
     },
     () => foto.destroy(),
+  );
+}
+
+export const FUMACA_MS = 3000;
+/** Quando, dentro da obra, a velha vira a nova, já toda coberta. */
+const TROCA = 0.55;
+
+/**
+ * Conserto de casa e galinheiro: a fumaça cobre tudo, ouvem-se serra e martelo, e ela baixa com a nova pronta.
+ * `largo` é a largura da construção, em unidades do mundo.
+ */
+export function fumacar(efeitos: Efeitos, novo: Sprite, sombra: Sprite, velha: { textura: Texture; ax: number; ay: number; escala: number }, em: Ponto, nuvem: Peca, largo: number): void {
+  const foto = new Sprite(velha.textura);
+  foto.anchor.set(velha.ax, velha.ay);
+  foto.scale.set(velha.escala);
+  foto.position.set(em.x, em.y);
+  efeitos.camada.addChild(foto);
+  const flocos = Array.from({ length: 22 }, (_, i) => {
+    const s = new Sprite();
+    vestir(s, nuvem);
+    efeitos.camada.addChild(s);
+    // Espalhados em fileiras sobre a construção, sempre do mesmo jeito.
+    const [coluna, fileira] = [i % 5, Math.floor(i / 5)];
+    return { s, x: (coluna / 4 - 0.5) * largo + (((i * 37) % 30) - 15), y: 16 - fileira * largo * 0.21 - ((i * 23) % 26), tamanho: (largo / 190) * (1 + ((i * 7) % 5) / 9), fase: i * 1.7 };
+  });
+  efeitos.obra(
+    FUMACA_MS,
+    (k) => {
+      if (novo.destroyed || foto.destroyed) return;
+      foto.visible = k < TROCA;
+      novo.visible = sombra.visible = k >= TROCA;
+      const sobe = limitar(k / 0.18);
+      const baixa = limitar((k - 0.68) / 0.32);
+      for (const f of flocos) {
+        const gira = Math.sin(k * 18 + f.fase);
+        f.s.position.set(em.x + f.x * (1 + 0.5 * baixa) + 7 * gira, em.y + f.y * (1 - 0.85 * baixa) + 6 * Math.cos(k * 15 + f.fase));
+        f.s.scale.set(nuvem.escala * f.tamanho * (0.3 + 0.7 * balanco(sobe)) * (1 + 0.08 * gira) * (1 - 0.35 * baixa));
+        f.s.alpha = k < 1 ? 1 - baixa * baixa : 0;
+      }
+    },
+    () => {
+      foto.destroy();
+      for (const f of flocos) f.s.destroy();
+    },
   );
 }
 

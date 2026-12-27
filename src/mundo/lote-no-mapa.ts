@@ -96,6 +96,12 @@ export class LoteNoMapa {
   readonly chao = new Container();
   readonly sombras = new Container();
   readonly coisas = new Container();
+  /** Os avisos que balançam por cima do mapa: pronto para colher e, na sede, ovo e conserto. */
+  readonly alerta = new Container();
+  /** O brilho curto dos avisos de colheita: acende e apaga o grupo de uma vez. */
+  readonly brilhos = new Container();
+  #prontos = '';
+  #zoom = 1;
   readonly sede: SedeNoMapa | null;
   lote: Lote;
   /** Se há planta crescendo: só estes lotes precisam ser olhados de tempo em tempo. */
@@ -127,10 +133,17 @@ export class LoteNoMapa {
     this.#cercar(por);
     if (arredores.preco !== null) this.#placas.push(this.#criarPlaca(arredores.preco, arredores.placa, por));
     this.#dividir(por);
-    this.sede = eSede ? montarSede(ctx.figuras, this.sombras, por) : null;
+    this.alerta.addChild(this.brilhos);
+    this.brilhos.visible = false;
+    this.sede = eSede ? montarSede(ctx.figuras, this.sombras, por, this.alerta) : null;
 
     naOrdem.sort((a, b) => a.fundo - b.fundo);
     for (const { coisa } of naOrdem) this.coisas.addChild(coisa);
+    if (this.sede) {
+      // Na sede as galinhas andam: a ordem de desenho tem de acompanhar.
+      this.coisas.sortableChildren = true;
+      for (const { fundo, coisa } of naOrdem) coisa.zIndex = fundo;
+    }
     this.atualizar(lote, agora);
   }
 
@@ -154,7 +167,42 @@ export class LoteNoMapa {
       this.#vestir(lugar, i, quadrado);
       mudou = true;
     }
+    if (mudou) this.#avisarProntos();
     return mudou;
+  }
+
+  get avisando(): boolean {
+    return this.alerta.children.some((c) => c.visible && c !== this.brilhos);
+  }
+
+  /** Um aviso por canto de 2 x 2 que tenha planta pronta: vê-se de longe e continua leve com tudo cheio. */
+  #avisarProntos(): void {
+    const meios = new Map<string, Ponto>();
+    this.#lugares.forEach((lugar, i) => {
+      if (!lugar?.quadrado?.planta || lugar.aparencia % 10 !== 3) return;
+      const [x, y] = [Math.floor((i % LADO_DO_LOTE) / 2) * 2 + 1, Math.floor(i / LADO_DO_LOTE / 2) * 2 + 1];
+      meios.set(`${x},${y}`, { x, y });
+    });
+    const chave = [...meios.keys()].join(';');
+    if (chave === this.#prontos) return;
+    this.#prontos = chave;
+    for (const velho of this.alerta.children.filter((c) => c.label === 'pronto')) velho.destroy();
+    for (const velho of this.brilhos.removeChildren()) velho.destroy();
+    for (const meio of meios.values()) {
+      const p = paraMundo(meio);
+      const aviso = sprite(this.ctx.figuras.miudeza('colher'), { x: p.x, y: p.y - 34 });
+      aviso.label = 'pronto';
+      this.alerta.addChild(aviso);
+      this.brilhos.addChild(sprite(this.ctx.figuras.miudeza('faisca'), { x: p.x + 24, y: p.y - 86 }));
+    }
+    this.#escalarAvisos();
+  }
+
+  #escalarAvisos(): void {
+    // De longe crescem, para continuar à vista.
+    const tamanho = Math.min(2.2, Math.max(1, 0.55 / this.#zoom));
+    const meia = this.ctx.figuras.miudeza('colher').escala * tamanho;
+    for (const c of this.alerta.children) if (c.label === 'pronto') c.scale.set(meia);
   }
 
   /** Plantas ao vento, para figura `animada`. Troca só o quadro: tamanho e inclinação são dos efeitos. */
@@ -183,13 +231,15 @@ export class LoteNoMapa {
 
   /** De longe a placa cresce, para o preço continuar legível. */
   ajustarPlaca(zoom: number): void {
+    this.#zoom = zoom;
+    this.#escalarAvisos();
     // As dos pedaços são vizinhas: crescem menos, para não se cobrirem.
     const maior = this.arredores.quartos ? 1.5 : 2.6;
     for (const placa of this.#placas) placa.scale.set(Math.min(maior, Math.max(1, 0.5 / zoom)));
   }
 
   destruir(): void {
-    for (const camada of [this.chao, this.sombras, this.coisas]) camada?.destroy({ children: true });
+    for (const camada of [this.chao, this.sombras, this.coisas, this.alerta]) camada?.destroy({ children: true });
   }
 
   #sorte(assunto: number, indice: number, vez = 0): number {

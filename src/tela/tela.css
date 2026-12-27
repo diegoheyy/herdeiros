@@ -70,6 +70,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .maozinha { position: absolute; left: 0; top: 0; z-index: 5; width: 64px; height: 64px; pointer-events: none; transform-origin: 26px 8px; }
 .maozinha .icone, .maozinha svg { width: 100%; height: 100%; }
 .maozinha[hidden] { display: none; }
+.ovo-voando { position: absolute; left: 0; top: 0; z-index: 6; width: 22px; height: 28px; border: 2px solid var(--traco); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #fffaf0; pointer-events: none; }
+.ganhou-ovo { position: absolute; z-index: 6; width: max-content; max-width: 210px; padding: 6px 12px; transform: translate(-50%, -100%); text-align: center; font-weight: 700; pointer-events: none; }
 .rastro { position: absolute; left: 0; top: 0; z-index: 4; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rastro .caminho { stroke: #fffaf0; stroke-width: 6; stroke-dasharray: 1 14; }
 .rastro .borda { stroke: var(--traco); stroke-width: 14; opacity: 0.55; }

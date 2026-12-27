@@ -10,7 +10,7 @@ const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu', 'colher', 'faisca', 'ovoPronto', 'arrumar', 'nuvem'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -134,6 +134,23 @@ function quintal(tufos: readonly (readonly [number, number])[], pedra: readonly 
   ];
 }
 
+/** Balão de aviso, com a ponta no apoio. */
+function balao(dentro: Desenha): readonly [readonly [number, number, number, number], Desenha] {
+  return [
+    [-28, -60, 28, 4],
+    (c) => {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(-8, -10);
+      c.arc(0, -30, 23, Math.PI * 0.62, Math.PI * 2.38);
+      c.lineTo(8, -10);
+      c.closePath();
+      tracar(c, '#fff3c4', 3);
+      dentro(c);
+    },
+  ];
+}
+
 const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [number, number, number, number], desenha: Desenha]> = {
   vazio: [[-1, -1, 1, 1], () => {}],
   alvo: [
@@ -162,6 +179,80 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       c.strokeStyle = '#7a5a4366';
       c.lineWidth = 2;
       c.stroke();
+    },
+  ],
+  colher: balao((c) => {
+    // O cesto.
+    c.beginPath();
+    c.arc(0, -36, 9, Math.PI, 0);
+    c.strokeStyle = TRACO;
+    c.lineWidth = 3;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-14, -36);
+    c.lineTo(14, -36);
+    c.lineTo(9, -20);
+    c.lineTo(-9, -20);
+    c.closePath();
+    tracar(c, '#c8a076', 2.4);
+  }),
+  ovoPronto: balao((c) => {
+    c.beginPath();
+    c.ellipse(0, -31, 10, 13, 0, 0, Math.PI * 2);
+    tracar(c, '#ffffff', 2.4);
+  }),
+  faisca: [
+    [-16, -16, 16, 16],
+    (c) => {
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const [a, r] = [(i * Math.PI) / 4, i % 2 ? 4 : 14];
+        c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      c.closePath();
+      tracar(c, '#ffe27a', 1.8);
+    },
+  ],
+  /** "Arrumar", com um martelo. */
+  arrumar: [
+    [-80, -66, 80, 4],
+    (c) => {
+      c.beginPath();
+      c.roundRect(-76, -62, 152, 46, 16);
+      tracar(c, '#ffe9a3', 3);
+      c.beginPath();
+      c.moveTo(-10, -17);
+      c.lineTo(0, -2);
+      c.lineTo(10, -17);
+      tracar(c, '#ffe9a3', 3);
+      c.save();
+      c.translate(-52, -39);
+      c.rotate(-0.6);
+      c.beginPath();
+      c.roundRect(-3, -6, 6, 26, 2);
+      tracar(c, '#c8a076', 2);
+      c.beginPath();
+      c.roundRect(-13, -14, 26, 11, 3);
+      tracar(c, '#b4bfc2', 2);
+      c.restore();
+      c.font = '800 24px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillStyle = TRACO;
+      c.fillText('Arrumar', 18, -31);
+    },
+  ],
+  /** Um floco de fumaça de obra. */
+  nuvem: [
+    [-44, -34, 44, 32],
+    (c) => {
+      for (const [cor, sobra] of [['#b3a590', 2.5], ['#f4eee0', 0]] as const) {
+        c.fillStyle = cor;
+        for (const [x, y, r] of [[-20, 6, 20], [0, -8, 25], [22, 4, 19], [2, 10, 20]] as const) {
+          c.beginPath();
+          c.arc(x, y, r + sobra, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
     },
   ],
   brilho: [
