@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Herdeiros: prova de arte</title><style>
+*{box-sizing:border-box;margin:0}body{width:1080px;background:#fbf3e2;color:#4a342a;font-family:"Trebuchet MS","Segoe UI",sans-serif}
+h1{font-size:44px;line-height:1.1}.topo{padding:26px 24px 12px;display:flex;justify-content:space-between;align-items:flex-end}.topo p{font-size:28px}
+.linha{padding:12px 16px 6px}.t{display:flex;align-items:center;gap:14px;padding:0 4px 8px;font-size:29px}.n{flex:none;width:56px;height:56px;border-radius:50%;background:#4a342a;color:#fbf3e2;font-weight:700;font-size:36px;display:grid;place-items:center}.t b{font-size:34px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px}.q{position:relative;border-radius:18px;overflow:hidden;border:3px solid #4a342a;height:412px;background:#efe3c8}.q img{width:100%;height:100%;object-fit:cover;display:block}
+.e{position:absolute;left:10px;top:10px;background:#fbf3e2;border:2.5px solid #4a342a;border-radius:12px;padding:2px 12px;font-size:24px;font-weight:700}
+.vazio{border-style:dashed;display:grid;place-items:center;text-align:center;font-size:29px;line-height:1.35;padding:0 30px}
+.um .q{height:auto;margin:0 16px 14px}.um .q img{height:auto}.um .topo{padding:22px 24px 14px;justify-content:flex-start;gap:16px;align-items:center}.um h1{font-size:42px}.zoom{height:528px!important}.zoom img{position:absolute;height:auto!important;object-fit:fill!important}
+</style><body><script>
+const NOME = { 1: ['Desenho por código', 'traço de caneta, tudo em 2D'], 2: ['Modelo 3D fotografado', 'contorno e cor chapada'], 3: ['Google Flow', 'você gera, eu recorto'], 4: ['Mistura', 'cenário da 1, gente, bicho e carro da 2'] };
+const p = new URLSearchParams(location.search).get('v'); const src = (v, e) => v == 3 ? `v3-flow/${e}.png` : `saida/v${v}-${e}.png`;
+const existe = async u => (await fetch(u, { method: 'HEAD' })).ok;
+window.pronto = (async () => { const h = [];
+  if (!p) { h.push(`<div class="topo"><h1>Herdeiros: qual estilo?</h1><p>mesma cena, 4 jeitos</p></div>`);
+    for (const v of [1, 2, 3, 4]) { const ok = v != 3 || await existe(src(3, 'antes')) && await existe(src(3, 'depois')); h.push(`<div class="linha"><div class="t"><span class="n">${v}</span><span><b>${NOME[v][0]}</b> · ${NOME[v][1]}</span></div><div class="par">${['antes', 'depois'].map(e => ok ? `<div class="q"><img src="${src(v, e)}"><span class="e">${e}</span></div>` : `<div class="q vazio"><div>Espaço da sua imagem<br><b>${e === 'antes' ? 'lote abandonado' : 'lote arrumado'}</b><br>instruções prontas para colar</div><span class="e">${e}</span></div>`).join('')}</div></div>`); } h.push('<div style="height:14px"></div>'); }
+  else { document.body.className = 'um'; h.push(`<div class="topo"><span class="n">${p}</span><h1>${NOME[p][0]}</h1></div>`); for (const e of ['antes', 'depois']) h.push(`<div class="q"><img src="${src(p, e)}"><span class="e">${e}</span></div>`); h.push(`<div class="q zoom"><img src="${src(p, 'depois')}" style="width:2050px;left:-800px;top:-750px"><span class="e">de perto</span></div>`); }
+  document.body.innerHTML = h.join(''); await Promise.all([...document.images].map(i => i.decode())); })();
+</script>
