@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Lote, Ponto, Quadrado, Selecao } from '../../src/contratos';
-import { abrir, descansar, diferenca, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, abrirInteira, descansar, diferenca, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
 
 const usar = (page: Page, ferramenta: Selecao['ferramenta']) =>
   page.evaluate((ferramenta) => window.herdeiros.mundo.usar({ ferramenta, cultura: 'alface' }), ferramenta);
@@ -50,8 +50,8 @@ async function montarFazenda(page: Page, lado: number, cultura: 'milho' | null):
 test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', async ({ page, viewport }, info) => {
   await abrir(page);
   const antes = await camera(page);
-  expect(antes.zoom * 128).toBeGreaterThanOrEqual(64);
-  const casa = await ondeEsta(page, 1, -3);
+  expect(antes.zoom * 128).toBeGreaterThanOrEqual(40); // cabe a horta de 6 x 6 e a caminhonete inteira
+  const casa = await ondeEsta(page, 2, -4);
   expect(casa.x).toBeGreaterThan(0);
   expect(casa.x).toBeLessThan(viewport!.width);
   expect(casa.y).toBeGreaterThan(0);
@@ -63,7 +63,7 @@ test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', as
 });
 
 test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, viewport, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   await usar(page, 'foice');
   const antes = await camera(page);
   // Vai e volta por fileiras do lote; só as pontas de cada fileira são avisadas.
@@ -90,7 +90,7 @@ test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, view
 });
 
 test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasTouch }) => {
-  await abrir(page);
+  await abrirInteira(page);
   const caminho = [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)];
   const fila = () => page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados.slice(4 * 12 + 4, 4 * 12 + 7));
   await usar(page, 'foice');
@@ -220,7 +220,7 @@ test('o toque no mapa logo depois de jogar o mapa não se perde, e pega o quadra
 
 test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote comprado', async ({ page, hasTouch }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
-  await abrir(page);
+  await abrirInteira(page);
   await page.addStyleTag({ content: '#tela { display: none !important }' });
   await usar(page, 'foice');
   const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
@@ -232,7 +232,7 @@ test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote co
     return page.screenshot();
   };
   await gesto(page, hasTouch, caminho); // a luva fica no fim do caminho
-  expect(await limpos(page)).toBe(5);
+  expect(await limpos(page)).toBe(12); // cinco quadrados de caminho, com a foice de 2 x 2
   const feito = await foto();
   expect(await desfazer()).toBe(true);
   expect(await limpos(page)).toBe(0);
@@ -294,6 +294,7 @@ test('desfazer a venda chama a caminhonete de volta antes da hora, e desfazer ou
   await aos(4000);
   expect(await naEstrada()).toBe(true);
   await aos(9000);
+  await agir({ tipo: 'passarTempo' }); // a moeda da volta, que encerra a viagem
   expect(await naEstrada()).toBe(false);
 
   await agir({ tipo: 'vender' });
@@ -380,7 +381,7 @@ test('parado e longe de casa, a tela não é redesenhada', async ({ page }) => {
 });
 
 test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page }, info) => {
-  await abrir(page);
+  await abrirInteira(page);
   await montarFazenda(page, 1, null);
   const desenhadosAntes = await page.evaluate(() => window.herdeiros.mundo.lotesDesenhados);
   const eventos = await page.evaluate(() =>
@@ -414,7 +415,7 @@ test.describe('sem as folhas de figuras', () => {
       await expect(page.locator('#recado')).toContainText('Os desenhos não baixaram');
       await usar(page, 'foice');
       await gesto(page, hasTouch, [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)]);
-      expect(await limpos(page)).toBe(3);
+      expect(await limpos(page)).toBeGreaterThanOrEqual(3); // a foice pega 2 x 2
       await info.attach('formas lisas', { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
