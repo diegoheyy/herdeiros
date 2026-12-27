@@ -3,53 +3,80 @@ import {
   CULTURAS,
   ErroDeProgresso,
   MELHORIAS,
+  NIVEIS_DA_CASA,
+  PRODUTOS,
   QUADRADOS_NO_LOTE,
+  QUARTOS,
+  RACOES,
   TRALHAS,
   comoTempoDeJogo,
   type ChaveLote,
   type Estado,
+  type Galinha,
+  type Galinheiro,
   type Lote,
   type NiveisDasMelhorias,
   type Quadrado,
-  type Quantidades,
+  type QuartosDoJogador,
 } from '../contratos';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 1 do progresso salvo.
+ * VERSÃO 2 do progresso salvo. A 1 não tinha `quartos`, `casa` nem `galinheiro`; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV1 {
+interface CabecalhoV2 {
   semente: number;
   relogio: { ultimaHora: number; ajuste: number };
   moedas: number;
   cesto: Record<string, number>;
   sementes: Record<string, number>;
   melhorias: Record<string, number>;
+  /** Na ordem dos quartos: 0, 1, 2, 3. */
+  quartos: boolean[];
+  casa: number;
+  galinheiro: { arrumado: boolean; galinhas: GalinhaV2[]; ovosGuardados: number };
 }
 
-interface LoteV1 {
+/** Sem `comeu`: está com fome. */
+interface GalinhaV2 {
+  comeu?: { racao: string; quando: number };
+}
+
+interface LoteV2 {
   dono: boolean;
   /** Quadrados diferentes entre si... */
-  tipos: QuadradoV1[];
+  tipos: QuadradoV2[];
   /** ...e qual deles está em cada uma das 144 posições. */
   mapa: number[];
 }
 
-interface QuadradoV1 {
+interface QuadradoV2 {
   chao: string;
   tralha?: string;
   planta?: { cultura: string; plantadaEm: number; regadaEm?: number };
 }
 
-export const FORMATO_V1: FormatoDeProgresso = {
-  versao: 1,
-  conversoes: {},
+export const FORMATO_V2: FormatoDeProgresso = {
+  versao: 2,
+  conversoes: {
+    // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
+    1: ({ cabecalho, lotes }) => ({
+      cabecalho: {
+        ...(cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro'>),
+        quartos: [true, true, true, true],
+        casa: 3,
+        galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+      } satisfies CabecalhoV2,
+      lotes,
+    }),
+  },
 
-  guardarCabecalho(estado: Estado): CabecalhoV1 {
-    const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...sobrou } = estado;
+  guardarCabecalho(estado: Estado): CabecalhoV2 {
+    const { semente, relogio, moedas, cesto, sementes, melhorias, quartos, casa, galinheiro, lotes: _lotes, ...sobrou } =
+      estado;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -59,11 +86,18 @@ export const FORMATO_V1: FormatoDeProgresso = {
       cesto: { ...cesto },
       sementes: { ...sementes },
       melhorias: { ...melhorias },
+      quartos: [...quartos],
+      casa,
+      galinheiro: {
+        arrumado: galinheiro.arrumado,
+        galinhas: galinheiro.galinhas.map(({ comeu }) => (comeu ? { comeu: { ...comeu } } : {})),
+        ovosGuardados: galinheiro.ovosGuardados,
+      },
     };
   },
 
-  guardarLote(lote: Lote): LoteV1 {
-    const tipos: QuadradoV1[] = [];
+  guardarLote(lote: Lote): LoteV2 {
+    const tipos: QuadradoV2[] = [];
     const posicoes = new Map<string, number>();
     const mapa = lote.quadrados.map((quadrado) => {
       const salvo = guardarQuadrado(quadrado);
@@ -87,15 +121,18 @@ export const FORMATO_V1: FormatoDeProgresso = {
       semente: inteiro(c['semente'], 'semente', 0, 2 ** 32 - 1),
       relogio: { ultimaHora: numero(relogio['ultimaHora'], 'ultimaHora'), ajuste: numero(relogio['ajuste'], 'ajuste') },
       moedas: inteiro(c['moedas'], 'moedas'),
-      cesto: abrirQuantidades(c['cesto'], 'cesto'),
-      sementes: abrirQuantidades(c['sementes'], 'sementes'),
+      cesto: abrirQuantidades(PRODUTOS, c['cesto'], 'cesto'),
+      sementes: abrirQuantidades(CULTURAS, c['sementes'], 'sementes'),
       melhorias: abrirMelhorias(c['melhorias']),
+      quartos: abrirQuartos(c['quartos']),
+      casa: NIVEIS_DA_CASA.find((n) => n === c['casa']) ?? falhar('casa'),
+      galinheiro: abrirGalinheiro(c['galinheiro']),
       lotes,
     };
   },
 };
 
-function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV1 {
+function guardarQuadrado({ chao, tralha, planta }: Quadrado): QuadradoV2 {
   return {
     chao,
     ...(tralha && { tralha: tralha.tipo }),
@@ -142,9 +179,40 @@ function abrirQuadrado(salvo: unknown, onde: string): Quadrado {
   };
 }
 
-function abrirQuantidades(salvo: unknown, onde: string): Quantidades {
+function abrirQuantidades<T extends string>(
+  ids: readonly T[],
+  salvo: unknown,
+  onde: string,
+): Readonly<Partial<Record<T, number>>> {
   const pares = Object.entries(objeto(salvo, onde));
-  return Object.fromEntries(pares.map(([id, n]) => [umDe(CULTURAS, id, onde), inteiro(n, onde)]));
+  return Object.fromEntries(pares.map(([id, n]) => [umDe(ids, id, onde), inteiro(n, onde)])) as Partial<Record<T, number>>;
+}
+
+function abrirQuartos(salvo: unknown): QuartosDoJogador {
+  const quartos = lista(salvo, 'quartos');
+  if (quartos.length !== QUARTOS.length || !quartos.every((q) => typeof q === 'boolean')) falhar('quartos');
+  return quartos as unknown as QuartosDoJogador;
+}
+
+function abrirGalinheiro(salvo: unknown): Galinheiro {
+  const g = objeto(salvo, 'galinheiro');
+  return {
+    arrumado: typeof g['arrumado'] === 'boolean' ? g['arrumado'] : falhar('galinheiro: arrumado'),
+    galinhas: lista(g['galinhas'], 'galinhas').map(abrirGalinha),
+    ovosGuardados: inteiro(g['ovosGuardados'], 'ovosGuardados'),
+  };
+}
+
+function abrirGalinha(salvo: unknown): Galinha {
+  const { comeu } = objeto(salvo, 'galinha');
+  if (comeu === undefined) return { comeu: null };
+  const refeicao = objeto(comeu, 'galinha');
+  return {
+    comeu: {
+      racao: umDe(RACOES, refeicao['racao'], 'galinha'),
+      quando: comoTempoDeJogo(numero(refeicao['quando'], 'galinha')),
+    },
+  };
 }
 
 /** Melhoria que ainda não existia quando foi salvo começa no nível 0. */

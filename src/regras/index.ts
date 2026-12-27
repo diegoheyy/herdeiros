@@ -1,26 +1,52 @@
 import {
   CULTURAS,
   LOTE_DA_SEDE,
+  PRODUTOS,
   chaveDoLote,
   comLote,
   loteDoQuadrado,
   loteGuardado,
   mesmoLugar,
+  quartoDoQuadrado,
   tempoDeJogo,
   type Acao,
   type CriarRegras,
   type EnderecoQuadrado,
   type Estado,
   type Evento,
+  type Galinha,
+  type Galinheiro,
+  type IdProduto,
   type MotivoDaRecusa,
   type Quadrado,
-  type Quantidades,
+  type QuartosDoJogador,
   type Regras,
   type TempoDeJogo,
 } from '../contratos';
-import { DADOS_DAS_CULTURAS, MOEDAS_NO_COMECO, SUCATA, VIZINHA_DA } from '../dados';
+import {
+  CASA_LIBERA,
+  DADOS_DAS_CULTURAS,
+  MOEDAS_NO_COMECO,
+  MOEDAS_NO_COMECO_NOVO,
+  RENDE_RACAO,
+  SUCATA,
+  VENDA_DO_OVO,
+  VIZINHA_DA,
+} from '../dados';
 import { estaMolhada, faseDaPlanta, prontaEm } from './crescimento';
-import { alcance, eDoJogador, precoDaMelhoria, precoDoLote, tamanhoDoCesto } from './precos';
+import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
+import {
+  alcance,
+  eDoJogador,
+  precoDaGalinha,
+  precoDaMelhoria,
+  precoDoLote,
+  precoDoQuarto,
+  proximaCasa,
+  tamanhoDoCesto,
+  temOLote,
+  temTodosOsQuartos,
+} from './precos';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 
@@ -31,10 +57,11 @@ import { levarRelogio } from './relogio';
  * |---|---|
  * | `index.ts` | o que cada ação faz, e quando a vizinha ajuda |
  * | `crescimento.ts` | fase da planta e efeito da rega |
- * | `precos.ts` | preços, alcance da mão e tamanho do cesto |
+ * | `galinhas.ts` | quando o ovo sai e quantos há no ninho |
+ * | `precos.ts` | preços, o que é do jogador, alcance da mão e tamanho do cesto |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote }) => {
+export const criarRegras: CriarRegras = ({ gerarLote, comecoNovo = false }) => {
   const lote: Regras['lote'] = (estado, endereco) =>
     loteGuardado(estado, endereco) ?? gerarLote(estado.semente, endereco);
 
@@ -58,8 +85,8 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
         if (custo === null) {
-          const jaTem = eDoJogador(estado, acao.lote) || mesmoLugar(acao.lote, LOTE_DA_SEDE);
-          return recusar(jaTem ? 'loteJaComprado' : 'loteNaoVizinho');
+          if (temOLote(estado, acao.lote) || mesmoLugar(acao.lote, LOTE_DA_SEDE)) return recusar('loteJaComprado');
+          return recusar(temTodosOsQuartos(estado) ? 'loteNaoVizinho' : 'faltaQuarto');
         }
         if (estado.moedas < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'comprouLote', lote: acao.lote, custo });
@@ -76,6 +103,76 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
         return { ...estado, moedas: estado.moedas - custo, melhorias: { ...estado.melhorias, [melhoria]: nivel } };
       }
 
+      case 'comprarQuarto': {
+        const { quarto } = acao;
+        const custo = precoDoQuarto(estado, quarto);
+        if (custo === null) return recusar(estado.quartos[quarto] ? 'quartoJaComprado' : 'quartoNaoVizinho');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        eventos.push({ tipo: 'comprouQuarto', quarto, custo });
+        const quartos = estado.quartos.map((tem, q) => tem || q === quarto) as unknown as QuartosDoJogador;
+        return { ...estado, moedas: estado.moedas - custo, quartos };
+      }
+
+      case 'melhorarCasa': {
+        const proxima = proximaCasa(estado);
+        if (!proxima) return recusar('casaNoMaximo');
+        const { nivel, preco: custo } = proxima;
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        eventos.push({ tipo: 'melhorouCasa', nivel, custo });
+        return { ...estado, moedas: estado.moedas - custo, casa: nivel };
+      }
+
+      case 'arrumarGalinheiro':
+        if (estado.galinheiro.arrumado) return recusar('galinheiroJaArrumado');
+        eventos.push({ tipo: 'arrumouGalinheiro' });
+        return comGalinheiro(estado, { arrumado: true, galinhas: [COM_FOME] });
+
+      case 'comprarGalinha': {
+        const custo = precoDaGalinha(estado);
+        if (custo === null) return recusar(estado.galinheiro.arrumado ? 'semVagaNaCasa' : 'galinheiroBaguncado');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        const { galinhas } = estado.galinheiro;
+        eventos.push({ tipo: 'comprouGalinha', galinha: galinhas.length, custo });
+        return comGalinheiro({ ...estado, moedas: estado.moedas - custo }, { galinhas: [...galinhas, COM_FOME] });
+      }
+
+      case 'alimentar': {
+        const { galinha: numero, racao } = acao;
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        const { arrumado, galinhas, ovosGuardados } = estado.galinheiro;
+        if (!arrumado) return recusar('galinheiroBaguncado');
+        const galinha = galinhas[numero];
+        if (!galinha) return estado;
+        if (situacaoDaGalinha(galinha, agora) === 'chocando') return recusar('galinhaCheia');
+        const tem = estado.cesto[racao] ?? 0;
+        if (tem === 0) return recusar('semComidaNoCesto');
+        eventos.push({ tipo: 'alimentou', galinha: numero, racao });
+        return comGalinheiro(
+          { ...estado, cesto: { ...estado.cesto, [racao]: tem - 1 } },
+          {
+            galinhas: galinhas.with(numero, { comeu: { racao, quando: agora } }),
+            ovosGuardados: ovosGuardados + ovosDa(galinha, agora),
+          },
+        );
+      }
+
+      case 'recolherOvos': {
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        const noNinho = ovosNoNinho(estado, agora);
+        if (noNinho === 0) return recusar('semOvos');
+        const quantidade = Math.min(noNinho, tamanhoDoCesto(estado) - somar(estado.cesto));
+        if (quantidade <= 0) return recusar('cestoCheio');
+        eventos.push({ tipo: 'recolheuOvos', quantidade });
+        const jaBotou = (g: Galinha) => situacaoDaGalinha(g, agora) === 'comOvo';
+        return comGalinheiro(
+          { ...estado, cesto: { ...estado.cesto, ovo: (estado.cesto.ovo ?? 0) + quantidade } },
+          {
+            galinhas: estado.galinheiro.galinhas.map((g) => (jaBotou(g) ? COM_FOME : g)),
+            ovosGuardados: noNinho - quantidade,
+          },
+        );
+      }
+
       default:
         return trabalhar(estado, acao, eventos);
     }
@@ -87,10 +184,13 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
       return {
         semente,
         relogio: { ultimaHora: em, ajuste: 0 },
-        moedas: MOEDAS_NO_COMECO,
+        moedas: comecoNovo ? MOEDAS_NO_COMECO_NOVO : MOEDAS_NO_COMECO,
         cesto: {},
         sementes: {},
         melhorias: { mao: 0, cesto: 0, regador: 0 },
+        quartos: comecoNovo ? [true, false, false, false] : [true, true, true, true],
+        casa: comecoNovo ? 1 : 3,
+        galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
         lotes: { [chaveDoLote(primeiro)]: primeiro },
       };
     },
@@ -106,19 +206,37 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
     prontaEm,
     estaMolhada,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
-    precoDeVenda: (cultura) => DADOS_DAS_CULTURAS[cultura].venda,
+    precoDeVenda,
     valorDoCesto,
     precoDoLote,
     precoDaMelhoria,
     alcance,
     tamanhoDoCesto,
+    eDoJogador,
+    precoDoQuarto,
+    casaLibera: (nivel) => CASA_LIBERA[nivel],
+    proximaCasa,
+    precoDaGalinha,
+    situacaoDaGalinha,
+    botaEm,
+    ovosNoNinho,
+    rendeRacao: (racao) => RENDE_RACAO[racao],
   };
 };
+
+const comGalinheiro = (estado: Estado, mudou: Partial<Galinheiro>): Estado => ({
+  ...estado,
+  galinheiro: { ...estado.galinheiro, ...mudou },
+});
 
 type AcaoNosQuadrados = Extract<Acao, { alvos: unknown }>;
 
 /** Limpar, preparar, plantar, regar e colher: um quadrado de cada vez, pulando os que não servem. */
 function trabalhar(estado: Estado, acao: AcaoNosQuadrados, eventos: Evento[]): Estado {
+  if (acao.tipo === 'plantar' && !CASA_LIBERA[estado.casa].culturas.includes(acao.cultura)) {
+    eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'culturaNaoLiberada' });
+    return estado;
+  }
   const agora = tempoDeJogo(estado.relogio, acao.em);
   const rascunho = new Rascunho(estado);
   const cabe = tamanhoDoCesto(estado);
@@ -136,7 +254,7 @@ function trabalhar(estado: Estado, acao: AcaoNosQuadrados, eventos: Evento[]): E
   // Mão grande na beirada pega um pedaço do vizinho: só reclama se NADA do que tocou é do jogador.
   // Na sede não há o que comprar, então também não reclama.
   if (!emTerraDoJogador && acao.alvos.some((a) => !mesmoLugar(loteDoQuadrado(a), LOTE_DA_SEDE))) {
-    recusa = 'loteDeOutro';
+    recusa = acao.alvos.some((a) => quartoDoQuadrado(a) !== null) ? 'quartoDeOutro' : 'loteDeOutro';
   }
   if (recusa) eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: recusa });
   return rascunho.pronto();
@@ -201,7 +319,7 @@ function noQuadrado(
   }
 }
 
-/** Ninguém fica preso: sem moeda, semente, cesto e planta, a vizinha dá alface. */
+/** Ninguém fica preso: sem moeda, semente, cesto, planta e ovo a caminho, a vizinha dá alface. */
 function comAjudaDaVizinha(estado: Estado, eventos: Evento[]): Estado {
   if (!semSaida(estado)) return estado;
   const { cultura, quantidade } = VIZINHA_DA;
@@ -216,15 +334,22 @@ function semSaida(estado: Estado): boolean {
     estado.moedas < SEMENTE_MAIS_BARATA &&
     somar(estado.sementes) === 0 &&
     somar(estado.cesto) === 0 &&
+    // Galinha com fome não tira ninguém do aperto. Ovo guardado ou a caminho, sim: ele vende.
+    estado.galinheiro.ovosGuardados === 0 &&
+    !estado.galinheiro.galinhas.some((g) => g.comeu) &&
     !Object.values(estado.lotes).some((l) => l.quadrados.some((q) => q.planta))
   );
 }
 
 function valorDoCesto({ cesto }: Estado): number {
-  return CULTURAS.reduce((soma, c) => soma + DADOS_DAS_CULTURAS[c].venda * (cesto[c] ?? 0), 0);
+  return PRODUTOS.reduce((soma, p) => soma + precoDeVenda(p) * (cesto[p] ?? 0), 0);
 }
 
-function somar(quantidades: Quantidades): number {
+function precoDeVenda(produto: IdProduto): number {
+  return produto === 'ovo' ? VENDA_DO_OVO : DADOS_DAS_CULTURAS[produto].venda;
+}
+
+function somar(quantidades: Readonly<Record<string, number>>): number {
   let soma = 0;
   for (const n of Object.values(quantidades)) soma += n;
   return soma;

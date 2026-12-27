@@ -5,7 +5,7 @@ import { FORMATO_ATUAL } from '../../src/salvar';
 import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 import { desempacotar, empacotar, type ProgressoBruto } from '../../src/salvar/formato';
 import { COMECO, fazendaJogada } from './apoio';
-import { FORMATO_V2_DE_MENTIRA } from './versao-de-mentira';
+import { FORMATO_V3_DE_MENTIRA } from './versao-de-mentira';
 
 const ler = (arquivo: string) => JSON.parse(readFileSync(arquivo, 'utf8')) as ProgressoBruto;
 const V1 = 'testes/progressos/v1-exemplo.json';
@@ -31,15 +31,54 @@ describe('progresso salvo', () => {
     expect(desempacotar(JSON.parse(texto), FORMATO_ATUAL)).toEqual(estado);
   });
 
-  it('progresso da versão 1 abre numa versão 2 de mentira, sem perder nada', () => {
+  it('fazenda da versão 1 vira 2 sem perder nada: lote inteiro, casa maior e galinheiro por arrumar', () => {
     const antigo = ler(V1);
     expect(antigo.versao).toBe(1);
-    const naV1 = desempacotar(antigo, FORMATO_ATUAL);
-    const naV2 = desempacotar(antigo, FORMATO_V2_DE_MENTIRA);
-    expect(naV2).toEqual(naV1);
-    const regravado = empacotar(naV2, COMECO, FORMATO_V2_DE_MENTIRA);
-    expect(regravado).toMatchObject({ versao: 2, cabecalho: { cofre: { moedas: naV1.moedas } } });
-    expect(desempacotar(regravado, FORMATO_V2_DE_MENTIRA)).toEqual(naV1);
+    const { quartos, casa, galinheiro, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
+    expect({ quartos, casa, galinheiro }).toEqual({
+      quartos: [true, true, true, true],
+      casa: 3,
+      galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+    });
+    const { lotes, ...cabecalho } = resto;
+    expect(cabecalho).toEqual(antigo.cabecalho);
+    // Regravado, cada lote sai igualzinho ao que estava no aparelho.
+    const regravado = empacotar({ ...resto, quartos, casa, galinheiro }, COMECO, FORMATO_ATUAL);
+    expect(regravado.versao).toBe(2);
+    expect(regravado.lotes).toEqual(antigo.lotes);
+    expect(Object.keys(lotes)).toEqual(Object.keys(antigo.lotes));
+  });
+
+  it('progresso da versão 1 passa pela 2 e abre numa versão 3 de mentira', () => {
+    const antigo = ler(V1);
+    const naV2 = desempacotar(antigo, FORMATO_ATUAL);
+    const naV3 = desempacotar(antigo, FORMATO_V3_DE_MENTIRA);
+    expect(naV3).toEqual(naV2);
+    const regravado = empacotar(naV3, COMECO, FORMATO_V3_DE_MENTIRA);
+    expect(regravado).toMatchObject({ versao: 3, cabecalho: { cofre: { moedas: naV2.moedas } } });
+    expect(desempacotar(regravado, FORMATO_V3_DE_MENTIRA)).toEqual(naV2);
+  });
+
+  it('confere quartos, casa e galinheiro da versão 2', () => {
+    const bom = empacotar(fazendaJogada(), COMECO, FORMATO_ATUAL);
+    const cabecalho = bom.cabecalho as Record<string, unknown>;
+    const galinheiro = { arrumado: true, galinhas: [{}, { comeu: { racao: 'milho', quando: COMECO } }], ovosGuardados: 2 };
+    const com = (mudou: Record<string, unknown>) => () => desempacotar({ ...bom, cabecalho: { ...cabecalho, ...mudou } }, FORMATO_ATUAL);
+    expect(motivo(com({ galinheiro, cesto: { ovo: 3 } }))).toBe('abriu');
+    for (const ruim of [
+      { quartos: [true, true, true] },
+      { quartos: [1, 0, 0, 0] },
+      { casa: 0 },
+      { casa: 4 },
+      { casa: undefined },
+      { sementes: { ovo: 1 } },
+      { galinheiro: undefined },
+      { galinheiro: { ...galinheiro, ovosGuardados: -1 } },
+      { galinheiro: { ...galinheiro, galinhas: [{ comeu: { racao: 'cenoura', quando: 1 } }] } },
+      { galinheiro: { ...galinheiro, galinhas: [{ comeu: { racao: 'milho' } }] } },
+    ]) {
+      expect(motivo(com(ruim)), JSON.stringify(ruim)).toBe('ilegivel');
+    }
   });
 
   it('recusa versão mais nova e dados com defeito', () => {

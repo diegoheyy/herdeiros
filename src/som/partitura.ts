@@ -23,6 +23,12 @@ const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'vendeu'>, NomeDo
   regou: 'agua',
   comprouLote: 'compra',
   comprouMelhoria: 'compra',
+  comprouQuarto: 'compra',
+  melhorouCasa: 'compra',
+  comprouGalinha: 'compra',
+  arrumouGalinheiro: 'pano',
+  alimentou: 'semente',
+  recolheuOvos: 'colher',
   vizinhaAjudou: 'presente',
   recusou: 'recusa',
 };
