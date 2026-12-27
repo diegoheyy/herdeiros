@@ -4,16 +4,16 @@ import type { FormatoDeProgresso, ProgressoBruto } from '../../src/salvar/format
 type Dados = Record<string, unknown>;
 
 /**
- * Uma versão 3 que não existe, para provar a cadeia de conversão. Nela as moedas foram para dentro
+ * Uma versão 4 que não existe, para provar a cadeia de conversão. Nela as moedas foram para dentro
  * de `cofre`, e cada lote ganhou a qualidade do solo.
  */
-export const FORMATO_V3_DE_MENTIRA: FormatoDeProgresso = {
-  versao: 3,
+export const FORMATO_V4_DE_MENTIRA: FormatoDeProgresso = {
+  versao: 4,
   conversoes: {
     ...FORMATO_ATUAL.conversoes,
-    2: ({ cabecalho, lotes }) => paraV3(cabecalho as Dados, lotes),
+    3: ({ cabecalho, lotes }) => paraV4(cabecalho as Dados, lotes),
   },
-  guardarCabecalho: (estado) => paraV3(FORMATO_ATUAL.guardarCabecalho(estado) as Dados, {}).cabecalho,
+  guardarCabecalho: (estado) => paraV4(FORMATO_ATUAL.guardarCabecalho(estado) as Dados, {}).cabecalho,
   guardarLote: (lote) => ({ ...(FORMATO_ATUAL.guardarLote(lote) as Dados), solo: 100 }),
   abrir(progresso: ProgressoBruto) {
     const { cofre, ...resto } = progresso.cabecalho as Dados & { cofre: { moedas: number } };
@@ -24,7 +24,7 @@ export const FORMATO_V3_DE_MENTIRA: FormatoDeProgresso = {
   },
 };
 
-function paraV3({ moedas, ...resto }: Dados, lotes: ProgressoBruto['lotes']) {
+function paraV4({ moedas, ...resto }: Dados, lotes: ProgressoBruto['lotes']) {
   return {
     cabecalho: { ...resto, cofre: { moedas } },
     lotes: Object.fromEntries(Object.entries(lotes).map(([chave, lote]) => [chave, { ...(lote as Dados), solo: 100 }])),
