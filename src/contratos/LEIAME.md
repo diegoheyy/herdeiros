@@ -12,6 +12,7 @@ import { criarJogo, type Estado } from '../contratos';
 | `lote.ts`, `tralha.ts`, `planta.ts` | o que há em cada quadrado |
 | `quarto.ts` | os quatro pedaços do lote (0, 0) |
 | `casa.ts`, `galinha.ts` | os três tamanhos da casa, o galinheiro e os ovos |
+| `viagem.ts` | a caminhonete que leva o cesto e volta com a moeda |
 | `melhorias.ts` | melhorias e ferramentas |
 | `estado.ts` | a fazenda inteira, e como trocar um pedaço dela |
 | `acoes.ts`, `eventos.ts` | o que o jogador faz e o que acontece por causa disso |

@@ -18,11 +18,12 @@ import {
   type NiveisDasMelhorias,
   type Quadrado,
   type QuartosDoJogador,
+  type Viagem,
 } from '../contratos';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 2 do progresso salvo. A 1 não tinha `quartos`, `casa` nem `galinheiro`; o resto é igual.
+ * VERSÃO 2 do progresso salvo. A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
@@ -38,6 +39,8 @@ interface CabecalhoV2 {
   quartos: boolean[];
   casa: number;
   galinheiro: { arrumado: boolean; galinhas: GalinhaV2[]; ovosGuardados: number };
+  /** `null`: a caminhonete está na porteira. */
+  viagem: { saiuEm: number; itens: Record<string, number>; moedas: number } | null;
 }
 
 /** Sem `comeu`: está com fome. */
@@ -65,18 +68,19 @@ export const FORMATO_V2: FormatoDeProgresso = {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => ({
       cabecalho: {
-        ...(cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro'>),
+        ...(cabecalho as Omit<CabecalhoV2, 'quartos' | 'casa' | 'galinheiro' | 'viagem'>),
         quartos: [true, true, true, true],
         casa: 3,
         galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+        viagem: null,
       } satisfies CabecalhoV2,
       lotes,
     }),
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV2 {
-    const { semente, relogio, moedas, cesto, sementes, melhorias, quartos, casa, galinheiro, lotes: _lotes, ...sobrou } =
-      estado;
+    const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
+    const { quartos, casa, galinheiro, viagem, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -93,6 +97,7 @@ export const FORMATO_V2: FormatoDeProgresso = {
         galinhas: galinheiro.galinhas.map(({ comeu }) => (comeu ? { comeu: { ...comeu } } : {})),
         ovosGuardados: galinheiro.ovosGuardados,
       },
+      viagem: viagem && { ...viagem, itens: { ...viagem.itens } },
     };
   },
 
@@ -127,6 +132,7 @@ export const FORMATO_V2: FormatoDeProgresso = {
       quartos: abrirQuartos(c['quartos']),
       casa: NIVEIS_DA_CASA.find((n) => n === c['casa']) ?? falhar('casa'),
       galinheiro: abrirGalinheiro(c['galinheiro']),
+      viagem: abrirViagem(c['viagem']),
       lotes,
     };
   },
@@ -200,6 +206,16 @@ function abrirGalinheiro(salvo: unknown): Galinheiro {
     arrumado: typeof g['arrumado'] === 'boolean' ? g['arrumado'] : falhar('galinheiro: arrumado'),
     galinhas: lista(g['galinhas'], 'galinhas').map(abrirGalinha),
     ovosGuardados: inteiro(g['ovosGuardados'], 'ovosGuardados'),
+  };
+}
+
+function abrirViagem(salvo: unknown): Viagem | null {
+  if (salvo === null) return null;
+  const v = objeto(salvo, 'viagem');
+  return {
+    saiuEm: comoTempoDeJogo(numero(v['saiuEm'], 'viagem')),
+    itens: abrirQuantidades(PRODUTOS, v['itens'], 'viagem'),
+    moedas: inteiro(v['moedas'], 'viagem'),
   };
 }
 

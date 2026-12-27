@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Estado } from '../../src/contratos';
-import { CRIACOES, compararCriacao } from '../../robo/momentos';
+import type { Estado, TempoDeJogo } from '../../src/contratos';
+import { CRIACOES, SITUACOES, comparar, compararCriacao } from '../../robo/momentos';
 import { APLICADO, DISTRAIDO, PERFIS, type Perfil } from '../../robo/perfis';
 import { jogar, type Partida } from '../../robo/robo';
 import { LINHAS_NOVAS, partidasNovas, regrasNovas as regras } from '../../robo/tabela';
@@ -57,6 +57,17 @@ describe('cuidar das galinhas vale a pena, e plantar continua valendo', () => {
   }, ESPERA);
 });
 
+describe('cada cultura continua tendo o seu momento no começo novo', () => {
+  it.each([
+    ['começo, com 25 moedas', 'alface'],
+    ['jogando, 1 lote, mão 2x2', 'cenoura'],
+    ['jogando, 12 lotes, mão 3x3', 'milho'],
+    ['entra 2 min, sai 10 min', 'milho'],
+  ])('%s: %s', (nome, cultura) => {
+    expect(comparar(SITUACOES.find((s) => s.nome === nome)!, regras).melhor).toBe(cultura);
+  }, ESPERA);
+});
+
 describe('nunca preso no começo novo', () => {
   const novo = regras.estadoInicial(3, Date.UTC(2026, 0, 1));
   const soGalinha: Estado = {
@@ -68,6 +79,7 @@ describe('nunca preso no começo novo', () => {
     ['sem moeda no primeiro minuto', { ...novo, moedas: 0 }],
     ['só com uma galinha com fome', soGalinha],
     ['gastou tudo no quarto', { ...soGalinha, quartos: [true, true, false, false] }],
+    ['só com a caminhonete na estrada', { ...soGalinha, viagem: { saiuEm: 0 as TempoDeJogo, itens: { alface: 1 }, moedas: 6 } }],
     ['gastou tudo na casinha', { ...soGalinha, casa: 2 }],
   ];
 

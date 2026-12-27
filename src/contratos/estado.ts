@@ -13,6 +13,7 @@ import type { NiveisDasMelhorias } from './melhorias';
 import type { Produtos, Quantidades } from './planta';
 import type { QuartosDoJogador } from './quarto';
 import type { Relogio } from './tempo';
+import type { Viagem } from './viagem';
 
 /**
  * ESTADO
@@ -46,6 +47,8 @@ export interface Estado {
   readonly quartos: QuartosDoJogador;
   readonly casa: NivelDaCasa;
   readonly galinheiro: Galinheiro;
+  /** `null` com a caminhonete na porteira. */
+  readonly viagem: Viagem | null;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

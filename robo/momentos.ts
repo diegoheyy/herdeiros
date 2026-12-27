@@ -8,6 +8,7 @@ import {
   type Lote,
   type NivelDaCasa,
   type NiveisDasMelhorias,
+  type Regras,
   type QuartosDoJogador,
 } from '../src/contratos';
 import { APLICADO, type Perfil } from './perfis';
@@ -65,7 +66,7 @@ export const SITUACOES: readonly Situacao[] = [
 ];
 
 /** Lucro por minuto JOGADO (o tempo com o jogo fechado não conta), plantando só `soCultura`. */
-function render(s: Situacao, soCultura: IdCultura, rega = s.perfil.rega): number {
+function render(regras: Regras, s: Situacao, soCultura: IdCultura, rega = s.perfil.rega): number {
   const { inicio, minutos } = s;
   const jogado = s.sessoes ? s.sessoes.joga / (s.sessoes.joga + s.sessoes.fora) : 1;
   const p = jogar({
@@ -88,10 +89,11 @@ export interface Comparacao {
   readonly ganhoDaRega: number;
 }
 
-export function comparar(s: Situacao): Comparacao {
-  const lucros = Object.fromEntries(CULTURAS.map((c) => [c, render(s, c)])) as Record<IdCultura, number>;
+/** Por padrão com as regras do jogo sem `comecoNovo`. */
+export function comparar(s: Situacao, jogo: Regras = regras): Comparacao {
+  const lucros = Object.fromEntries(CULTURAS.map((c) => [c, render(jogo, s, c)])) as Record<IdCultura, number>;
   const melhor = CULTURAS.reduce((a, b) => (lucros[b] > lucros[a] ? b : a));
-  return { lucros, melhor, ganhoDaRega: lucros[melhor] / render(s, melhor, false) - 1 };
+  return { lucros, melhor, ganhoDaRega: lucros[melhor] / render(jogo, s, melhor, false) - 1 };
 }
 
 /**

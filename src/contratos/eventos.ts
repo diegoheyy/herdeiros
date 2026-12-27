@@ -27,7 +27,12 @@ export type Evento =
   | { readonly tipo: 'plantou'; readonly alvo: EnderecoQuadrado; readonly cultura: IdCultura; readonly custo: number }
   | { readonly tipo: 'regou'; readonly alvo: EnderecoQuadrado }
   | { readonly tipo: 'colheu'; readonly alvo: EnderecoQuadrado; readonly cultura: IdCultura; readonly quantidade: number }
+  /** A moeda entrou na hora da venda. Só sem `comecoNovo`; com ele, são os dois eventos de baixo. */
   | { readonly tipo: 'vendeu'; readonly itens: Produtos; readonly moedas: number }
+  /** `moedas` é o que vai entrar na volta. */
+  | { readonly tipo: 'caminhoneteSaiu'; readonly itens: Produtos; readonly moedas: number }
+  /** A moeda entrou. Pode vir junto com qualquer ação, antes dos eventos dela. */
+  | { readonly tipo: 'caminhoneteVoltou'; readonly itens: Produtos; readonly moedas: number }
   | { readonly tipo: 'comprouLote'; readonly lote: EnderecoLote; readonly custo: number }
   | { readonly tipo: 'comprouMelhoria'; readonly melhoria: IdMelhoria; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'comprouQuarto'; readonly quarto: IdQuarto; readonly custo: number }
@@ -46,6 +51,8 @@ export type MotivoDaRecusa =
   | 'faltaDinheiro'
   | 'cestoCheio'
   | 'cestoVazio'
+  /** Vender com a caminhonete na estrada. */
+  | 'caminhoneteFora'
   | 'loteNaoVizinho'
   | 'loteJaComprado'
   /** Tentou trabalhar num lote que ainda não comprou. */

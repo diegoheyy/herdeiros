@@ -56,6 +56,8 @@ export interface Regras {
   precoDeVenda(produto: IdProduto): number;
   /** Quanto entra se vender agora tudo que está no cesto. */
   valorDoCesto(estado: Estado): number;
+  /** Quando a caminhonete volta com a moeda. `null` se ela está na porteira. */
+  viagemVoltaEm(estado: Estado): TempoDeJogo | null;
   /**
    * `null` quando não dá para comprar: já é do jogador, não encosta em nenhum lote dele, ou o lote
    * (0, 0) ainda não está inteiro.
@@ -95,8 +97,9 @@ export interface Resultado {
 export type CriarRegras = (opcoes: {
   readonly gerarLote: GeradorDeLote;
   /**
-   * Liga o começo pequeno (`docs/ETAPA-1-AJUSTES.md`). Só muda `estadoInicial`: quartos, casa e
-   * galinhas seguem o que está no estado, com ou sem isto. Fazenda que já existe não muda.
+   * Liga o começo pequeno (`docs/ETAPA-1-AJUSTES.md`). Muda a fazenda nova e, para todas, a viagem
+   * da caminhonete e os números de `AJUSTES_DO_COMECO_NOVO` (`src/dados/ajustes.ts`). Quartos, casa e
+   * galinhas seguem o que está no estado, com ou sem isto.
    */
   readonly comecoNovo?: boolean;
 }) => Regras;

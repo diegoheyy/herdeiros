@@ -39,6 +39,7 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   faltaDinheiro: 'Faltam moedas',
   cestoCheio: 'Cesto cheio. Toque em Vender.',
   cestoVazio: 'O cesto está vazio',
+  caminhoneteFora: 'A caminhonete ainda não voltou',
   loteNaoVizinho: 'Este lote ainda não encosta no seu',
   loteJaComprado: 'Este lote já é seu',
   loteDeOutro: 'Este lote ainda não é seu',

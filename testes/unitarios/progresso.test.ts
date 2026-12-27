@@ -34,16 +34,17 @@ describe('progresso salvo', () => {
   it('fazenda da versão 1 vira 2 sem perder nada: lote inteiro, casa maior e galinheiro por arrumar', () => {
     const antigo = ler(V1);
     expect(antigo.versao).toBe(1);
-    const { quartos, casa, galinheiro, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
-    expect({ quartos, casa, galinheiro }).toEqual({
+    const { quartos, casa, galinheiro, viagem, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
+    expect({ quartos, casa, galinheiro, viagem }).toEqual({
       quartos: [true, true, true, true],
       casa: 3,
       galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
+      viagem: null,
     });
     const { lotes, ...cabecalho } = resto;
     expect(cabecalho).toEqual(antigo.cabecalho);
     // Regravado, cada lote sai igualzinho ao que estava no aparelho.
-    const regravado = empacotar({ ...resto, quartos, casa, galinheiro }, COMECO, FORMATO_ATUAL);
+    const regravado = empacotar({ ...resto, quartos, casa, galinheiro, viagem }, COMECO, FORMATO_ATUAL);
     expect(regravado.versao).toBe(2);
     expect(regravado.lotes).toEqual(antigo.lotes);
     expect(Object.keys(lotes)).toEqual(Object.keys(antigo.lotes));
@@ -59,12 +60,13 @@ describe('progresso salvo', () => {
     expect(desempacotar(regravado, FORMATO_V3_DE_MENTIRA)).toEqual(naV2);
   });
 
-  it('confere quartos, casa e galinheiro da versão 2', () => {
+  it('confere quartos, casa, galinheiro e viagem da versão 2', () => {
     const bom = empacotar(fazendaJogada(), COMECO, FORMATO_ATUAL);
     const cabecalho = bom.cabecalho as Record<string, unknown>;
     const galinheiro = { arrumado: true, galinhas: [{}, { comeu: { racao: 'milho', quando: COMECO } }], ovosGuardados: 2 };
     const com = (mudou: Record<string, unknown>) => () => desempacotar({ ...bom, cabecalho: { ...cabecalho, ...mudou } }, FORMATO_ATUAL);
-    expect(motivo(com({ galinheiro, cesto: { ovo: 3 } }))).toBe('abriu');
+    const viagem = { saiuEm: COMECO, itens: { ovo: 2 }, moedas: 100 };
+    expect(motivo(com({ galinheiro, viagem, cesto: { ovo: 3 } }))).toBe('abriu');
     for (const ruim of [
       { quartos: [true, true, true] },
       { quartos: [1, 0, 0, 0] },
@@ -73,6 +75,10 @@ describe('progresso salvo', () => {
       { casa: undefined },
       { sementes: { ovo: 1 } },
       { galinheiro: undefined },
+      { viagem: undefined },
+      { viagem: { ...viagem, moedas: -1 } },
+      { viagem: { ...viagem, itens: { abacaxi: 1 } } },
+      { viagem: { ...viagem, saiuEm: null } },
       { galinheiro: { ...galinheiro, ovosGuardados: -1 } },
       { galinheiro: { ...galinheiro, galinhas: [{ comeu: { racao: 'cenoura', quando: 1 } }] } },
       { galinheiro: { ...galinheiro, galinhas: [{ comeu: { racao: 'milho' } }] } },

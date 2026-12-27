@@ -14,7 +14,7 @@ export const partidas = (perfil: Perfil, minutos = 32): Partida[] =>
 /** O começo novo se mede com mais partidas: na Junção, 15 passavam e 45 não. */
 export const PARTIDAS_NOVAS = 60;
 
-export const partidasNovas = (perfil: Perfil, comGalinhas = true, quantas = PARTIDAS_NOVAS, minutos = 26, primeira = 1): Partida[] =>
+export const partidasNovas = (perfil: Perfil, comGalinhas = true, quantas = PARTIDAS_NOVAS, minutos = 36, primeira = 1): Partida[] =>
   Array.from({ length: quantas }, (_, i) =>
     jogar({ regras: regrasNovas, perfil, semente: primeira + i, minutos, comGalinhas }),
   );
@@ -82,6 +82,7 @@ export const LINHAS_NOVAS: readonly Linha[] = [
   { nome: 'lote inteiro', ...alvoDe(9), medir: (p) => nunca(p.quartos[3]) },
   { nome: 'casa com varanda', ...alvoDe(15), medir: (p) => nunca(p.casas[1]) },
   { nome: '2º lote', ...alvoDe(12), medir: (p) => nunca(p.lotes[1]) },
+  { nome: '5º lote', ...alvoDe(24), medir: (p) => nunca(p.lotes[4]) },
   { nome: 'terceiro quarto', unidade: 'min', medir: (p) => nunca(p.quartos[2]) },
   { nome: '3º lote', unidade: 'min', medir: (p) => nunca(p.lotes[2]) },
   { nome: 'primeira melhoria', unidade: 'min', medir: (p) => nunca(p.primeiraMelhoria) },

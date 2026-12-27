@@ -16,7 +16,7 @@ import {
   type IdQuarto,
   type Quadrado,
 } from '../../src/contratos';
-import { CASA_LIBERA, HORAS_ACEITAS_FORA, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
+import { AJUSTES_DO_COMECO_NOVO, CASA_LIBERA, HORAS_ACEITAS_FORA, NIVEIS_DA_MAO, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
@@ -39,6 +39,7 @@ const motivo = (estado: Estado, acao: Acao) => {
   expect({ ...r.estado, relogio: null }).toEqual({ ...estado, relogio: null });
   return recusas(r.eventos);
 };
+const VIAGEM = AJUSTES_DO_COMECO_NOVO.segundosDaViagem * 1000;
 const espera = (racao: 'alface' | 'milho') => RENDE_RACAO[racao].segundos * 1000;
 
 /** Fazenda com galinhas famintas e comida no cesto. */
@@ -57,6 +58,17 @@ describe('com a opção desligada', () => {
     expect(estado).toEqual({ ...inicio, quartos: [true, true, true, true], casa: 3 });
     expect(hoje.casaLibera(estado.casa).culturas).toEqual(['alface', 'cenoura', 'milho']);
     expect(hoje.precoDoLote(estado, { x: 1, y: 0 })).toBeGreaterThan(0);
+  });
+
+  it('a venda paga na hora, o pano pega um quadrado e a alface leva 18 s', () => {
+    const hoje = criarRegras({ gerarLote });
+    const cheio = { ...hoje.estadoInicial(1, COMECO), moedas: 0, cesto: { alface: 2 } };
+    const { estado, eventos } = hoje.aplicar(cheio, { tipo: 'vender', em });
+    expect(eventos).toEqual([{ tipo: 'vendeu', itens: { alface: 2 }, moedas: 12 }]);
+    expect(estado).toMatchObject({ moedas: 12, cesto: {}, viagem: null });
+    expect(hoje.alcance(estado, 'pano')).toBe(1);
+    const pe = { cultura: 'alface', plantadaEm: comoTempoDeJogo(0), regadaEm: null } as const;
+    expect([hoje.prontaEm(pe), regras.prontaEm(pe)]).toEqual([18_000, 17_000]);
   });
 });
 
@@ -197,7 +209,7 @@ describe('galinhas', () => {
 
     const venda = fazer({ ...r.estado, cesto: { ovo: 2 } }, { tipo: 'vender', em: COMECO + HORA });
     expect(regras.valorDoCesto({ ...r.estado, cesto: { ovo: 2 } })).toBe(2 * VENDA_DO_OVO);
-    expect(venda.eventos).toEqual([{ tipo: 'vendeu', itens: { ovo: 2 }, moedas: 2 * VENDA_DO_OVO }]);
+    expect(venda.eventos).toEqual([{ tipo: 'caminhoneteSaiu', itens: { ovo: 2 }, moedas: 2 * VENDA_DO_OVO }]);
   });
 
   it('sem comida no cesto recusa, e galinha que não existe é pulada em silêncio', () => {
@@ -262,6 +274,100 @@ describe('galinhas', () => {
   });
 });
 
+describe('viagem da caminhonete', () => {
+  const carregado: Estado = { ...inicio, moedas: 10, cesto: { alface: 3, ovo: 1 } };
+  const vale = regras.valorDoCesto(carregado);
+  const vender = (hora = em): Acao => ({ tipo: 'vender', em: hora });
+  const saiu = fazer(carregado, vender()).estado;
+  /** O que `jogo.desfazer` faz: a fazenda de antes, com o relógio de agora. */
+  const desfazer = (volta: Estado, atual: Estado, hora: number) => passar({ ...volta, relogio: atual.relogio }, hora);
+
+  it('leva o cesto, e a moeda só entra na volta', () => {
+    expect(fazer(carregado, vender()).eventos).toEqual([{ tipo: 'caminhoneteSaiu', itens: carregado.cesto, moedas: vale }]);
+    expect(saiu).toMatchObject({ moedas: 10, cesto: {}, viagem: { saiuEm: COMECO, itens: carregado.cesto, moedas: vale } });
+    expect(regras.viagemVoltaEm(carregado)).toBeNull();
+    expect(regras.viagemVoltaEm(saiu)).toBe(COMECO + VIAGEM);
+    expect(passar(saiu, COMECO + VIAGEM - 1).moedas).toBe(10);
+    const volta = fazer(saiu, { tipo: 'passarTempo', em: COMECO + VIAGEM });
+    expect(volta.eventos).toEqual([{ tipo: 'caminhoneteVoltou', itens: carregado.cesto, moedas: vale }]);
+    expect(volta.estado).toMatchObject({ moedas: 10 + vale, viagem: null });
+  });
+
+  it('enquanto está fora não vende de novo, mas o resto do jogo segue', () => {
+    const colheu = { ...saiu, cesto: { alface: 1 } };
+    expect(motivo(colheu, vender(COMECO + 1000))).toEqual(['caminhoneteFora']);
+    expect(motivo(saiu, vender(COMECO + 1000))).toEqual(['caminhoneteFora']);
+    expect(fazer(saiu, { tipo: 'limpar', em: COMECO + 1000, alvos: [{ x: 0, y: 0 }] }).eventos[0]!.tipo).toBe('limpou');
+  });
+
+  it('a moeda entra antes da ação que chega depois da hora: dá para gastar e vender na mesma', () => {
+    const rico = { ...saiu, viagem: { ...saiu.viagem!, moedas: 500 }, cesto: { alface: 1 } };
+    const hora = COMECO + VIAGEM;
+    expect(fazer(rico, { tipo: 'comprarQuarto', em: hora, quarto: 1 }).eventos.map((e) => e.tipo)).toEqual(['caminhoneteVoltou', 'comprouQuarto']);
+    expect(fazer(rico, vender(hora)).eventos.map((e) => e.tipo)).toEqual(['caminhoneteVoltou', 'caminhoneteSaiu']);
+  });
+
+  it('chega com o jogo fechado, depois de salvar e abrir, e paga uma vez só', () => {
+    const aberto = desempacotar(JSON.parse(JSON.stringify(empacotar(saiu, COMECO, FORMATO_ATUAL))), FORMATO_ATUAL);
+    expect(aberto).toEqual(saiu);
+    let estado = aberto;
+    let pagou = 0;
+    for (let i = 0; i < 300; i++) {
+      // Relógio do aparelho pulando para todo lado, para trás e para frente.
+      const r = fazer(estado, { tipo: 'passarTempo', em: COMECO + Math.round((sortear(9, i) - 0.4) * 1000 * HORA) });
+      pagou += r.eventos.filter((e) => e.tipo === 'caminhoneteVoltou').length;
+      estado = r.estado;
+    }
+    expect(pagou).toBe(1);
+    expect(estado.moedas).toBe(10 + vale);
+  });
+
+  it('atrasar o relógio no meio não prende a caminhonete', () => {
+    const atrasado = passar(passar(saiu, COMECO + 3000), COMECO - 24 * HORA);
+    expect(passar(atrasado, COMECO - 24 * HORA + VIAGEM - 3001).viagem).not.toBeNull();
+    expect(passar(atrasado, COMECO - 24 * HORA + VIAGEM - 3000).moedas).toBe(10 + vale);
+  });
+
+  it('desfazer a venda, no meio da viagem ou depois da volta, devolve a carga e não deixa moeda', () => {
+    for (const depois of [3000, VIAGEM, VIAGEM + 60_000]) {
+      const hora = COMECO + depois;
+      const desfeito = desfazer(carregado, passar(saiu, hora), hora);
+      expect(desfeito).toMatchObject({ moedas: 10, cesto: carregado.cesto, viagem: null });
+      expect(passar(desfeito, hora + HORA).moedas).toBe(10);
+      expect(fazer(desfeito, vender(hora)).eventos.map((e) => e.tipo)).toEqual(['caminhoneteSaiu']);
+    }
+  });
+
+  it('desfazer outro gesto feito durante a viagem não perde nem duplica a moeda', () => {
+    const gesto: Acao = { tipo: 'limpar', em: COMECO + 2000, alvos: [{ x: 0, y: 0 }] };
+    const limpou = fazer(saiu, gesto).estado;
+    // Desfeito ainda com ela na estrada, na hora da volta, e bem depois.
+    for (const depois of [3000, VIAGEM, VIAGEM + 60_000]) {
+      const hora = COMECO + depois;
+      const desfeito = desfazer(saiu, passar(limpou, hora), hora);
+      expect(desfeito.lotes).toEqual(saiu.lotes);
+      expect(desfeito.viagem === null).toBe(depois >= VIAGEM);
+      expect(passar(desfeito, hora + HORA).moedas).toBe(10 + vale);
+    }
+  });
+});
+
+describe('foice e níveis da mão', () => {
+  it('corta 2 x 2 desde o começo, e todo nível até o último ainda aumenta alguma coisa', () => {
+    const ferramentas = ['pano', 'enxada', 'semente', 'cesto'] as const;
+    const lados = (mao: number) => ferramentas.map((f) => regras.alcance({ ...inicio, melhorias: { ...inicio.melhorias, mao } }, f));
+    expect(lados(0)).toEqual([2, 1, 1, 1]);
+    for (let nivel = 1; nivel <= NIVEIS_DA_MAO.length; nivel++) {
+      const [antes, depois] = [lados(nivel - 1), lados(nivel)];
+      for (const [i, lado] of depois.entries()) expect(lado - antes[i]!).toBeOneOf([0, 1]);
+      expect(depois).not.toEqual(antes);
+    }
+    expect(lados(NIVEIS_DA_MAO.length)).toEqual([5, 5, 5, 5]);
+    const noMaximo = { ...inicio, melhorias: { ...inicio.melhorias, mao: NIVEIS_DA_MAO.length } };
+    expect(regras.precoDaMelhoria(noMaximo, 'mao')).toBeNull();
+  });
+});
+
 describe('vizinha', () => {
   const pobre = (galinheiro: Partial<Estado['galinheiro']>): Estado => ({
     ...inicio,
@@ -277,11 +383,21 @@ describe('vizinha', () => {
     expect(CASA_LIBERA[1].culturas).toContain(VIZINHA_DA.cultura);
   });
 
+  it('com a moeda a caminho não ajuda; se nada está a caminho, ajuda', () => {
+    const vendeu = fazer({ ...pobre({}), cesto: { alface: 1 } }, { tipo: 'vender', em });
+    expect(vendeu.eventos.map((e) => e.tipo)).toEqual(['caminhoneteSaiu']);
+    expect(ajudou(vendeu.estado)).toEqual([]);
+    const voltou = fazer(vendeu.estado, { tipo: 'passarTempo', em: COMECO + VIAGEM });
+    expect(voltou.eventos.map((e) => e.tipo)).toEqual(['caminhoneteVoltou']);
+    expect(ajudou({ ...voltou.estado, moedas: 0 })).toEqual(['vizinhaAjudou']);
+  });
+
   it('dar a última alface para a galinha, sem moeda, ainda leva a dinheiro', () => {
     const estado = repetir(regras, { ...pobre({}), cesto: { alface: 1 } }, [
       { tipo: 'alimentar', em, galinha: 0, racao: 'alface' },
       { tipo: 'recolherOvos', em: COMECO + espera('alface') },
       { tipo: 'vender', em: COMECO + espera('alface') },
+      { tipo: 'passarTempo', em: COMECO + espera('alface') + VIAGEM },
     ]);
     expect(estado.moedas).toBe(VENDA_DO_OVO);
     expect(estado.sementes).toEqual({});
@@ -326,10 +442,16 @@ describe('partida qualquer, no começo novo', () => {
     const vistos = new Set<string>();
     let estado = congelar({ ...regras.estadoInicial(semente, COMECO), moedas: 1500 });
     const primeiro = estado;
+    let [saiu, voltou] = [0, 0];
     acoes.forEach((acao, i) => {
       const r = regras.aplicar(estado, congelar(acao));
       estado = congelar(r.estado);
-      for (const e of r.eventos) vistos.add(e.tipo);
+      for (const e of r.eventos) {
+        vistos.add(e.tipo);
+        if (e.tipo === 'caminhoneteSaiu') saiu += e.moedas;
+        if (e.tipo === 'caminhoneteVoltou') voltou += e.moedas;
+      }
+      expect(voltou + (estado.viagem?.moedas ?? 0)).toBe(saiu);
       if (i % 50) return;
       const noCesto = Object.values(estado.cesto).reduce((a, b) => a + b, 0);
       expect(noCesto).toBeLessThanOrEqual(regras.tamanhoDoCesto(estado));
@@ -342,7 +464,7 @@ describe('partida qualquer, no começo novo', () => {
       expect(desempacotar(JSON.parse(JSON.stringify(empacotar(estado, COMECO, FORMATO_ATUAL))), FORMATO_ATUAL)).toEqual(estado);
     });
     expect(repetir(regras, primeiro, acoes)).toEqual(estado);
-    for (const tipo of ['comprouQuarto', 'melhorouCasa', 'arrumouGalinheiro', 'comprouGalinha', 'alimentou', 'recolheuOvos', 'vendeu', 'recusou']) {
+    for (const tipo of ['comprouQuarto', 'melhorouCasa', 'arrumouGalinheiro', 'comprouGalinha', 'alimentou', 'recolheuOvos', 'caminhoneteSaiu', 'caminhoneteVoltou', 'recusou']) {
       expect([...vistos]).toContain(tipo);
     }
   });

@@ -27,7 +27,7 @@ export type Acao =
   | (AcaoNosQuadrados<'plantar'> & { readonly cultura: IdCultura })
   | AcaoNosQuadrados<'regar'>
   | AcaoNosQuadrados<'colher'>
-  /** Põe o cesto inteiro na caminhonete e recebe. */
+  /** Põe o cesto inteiro na caminhonete. Com `comecoNovo`, ela sai e a moeda entra na volta. */
   | AcaoSimples<'vender'>
   | (AcaoSimples<'comprarLote'> & { readonly lote: EnderecoLote })
   | (AcaoSimples<'comprarMelhoria'> & { readonly melhoria: IdMelhoria })

@@ -17,3 +17,4 @@ export * from './sorteio';
 export * from './telas';
 export * from './tempo';
 export * from './tralha';
+export * from './viagem';

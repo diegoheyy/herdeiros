@@ -32,4 +32,4 @@ npm run robo
 
 ## No limite
 
-A primeira colheita do distraído dá 59 s nas 60 partidas do teste e 60 s em outras 200, para um alvo de menos de 60. Alface em 17 s, e não 18, resolve (58 s), mas tira o 2º lote do jogo sem `comecoNovo` da faixa dele. É para mudar quando ele sair.
+O 5º lote do distraído dá 31 min, para um teto de 32,4. Se algo o atrasar mais, é o primeiro alvo a estourar.
