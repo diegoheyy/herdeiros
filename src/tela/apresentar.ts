@@ -20,7 +20,7 @@ export interface OpcoesDaApresentacao extends Pick<Opcoes, 'raiz' | 'jogo' | 're
   ocupada(): boolean;
 }
 
-type Id = 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco';
+type Id = 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area';
 
 interface Novidade {
   readonly id: Id;
@@ -52,7 +52,24 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
   };
   const agora = () => tempoDeJogo(o.jogo.estado.relogio, o.hora());
 
+  const precisa = (e: Estado) => (e.gente?.ajudantes ?? []).findIndex((a) => a.funcao === null);
+  const semArea = (e: Estado) => (e.gente?.ajudantes ?? []).findIndex((a) => a.funcao !== null && a.funcao !== 'galinhas' && a.funcao !== 'vender' && a.area.length === 0);
+
   const NOVIDADES: readonly Novidade[] = [
+    {
+      id: 'funcao',
+      texto: 'Toque no ajudante e escolha o serviço dele.',
+      serve: (e) => precisa(e) >= 0,
+      feita: (_eventos) => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao !== null)),
+      alvo: () => o.mundo.ajudanteNaTela(Math.max(0, precisa(o.jogo.estado))),
+    },
+    {
+      id: 'area',
+      texto: 'Toque no ajudante e pinte onde ele trabalha.',
+      serve: (e) => semArea(e) >= 0,
+      feita: (_eventos) => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.area.length > 0)),
+      alvo: () => o.mundo.ajudanteNaTela(Math.max(0, semArea(o.jogo.estado))),
+    },
     {
       id: 'quadro',
       texto: 'Chegaram os pedidos! Toque no quadro, ao lado da porteira.',
@@ -87,6 +104,13 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
       serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.cesto[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
       feita: (eventos) => eventos.some((ev) => ev.tipo === 'caminhoneteSaiu'),
       alvo: () => meioDe(document.getElementById('vender')!),
+    },
+    {
+      id: 'contratar',
+      texto: 'Já dá para ter ajuda! Toque na casa e contrate um ajudante.',
+      serve: (e) => !e.gente && (o.regras.situacaoDaGente(e)?.precoDoAjudante ?? Infinity) <= e.moedas,
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'contratou'),
+      alvo: () => o.mundo.sedeNaTela('casa'),
     },
   ];
 

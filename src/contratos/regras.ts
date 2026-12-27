@@ -2,6 +2,7 @@ import type { Acao } from './acoes';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
+import type { SituacaoDaGente } from './gente';
 import type { Galinha, IdRacao, RendeRacao, SituacaoDaGalinha } from './galinha';
 import type { GeradorDeLote, Lote } from './lote';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
@@ -91,6 +92,11 @@ export interface Regras {
   /** Tudo que dá para plantar agora: o que a casa libera mais as licenças. */
   culturasLiberadas(estado: Estado): readonly IdCultura[];
 
+  /** `null` sem a Etapa 3. */
+  situacaoDaGente(estado: Estado): SituacaoDaGente | null;
+  /** `null` no máximo ou sem esse ajudante. */
+  precoDaVelocidade(estado: Estado, ajudante: number): number | null;
+
   // Daqui para baixo, `null` ou vazio enquanto `estado.negocio` não existe.
   situacaoDoPaiol(estado: Estado): SituacaoDoPaiol | null;
   pedidos(estado: Estado, agora: TempoDeJogo): readonly PedidoNoQuadro[];
@@ -110,4 +116,6 @@ export type CriarRegras = (opcoes: {
   readonly gerarLote: GeradorDeLote;
   /** Pedidos, paiol, preço que varia e licenças. Desligada, o jogo é o da Etapa 1. */
   readonly etapa2?: boolean;
+  /** Ajudantes. */
+  readonly etapa3?: boolean;
 }) => Regras;

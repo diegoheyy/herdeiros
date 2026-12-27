@@ -34,6 +34,10 @@ npm run robo
 
 O 5º lote do distraído dá 31,7 min, para um teto de 32,4. Se algo o atrasar mais, é o primeiro alvo a estourar.
 
+## Etapa 3
+
+O robô com `comGente` contrata assim que o ajudante vira o objetivo mais barato e dá colher, plantar e vender aos três primeiros. "Um lote rodando sozinho" é esse trio. A linha "lote sozinho" roda a fazenda sem ninguém tocar.
+
 ## Etapa 2
 
 A tabela da Etapa 2 joga com a opção `etapa2` ligada: o robô entrega pedido, guarda no paiol o que eles pedem, planta o que falta, troca o que só sai com planta de mais de 10 minutos e compra licença assim que pode. Os tempos contam da casa com varanda.

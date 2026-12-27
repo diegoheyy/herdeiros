@@ -72,6 +72,8 @@ export interface Folha {
   readonly pixelsPorQuadrado: number;
   /** Só enfeite em movimento: o jogo pode abrir sem ela e baixar depois. Enquanto não chega, fica sem o enfeite. */
   readonly depois?: true;
+  /** Os ajudantes: só se baixa quando há algum. */
+  readonly gente?: true;
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -135,7 +137,7 @@ export interface Sequencia {
  * Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`.
  * `paradaVazia` e `andandoVazia` são a caminhonete sem carga; `parada` e `andando`, com ela.
  */
-export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'paradaVazia', 'andandoVazia'] as const;
+export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'paradaVazia', 'andandoVazia', 'vender', 'limpar', 'plantar', 'colher', 'galinhas', 'descansando'] as const;
 export type NomeDaSequencia = (typeof SEQUENCIAS)[number];
 
 /** Para onde a figura olha NA TELA, em volta do relógio. L é leste, direita; S é para baixo. */
@@ -244,7 +246,7 @@ export type NomeDaFigura =
   | `mao/${IdFerramenta | 'racao' | 'cestoFundo' | 'cestoFrente'}`
   | `colheita/${ItemDoCesto}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number] | (typeof CENARIO_DA_ETAPA_2)[number]}`
-  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando'}`;
+  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando' | `ajudante${1 | 2 | 3}`}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
 export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
@@ -270,6 +272,9 @@ export const FIGURAS_DA_ETAPA_2: readonly NomeDaFigura[] = [
   ...CULTURAS_COM_LICENCA.flatMap((c) => FASES.map((f) => `planta/${c}/${f}` as const)),
   ...CENARIO_DA_ETAPA_2.map((c) => `cenario/${c}` as const),
 ];
+
+/** Os ajudantes: o mesmo corpo com três roupas. */
+export const FIGURAS_DA_ETAPA_3: readonly NomeDaFigura[] = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'];
 
 export interface PecaNoCesto {
   readonly item: ItemDoCesto;

@@ -1,6 +1,7 @@
 import type { Lote, Quadrado } from './lote';
 import type { NivelDaCasa } from './casa';
 import type { Galinheiro } from './galinha';
+import type { Gente } from './gente';
 import {
   chaveDoLote,
   indiceNoLote,
@@ -52,6 +53,8 @@ export interface Estado {
   readonly viagem: Viagem | null;
   /** Pedidos, paiol, preços e licenças. Ausente: ainda não abriram (ver `negocio.ts`). */
   readonly negocio?: Negocio;
+  /** Os ajudantes (Etapa 3). Ausente: ninguém foi contratado. */
+  readonly gente?: Gente;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

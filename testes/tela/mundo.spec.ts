@@ -218,19 +218,27 @@ test('o toque no mapa logo depois de jogar o mapa não se perde, e pega o quadra
   expect(await page.evaluate(() => (window as unknown as { longe?: number }).longe)).toBeLessThanOrEqual(32.01);
 });
 
-test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote comprado', async ({ page, hasTouch }, info) => {
+/** Mapa parado e sem os botões, para as fotos se compararem. */
+async function paraFotografar(page: Page) {
+  // Fotografar e comparar 1920x1080 sem placa de vídeo leva meio minuto, e o que se confere não muda numa tela menor.
+  if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
   await page.addStyleTag({ content: '#tela { display: none !important }' });
-  await usar(page, 'foice');
-  const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
-  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
-  // A placa arredonda a cor um pouquinho diferente conforme a ordem do desenho: não se vê, e não conta.
-  const [IGUAL, MUDOU] = [0.00002, 0.002];
-  const foto = async () => {
+  return async () => {
     await page.waitForTimeout(400);
     return page.screenshot();
   };
+}
+
+// A placa arredonda a cor um pouquinho diferente conforme a ordem do desenho: não se vê, e não conta.
+const [IGUAL, MUDOU] = [0.00002, 0.002];
+
+test('desfazer devolve a varrida inteira ao mapa, com a tralha', async ({ page, hasTouch }) => {
+  const foto = await paraFotografar(page);
+  await usar(page, 'foice');
+  const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
   await gesto(page, hasTouch, caminho); // a luva fica no fim do caminho
   expect(await limpos(page)).toBe(12); // cinco quadrados de caminho, com a foice de 2 x 2
   const feito = await foto();
@@ -244,7 +252,12 @@ test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote co
   expect(await diferenca(page, await foto(), feito)).toBeLessThan(IGUAL);
   await desfazer();
   expect(await diferenca(page, await foto(), sujo)).toBeLessThan(IGUAL);
+});
 
+test('desfazer a compra tira o lote, e a placa e a cerca voltam', async ({ page }, info) => {
+  const foto = await paraFotografar(page);
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
+  const sujo = await foto();
   // Comprar refaz os lotes da tela, e desfazer também: a placa e a cerca velha voltam.
   await page.evaluate(() => {
     const { jogo, regras } = window.herdeiros;

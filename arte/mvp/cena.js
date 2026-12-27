@@ -125,3 +125,12 @@
   }; const C0 = '#9c7556';
   g.CENA_MVP = { VISTAS, monta, mundo };
 })(window);
+// Etapa 3: os ajudantes ao lado da galinha e da caminhonete, para conferir o traço e o tamanho.
+(function (g) {
+  g.CENA_MVP.VISTAS.gente = () => { const { quadro, LISTA, K, tela } = g.MVP; const c = tela(1500, 1330), x = c.getContext('2d'); x.fillStyle = '#d3dab2'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; const z = 1.3 / K;
+    const por = (nome, seq, dir, i, X, Y) => { const l = LISTA[nome].sequencias[seq].dir[dir], q = quadro(nome, l[i % l.length]), s = q.sombra || (LISTA[nome].s && null); if (q.sombra) { x.globalAlpha = .27; x.drawImage(q.sombra.im, X - q.sombra.apoio.x * z, Y - q.sombra.apoio.y * z, q.sombra.im.width * z, q.sombra.im.height * z); x.globalAlpha = 1; } x.drawImage(q.im, X - q.apoio.x * z, Y - q.apoio.y * z, q.im.width * z, q.im.height * z); for (const r of q.sobre || []) x.drawImage(r.im, X - r.apoio.x * z, Y - r.apoio.y * z, r.im.width * z, r.im.height * z); };
+    ['SE', 'SO', 'NO', 'NE'].forEach((d, i) => { por('movel/ajudante1', 'parada', d, 0, 90 + i * 130, 170); por('movel/ajudante2', 'andando', d, 1, 640 + i * 130, 170); por('movel/ajudante3', 'parada', d, 0, 90 + i * 130, 360); });
+    por('movel/galinha', 'parada', 'SE', 0, 680, 360); por('movel/galinha', 'andando', 'SO', 1, 800, 360); por('movel/caminhonete', 'parada', 'SO', 0, 1150, 400);
+    ['limpar', 'plantar', 'colher', 'galinhas', 'vender', 'descansando'].forEach((s, j) => [0, 1, 2, 3].forEach((i) => { por('movel/ajudante' + (1 + j % 3), s, 'SE', i, 100 + i * 140 + (j % 2) * 750, 580 + Math.floor(j / 2) * 250); }));
+    return c; };
+})(window);

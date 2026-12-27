@@ -56,6 +56,8 @@ export interface OpcoesDaPartida {
   readonly semCompras?: boolean;
   /** Arruma o galinheiro, compra galinha, dá comida e recolhe ovo. */
   readonly comGalinhas?: boolean;
+  /** Contrata ajudantes e dá função a eles (Etapa 3). */
+  readonly comGente?: boolean;
 }
 
 /** Tempos em segundos desde que o jogo abriu; `null` se não aconteceu. */
@@ -95,6 +97,8 @@ export interface Partida {
   readonly escolhas: readonly number[];
   /** O mesmo, contando também o que o dinheiro ainda não compra. Só para informação. */
   readonly escolhasNaLoja: readonly number[];
+  /** Etapa 3: quando contratou cada ajudante. Com os três primeiros, um lote roda sozinho. */
+  readonly ajudantes: readonly number[];
 }
 
 interface Plano {
@@ -158,6 +162,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   let vizinha = 0;
   const licencas: number[] = [];
   let pedidos = 0;
+  const ajudantes: number[] = [];
   const escolhas: number[] = [];
   const escolhasNaLoja: number[] = [];
 
@@ -203,6 +208,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       } else if (e.tipo === 'recusou' && e.motivo === 'cestoCheio') cestoEncheu++;
       else if (e.tipo === 'vizinhaAjudou') vizinha++;
       else if (e.tipo === 'entregouPedido') pedidos++;
+      else if (e.tipo === 'contratou') ajudantes.push(segundos());
       else if (e.tipo === 'comprouLicenca') licencas.push(segundos());
       else if (e.tipo === 'caminhoneteVoltou' || e.tipo === 'limpou') lucrar(e.moedas);
       else if (e.tipo === 'plantou') {
@@ -385,6 +391,9 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       const com = { ...e, galinheiro: { ...e.galinheiro, galinhas: [...e.galinheiro.galinhas, { comeu: null }] } };
       juntar(galinha, renda(com) - hoje, () => ({ tipo: 'comprarGalinha', em: agora }));
     }
+    const doAjudante = opcoes.comGente ? regras.situacaoDaGente(e)?.precoDoAjudante : null;
+    // Um ajudante dá conta de uns 36 quadrados por minuto.
+    if (doAjudante) juntar(doAjudante, 36 * lucroPorQuadrado(e), () => ({ tipo: 'contratar', em: agora }));
     const { negocio } = e;
     if (!negocio) return lista;
     const paiol = regras.situacaoDoPaiol(e)!;
@@ -480,7 +489,23 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const lote = proximoLote();
     const doLote = lote && regras.precoDoLote(estado, lote);
     if (lote && doLote !== null) lista.push({ preco: doLote, comprar: () => ({ tipo: 'comprarLote', em: agora, lote }) });
+    const ajudante = opcoes.comGente ? regras.situacaoDaGente(estado)?.precoDoAjudante : null;
+    if (ajudante) lista.push({ preco: ajudante, comprar: () => ({ tipo: 'contratar', em: agora }) });
     return lista.sort((a, b) => a.preco - b.preco)[0] ?? null;
+  }
+
+  const lucroPorQuadrado = (e: Estado) =>
+    Math.max(...regras.culturasLiberadas(e).map((c) => regras.precoDeVenda(c) - regras.precoDaSemente(c)));
+
+  /** Dá função a quem chegou: colher, plantar e vender primeiro, que é o lote rodando sozinho. */
+  function darServico(): boolean {
+    const lista = jogo.estado.gente?.ajudantes ?? [];
+    const novo = lista.findIndex((a) => a.funcao === null);
+    if (novo < 0) return false;
+    const funcao = (['colher', 'plantar', 'vender', 'galinhas', 'limpar'] as const)[novo % 5]!;
+    gastar(perfil.decidir + perfil.comprar);
+    executar({ tipo: 'darFuncao', em: agora, ajudante: novo, funcao, ...(funcao === 'plantar' && { cultura: escolherCultura() }) });
+    return true;
   }
 
   /** O preço da próxima galinha, se quer mais uma. Quem faz conta quer que ela se pague depressa. */
@@ -671,6 +696,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
         return true;
       }
     }
+    if (opcoes.comGente && darServico()) return true;
     if (cuidarDasGalinhas()) return true;
     // O que sobrou no paiol só se vende voltando ao cesto.
     if (estado.negocio && naPorteira && !cheio) {
@@ -760,6 +786,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     pedidos,
     escolhas,
     escolhasNaLoja,
+    ajudantes,
   };
 }
 

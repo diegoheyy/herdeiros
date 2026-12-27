@@ -5,6 +5,7 @@ export * from './estado';
 export * from './eventos';
 export * from './figuras';
 export * from './galinha';
+export * from './gente';
 export * from './jogo';
 export * from './lote';
 export * from './medidas';

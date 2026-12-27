@@ -30,6 +30,9 @@ import {
   type Produtos,
   type Selecao,
   type Toque,
+  LADO_DO_QUARTO,
+  type ChaveQuarto,
+  type Pintura,
 } from '../contratos';
 import { Gesto } from '../mao/gesto';
 import { Luva } from '../mao/luva';
@@ -79,6 +82,8 @@ const COMENDO_MS = 5000;
 /** Largura de tela que cabe a horta do começo e a caminhonete inteira, em unidades do mundo. */
 const CABE_AO_ABRIR = 1150;
 
+import { GENTE_MS, montarGente } from './gente';
+
 export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indice, hora }) => {
   Batcher.defaultOptions.maxTextures = FOLHAS_JUNTAS;
   const app = new Application();
@@ -117,7 +122,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   sombraUnida.filterArea = areaDaTela;
   const luva = new Luva(figuras, calmo, agora);
   app.stage.addChild(chao, sombraUnida, coisas, porCima, luva.corpo);
-  const camadasDoMapa = [chao, sombras, coisas, porCima];
+  const gente = montarGente(figuras, calmo);
+  app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
+  const camadasDoMapa = [chao, gente.areas, sombras, coisas, porCima];
+  let pintura: Pintura | null = null;
+  let pintado: string | null = null;
 
   // ---------- lotes ----------
   const camera = new CameraDoMapa();
@@ -245,6 +254,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       total: galinheiro.galinhas.length,
       galinhas: galinheiro.galinhas.slice(0, GALINHAS).map((g) => (g.comeu && t - g.comeu.quando < COMENDO_MS ? 'comendo' : regras.situacaoDaGalinha(g, t))),
       ovos: regras.ovosNoNinho(jogo.estado, t),
+      alojamento: jogo.estado.gente?.alojamento ?? 0,
     };
   }
 
@@ -360,6 +370,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     viver();
     continuar();
     ruaMudou = dirigir() || ruaMudou;
+    if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (efeitos.ativos) sujo = true;
     if (!sujo) {
       if (!luva.ativa && !ruaMudou) return;
@@ -385,6 +396,39 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sujo = efeitos.ativos;
   }
 
+  let gentes = 0;
+  /** Os ajudantes andam no mesmo passo do enfeite; fora da tela não se desenham. */
+  function viverGente(): boolean {
+    const t = agora();
+    if (t - gentes < GENTE_MS) return false;
+    gentes = t;
+    return gente.mover(jogo.estado, {
+      t,
+      tempo: tempo(),
+      pintando: pintura?.ajudante ?? null,
+      lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
+      naCamada: (p) => naCamada(paraMundo(p)),
+      aVista: (p) => {
+        const { x, y } = camera.naTela(paraMundo(p));
+        return x > -80 && x < camera.largura + 80 && y > -40 && y < camera.altura + 160;
+      },
+      ancora: chaveDoLote(ancora),
+    });
+  }
+
+  /** Um quarto por vez, sem repetir na mesma passada. */
+  function pintarEm(ponto: Ponto, comeco: boolean): void {
+    const q = inteiro(camera.noChao(ponto));
+    const lote = loteDoQuadrado(q);
+    const [x, y] = [q.x - lote.x * LADO_DO_LOTE, q.y - lote.y * LADO_DO_LOTE];
+    const chave: ChaveQuarto = `${lote.x},${lote.y}:${(x < LADO_DO_QUARTO ? 0 : 1) + (y < LADO_DO_QUARTO ? 0 : 2)}`;
+    if (!comeco && chave === pintado) return;
+    pintado = chave;
+    if (eMeu(lote)) pintura?.aoPassar(chave, comeco);
+    sujo = true;
+    gentes = 0;
+  }
+
   /** As plantas crescem sem ninguém mandar ação. */
   const crescimento = setInterval(() => {
     const t = tempo();
@@ -404,17 +448,19 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (t < proximaVida || calmo()) return;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
     sede?.mexer(t);
-    // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos.
-    alertas.y = -7 * Math.abs(Math.sin(t / 260));
-    const brilha = t % 2000 < 300;
+    // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos. De longe o
+    // balanço é de um pixel e redesenharia o mapa inteiro sem parar: ficam quietos.
+    const perto = camera.zoom >= ZOOM_DO_VENTO;
+    alertas.y = perto ? -7 * Math.abs(Math.sin(t / 260)) : 0;
+    const brilha = perto && t % 2000 < 300;
     let avisando = false;
     for (const item of desenhados.values()) {
       item.brilhos.visible = brilha;
-      avisando ||= item.avisando;
+      avisando ||= perto && item.avisando;
     }
     let ventou = false;
     // De longe o balanço não se vê: não gasta.
-    if (camera.zoom >= ZOOM_DO_VENTO) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
+    if (perto) for (const item of desenhados.values()) ventou = item.ventar(t) || ventou;
     proximaVida = t + VIDA_MS;
     if (!sede && !ventou && !avisando) return;
     enfeitou = t;
@@ -424,6 +470,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
+    if (estado.gente) figuras.chamarGente();
+    if (estado.gente !== antes.gente) gentes = 0;
+    if (!calmo()) {
+      for (const e of eventos) {
+        if (e.tipo === 'ajudanteFez') for (const q of e.quadrados ?? []) efeitos.poeira(naCamada(centroDo(q)));
+      }
+    }
     // Colhendo, o cesto enche quando a planta cai nele; vendendo ou desfazendo, na hora.
     if (eventos.some((e) => e.tipo === 'colheu') && !calmo()) enchendo ??= setTimeout(encherOCesto, CAI_NO_CESTO_MS);
     else if (estado.cesto !== antes.cesto || estado.melhorias !== antes.melhorias) {
@@ -486,6 +539,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     abriuOsPedidos: 'paiol',
     melhorouPaiol: 'paiol',
     trocouPedido: 'quadro',
+    melhorouAlojamento: 'alojamento',
   };
 
   function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
@@ -505,6 +559,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return levantar('quadro');
     }
     if (evento.tipo === 'trocouPedido') return levantar('quadro');
+    if (evento.tipo === 'melhorouAlojamento') return levantar('alojamento');
     const { corpo, sombra } = sede.construcao(OBRA[evento.tipo]!);
     const em = { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y };
     if (velha) {
@@ -677,6 +732,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         marcarAlvo(ponto);
       },
       aoComecarTrabalho(ponto) {
+        if (pintura) return pintarEm(ponto, true);
         // Galinha, ninho e casa se tocam com qualquer coisa na mão: ali não há o que arar.
         const coisa = coisaNa(ponto);
         if (coisa) return avisarToque(ponto, coisa);
@@ -686,6 +742,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         trabalharEm(inteiro(p));
       },
       aoTrabalhar(ponto) {
+        if (pintura) return pintarEm(ponto, false);
         if (!trabalho) return;
         const p = camera.noChao(ponto);
         for (const q of quadradosNoCaminho(trabalho.ponto, p)) trabalharEm(q);
@@ -710,12 +767,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         marcarAlvo(null);
       },
     },
-    () => selecao.ferramenta !== 'livre',
+    () => pintura !== null || selecao.ferramenta !== 'livre',
   );
 
   function avisarToque(naTela: Ponto, coisa: CoisaDaSede | null): void {
     const quadrado = inteiro(camera.noChao(naTela));
-    const toque: Toque = { quadrado, lote: loteDoQuadrado(quadrado), naTela, coisa };
+    const ajudante = gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
+    const toque: Toque = { quadrado, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null ? coisa : null, ajudante };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 
@@ -806,6 +864,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   medir();
   camera.zoom = Math.min(CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura), camera.largura / CABE_AO_ABRIR);
   app.renderer.on('resize', medir);
+  if (jogo.estado.gente) figuras.chamarGente();
   encherOCesto(); // quem já jogava abre com o que tinha colhido
   const pararDeOuvir = jogo.aoMudar(aoMudar);
   app.ticker.add(quadro);
@@ -832,6 +891,18 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const p = camera.naTela(naSede(em));
       const sobe = { paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
       return { x: p.x, y: p.y - sobe * camera.zoom };
+    },
+    ajudanteNaTela(i) {
+      const p = camera.naTela(paraMundo(gente.onde(i)));
+      return { x: p.x, y: p.y - 50 * camera.zoom };
+    },
+    pintar(nova) {
+      gesto.interromper();
+      pintura = nova;
+      pintado = null;
+      gentes = 0;
+      sujo = true;
+      mostrarCursor();
     },
     pontoNaTela(quadrado) {
       return camera.naTela(centroDo(quadrado));

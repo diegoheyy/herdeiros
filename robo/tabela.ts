@@ -100,6 +100,52 @@ export const LINHAS_ETAPA2: readonly Linha[] = [
   { nome: 'lotes no fim', unidade: 'moedas', medir: (p) => p.lotes.length },
 ];
 
+/**
+ * ETAPA 3: ajudantes. O jogo inteiro, com quem contrata assim que o dinheiro dá.
+ */
+export const regrasGente = criarRegras({ gerarLote, etapa2: true, etapa3: true });
+export const PARTIDAS_GENTE = 20;
+
+export const partidasGente = (perfil: Perfil, quantas = PARTIDAS_GENTE, minutos = 45): Partida[] =>
+  Array.from({ length: quantas }, (_, i) =>
+    jogar({ regras: regrasGente, perfil, semente: 1 + i, minutos, comGalinhas: true, comGente: true }),
+  );
+
+export const LINHAS_GENTE: readonly Linha[] = [
+  { nome: 'primeiro ajudante', ...alvoDe(8), medir: (p) => nunca(p.ajudantes[0]) },
+  { nome: '3 ajudantes', ...alvoDe(20), medir: (p) => nunca(p.ajudantes[2]) },
+  // Colher, plantar e vender: o terceiro fecha a roda.
+  { nome: 'um lote rodando sozinho', ...alvoDe(25), medir: (p) => nunca(p.ajudantes[2]) },
+  { nome: 'casa com varanda', unidade: 'min', medir: (p) => nunca(p.casas[1]) },
+  { nome: '5º lote', unidade: 'min', medir: (p) => nunca(p.lotes[4]) },
+];
+
+/**
+ * Um lote pronto para plantar, três ajudantes (colher, plantar e vender) e ninguém tocando: quanto rende
+ * por minuto e em quantos minutos cada contratação se paga.
+ */
+export function loteSozinho(cultura: 'alface' | 'cenoura', vendeAcimaDe = 80, minutos = 30) {
+  const COMECO = Date.UTC(2026, 0, 1);
+  let estado: Estado = { ...regrasGente.estadoInicial(1, COMECO), quartos: [true, true, true, true], casa: 3, moedas: 100_000 };
+  const lote = estado.lotes['0,0']!;
+  estado = { ...estado, lotes: { '0,0': { ...lote, quadrados: lote.quadrados.map(() => ({ chao: 'preparado', tralha: null, planta: null })) } } };
+  let gasto = 0;
+  (['colher', 'plantar', 'vender'] as const).forEach((funcao, ajudante) => {
+    gasto += regrasGente.situacaoDaGente(estado)!.precoDoAjudante!;
+    estado = regrasGente.aplicar(estado, { tipo: 'contratar', em: COMECO }).estado;
+    estado = regrasGente.aplicar(estado, { tipo: 'darFuncao', em: COMECO, ajudante, funcao, ...(funcao === 'plantar' && { cultura }), ...(funcao === 'vender' && { vendeAcimaDe }) }).estado;
+  });
+  const antes = estado.moedas;
+  const fim = regrasGente.aplicar(estado, { tipo: 'passarTempo', em: COMECO + minutos * 60_000 }).estado;
+  const guardado = Object.entries({ ...fim.cesto, ...fim.negocio?.paiol }).reduce(
+    (s, [p, n]) => s + regrasGente.precoDeVenda(p as never) * n,
+    0,
+  );
+  const porMinuto = (fim.moedas - antes + guardado + (fim.viagem?.moedas ?? 0)) / minutos;
+  // Cada um dos três vale um terço da roda.
+  return { porMinuto, porAjudante: porMinuto / 3, pagaEm: gasto / porMinuto };
+}
+
 export function escreverLinha(linha: Linha, partidas: readonly Partida[]): string {
   const valores = partidas.map(linha.medir).sort((a, b) => a - b);
   const texto = (n: number) =>

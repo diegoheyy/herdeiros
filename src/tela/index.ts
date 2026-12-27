@@ -26,6 +26,7 @@ import { type IdMelhoria,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
+import { criarPintura, criarResumo, nomeDoAjudante, resumoDaVolta } from './gente';
 import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura } from './contas';
 import { criarApresentacoes } from './apresentar';
@@ -172,9 +173,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     semente: botoes.semente,
     assunto: () => assunto?.tipo ?? null,
     sementesAbertas: () => sementesAbertas,
-    ocupada: () => menu.aberto || tutorial.ativo,
+    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || resumo.aberto,
   });
   camada.querySelector('.avisos')!.prepend(apresentacoes.cartao);
+
+  const pintura = criarPintura({
+    jogo,
+    mundo,
+    hora,
+    lugar: camada.querySelector<HTMLElement>('.avisos')!,
+    aoMudarPintura: () => apresentacoes.conferir([]),
+  });
+  const resumo = criarResumo(camada);
 
   function rever(): void {
     menu.fechar();
@@ -235,7 +245,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || resumo.aberto) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -491,11 +501,36 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           tocarSom('recusa');
           avisar(faltam(quanto));
         },
+        aoContratar: () => comprar({ tipo: 'contratar', em: hora() }),
+        aoAlojar: () => comprar({ tipo: 'melhorarAlojamento', em: hora() }),
+        aoAcelerar: (ajudante) => comprar({ tipo: 'melhorarAjudante', em: hora(), ajudante }),
+        aoDarFuncao: (ajudante, funcao, nova) => {
+          tocarSom('botao');
+          fazer({ tipo: 'darFuncao', em: hora(), ajudante, funcao, ...(nova && { cultura: nova }) });
+        },
+        aoLimitar: (ajudante, vendeAcimaDe) => {
+          tocarSom('botao');
+          fazer({ tipo: 'darFuncao', em: hora(), ajudante, funcao: 'vender', vendeAcimaDe });
+        },
+        aoVerAjudante: (ajudante) => abrirPainel({ tipo: 'ajudante', ajudante }),
+        aoPintar: (ajudante) => {
+          abrirPainel(null);
+          sementesAbertas = false;
+          if (ferramenta !== 'livre') usar('livre');
+          mostrarEscolhas();
+          pintura.comecar(ajudante);
+        },
       });
     if (!painel) assunto = null;
-    const rolagem = lugarDoPainel.firstElementChild?.getAttribute('aria-label') === painel?.getAttribute('aria-label') ? (lugarDoPainel.firstElementChild?.scrollTop ?? 0) : 0;
-    lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
-    if (painel) painel.scrollTop = rolagem;
+    const velho = lugarDoPainel.firstElementChild;
+    const oMesmo = Boolean(painel) && velho?.getAttribute('aria-label') === painel!.getAttribute('aria-label');
+    // Com ajudantes o tempo anda sozinho: painel igual não se refaz, senão o botão foge debaixo do dedo.
+    if (!(oMesmo && velho!.innerHTML === painel!.innerHTML)) {
+      const rolagem = oMesmo ? velho!.scrollTop : 0;
+      if (oMesmo) painel!.style.animation = 'none';
+      lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+      if (painel) painel.scrollTop = rolagem;
+    }
     marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
     if (foco) painel?.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus();
   }
@@ -508,6 +543,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   function aoTocarFerramenta(id: IdFerramenta): void {
     tocarSom('botao');
+    pintura.parar();
     const jaEstava = ferramenta === id;
     assunto = null;
     mostrarPainel();
@@ -530,6 +566,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
 
   function abrirPainel(novo: Assunto | null): void {
+    if (novo) pintura.parar();
     if (novo?.tipo === 'melhorias') aprender(['melhorar']);
     if (novo || assunto) tocarSom('botao');
     assunto = novo;
@@ -547,7 +584,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     jogo.desfazer(hora());
   }
 
-  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' | 'melhorarPaiol' | 'entregarPedido' | 'trocarPedido' | 'comprarLicenca' }>): void {
+  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' | 'melhorarPaiol' | 'entregarPedido' | 'trocarPedido' | 'comprarLicenca' | 'contratar' | 'melhorarAjudante' | 'melhorarAlojamento' }>): void {
     const eventos = fazer(acao);
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     if (acao.tipo === 'comprarLote' || acao.tipo === 'comprarQuarto') {
@@ -557,6 +594,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (acao.tipo === 'melhorarCasa') {
       abrirPainel(null);
       responder('A casa cresceu!');
+    }
+    if (acao.tipo === 'contratar') {
+      abrirPainel(null);
+      responder(`${nomeDoAjudante(jogo.estado.gente!.ajudantes.length - 1)} vem chegando pela estrada.`);
+    }
+    if (acao.tipo === 'melhorarAlojamento') {
+      abrirPainel(null);
+      responder('O alojamento está pronto!');
     }
     if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
     if (acao.tipo === 'melhorarPaiol') responder('O paiol cresceu!');
@@ -597,7 +642,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote, coisa }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante }: Toque): void {
+    if (pintura.ativa) return;
+    if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (mesmoLugar(lote, LOTE_DA_SEDE)) {
@@ -701,13 +748,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recado.hidden = true;
     }
     if (vendeu + achou > 0) flutuar(vendeu + achou);
+    if (acao.tipo === 'passarTempo') resumo.mostrar(resumoDaVolta(antes, estado));
+    pintura.conferir();
     mostrarNumeros();
     mostrarDesfazer();
     tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
-    const obra = estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
+    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
     if (obra) mostrarEscolhas();
-    if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
+    if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
       mostrarEscolhas();
     }
@@ -804,7 +853,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
-      if (assunto) abrirPainel(null);
+      if (pintura.ativa) pintura.parar();
+      else if (assunto) abrirPainel(null);
       else if (ferramenta !== 'livre') aoTocarFerramenta('livre');
       else menu.abrir();
     }

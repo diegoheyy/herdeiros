@@ -1,6 +1,7 @@
 import {
   CHAOS,
   ErroDeProgresso,
+  FUNCOES,
   MELHORIAS,
   NIVEIS_DA_CASA,
   PRODUTOS,
@@ -12,7 +13,10 @@ import {
   comoTempoDeJogo,
   eEstrada,
   quadradoDoIndice,
+  type Ajudante,
   type ChaveLote,
+  type ChaveQuarto,
+  type Gente,
   type Estado,
   type Galinha,
   type Galinheiro,
@@ -23,17 +27,19 @@ import {
   type QuartosDoJogador,
   type Viagem,
 } from '../contratos';
-import { DADOS_DAS_CULTURAS } from '../dados';
+import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 3 do progresso salvo. A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 4 do progresso salvo. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV3 {
+interface CabecalhoV4 {
+  /** Sem ela, ninguém foi contratado. */
+  gente?: Gente;
   semente: number;
   relogio: { ultimaHora: number; ajuste: number };
   moedas: number;
@@ -69,12 +75,12 @@ interface QuadradoV2 {
   planta?: { cultura: string; plantadaEm: number; regadaEm?: number };
 }
 
-export const FORMATO_V3: FormatoDeProgresso = {
-  versao: 3,
+export const FORMATO_V4: FormatoDeProgresso = {
+  versao: 4,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
-      const antes = cabecalho as Omit<CabecalhoV3, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio'>;
+      const antes = cabecalho as Omit<CabecalhoV4, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente'>;
       const { livres, devolvido } = abrirAEstrada(lotes);
       return {
         cabecalho: {
@@ -84,17 +90,18 @@ export const FORMATO_V3: FormatoDeProgresso = {
           casa: 3,
           galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
           viagem: null,
-        } satisfies CabecalhoV3,
+        } satisfies CabecalhoV4,
         lotes: livres,
       };
     },
     // Nada muda no que já estava guardado: o que é novo nasce nas regras.
     2: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    3: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
-  guardarCabecalho(estado: Estado): CabecalhoV3 {
+  guardarCabecalho(estado: Estado): CabecalhoV4 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -113,6 +120,7 @@ export const FORMATO_V3: FormatoDeProgresso = {
       },
       viagem: viagem && { ...viagem, itens: { ...viagem.itens } },
       ...(negocio && { negocio: structuredClone(negocio) }),
+      ...(gente && { gente: structuredClone(gente) }),
     };
   },
 
@@ -150,6 +158,7 @@ export const FORMATO_V3: FormatoDeProgresso = {
       viagem: abrirViagem(c['viagem']),
       lotes,
       ...(c['negocio'] !== undefined && { negocio: abrirNegocio(c['negocio']) }),
+      ...(c['gente'] !== undefined && { gente: abrirGente(c['gente']) }),
     };
   },
 };
@@ -289,6 +298,36 @@ function abrirNegocio(salvo: unknown): Negocio {
         ];
       }),
     ),
+  };
+}
+
+function abrirGente(salvo: unknown): Gente {
+  const g = objeto(salvo, 'gente');
+  return {
+    alojamento: inteiro(g['alojamento'], 'alojamento'),
+    ajudantes: lista(g['ajudantes'], 'ajudantes').map(abrirAjudante),
+  };
+}
+
+function abrirAjudante(salvo: unknown): Ajudante {
+  const a = objeto(salvo, 'ajudante');
+  const tarefa = a['tarefa'] === null ? null : objeto(a['tarefa'], 'tarefa');
+  const quarto = (valor: unknown): ChaveQuarto =>
+    typeof valor === 'string' && /^-?\d+,-?\d+:[0-3]$/.test(valor) ? (valor as ChaveQuarto) : falhar('quarto');
+  return {
+    funcao: a['funcao'] === null ? null : umDe(FUNCOES, a['funcao'], 'ajudante'),
+    cultura: umDe(TODAS_AS_CULTURAS, a['cultura'], 'ajudante'),
+    area: lista(a['area'], 'area').map(quarto),
+    nivel: inteiro(a['nivel'], 'ajudante'),
+    vendeAcimaDe: a['vendeAcimaDe'] === undefined ? VENDE_ACIMA_DE : inteiro(a['vendeAcimaDe'], 'ajudante', 0, 100),
+    tarefa: tarefa && {
+      onde: tarefa['onde'] === 'galinheiro' || tarefa['onde'] === 'porteira' ? tarefa['onde'] : quarto(tarefa['onde']),
+      casas: lista(tarefa['casas'], 'tarefa').map((c) => inteiro(c, 'tarefa', 0, 35)),
+    },
+    terminaEm: comoTempoDeJogo(numero(a['terminaEm'], 'ajudante')),
+    cursor: inteiro(a['cursor'], 'ajudante'),
+    feito: inteiro(a['feito'], 'ajudante'),
+    contratadoEm: comoTempoDeJogo(numero(a['contratadoEm'], 'ajudante')),
   };
 }
 
