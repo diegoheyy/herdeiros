@@ -108,9 +108,12 @@ test('o salário se vê trabalhando, e a falta dele avisa e leva até o ajudante
     })
     .toBe(true);
   await doisQuadros(page);
-  const quem = await page.evaluate(() => window.herdeiros.mundo.ajudanteNaTela(0));
-  await page.mouse.click(quem.x, quem.y);
-  await expect(page.locator('#painel .sem-salario')).toContainText('faltam moedas para o salário');
+  // Como acima: o toque só pega depois que o desenho dele chega.
+  await expect(async () => {
+    const quem = await page.evaluate(() => window.herdeiros.mundo.ajudanteNaTela(0));
+    await page.mouse.click(quem.x, quem.y);
+    await expect(page.locator('#painel .sem-salario')).toContainText('faltam moedas para o salário', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.locator('#painel .salario')).toContainText('6 moedas por minuto');
 });
 
