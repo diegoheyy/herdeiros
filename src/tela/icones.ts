@@ -34,11 +34,10 @@ function luva(): string {
 
 const DESENHOS = {
   livre: luva(),
+  // A foice. Por dentro, a ferramenta ainda se chama `pano`.
   pano:
-    '<path d="M5 25L23 10L43 22L42 26L25 40L6 29Z" fill="#d9d3d8"/>' +
-    '<path d="M5 25L23 10L43 22L25 36Z" fill="#fbf5e8"/>' +
-    '<g stroke="#8fb3bd" stroke-width="2.6"><path d="M11.500 21.500L30 32"/><path d="M17.500 16.500L36.500 27"/><path d="M29.500 15L12.500 29"/><path d="M36 19.500L19 33"/></g>' +
-    '<path d="M5 25L23 10L43 22L25 36Z"/>',
+    '<path d="M27 25L42 43" stroke-width="8.600"/><path d="M27 25L42 43" stroke="#c8a076" stroke-width="3.800"/>' +
+    '<path d="M25 28Q38 13 24 6Q9 1 3 19Q14 9 22 13Q29 17 20 24Z" fill="#9bb9c2"/><path d="M7 14Q15 7 23 10" stroke="#eef2ee" stroke-width="2.200"/>',
   enxada:
     '<path d="M8 43L32 13" stroke-width="8.600"/><path d="M8 43L32 13" stroke="#c8a076" stroke-width="3.800"/>' +
     '<path d="M22 5Q37 3 44 18Q45 27 41 34Q33 32 29 25Q31 16 20 12Z" fill="#9bb9c2"/><path d="M38 14Q42 21 40 30" stroke="#c3d6da" stroke-width="2.200"/>',
@@ -94,6 +93,7 @@ const DESENHOS = {
     '<path d="M8 28L8 41L40 41L40 28" fill="#dfc29a"/><path d="M24 31L24 7" stroke-width="3.600"/><path d="M15 16L24 6L33 16" stroke-width="3.600"/>',
   trazer:
     '<path d="M8 28L8 41L40 41L40 28" fill="#dfc29a"/><path d="M24 6L24 30" stroke-width="3.600"/><path d="M15 21L24 31L33 21" stroke-width="3.600"/>',
+  desfazer: '<path d="M10 18L29 18Q41 18 41 29Q41 40 29 40L17 40" stroke-width="5"/><path d="M19 8L9 18L19 28" stroke-width="5"/>',
   recomecar: '<path d="M38 17A16 16 0 1 0 40 27" stroke-width="3.800"/><path d="M40 7L39 18L28 17" stroke-width="3.800"/>',
   instalar:
     '<path d="M13 4L35 4Q38 4 38 7L38 41Q38 44 35 44L13 44Q10 44 10 41L10 7Q10 4 13 4Z" fill="#c3d6da"/><path d="M24 14L24 32"/><path d="M15 23L33 23"/>',

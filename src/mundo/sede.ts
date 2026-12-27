@@ -1,20 +1,27 @@
-import type { Container, Sprite } from 'pixi.js';
+import { Container, type Sprite } from 'pixi.js';
 import { direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
 import type { Figuras } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
+import { NA_VAGA, type OndeVai } from './viagem';
 
 /**
  * A SEDE: casinha virada para a horta, caminhonete na estrada, porteira na divisa. Os lugares são em
  * quadrados, contados do canto do lote da sede.
  */
 const CASA: Ponto = { x: 2.2, y: 8 };
-const CAMINHONETE: Ponto = { x: 7.6, y: 10 };
 const PORTEIRA: Ponto = { x: 12, y: 10 };
 
 export interface SedeNoMapa {
   /** Fumaça e galinhas no instante `ms`. Conta pura: não depende de quando foi chamado antes. */
   mexer(ms: number): void;
+  /**
+   * A caminhonete, numa camada só dela: ao passar pela porteira ela entra por cima do lote vizinho, e não pode ser
+   * coberta pelo mato que está atrás dela.
+   */
+  readonly rua: Container;
+  /** Põe a caminhonete onde `ondeVai` disser. Devolve se mudou alguma coisa. */
+  dirigir(onde: OndeVai, ms: number): boolean;
 }
 
 export function montarSede(
@@ -29,9 +36,37 @@ export function montarSede(
   const fumaca = sprite(figuras.peca('cenario/fumaca'), casa);
   por(CASA.x + CASA.y + 0.01, fumaca);
 
-  const caminhonete = figuras.peca('movel/caminhonete', { direcao: 'SE' });
-  por(CAMINHONETE.x + CAMINHONETE.y, sprite(caminhonete, paraMundo(CAMINHONETE)));
-  if (caminhonete.sombra) sombras.addChild(sprite(caminhonete.sombra, paraMundo(CAMINHONETE)));
+  const rua = new Container();
+  const nada = figuras.miudeza('vazio');
+  const carro = new Container();
+  const caminhonete = sprite(nada, { x: 0, y: 0 });
+  carro.addChild(caminhonete);
+  const sombraDela = sprite(nada, { x: 0, y: 0 });
+  rua.addChild(carro);
+  // Ela passa no meio da porteira: a porteira inteira por baixo, e só o mourão da frente por cima.
+  const mourao = figuras.enfeite('cenario/porteiraFrente');
+  if (mourao) rua.addChild(sprite(mourao, paraMundo(PORTEIRA)));
+  sombras.addChild(sombraDela);
+  let desenhada = '';
+  const dirigir = (onde: OndeVai, ms: number): boolean => {
+    const { lugar, virada, sequencia, cheia, aparece } = onde;
+    const peca = figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) });
+    const p = paraMundo(lugar);
+    const agora = [p.x, p.y, aparece, peca.textura.uid, ...peca.sobre.map((r) => r.textura.uid)].join();
+    if (agora === desenhada) return false;
+    desenhada = agora;
+    vestir(caminhonete, peca);
+    // As rodas, por cima. São sempre as mesmas duas ou três peças, que trocam de quadro.
+    while (carro.children.length < 1 + peca.sobre.length) carro.addChild(sprite(nada, { x: 0, y: 0 }));
+    carro.children.slice(1).forEach((roda, i) => vestir(roda as Sprite, peca.sobre[i] ?? nada));
+    carro.position.set(p.x, p.y);
+    carro.alpha = aparece;
+    vestir(sombraDela, peca.sombra ?? nada);
+    sombraDela.position.set(p.x, p.y);
+    sombraDela.alpha = aparece;
+    return true;
+  };
+  dirigir(NA_VAGA, 0);
 
   const porteira = figuras.peca('cenario/porteira');
   por(PORTEIRA.x + PORTEIRA.y, sprite(porteira, paraMundo(PORTEIRA)));
@@ -61,7 +96,7 @@ export function montarSede(
     });
   };
   mexer(0);
-  return { mexer };
+  return { mexer, rua, dirigir };
 }
 
 /**

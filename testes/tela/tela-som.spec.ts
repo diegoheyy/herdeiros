@@ -30,7 +30,7 @@ const situacoes = (page: Page) => page.evaluate(() => window.contextos.map((c) =
 test('só toca depois do primeiro toque, obedece o menu e para com o jogo escondido', async ({ page }) => {
   await espiar(page);
   await abrir(page, 'teste');
-  expect(await situacoes(page)).toEqual([]);
+  expect(await situacoes(page)).toEqual(['suspended']); // pronto, para o primeiro toque não travar
   await page.locator('[data-ferramenta=pano]').click();
   await expect.poll(() => situacoes(page)).toEqual(['running']);
 

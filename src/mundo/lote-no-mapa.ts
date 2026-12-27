@@ -52,8 +52,9 @@ interface Lugar {
   readonly sombra: Sprite;
   /** Mato ou planta. */
   readonly corpo: Sprite;
-  readonly tralha: Sprite | null;
-  readonly sombraDaTralha: Sprite | null;
+  /** `null` se nunca houve tralha aqui desde que o lote foi desenhado. */
+  tralha: Sprite | null;
+  sombraDaTralha: Sprite | null;
 }
 
 /**
@@ -165,7 +166,7 @@ export class LoteNoMapa {
   }
 
   destruir(): void {
-    for (const camada of [this.chao, this.sombras, this.coisas]) camada.destroy({ children: true });
+    for (const camada of [this.chao, this.sombras, this.coisas, this.sede?.rua]) camada?.destroy({ children: true });
   }
 
   #sorte(assunto: number, indice: number, vez = 0): number {
@@ -190,17 +191,27 @@ export class LoteNoMapa {
     const corpo = sprite(this.#vazio, meio);
     this.sombras.addChild(sombra);
     por(fundo, corpo);
-    let tralha: Sprite | null = null;
-    let sombraDaTralha: Sprite | null = null;
-    if (quadrado.tralha) {
-      const peca = this.ctx.figuras.peca(`tralha/${quadrado.tralha.tipo}`, { variacao: this.#sorte(S.variacao, indice) });
+    return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha: null, sombraDaTralha: null };
+  }
+
+  /** Some ao limpar, e volta ao desfazer: mesmo num lote que foi desenhado já limpo. */
+  #porTralha(lugar: Lugar, indice: number, { tralha }: Quadrado, meio: Ponto): void {
+    if (!tralha) {
+      if (lugar.tralha) vestir(lugar.tralha, this.#vazio);
+      if (lugar.sombraDaTralha) vestir(lugar.sombraDaTralha, this.#vazio);
+      return;
+    }
+    const peca = this.ctx.figuras.peca(`tralha/${tralha.tipo}`, { variacao: this.#sorte(S.variacao, indice) });
+    if (!lugar.tralha) {
       // Largada, e não arrumada em fila.
       const largada = { x: meio.x + (this.#sorte(S.lugar, indice, 2) - 0.5) * 30, y: meio.y + (this.#sorte(S.lugar, indice, 3) - 0.5) * 15 };
-      tralha = sprite(peca, largada);
-      por(fundo + 0.01, tralha);
-      if (peca.sombra) this.sombras.addChild((sombraDaTralha = sprite(peca.sombra, largada)));
+      lugar.tralha = sprite(this.#vazio, largada);
+      lugar.sombraDaTralha = sprite(this.#vazio, largada);
+      this.coisas.addChildAt(lugar.tralha, this.coisas.getChildIndex(lugar.corpo) + 1); // na frente do mato dela
+      this.sombras.addChild(lugar.sombraDaTralha);
     }
-    return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha, sombraDaTralha };
+    vestir(lugar.tralha, peca);
+    vestir(lugar.sombraDaTralha!, peca.sombra ?? this.#vazio);
   }
 
   get #vazio(): Peca {
@@ -247,10 +258,7 @@ export class LoteNoMapa {
     sombra.position.copyFrom(corpo.position);
     vestir(sombra, peca?.sombra ?? this.#vazio, tamanho);
 
-    if (!quadrado.tralha && lugar.tralha) {
-      vestir(lugar.tralha, this.#vazio);
-      if (lugar.sombraDaTralha) vestir(lugar.sombraDaTralha, this.#vazio);
-    }
+    this.#porTralha(lugar, indice, quadrado, meio);
   }
 
   /** Em volta da placa, e na frente dela, o mato é baixo: o preço tem de se ler. */

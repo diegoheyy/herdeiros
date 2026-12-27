@@ -36,6 +36,8 @@ export interface Mundo {
   readonly lotesDesenhados: number;
   /** A arte não baixou inteira, e parte do mapa está em formas lisas. */
   readonly semArte: boolean;
+  /** A caminhonete saiu para vender, e se a vaga dela está na tela. Fora da tela, quem conta é o botão Vender. */
+  readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   destruir(): void;
 }
 
@@ -45,7 +47,7 @@ export interface Selecao {
   readonly cultura: IdCultura;
 }
 
-/** Só o dedo do jogador muda a câmera. */
+/** Só o dedo do jogador muda a câmera: arrastando, e no deslize curto que vem depois de soltar em movimento. */
 export interface Camera {
   /** Ponto no centro da tela, em quadrados e com fração. */
   readonly centro: Ponto;
