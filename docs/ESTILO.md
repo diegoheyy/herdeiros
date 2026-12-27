@@ -2,7 +2,9 @@
 
 Decisão do Diego em 2026-12-26: **versão 4 da prova de arte, a mistura.** Exemplo pronto: `arte/prova/saida/versao-4-celular.png`.
 
-> **A mão: aguardando escolha.** O Diego não gostou da primeira. Há quatro novas em `arte/prova/saida/MAO.png` (A simples, B com manga, C luva de jardim, D bebê). Não produzir as 6 mãos do MVP antes da escolha.
+> **A mão: aguardando escolha.** As duas primeiras tentativas foram recusadas ("bem feia", "não parece uma mão"). A terceira está em `arte/prova/saida/MAO.png`: A natural, B com braço, C cartum, D luva. Não produzir as 6 mãos do MVP antes da escolha.
+>
+> O que já se aprendeu, vale para qualquer uma: dedos inteiros e separados, um vão antes do polegar, calcanhar redondo. No punho, cada dedo fechado aparece inteiro por cima do cabo e o polegar cruza por cima deles. Calombo na borda não vira dedo.
 
 ## O que vem de onde
 
