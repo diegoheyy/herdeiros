@@ -25,6 +25,8 @@ import {
 } from '../../src/dados';
 import { gerarLoteProvisorio } from '../../src/provisorio/gerador';
 import { criarRegras } from '../../src/regras';
+import { FORMATO_ATUAL } from '../../src/salvar';
+import { desempacotar, empacotar } from '../../src/salvar/formato';
 import { COMECO, congelar, partida } from './apoio';
 
 const regras = criarRegras({ gerarLote: gerarLoteProvisorio });
@@ -223,6 +225,13 @@ describe('relógio', () => {
     // E o que plantar agora cresce no tempo certo.
     const { estado } = regras.aplicar({ ...r.estado, moedas: 100 }, { tipo: 'plantar', em: volta, alvos: [A], cultura: 'alface' });
     expect(regras.prontaEm(noQuadrado(estado, A).planta!) - agora(estado)).toBe(ms('alface'));
+  });
+
+  it('salva e abre igual depois de um relógio adiantado', () => {
+    const adiantou = passar(plantado, COMECO + 365 * 24 * HORA);
+    expect(adiantou.relogio.ajuste).toBeLessThan(0);
+    const salvo = JSON.parse(JSON.stringify(empacotar(adiantou, COMECO, FORMATO_ATUAL)));
+    expect(desempacotar(salvo, FORMATO_ATUAL)).toEqual(adiantou);
   });
 
   it('o limite é bem maior que a cultura mais lenta', () => {
