@@ -301,17 +301,20 @@ export function arrumarNoCesto(cesto: Readonly<Partial<Record<ItemDoCesto, numbe
 }
 
 /** Quanto dura a manobra, em ms. */
-export const CAVALO_DE_PAU_MS = 1700;
+export const CAVALO_DE_PAU_MS = 1100;
 /** Onde o eixo do giro fica à frente do meio do carro, e quanto ela escorrega até a vaga. Em quadrados. */
-const EIXO_DO_GIRO = 0.45;
-const ESCORREGA = 1.7;
+const EIXO_DO_GIRO = 0.6;
+const ESCORREGA = 1.6;
+/** Quanto mais alto, mais ela escorrega no começo. */
+const FREADA = 2.6;
 /** Em partes da manobra: até aqui ela pega velocidade, e dali ela trava. */
-const EMBALOU = 0.15;
-const TRAVOU = 0.75;
+const EMBALOU = 0.22;
+const TRAVOU = 0.62;
 
 /**
- * CAVALO DE PAU: a caminhonete chega olhando NO, puxa o freio de mão, dá uma volta e meia escorregando e para na
- * vaga olhando SE. `k` vai de 0 a 1. O lugar é em quadrados a partir da vaga; `volta` serve em `quadroDoGiro`.
+ * CAVALO DE PAU: a caminhonete chega olhando NO, puxa o freio de mão, a traseira escapa por trás, ela vira 180 graus
+ * escorregando e para na vaga olhando SE. `k` vai de 0 a 1. O lugar é em quadrados a partir da vaga; `volta` é para
+ * onde ela olha, em voltas no sentido do relógio a partir de SE (0,5 é NO, 0,25 é SO, 0 é SE), e serve em `quadroDoGiro`.
  *
  * ```ts
  * const { x, y, volta } = cavaloDePau(passou / CAVALO_DE_PAU_MS);
@@ -322,15 +325,15 @@ export function cavaloDePau(k: number): Ponto & { readonly volta: number } {
   const t = Math.min(1, Math.max(0, k));
   const tudo = 1 - EMBALOU / 2 - (1 - TRAVOU) / 2;
   const andou = t < EMBALOU ? (t * t) / 2 / EMBALOU : t < TRAVOU ? t - EMBALOU / 2 : tudo - (1 - t) ** 2 / 2 / (1 - TRAVOU);
-  const volta = (0.5 + (1.5 * andou) / tudo) % 1;
+  const volta = 0.5 * (1 - andou / tudo);
   const [cos, sen] = [Math.cos(volta * 2 * Math.PI), Math.sin(volta * 2 * Math.PI)];
-  return { x: EIXO_DO_GIRO * (1 - cos) + ESCORREGA * (1 - t) ** 3.2, y: -EIXO_DO_GIRO * sen, volta };
+  return { x: EIXO_DO_GIRO * (1 - cos) + ESCORREGA * (1 - t) ** FREADA, y: -EIXO_DO_GIRO * sen, volta };
 }
 
-/** Os quadros são uma volta inteira, no sentido do relógio, a partir de SE. `volta`: 0,25 é SO, 0,5 é NO, 0,75 é NE. */
+/** O quadro do giro para `volta`, de `cavaloDePau`. Os quadros vão de NO até SE, passando por SO. */
 export function quadroDoGiro(figura: FiguraFixa, volta: number): Quadro {
-  const n = figura.quadros.length;
-  return figura.quadros[((Math.round(volta * n) % n) + n) % n]!;
+  const ultimo = figura.quadros.length - 1;
+  return figura.quadros[Math.min(ultimo, Math.max(0, Math.round((1 - volta * 2) * ultimo)))]!;
 }
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */

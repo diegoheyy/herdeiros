@@ -132,26 +132,25 @@ describe('figuras da etapa 1', () => {
     expect(lugar(cheia!)).not.toBe(lugar(vazia!));
   });
 
-  it('o cavalo de pau dá uma volta e meia sem salto, e termina parado na vaga olhando SE', () => {
+  it('o cavalo de pau vira 180 graus sem salto, e termina parado na vaga olhando SE', () => {
     const giro = indice.figuras['movel/caminhoneteGirando'] as FiguraFixa;
-    const quadros = Array.from({ length: 103 }, (_, i) => cavaloDePau((i * 1000) / 60 / CAVALO_DE_PAU_MS)); // a 60 por segundo
+    const quadros = Array.from({ length: 67 }, (_, i) => cavaloDePau((i * 1000) / 60 / CAVALO_DE_PAU_MS)); // a 60 por segundo
     expect(quadros[0]!.volta).toBe(0.5); // chega olhando NO
-    let andou = 0;
     for (const [i, q] of quadros.entries()) {
       if (i === 0) continue;
       const antes = quadros[i - 1]!;
-      const virou = (q.volta - antes.volta + 1) % 1;
-      andou += virou;
-      expect(virou).toBeLessThanOrEqual(1 / 32); // nunca pula um desenho
+      const virou = antes.volta - q.volta;
+      expect(virou).toBeGreaterThanOrEqual(0); // só para um lado
+      expect(virou).toBeLessThanOrEqual(1 / 48); // nunca pula um desenho
       expect(Math.hypot(q.x - antes.x, q.y - antes.y)).toBeLessThan(0.12);
     }
-    expect(andou).toBeCloseTo(1.5);
     const fim = cavaloDePau(1);
-    expect([fim.x, fim.y, fim.volta % 1].map((n) => Math.abs(n))).toEqual([0, 0, 0].map((n) => expect.closeTo(n)));
-    // Um desenho para cada ângulo, e a virada do fim cai no primeiro.
-    expect(new Set(giro.quadros.map((q) => `${q.x},${q.y}`)).size).toBe(32);
-    expect(quadroDoGiro(giro, 0.999)).toBe(giro.quadros[0]);
-    expect(quadroDoGiro(giro, 0.25)).toBe(giro.quadros[8]);
+    expect([fim.x, fim.y, fim.volta].map((n) => Math.abs(n))).toEqual([0, 0, 0].map((n) => expect.closeTo(n)));
+    // Um desenho para cada ângulo, do NO ao SE, passando por SO.
+    expect(new Set(giro.quadros.map((q) => `${q.x},${q.y}`)).size).toBe(25);
+    expect(quadroDoGiro(giro, 0.5)).toBe(giro.quadros[0]);
+    expect(quadroDoGiro(giro, 0.25)).toBe(giro.quadros[12]);
+    expect(quadroDoGiro(giro, 0)).toBe(giro.quadros[24]);
   });
 
   it('o cesto começa vazio, enche sem diminuir e mostra o que foi colhido', () => {

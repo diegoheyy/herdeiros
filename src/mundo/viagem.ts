@@ -25,6 +25,8 @@ const CARREGOU = 0.07;
 const FOI = 0.5;
 /** A manobra nunca toma mais que esta parte da volta, em viagem curta. */
 const MANOBRA_MAXIMA = 0.6;
+/** Quadrados por segundo com que ela entra no cavalo de pau. */
+const ENTRA = 3.8;
 /** A ré, quando a venda é desfeita na ida, nunca é mais curta que isto. */
 const RE_MINIMA_MS = 600;
 
@@ -75,9 +77,12 @@ const tempoDaRe = (dura: number, parte: number): number => Math.max(RE_MINIMA_MS
 function chegando(passou: number, dura: number, longe: number): OndeVai {
   const comeca = inicioDaManobra(dura);
   if (passou < comeca) {
-    const k = limitar((passou - dura * FOI) / (comeca - dura * FOI));
     const ate = VAGA.x + cavaloDePau(0).x;
-    return { lugar: { x: longe + (ate - longe) * k, y: VAGA.y }, virada: { x: -1, y: 0 }, sequencia: 'andando', cheia: false };
+    // Chega à manobra na velocidade em que a manobra começa, senão dá um soluço: o que sobra ou falta de
+    // estrada se acerta longe, onde quase não se vê.
+    const [tudo, falta, caminho] = [(comeca - dura * FOI) / 1000, (comeca - passou) / 1000, longe - ate];
+    const x = ate + ENTRA * falta + (caminho - ENTRA * tudo) * (falta / tudo) ** 2;
+    return { lugar: { x, y: VAGA.y }, virada: { x: -1, y: 0 }, sequencia: 'andando', cheia: false };
   }
   const { x, y, volta } = cavaloDePau((passou - comeca) / (dura - comeca));
   return { lugar: { x: VAGA.x + x, y: VAGA.y + y }, virada: { x: -1, y: 0 }, sequencia: 'andando', cheia: false, volta };
