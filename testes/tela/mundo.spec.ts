@@ -220,6 +220,8 @@ test('o toque no mapa logo depois de jogar o mapa não se perde, e pega o quadra
 
 /** Mapa parado e sem os botões, para as fotos se compararem. */
 async function paraFotografar(page: Page) {
+  // Fotografar e comparar 1920x1080 sem placa de vídeo leva meio minuto, e o que se confere não muda numa tela menor.
+  if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
   await page.addStyleTag({ content: '#tela { display: none !important }' });
