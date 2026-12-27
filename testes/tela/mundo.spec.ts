@@ -433,3 +433,13 @@ test.describe('sem as folhas de figuras', () => {
     });
   }
 });
+
+test('arrastando para fora da terra e voltando, o trabalho continua sem soltar', async ({ page, hasTouch }) => {
+  await abrir(page);
+  await usar(page, 'foice');
+  // Do quarto dele, atravessa a cerca para o quarto ainda não comprado e volta três fileiras abaixo.
+  const caminho = [await ondeEsta(page, 3, 1), await ondeEsta(page, 8, 1), await ondeEsta(page, 8, 4), await ondeEsta(page, 3, 4)];
+  await gesto(page, hasTouch, caminho);
+  const chao = await page.evaluate(() => [1, 4].map((y) => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados[y * 12 + 3]!.chao));
+  expect(chao).toEqual(['limpo', 'limpo']);
+});

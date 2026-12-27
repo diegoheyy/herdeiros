@@ -677,7 +677,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   }
 
   // ---------- a mão ----------
-  let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean; avisouDeOutro: boolean } | null = null;
+  let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean } | null = null;
 
   const alcance = (ferramenta: Selecao['ferramenta']) => regras.alcance(jogo.estado, ferramenta);
   const eMeuQuadrado = (q: EnderecoQuadrado) => regras.eDoJogador(jogo.estado, q);
@@ -699,15 +699,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function trabalharEm(quadrado: EnderecoQuadrado): void {
     if (!trabalho || trabalho.parou) return;
     if (trabalho.ultimo && mesmoLugar(trabalho.ultimo, quadrado)) return;
+    const comeco = trabalho.ultimo === null;
     trabalho.ultimo = quadrado;
 
     const todos = quadradosAoAlcance(quadrado, alcance(selecao.ferramenta));
     const meus = todos.filter(eMeuQuadrado);
-    if (meus.length === 0) {
-      // Terra dos outros: as regras avisam, mas uma vez só por gesto.
-      if (trabalho.avisouDeOutro) return;
-      trabalho.avisouDeOutro = true;
-    }
+    // Fora da terra dele nada acontece, e o gesto segue: cerca, estrada, quintal ou lote alheio não o
+    // encerram. Só quem começa ali ouve o porquê, das regras.
+    if (meus.length === 0 && !comeco) return;
     for (const q of meus) {
       const item = desenhados.get(chaveDoLote(loteDoQuadrado(q)));
       if (item && quadradoNoLote(item.lote, q).planta) efeitos.balancou(item.noQuadrado(indiceNoLote(q))!.corpo);
@@ -718,7 +717,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     for (const evento of jogo.executar(acao)) {
       if (evento.tipo === 'recusou') {
         // Sem dinheiro ou de cesto cheio, insistir no resto do gesto só repetiria o aviso.
-        if (evento.motivo !== 'loteDeOutro') trabalho.parou = true;
+        if (evento.motivo === 'faltaDinheiro' || evento.motivo === 'cestoCheio') trabalho.parou = true;
       } else luva.bater();
     }
     sujo = true;
@@ -737,7 +736,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         const coisa = coisaNa(ponto);
         if (coisa) return avisarToque(ponto, coisa);
         const p = camera.noChao(ponto);
-        trabalho = { ponto: p, ultimo: null, parou: false, avisouDeOutro: false };
+        trabalho = { ponto: p, ultimo: null, parou: false };
         jogo.comecarGesto(); // a varrida inteira se desfaz de uma vez
         trabalharEm(inteiro(p));
       },
