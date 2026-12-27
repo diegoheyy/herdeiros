@@ -188,6 +188,18 @@ test('vende o cesto pelo valor que o botão mostra', async ({ page }) => {
   expect((await estado(page)).cesto).toEqual({});
 });
 
+test('vendeu, o aviso de cesto cheio some', async ({ page }) => {
+  await abrir(page);
+  const pronta = { tipo: 'colher', em: Date.now() + 60_000, alvos: quadrados(1) };
+  await comProgresso(page, { cesto: { alface: 27 } });
+  for (const tipo of ['limpar', 'preparar']) await executar(page, { tipo, alvos: quadrados(1) });
+  await executar(page, { tipo: 'plantar', cultura: 'alface', alvos: quadrados(1) });
+  await executar(page, pronta);
+  await expect(page.locator('#recado')).toHaveText('Cesto cheio. Toque em Vender.');
+  await page.locator('#vender').click();
+  await expect(page.locator('#recado')).not.toHaveText('Cesto cheio. Toque em Vender.');
+});
+
 test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ page, hasTouch }) => {
   await abrir(page);
   const vizinho = await quadradoLivre(page, { x: 1, y: 0 });

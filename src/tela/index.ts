@@ -460,6 +460,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       if (evento.tipo === 'recusou') avisar(textoDaRecusa(evento, acao));
     }
     if (estado.moedas !== antes.moedas) mostrarMoedas(vendeu > 0);
+    if (vendeu > 0 && recado.textContent === RECUSAS.cestoCheio) {
+      recadoAte = 0; // já vendeu: o aviso ficou velho
+      recado.hidden = true;
+    }
     if (vendeu + achou > 0) flutuar(vendeu + achou);
     mostrarNumeros();
     if (assunto && (estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
