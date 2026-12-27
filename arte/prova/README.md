@@ -2,7 +2,7 @@
 
 A mesma cena, um lote antes e depois, de quatro jeitos. Comece por `saida/COMPARACAO.png`.
 
-**Decisão do Diego em 2026-12-26: versão 4, com a mão refeita.** As regras estão em `docs/ESTILO.md`. As quatro mãos em estudo estão em `saida/MAO.png` (`mao/mao.js`, `node fotografar.mjs mao`).
+**Decisão do Diego em 2026-12-26: versão 4, com a mão D (luva).** As regras estão em `docs/ESTILO.md`. As quatro mãos comparadas estão em `saida/MAO.png` (`mao/mao.js`, `node fotografar.mjs mao`).
 
 | | 1. Desenho por código | 2. Modelo 3D fotografado | 3. Google Flow | 4. Mistura |
 |---|---|---|---|---|

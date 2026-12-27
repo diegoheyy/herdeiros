@@ -1,10 +1,6 @@
 # Estilo do Herdeiros
 
-Decisão do Diego em 2026-12-26: **versão 4 da prova de arte, a mistura.** Exemplo pronto: `arte/prova/saida/versao-4-celular.png`.
-
-> **A mão: aguardando escolha.** As duas primeiras tentativas foram recusadas ("bem feia", "não parece uma mão"). A terceira está em `arte/prova/saida/MAO.png`: A natural, B com braço, C cartum, D luva. Não produzir as 6 mãos do MVP antes da escolha.
->
-> O que já se aprendeu, vale para qualquer uma: dedos inteiros e separados, um vão antes do polegar, calcanhar redondo. No punho, cada dedo fechado aparece inteiro por cima do cabo e o polegar cruza por cima deles. Calombo na borda não vira dedo.
+Decisão do Diego em 2026-12-26: **versão 4 da prova de arte, a mistura, com a mão D, a luva.** Exemplo pronto: `arte/prova/saida/versao-4-celular.png`.
 
 ## O que vem de onde
 
@@ -56,7 +52,8 @@ O jogo não sabe a diferença: tudo chega como figura com transparência e um í
 | Madeira nova, velha | `#dfc29a` `#c8a076` `#987252` `#c0b09c` |
 | Telha | `#dba283` `#cd8a6a` `#b57456` |
 | Destaque, em pouca quantidade | cenoura `#e38d4f`, milho `#efc65f`, vermelho `#cf6f5c`, ipê `#f3cf62` |
-| Pele | `#fbcab5`, sombra `#efab95` |
+| Pele (gente) | `#fbc6b1`, sombra `#eda792` |
+| Luva da mão | `#fbf1da`, sombra vezes `#dccdb8`, punho `#9bb9c2` com risco `#6f95a3` |
 
 Abandonado é mais seco e bege; arrumado é mais verde e claro. A diferença tem de ser vista de longe.
 
@@ -65,6 +62,18 @@ Abandonado é mais seco e bege; arrumado é mais verde e claro. A diferença tem
 - Gorducho e simples: silhueta que se entende em tamanho pequeno vem antes do detalhe.
 - Cantos levemente redondos. Nada perfeitamente reto, nada pontudo sem motivo.
 - Coisa abandonada fica torta, com falta de peça e mancha. A mesma coisa arrumada fica em pé e inteira.
+
+## A mão
+
+A mão é o jogador e fica na tela o tempo todo. Escolha do Diego: **luva creme, 3 dedos gordos mais o polegar, punho azul curto**. Sem braço. Comparação em `arte/prova/saida/MAO.png` (letra D), desenho em `arte/prova/mao/mao.js`.
+
+- Dedos inteiros e separados, um vão antes do polegar, calcanhar redondo. **Calombo na borda não vira dedo**: duas tentativas foram recusadas por isso.
+- Segurando: o cabo passa por baixo dos dedos, cada dedo fechado aparece inteiro por cima dele e o polegar cruza por cima dos dedos. O cabo tem de aparecer dos dois lados da mão.
+- Uma sombra só, na borda de baixo e da direita, qualquer que seja o giro. Linha interna só entre dedos.
+- Tamanho na cena: cerca de 90 px de largura com o lote no zoom 1.
+- A luva é clara e o chão seco também: o contorno e o punho azul é que separam a mão do fundo. Não afinar o contorno dela e não tirar o punho.
+
+Já existem 3 formas de mão (aberta, apontando e punho) e 4 poses prontas: limpando com pano, apontando, regando e arrancando mato. Para o MVP faltam enxada, semente e cesto; a enxada e o cesto usam o punho, trocando só o objeto. A semente pede uma forma nova, com os dedos juntos em pinça.
 
 ## O que melhorar na produção
 
