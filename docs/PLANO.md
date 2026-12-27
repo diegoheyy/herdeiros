@@ -49,6 +49,8 @@ Fora do jogo, por decisão: dinheiro real, anúncio, energia que acaba, planta q
 | Testes rodados na mão, no navegador | testes automáticos a cada envio; sem passar, não publica |
 | Sons que ninguém ouviu | som entra na lista de conferência do celular |
 
+**Aprendido na primeira versão deste jogo:** nada só decorativo que pareça fazer parte do jogo, todo toque errado tem volta, e o começo guia antes de soltar o jogador.
+
 ### Acertos que ficam
 
 - Mostrar **4 versões numa imagem só** para você escolher.
@@ -125,10 +127,10 @@ Cada uma termina publicada, jogável e com o seu ok. A ordem depois da 3 pode mu
 
 | # | Etapa | O que você ganha | Fica pronta quando |
 |---|---|---|---|
-| **1** | **O primeiro canteiro (MVP)** | limpar o lote, preparar a terra, plantar 3 culturas, colher arrastando, vender na caminhonete, comprar lotes vizinhos sem limite | dá 20 minutos de jogo no seu celular, fecha e volta sem perder nada |
+| **1** | **O primeiro canteiro (MVP)** | limpar o lote, preparar a terra, plantar 3 culturas, colher arrastando, vender na caminhonete, galinhas que comem da horta e botam ovo, casa em 3 tamanhos, mini tutorial, desfazer, comprar lotes vizinhos sem limite | dá 20 minutos de jogo no seu celular, fecha e volta sem perder nada |
 | 2 | Pedidos e licenças | quadro de pedidos da vizinhança, paiol com limite, preço que varia, 10 culturas, níveis | sempre há dois caminhos bons para gastar o dinheiro |
 | 3 | Gente na roça | contratar, dar função e área, funcionário que anda e trabalha, produção com o jogo fechado | um lote inteiro roda sem você tocar |
-| 4 | Bichos | galinha, vaca, porco, abelha; ração vem da plantação, esterco volta para ela | bicho e planta se alimentam um do outro |
+| 4 | Bichos | vaca, porco, abelha (a galinha já veio na 1); ração vem da plantação, esterco volta para ela | bicho e planta se alimentam um do outro |
 | 5 | Setores e estradas | pintar horta, pomar, pasto; estrada, trator, carreta; zoom de fazenda | mudar o traçado muda o lucro, e dá para ver por quê |
 | 6 | Da roça à marca | moinho, queijaria, doce, café; produto com a marca da sua fazenda | há cadeias de três passos e gargalo visível |
 | 7 | Água, energia e solo | poço, irrigação, sol e vento, rotação de cultura, mapas coloridos de diagnóstico | dá para achar um problema só olhando o mapa |
@@ -142,7 +144,9 @@ Cada uma termina publicada, jogável e com o seu ok. A ordem depois da 3 pode mu
 
 **Entra:** 1 lote inicial abandonado, tralha para limpar com a mão, terra, alface, cenoura e milho, colheita arrastando o dedo, caminhonete na porteira, moedas, compra de lotes vizinhos, 3 melhorias (mão maior, cesto maior, regador), som, salvar, instalar na tela inicial.
 
-**Não entra:** pedidos, funcionários, bichos, estradas, fábricas, níveis, história.
+**Não entra:** pedidos, funcionários, outros bichos, estradas, fábricas, história.
+
+**Mudou em 2026-12-27, depois que o Diego jogou:** começo pequeno, mini tutorial, desfazer, galinhas de verdade, casa que cresce e gesto mais suave. O detalhe, e os tempos novos, em [ETAPA-1-AJUSTES.md](ETAPA-1-AJUSTES.md).
 
 | Cultura | Semente | Venda | Tempo |
 |---|---|---|---|

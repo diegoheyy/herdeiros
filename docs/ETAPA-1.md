@@ -37,6 +37,10 @@ Dentro da rodada, os chats andam ao mesmo tempo. C, D e E só dependem de A, e u
 - **Toque depois de varrida:** o navegador engolia o toque seguinte a um arrasto rápido. Mapa e botões recusam o gesto dele (`touchstart` e `touchmove`). Não tirar.
 - **Sem figuras:** se a arte não baixar, o jogo abre em formas lisas (`src/mundo/sem-arte.ts`) e avisa.
 
+## Segunda volta
+
+Depois de jogar, o Diego pediu mudanças antes de publicar. Estão em [ETAPA-1-AJUSTES.md](ETAPA-1-AJUSTES.md).
+
 ## A. Fundação
 
 **Donos:** raiz do projeto, `src/main.ts`, `src/contratos/`, `src/salvar/`, `.github/`, `testes/`.
