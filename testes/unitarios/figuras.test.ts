@@ -104,7 +104,7 @@ describe('figuras da etapa 1', () => {
   it('a caminhonete anda e fica vazia nas quatro direções: só a roda e o balanço mudam', () => {
     const carro = indice.figuras['movel/caminhonete']!;
     const lugar = (r: { x: number; y: number }) => `${r.x},${r.y}`;
-    for (const [parada, andando] of [['parada', 'andando'], ['vazia', 'andandoVazia']] as const) {
+    for (const [parada, andando] of [['parada', 'andando'], ['paradaVazia', 'andandoVazia']] as const) {
       for (const direcao of DIRECOES_DO_CHAO) {
         const quieta = escolherQuadro(carro, { ms: 0, sequencia: parada, direcao });
         const passos = Array.from({ length: 4 }, (_, i) => escolherQuadro(carro, { ms: i * 70, sequencia: andando, direcao }));
@@ -114,7 +114,7 @@ describe('figuras da etapa 1', () => {
         expect(new Set(passos.map((q) => q.apoio.y)).size).toBeGreaterThan(1);
       }
     }
-    const [cheia, vazia] = (['parada', 'vazia'] as const).map((sequencia) => escolherQuadro(carro, { ms: 0, sequencia }));
+    const [cheia, vazia] = (['parada', 'paradaVazia'] as const).map((sequencia) => escolherQuadro(carro, { ms: 0, sequencia }));
     expect(lugar(cheia!)).not.toBe(lugar(vazia!));
   });
 
