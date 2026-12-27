@@ -208,6 +208,22 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
   expect({ moedas, cesto: melhorias.cesto, dono: lotes['1,0']!.dono }).toEqual({ moedas: 10, cesto: 1, dono: true });
 });
 
+test('um toque só no mapa nunca aperta o botão que abriu debaixo do dedo', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'só o toque manda um clique depois de soltar o dedo');
+  await abrir(page);
+  await comProgresso(page, { moedas: 160 });
+  // O clique atrasado do navegador cai no que estiver no ponto: aqui, o "comprar" do painel recém-aberto.
+  await page.evaluate(() => {
+    document.addEventListener('click', () => (document.body.dataset['cliques'] = 'sim'), true);
+  });
+  const vizinho = await quadradoLivre(page, { x: 1, y: 0 });
+  await tocarNoMapa(page, hasTouch, vizinho.x, vizinho.y);
+  await expect(page.locator('#painel')).toContainText('Mais 144 quadrados');
+  await page.waitForTimeout(400); // tempo de sobra para o clique atrasado chegar
+  expect(await page.evaluate(() => document.body.dataset['cliques'])).toBeUndefined();
+  expect((await estado(page)).moedas).toBe(160);
+});
+
 test('guarda e traz a fazenda pelo menu, e código ruim não troca nada', async ({ page }) => {
   await abrir(page);
   await executar(page, { tipo: 'limpar', alvos: quadrados(3) });

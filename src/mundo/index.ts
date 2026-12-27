@@ -405,6 +405,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   }
 
   const semMenu = (e: Event) => e.preventDefault();
+  const semClique = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
   tela.addEventListener('pointerdown', aoEncostar);
   tela.addEventListener('pointermove', aoMover);
   tela.addEventListener('pointerup', aoSoltar);
@@ -413,6 +414,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   tela.addEventListener('pointerleave', aoSair);
   tela.addEventListener('wheel', aoRolar, { passive: false });
   tela.addEventListener('contextmenu', semMenu);
+  // Sem isto, o navegador manda um clique depois do toque, no botão que o próprio toque acabou de abrir.
+  tela.addEventListener('touchend', semClique, { passive: false });
   mostrarCursor();
 
   // ---------- tamanho da tela ----------
