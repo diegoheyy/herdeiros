@@ -75,6 +75,12 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
         // A casa nova, além da compra, se ouve sendo erguida.
         if (evento.tipo === 'melhorouCasa' && pode('martelo', INTERVALO_MS)) notas.push({ som: 'martelo', depois: 0.3 });
+        // A obra, escondida na fumaça: serra e martelo até ela baixar.
+        if ((evento.tipo === 'melhorouCasa' || evento.tipo === 'arrumouGalinheiro') && pode('serra', INTERVALO_MS)) {
+          notas.push({ som: 'serra', depois: 0.1 }, { som: 'martelo', depois: 1 }, { som: 'serra', depois: 1.3 });
+        }
+        // Um "pop" por ovo, no tempo em que cada um voa.
+        if (evento.tipo === 'recolheuOvos') for (let i = 1; i < Math.min(6, evento.quantidade); i++) notas.push({ som: 'colher', depois: i * 0.18, passo: i });
         // Tralha que vira sucata: uma moedinha por cima do corte.
         if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
       }
