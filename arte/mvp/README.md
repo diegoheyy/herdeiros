@@ -1,0 +1,34 @@
+# Arte do MVP (etapa 1, tarefa F)
+
+`npm run figuras` desenha tudo e grava `public/figuras/`: duas folhas WebP e o `indice.json` do contrato (`src/contratos/figuras.ts`). Leva uns 20 segundos e usa o Chrome instalado. Regras de desenho: `docs/ESTILO.md`.
+
+| Comando | O que sai |
+|---|---|
+| `npm run figuras` | as folhas e o índice (`QUALIDADE=.9` muda a compressão) |
+| `node arte/mvp/gerar.mjs ver tralha/lata` | `saida/ver-*.png`, só as figuras com esse nome. `K=4` aumenta, `CRUZ=1` marca o apoio |
+| `node arte/mvp/gerar.mjs cena` | `saida/*.jpg`: a cena montada a partir das folhas, como o jogo faz, e o painel com todas as figuras |
+
+## Pastas
+
+- `desenho/base.js`: blocos comuns e o corte de cada quadro. `terras.js`, `plantas.js`, `tralhas.js`, `maos.js`, `cenario.js`, `moveis.js`: as figuras.
+- `folhas.js`: junta nas folhas e escreve o índice. Quadro repetido ocupa um lugar só.
+- `cena.js`: as cenas de conferência. O motor do traço e o do modelo 3D continuam em `arte/prova/`, sem mudança.
+
+## Figura nova
+
+Pôr uma entrada em `LISTA['grupo/nome']` com `modo` e `quadros: [{ d, s }]`. `d(t)` desenha e `s` faz a sombra, os dois com o apoio em (0, 0). O que anda usa `foto` no lugar de `d` (ver `moveis.js`). Depois: `ver`, olhar, `npm run figuras`, `cena`, olhar de novo.
+
+## Como o jogo usa
+
+- **Chão** (`terra/seco`, `limpo`, `preparado`, `molhado`, `estradaX`, `estradaY`): em ordem de `x + y`, por baixo de tudo. Passa 2 a 6 px (em 2x) do losango; o vizinho cobre a sobra. O que chega na beira é igual em todos os quadros, por isso não há costura.
+- **`terra/mato`** é só o capim, sem chão, do mais ralo ao mais alto. Entra na ordem de profundidade, antes da tralha do mesmo quadrado.
+- **Sombra**: já vem na cor `#6d5a78`, opaca. Juntar numa camada e pôr a 27%, em multiplicar.
+- **Planta**: somar ao `ms` um valor sorteado por quadrado, senão a horta balança toda junta.
+- **`cercaX` / `cercaY`**: a velha, 3 variações. `cercaNovaX` / `cercaNovaY`: a nova. Apoio no meio do tramo; mourão nas duas pontas, igual ao do vizinho, então a cerca fecha em qualquer canto.
+- **`fumaca`**: mesmo apoio da casinha. A boca da chaminé fica 43 px à esquerda e 268 px acima dele (zoom 1).
+- **`placa`**: área de escrita, em px do zoom 1 a partir do apoio: x de -56 a 56, y de -82 a -42.
+- **Luva**: o apoio é o ponto do dedo do jogador, e a luva fica acima dele.
+
+## A mais do que o contrato pede
+
+`terra/seco`, `terra/estradaX`, `terra/estradaY`, `cenario/cercaNovaX` e `cenario/cercaNovaY`. Estão no índice, mas ainda não têm nome em `NomeDaFigura`.
