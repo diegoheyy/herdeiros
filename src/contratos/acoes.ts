@@ -1,7 +1,7 @@
 import type { IdRacao } from './galinha';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
-import type { IdCultura, Produtos } from './planta';
+import type { IdCultura, IdProduto, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho } from './tempo';
 
@@ -29,11 +29,13 @@ export type Acao =
   | AcaoNosQuadrados<'colher'>
   /** Põe o cesto inteiro na caminhonete. Com `comecoNovo`, ela sai e a moeda entra na volta. */
   | (AcaoSimples<'vender'> & {
-      /** Só com os pedidos abertos: vender parte do que há no cesto e no paiol. Sem isto, vende tudo. */
+      /** Só com os pedidos abertos: vender parte do cesto. Sem isto, vende o cesto todo. O paiol nunca se vende. */
       readonly itens?: Produtos;
     })
   /** Esvazia no paiol o que couber do cesto. */
   | AcaoSimples<'guardar'>
+  /** Traz um produto do paiol de volta para o cesto, até onde couber. */
+  | (AcaoSimples<'pegar'> & { readonly produto: IdProduto })
   | AcaoSimples<'melhorarPaiol'>
   /** `vaga` é a posição em `estado.negocio.quadro`. */
   | (AcaoSimples<'entregarPedido'> & { readonly vaga: number })

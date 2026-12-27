@@ -67,12 +67,6 @@ export function painelDoPaiol(o: OpcoesDoPainel): HTMLElement | null {
   const situacao = o.regras.situacaoDoPaiol(o.estado);
   const negocio = o.estado.negocio;
   if (!negocio || !situacao) return null;
-  const agora = tempo(o);
-  const tem: Partial<Record<IdProduto, number>> = {};
-  for (const p of PRODUTOS) {
-    const n = (negocio.paiol[p] ?? 0) + (o.estado.cesto[p] ?? 0);
-    if (n) tem[p] = n;
-  }
   const noCesto = lista(o.estado.cesto).length > 0;
   const cabe = el(
     'div',
@@ -80,16 +74,14 @@ export function painelDoPaiol(o: OpcoesDoPainel): HTMLElement | null {
     el('span', {}, `No paiol: ${numero(situacao.usado)} de ${numero(situacao.cabe)}${situacao.quaseCheio ? ' · quase cheio' : ''}`),
     noCesto ? el('button', { type: 'button', class: 'preco', 'data-foco': 'guardar', id: 'guardar', aoClicar: o.aoGuardar }, 'Guardar o cesto') : null,
   );
-  const produtos = lista(tem).map(([p, n]) => {
-    const { preco, parte } = o.regras.precoDeHoje(o.estado, p, agora);
-    const seta = parte > 1.005 ? icone('sobe', 'seta') : parte < 0.995 ? icone('desce', 'seta') : null;
-    return linha(
+  const produtos = lista(negocio.paiol).map(([p, n]) =>
+    linha(
       p === 'ovo' ? 'galinha' : p,
       `${nomeDoProduto(p)} · ${numero(n)}`,
       '',
-      el('button', { type: 'button', class: 'preco', 'data-foco': `vender-${p}`, 'data-vender': p, 'aria-label': `Vender ${nomeDoProduto(p).toLowerCase()}, ${preco} cada`, aoClicar: () => o.aoVender({ [p]: n }) }, el('span', { class: 'valor' }, seta, icone('moeda'), numero(preco)), el('small', {}, 'vender')),
-    );
-  });
+      el('button', { type: 'button', class: 'preco', 'data-foco': `pegar-${p}`, 'data-pegar': p, 'aria-label': `Pegar ${nomeDoProduto(p).toLowerCase()} de volta para o cesto`, aoClicar: () => o.aoPegar(p) }, 'Pegar'),
+    ),
+  );
   const maior =
     situacao.precoDaMelhoria === null
       ? null

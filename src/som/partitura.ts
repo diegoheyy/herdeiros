@@ -33,6 +33,7 @@ const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVolto
   vizinhaAjudou: 'presente',
   abriuOsPedidos: 'presente',
   guardou: 'colher',
+  pegou: 'colher',
   melhorouPaiol: 'compra',
   entregouPedido: 'compra',
   trocouPedido: 'semente',

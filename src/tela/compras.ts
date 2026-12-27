@@ -9,7 +9,7 @@ import {
   LADO_DO_QUARTO,
   type EnderecoLote,
   type IdCultura,
-  type Produtos,
+  type IdProduto,
   type Estado,
   type IdMelhoria,
   type IdQuarto,
@@ -49,7 +49,7 @@ export interface OpcoesDoPainel {
   hora(): number;
   aoAvisar(texto: string): void;
   aoGuardar(): void;
-  aoVender(itens: Produtos): void;
+  aoPegar(produto: IdProduto): void;
   aoMelhorarPaiol(): void;
   aoEntregar(vaga: number): void;
   aoTrocar(vaga: number): void;

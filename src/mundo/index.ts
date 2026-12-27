@@ -568,6 +568,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       voar(produtos, naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.72 })), () => naCamada(naSede(PAIOL)));
       efeitos.racao(naCamada(naSede(PAIOL)), false);
     }
+    if (evento.tipo === 'pegou') {
+      const produtos = Object.entries(evento.itens).flatMap(([p, n]) => Array.from({ length: Math.min(3, n) }, () => p as IdProduto));
+      voar(produtos, naCamada(naSede(PAIOL)), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 40 })));
+    }
     if (evento.tipo === 'comprouLicenca') {
       voar([evento.cultura, evento.cultura, evento.cultura], naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.4 })), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura - 40 })));
     }

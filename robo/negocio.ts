@@ -25,7 +25,8 @@ export function reservado(regras: Regras, estado: Estado): Quantias {
 export function sobraParaVender(estado: Estado, guardar: Quantias): Quantias {
   return Object.fromEntries(
     PRODUTOS.flatMap((p) => {
-      const n = noEstoque(estado, p) - (guardar[p] ?? 0);
+      // Só o cesto vai na caminhonete; o que os pedidos levam sai primeiro do paiol.
+      const n = Math.min(estado.cesto[p] ?? 0, noEstoque(estado, p) - (guardar[p] ?? 0));
       return n > 0 ? [[p, n]] : [];
     }),
   );

@@ -23,7 +23,6 @@ import { type IdMelhoria,
   type IdCultura,
   type IdFerramenta,
   type Mudanca,
-  type Produtos,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
@@ -308,7 +307,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const noCesto = quantosNoCesto(estado.cesto);
     const { negocio } = estado;
     const agora = tempoDeJogo(estado.relogio, hora());
-    const tudo = noCesto + (negocio ? quantosNoCesto(negocio.paiol) : 0);
     const guarda = Boolean(negocio) && noCesto > 0;
     cestoNaTela.classList.toggle('guarda', guarda);
     cestoNaTela.setAttribute('aria-label', `Cesto: ${noCesto} de ${regras.tamanhoDoCesto(estado)}${guarda ? '. Toque para guardar no paiol' : ''}`);
@@ -320,11 +318,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
 
     mostrarCaminhonete();
-    const valor = tudo === 0 ? 0 : negocio ? regras.valorDaVenda(estado, agora) : regras.valorDoCesto(estado);
-    escrever(ganhoDaVenda, tudo === 0 ? '' : `+${numero(valor)}`);
+    const valor = noCesto === 0 ? 0 : negocio ? regras.valorDaVenda(estado, agora) : regras.valorDoCesto(estado);
+    escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(valor)}`);
     // A seta diz se hoje se paga mais ou menos que o comum.
-    const comum = negocio ? PRODUTOS.reduce((s, p) => s + regras.precoDeVenda(p) * ((estado.cesto[p] ?? 0) + (negocio.paiol[p] ?? 0)), 0) : 0;
-    const seta = !negocio || tudo === 0 ? '' : valor > comum * 1.03 ? 'sobe' : valor < comum * 0.97 ? 'desce' : '';
+    const comum = negocio ? PRODUTOS.reduce((s, p) => s + regras.precoDeVenda(p) * (estado.cesto[p] ?? 0), 0) : 0;
+    const seta = !negocio || noCesto === 0 ? '' : valor > comum * 1.03 ? 'sobe' : valor < comum * 0.97 ? 'desce' : '';
     if (setaDaVenda.dataset['seta'] !== seta) {
       setaDaVenda.dataset['seta'] = seta;
       setaDaVenda.replaceChildren(...(seta ? [icone(seta)] : []));
@@ -359,10 +357,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     escrever(nomeDaVenda, naEstrada && (!vazio || conta) ? 'Na estrada' : 'Vender');
   }
 
-  /** O que a caminhonete leva se vender agora: o cesto e, com os pedidos abertos, o paiol. */
+  /** O que a caminhonete leva se vender agora: só o cesto. */
   function quantosParaVender(): number {
-    const { cesto, negocio } = jogo.estado;
-    return quantosNoCesto(cesto) + (negocio ? quantosNoCesto(negocio.paiol) : 0);
+    return quantosNoCesto(jogo.estado.cesto);
   }
 
   /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
@@ -485,7 +482,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           avisar(texto);
         },
         aoGuardar: guardarCesto,
-        aoVender: (itens) => vender(itens),
+        aoPegar: (produto) => void fazer({ tipo: 'pegar', produto, em: hora() }),
         aoMelhorarPaiol: () => comprar({ tipo: 'melhorarPaiol', em: hora() }),
         aoEntregar: (vaga) => comprar({ tipo: 'entregarPedido', em: hora(), vaga }),
         aoTrocar: (vaga) => comprar({ tipo: 'trocarPedido', em: hora(), vaga }),
@@ -573,9 +570,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
-  function vender(itens?: Produtos): void {
+  function vender(): void {
     if (mundo.caminhonete.naEstrada) return avisar('A caminhonete foi vender e já volta.');
-    fazer({ tipo: 'vender', em: hora(), ...(itens && { itens }) });
+    fazer({ tipo: 'vender', em: hora() });
   }
 
   /** Um toque no cesto leva o que há nele para o paiol. */
