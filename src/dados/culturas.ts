@@ -29,6 +29,16 @@ export const DADOS_DAS_CULTURAS: Readonly<Record<IdCultura, DadosDaCultura>> = {
    * isto, o milho passa a ganhar sempre e as outras duas viram enfeite.
    */
   milho: { semente: 25, venda: 54, segundos: 300 },
+
+  // Com licença (Etapa 2). Cada uma rende mais por toque e menos por minuto que a anterior, fora o
+  // tomate, que fica entre a alface e a cenoura: cada uma é a melhor para um tamanho de volta.
+  tomate: { semente: 4, venda: 12, segundos: 35 },
+  batata: { semente: 9, venda: 26, segundos: 120 },
+  feijao: { semente: 14, venda: 36, segundos: 200 },
+  morango: { semente: 30, venda: 68, segundos: 480 },
+  abobora: { semente: 45, venda: 97, segundos: 900 },
+  trigo: { semente: 60, venda: 132, segundos: 1800 },
+  cana: { semente: 85, venda: 185, segundos: 3600 },
 };
 
 /**

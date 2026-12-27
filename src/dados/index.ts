@@ -5,4 +5,5 @@ export * from './fazenda-pequena';
 export * from './galinhas';
 export * from './lotes';
 export * from './melhorias';
+export * from './negocio';
 export * from './tempo';
