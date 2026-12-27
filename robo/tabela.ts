@@ -111,6 +111,19 @@ export const partidasGente = (perfil: Perfil, quantas = PARTIDAS_GENTE, minutos 
     jogar({ regras: regrasGente, perfil, semente: 1 + i, minutos, comGalinhas: true, comGente: true }),
   );
 
+export const regrasBichos = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true });
+export const PARTIDAS_BICHOS = 20;
+export const partidasBichos = (perfil: Perfil, quantas = PARTIDAS_BICHOS, minutos = 75): Partida[] =>
+  Array.from({ length: quantas }, (_, i) =>
+    jogar({ regras: regrasBichos, perfil, semente: 1 + i, minutos, comGalinhas: true, comGente: true, comBichos: true }),
+  );
+export const LINHAS_BICHOS: readonly Linha[] = [
+  { nome: 'primeira caixa de abelha', ...alvoDe(25), medir: (p) => nunca(p.bichos.colmeia) },
+  { nome: 'primeira vaca', ...alvoDe(35), medir: (p) => nunca(p.bichos.curral) },
+  { nome: 'primeiro quadrado adubado', ...alvoDe(38), medir: (p) => nunca(p.bichos.adubo) },
+  { nome: 'primeiro porco', ...alvoDe(55), medir: (p) => nunca(p.bichos.chiqueiro) },
+];
+
 export const LINHAS_GENTE: readonly Linha[] = [
   { nome: 'primeiro ajudante', ...alvoDe(8), medir: (p) => nunca(p.ajudantes[0]) },
   { nome: '3 ajudantes', ...alvoDe(20), medir: (p) => nunca(p.ajudantes[2]) },

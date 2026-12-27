@@ -5,6 +5,9 @@ import { CULTURAS } from '../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
 import {
+  LINHAS_BICHOS,
+  PARTIDAS_BICHOS,
+  partidasBichos,
   LINHAS_ETAPA2,
   LINHAS_GENTE,
   PARTIDAS_GENTE,
@@ -29,6 +32,16 @@ import {
  */
 const linha = (nome: string, ...colunas: string[]) =>
   console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
+
+const soBichos = process.argv.includes('bichos');
+if (soBichos) {
+  console.log(`\nETAPA 4, bichos: valor do meio de ${PARTIDAS_BICHOS} partidas\n`);
+  console.log(''.padEnd(34) + PERFIS.map((p) => p.nome.padStart(22)).join('') + 'alvo'.padStart(22));
+  const b = PERFIS.map((p) => partidasBichos(p));
+  for (const l of LINHAS_BICHOS) console.log(l.nome.padEnd(34) + b.map((ps) => escreverLinha(l, ps).padStart(22)).join('') + (l.alvo ?? '').padStart(22));
+  console.log('compras com 2 boas opções, %'.padEnd(34) + b.map((ps) => escreverLinha({ nome: '', unidade: 'moedas', medir: (p) => parteBoa(p) }, ps).padStart(22)).join(''));
+  process.exit(0);
+}
 
 console.log(`\nTEMPOS DO COMEÇO: valor do meio de ${PARTIDAS_NOVAS} partidas (tirando um décimo de cada ponta)\n`);
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
