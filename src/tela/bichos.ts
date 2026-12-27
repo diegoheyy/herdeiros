@@ -82,7 +82,7 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
   const mudar = (colmeia?: number) =>
     el(
       'div',
-      { class: 'escolhas' },
+      { class: 'dupla' },
       el('button', { type: 'button', class: 'trocar', id: 'mudar-lugar', 'data-foco': 'mudar', aoClicar: () => o.aoPor(posto, colmeia) }, 'Mudar de lugar'),
       el('button', { type: 'button', class: 'trocar', id: 'vender-lugar', 'data-foco': 'vender-lugar', aoClicar: () => o.aoVenderLugar(posto, colmeia) }, 'Vender pela metade'),
     );

@@ -60,7 +60,7 @@ async function melhorar(page: Page, aba: 'licencas' | 'bichos'): Promise<void> {
 }
 
 test('licença, curral posto com o dedo e ração: a vaca come, e tudo se desfaz', async ({ page }) => {
-  await fazendaRica(page, { bichos: criacao({ licencas: ['abelha'] }) });
+  await fazendaRica(page, { bichos: criacao({ licencas: ['abelha'] }), casa: 2 });
   await irPara(page, LOTE_DA_SEDE);
   await expect(page.locator('#novidade')).toContainText('bicho');
 

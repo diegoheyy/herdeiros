@@ -321,3 +321,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .gasto.pouco { color: #a8321f; }
 .sem-salario { padding: 6px 8px; border: 2px solid #a8321f; border-radius: 8px; background: #fbd9c9; }
 .salario { margin: 0 0 3px; font-size: 13px; }
+
+/* Mudar de lugar e vender o lugar de um bicho, lado a lado. */
+.dupla { display: flex; gap: 8px; margin-top: 6px; }
+.dupla > button { flex: 1; min-height: 44px; }
