@@ -16,7 +16,7 @@ const INTERVALO_MS = 45;
 /** Colhendo 2 x 2 saem quatro eventos de uma vez. Mais que isso não se ouve. */
 const JUNTOS = 4;
 
-const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVoltou'>, NomeDoSom> = {
+const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVoltou' | 'faltouSalario'>, NomeDoSom> = {
   limpou: 'foice',
   preparou: 'enxada',
   plantou: 'semente',
@@ -74,7 +74,7 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
       } else if (evento.tipo === 'caminhoneteVoltou') {
         const quantos = Object.values(evento.itens).reduce((soma, n) => soma + n, 0);
         notas.push({ som: 'moeda', depois: 0, passo: Math.min(6, 1 + Math.ceil(quantos / 3)) });
-      } else {
+      } else if (evento.tipo !== 'faltouSalario') {
         const som = SOM_DO_EVENTO[evento.tipo];
         // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });

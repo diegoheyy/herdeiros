@@ -149,7 +149,10 @@ interface Vivo {
 export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[]): Estado {
   const { gente } = estado;
   if (!gente || !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
-  return new Conta(estado, gente).ate(agora, eventos);
+  const conta = new Conta(estado, gente);
+  const novo = conta.ate(agora, eventos);
+  if (conta.semSalarioDesde !== null) eventos.push({ tipo: 'faltouSalario', desde: comoTempoDeJogo(conta.semSalarioDesde) });
+  return novo;
 }
 
 class Conta {
@@ -169,6 +172,8 @@ class Conta {
   private readonly fila: number[];
   /** A planta que mais demora: passada esta hora, nada mais amadurece sozinho. */
   private ultimaPronta = 0;
+  /** Desde quando quem tem função não começa por falta de salário; `null` se há moeda. */
+  semSalarioDesde: number | null = null;
 
   constructor(private readonly estado: Estado, private readonly gente: Gente) {
     this.moedas = estado.moedas;
@@ -342,6 +347,8 @@ class Conta {
     vivo.tarefa = null;
     vivo.pedaco = null;
     if (vivo.funcao === null) return;
+    if (this.moedas >= PAGA) this.semSalarioDesde = null;
+    else this.semSalarioDesde ??= t;
     if (vivo.funcao === 'vender') {
       if (!this.viagem && this.moedas >= PAGA && this.haNaPorteira(vivo, t)) vivo.tarefa = { onde: 'porteira', casas: [] };
       return;

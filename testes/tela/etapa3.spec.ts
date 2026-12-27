@@ -84,3 +84,52 @@ test('o lote roda com o jogo fechado, e a volta tem resumo', async ({ page }) =>
   await page.locator('#resumo-ok').click();
   await expect(page.locator('#resumo')).toBeHidden();
 });
+
+test('o salário se vê trabalhando, e a falta dele avisa e leva até o ajudante', async ({ page }) => {
+  const agora = () => ajudante({ funcao: 'limpar', terminaEm: Date.now() as Ajudante['terminaEm'] });
+  await comCasinha(page, { gente: { ajudantes: [agora(), agora()], alojamento: 1 } });
+  await expect(page.locator('#gasto')).toHaveText('−12/min');
+
+  await comProgresso(page, { moedas: 0, gente: { ajudantes: [ajudante({ funcao: 'limpar' }), ajudante({ funcao: 'colher' })], alojamento: 1 } });
+  await naSede(page);
+  const aviso = page.locator('#recado');
+  await expect(aviso).toContainText('Seus ajudantes pararam: faltam moedas');
+  await expect(page.locator('#gasto')).toBeHidden();
+  await foto(page, 'sem-salario');
+
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 3, y: 3 }));
+  await doisQuadros(page);
+  await aviso.click();
+  await expect
+    .poll(async () => {
+      const p = await page.evaluate(() => window.herdeiros.mundo.ajudanteNaTela(0));
+      const tela = page.viewportSize()!;
+      return p.x > 0 && p.x < tela.width && p.y > 0 && p.y < tela.height;
+    })
+    .toBe(true);
+  await doisQuadros(page);
+  // Como acima: o toque só pega depois que o desenho dele chega.
+  await expect(async () => {
+    const quem = await page.evaluate(() => window.herdeiros.mundo.ajudanteNaTela(0));
+    await page.mouse.click(quem.x, quem.y);
+    await expect(page.locator('#painel .sem-salario')).toContainText('faltam moedas para o salário', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.locator('#painel .salario')).toContainText('6 moedas por minuto');
+});
+
+test('quem volta sabe que pararam por falta de moedas, e a área aparece com o painel', async ({ page }) => {
+  const fechado = { ultimaHora: Date.now() - UMA_HORA, ajuste: 0 };
+  const areas = [ajudante({ funcao: 'limpar', area: ['0,0:0', '0,0:1', '0,0:2'] }), ajudante({ funcao: 'limpar', area: ['0,0:1', '0,0:3'] })];
+  await comCasinha(page, { moedas: 2, relogio: fechado, gente: { ajudantes: areas, alojamento: 1 } });
+  await expect(page.locator('#resumo')).toContainText('pararam por falta de moedas há');
+  await page.locator('#resumo-ok').click();
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: 0 }));
+  await doisQuadros(page);
+  await foto(page, 'area-nenhuma');
+  await page.evaluate(() => window.herdeiros.mundo.mostrarArea(0));
+  await doisQuadros(page);
+  await foto(page, 'area-de-um');
+  await page.evaluate(() => window.herdeiros.mundo.pintar({ ajudante: 1, aoPassar: () => {} }));
+  await doisQuadros(page);
+  await foto(page, 'area-pintando');
+});

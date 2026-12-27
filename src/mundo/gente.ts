@@ -1,11 +1,10 @@
-import { Container, Graphics, type Sprite } from 'pixi.js';
+import { Container, type Sprite } from 'pixi.js';
 import {
   LADO_DO_LOTE,
-  LADO_DO_QUARTO,
   LOTE_DA_SEDE,
-  abrirChave,
   direcaoDoPasso,
   loteDoQuadrado,
+  paradoSemMoeda,
   quadradoDoQuarto,
   type Ajudante,
   type EnderecoLote,
@@ -15,7 +14,8 @@ import {
   type Ponto,
   type TempoDeJogo,
 } from '../contratos';
-import { SEGUNDOS_DA_TAREFA, SEGUNDOS_DE_CHEGADA } from '../dados';
+import { SALARIO, SEGUNDOS_DA_TAREFA, SEGUNDOS_DE_CHEGADA } from '../dados';
+import { montarAreas } from './areas';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { encher } from './relogios';
@@ -29,7 +29,8 @@ import { VAGA } from './viagem';
  * tarefa e trabalhando nela. Quem está fora da tela não ganha desenho. As posições são em quadrados do mundo.
  */
 export const GENTE_MS = 66;
-const CORES = [0xffc83d, 0x4fb3ff, 0xff7ab0, 0x9d7bff, 0xff8a3d, 0x3ed1b0];
+/** Parados a menos disto, em quadrados, dividem um balão. */
+const JUNTOS = 4;
 /** O passo mais lento, em quadrados por segundo. Longe, anda mais depressa para chegar a tempo. */
 const PASSO = 2.6;
 const ROUPAS = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'] as const satisfies readonly NomeDaFigura[];
@@ -44,6 +45,10 @@ export interface CenaDaGente {
   readonly tempo: TempoDeJogo;
   /** O ajudante cuja área está sendo pintada. */
   readonly pintando: number | null;
+  /** De quem se quer ver a área: o do painel aberto e o que está debaixo do ponteiro. */
+  readonly vendo: readonly (number | null)[];
+  readonly zoom: number;
+  nome(i: number): string;
   lote(endereco: EnderecoLote): LoteNoMapa | null;
   naCamada(p: Ponto): Ponto;
   aVista(p: Ponto): boolean;
@@ -93,37 +98,35 @@ function meta(a: Ajudante, i: number, tempo: number): Meta {
 }
 
 export function montarGente(figuras: Figuras, calmo: () => boolean) {
-  const areas = new Container();
-  const tinta = new Graphics();
-  areas.addChild(tinta);
+  const areas = montarAreas();
   const bonecos: Boneco[] = [];
-  let pintado = '';
   const relogios = new Container();
+  /** "Sem salário": um por grupo de parados. */
+  const baloes = new Container();
 
-  /** O chão de cada área, numa cor suave. Só redesenha quando muda. */
-  function colorir(estado: Estado, cena: CenaDaGente): boolean {
-    const lista = estado.gente?.ajudantes ?? [];
-    const chave = `${cena.ancora}|${cena.pintando}|${lista.map((a) => a.area.join(' ')).join('|')}`;
-    if (chave === pintado) return false;
-    pintado = chave;
-    tinta.clear();
-    lista.forEach((a, i) => {
-      const forte = cena.pintando === i;
-      for (const quarto of a.area) {
-        const { x, y, q } = abrirChave(quarto);
-        const x0 = x * LADO_DO_LOTE + (q % 2) * LADO_DO_QUARTO + 0.12;
-        const y0 = y * LADO_DO_LOTE + Math.floor(q / 2) * LADO_DO_QUARTO + 0.12;
-        const l = LADO_DO_QUARTO - 0.24;
-        const cantos = [[x0, y0], [x0 + l, y0], [x0 + l, y0 + l], [x0, y0 + l]].flatMap(([cx, cy]) => {
-          const p = cena.naCamada({ x: cx!, y: cy! });
-          return [p.x, p.y];
-        });
-        const cor = CORES[i % CORES.length]!;
-        tinta.poly(cantos).fill({ color: cor, alpha: forte ? 0.34 : 0.13 });
-        tinta.poly(cantos).stroke({ color: cor, width: forte ? 6 : 3, alpha: forte ? 0.95 : 0.45 });
-      }
+  function chamarAtencao(estado: Estado, cena: CenaDaGente): boolean {
+    const onde: Ponto[] = [];
+    const tamanho = Math.min(2.2, Math.max(1, 0.55 / cena.zoom));
+    (estado.gente?.ajudantes ?? []).forEach((a, i) => {
+      const b = bonecos[i];
+      if (b && paradoSemMoeda(a, estado.moedas, SALARIO) && !onde.some((p) => Math.hypot(p.x - b.x, p.y - b.y) < JUNTOS * tamanho)) onde.push({ x: b.x, y: b.y });
     });
-    return true;
+    let mudou = false;
+    for (const sobra of baloes.children.slice(onde.length)) {
+      sobra.destroy();
+      mudou = true;
+    }
+    const peca = figuras.miudeza('semSalario');
+    onde.forEach((p, i) => {
+      const balao = (baloes.children[i] as Sprite | undefined) ?? baloes.addChild(sprite(peca, { x: 0, y: 0 }));
+      const em = cena.naCamada(p);
+      const escala = peca.escala * tamanho;
+      if (balao.x === em.x && balao.y === em.y - 112 && balao.scale.x === escala) return;
+      balao.position.set(em.x, em.y - 112);
+      balao.scale.set(escala);
+      mudou = true;
+    });
+    return mudou;
   }
 
   function guardar(boneco: Boneco): void {
@@ -135,12 +138,14 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
   }
 
   return {
-    areas,
+    areas: areas.chao,
+    beiras: areas.beiras,
+    baloes,
     relogios,
     /** Devolve se o desenho mudou. */
     mover(estado: Estado, cena: CenaDaGente): boolean {
-      let mudou = colorir(estado, cena);
       const lista = estado.gente?.ajudantes ?? [];
+      let mudou = areas.mostrar(lista, cena.t, { ...cena, calmo: calmo() });
       // Desfeita a contratação, o desenho sai junto.
       for (const sobra of bonecos.splice(lista.length)) {
         guardar(sobra);
@@ -191,7 +196,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         if (fora || corpo.x !== x || corpo.y !== y) item.encaixar(corpo, boneco.x + boneco.y - (item.lote.x + item.lote.y) * LADO_DO_LOTE);
         if (fora || corpo.texture !== textura || corpo.x !== x || corpo.y !== y) mudou = true;
       });
-      return mudou;
+      return chamarAtencao(estado, cena) || mudou;
     },
     corpo(i: number): Sprite | null {
       return bonecos[i]?.desenho?.corpo ?? null;

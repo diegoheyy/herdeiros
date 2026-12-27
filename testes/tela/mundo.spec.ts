@@ -237,6 +237,8 @@ async function paraFotografar(page: Page) {
 const [IGUAL, MUDOU] = [0.00002, 0.002];
 
 test('desfazer devolve a varrida inteira ao mapa, com a tralha', async ({ page, hasTouch }) => {
+  // São cinco fotos do mapa inteiro sem placa de vídeo: no GitHub leva de 25 a 50 s (16 s num computador comum).
+  test.setTimeout(150_000);
   const foto = await paraFotografar(page);
   await usar(page, 'foice');
   const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];

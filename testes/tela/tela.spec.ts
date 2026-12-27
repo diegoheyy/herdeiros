@@ -242,6 +242,10 @@ test('desfazer: volta a venda e a compra, some no fim e não deixa o toque apres
   const botao = page.locator('#desfazer');
   await expect(botao).toBeHidden();
 
+  // "Na estrada" só se escreve com a caminhonete fora de vista e antes de ela voltar: olha para longe da
+  // sede e para o relógio do jogo, para a máquina lenta não perder a viagem.
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -4 }));
+  await page.clock.setFixedTime(Date.now());
   await page.locator('#vender').click();
   await expect(page.locator('#vender')).toHaveText('Na estrada');
   await botao.click(); // a caminhonete volta com a carga

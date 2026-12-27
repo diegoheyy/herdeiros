@@ -10,7 +10,7 @@ const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu', 'colher', 'faisca', 'ovoPronto', 'arrumar', 'nuvem', 'anel0', 'anel1', 'anel2', 'anel3', 'anel4', 'anel5', 'anel6', 'anel7', 'anel8', 'anel9', 'anel10', 'anel11'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu', 'colher', 'faisca', 'ovoPronto', 'arrumar', 'semSalario', 'nuvem', 'anel0', 'anel1', 'anel2', 'anel3', 'anel4', 'anel5', 'anel6', 'anel7', 'anel8', 'anel9', 'anel10', 'anel11'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -227,6 +227,28 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       }
       c.closePath();
       tracar(c, '#ffe27a', 1.8);
+    },
+  ],
+  /** Ajudante parado sem moeda para receber. */
+  semSalario: [
+    [-84, -66, 84, 4],
+    (c) => {
+      c.beginPath();
+      c.roundRect(-80, -62, 160, 46, 16);
+      tracar(c, '#fbd9c9', 3);
+      c.beginPath();
+      c.moveTo(-9, -17);
+      c.lineTo(0, -2);
+      c.lineTo(9, -17);
+      tracar(c, '#fbd9c9', 3);
+      c.beginPath();
+      c.arc(-58, -39, 14, 0, Math.PI * 2);
+      tracar(c, '#f2c14e', 3);
+      c.fillStyle = TRACO;
+      c.font = "700 22px 'Trebuchet MS', Arial, sans-serif";
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('Sem salário', 16, -38);
     },
   ],
   /** "Arrumar", com um martelo. */

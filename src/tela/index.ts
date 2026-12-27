@@ -27,7 +27,7 @@ import { type IdMelhoria,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
-import { criarPintura, criarResumo, nomeDoAjudante, resumoDaVolta } from './gente';
+import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura } from './contas';
 import { criarApresentacoes } from './apresentar';
@@ -68,7 +68,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // ---------------------------------------------------------------- em cima
   const numeros = el('span', { id: 'numeros', class: 'so-leitor' });
   const valorDasMoedas = el('b');
-  const moedasNaTela = el('div', { class: 'conta papel', id: 'moedas', 'aria-hidden': 'true' }, icone('moeda'), valorDasMoedas);
+  /** O que os ajudantes que estão trabalhando levam por minuto. */
+  const gastoNaTela = el('small', { class: 'gasto', id: 'gasto' });
+  const moedasNaTela = el('div', { class: 'conta papel', id: 'moedas', 'aria-hidden': 'true' }, icone('moeda'), el('span', { class: 'carteira' }, valorDasMoedas, gastoNaTela));
   const valorDoCestoNaTela = el('b');
   const enchimento = el('i', { class: 'enchimento' });
   const cestoNaTela = el('button', { type: 'button', class: 'conta papel', id: 'cesto', aoClicar: () => guardarCesto() }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)), icone('paiol', 'vai-ao-paiol'));
@@ -210,16 +212,25 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     recadoDoGesto = true;
   }
 
-  function avisar(texto: string): void {
+  function avisar(texto: string, aoTocar?: () => void): void {
     recadoDoGesto = false;
     esconderDica();
-    recadoAte = performance.now() + Math.max(RECADO_MS, texto.length * 75);
+    recadoAte = performance.now() + Math.max(RECADO_MS, texto.length * 75) * (aoTocar ? 2 : 1);
     mostrarRecado(texto, false);
+    if (!aoTocar) return;
+    recado.classList.add('toca');
+    recado.onclick = () => {
+      recado.hidden = true;
+      recadoAte = 0;
+      aoTocar();
+    };
   }
 
   function mostrarRecado(texto: string, eDica: boolean): void {
     escrever(recado, texto);
     recado.classList.toggle('dica', eDica);
+    recado.classList.remove('toca');
+    recado.onclick = null;
     recado.hidden = false;
   }
 
@@ -309,6 +320,33 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     };
   }
 
+  // ---------------------------------------------------------------- salário
+  /** Menos que isto de salário guardado e as moedas avisam. */
+  const MINUTOS_DE_FOLGA = 2;
+  let avisouPouco = false;
+  let avisouParado = false;
+  const folga = (quantos: number) => quantos * POR_MINUTO * MINUTOS_DE_FOLGA;
+
+  function mostrarSalario(): void {
+    const { estado } = jogo;
+    const trabalhando = estado.gente?.ajudantes.filter((a) => a.tarefa).length ?? 0;
+    const pouco = trabalhando > 0 && estado.moedas < folga(trabalhando);
+    gastoNaTela.hidden = trabalhando === 0;
+    escrever(gastoNaTela, trabalhando ? `−${numero(trabalhando * POR_MINUTO)}/min` : '');
+    gastoNaTela.classList.toggle('pouco', pouco);
+    if (pouco && !avisouPouco) {
+      avisouPouco = true;
+      avisar('As moedas dão para menos de 2 minutos de salário.');
+    } else if (estado.moedas >= folga(estado.gente?.ajudantes.length ?? 0) * 1.5) avisouPouco = false;
+
+    const quem = estado.gente?.ajudantes.findIndex((a) => parado(a, estado)) ?? -1;
+    if (quem < 0) avisouParado = false;
+    else if (!avisouParado) {
+      avisouParado = true;
+      avisar('Seus ajudantes pararam: faltam moedas. Venda a colheita e eles voltam sozinhos.', () => mundo.irAteAjudante(quem));
+    }
+  }
+
   // ---------------------------------------------------------------- mostrar
   let moedasMostradas = jogo.estado.moedas;
   let contagem = 0;
@@ -324,6 +362,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     cestoNaTela.tabIndex = guarda ? 0 : -1;
     const cabem = regras.tamanhoDoCesto(estado);
     escrever(numeros, `${moedas(estado.moedas)}, cesto ${noCesto} de ${cabem}`);
+    mostrarSalario();
     escrever(valorDoCestoNaTela, `${numero(noCesto)}/${numero(cabem)}`);
     enchimento.style.width = `${Math.min(100, (noCesto / Math.max(1, cabem)) * 100)}%`;
     cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
@@ -475,6 +514,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   /** O que o relógio muda no painel aberto. */
   let marca = '';
   function mostrarPainel(): void {
+    mundo.mostrarArea(assunto?.tipo === 'ajudante' ? assunto.ajudante : null);
     const foco = document.activeElement instanceof HTMLElement && lugarDoPainel.contains(document.activeElement) ? document.activeElement.dataset['foco'] : undefined;
     const painel =
       assunto &&
@@ -746,7 +786,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       if (evento.tipo === 'caminhoneteVoltou') vendeu += evento.moedas;
       if (evento.tipo === 'recolheuOvos') voarOvos(evento.quantidade);
       if (evento.tipo === 'arrumouGalinheiro') responder('Galinheiro arrumado. Chegou uma galinha, com fome.');
-      if (evento.tipo === 'vizinhaAjudou') avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
+      if (evento.tipo === 'vizinhaAjudou' && !recado.classList.contains('toca')) avisar(`A vizinha trouxe ${numero(evento.quantidade)} ${evento.quantidade === 1 ? 'semente' : 'sementes'} de ${NOME_DA_CULTURA[evento.cultura].toLowerCase()}`);
       if (evento.tipo === 'comprouMelhoria') {
         responder('Melhoria comprada!');
         pulsar(evento.melhoria);
@@ -768,7 +808,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recado.hidden = true;
     }
     if (vendeu + achou > 0) flutuar(vendeu + achou);
-    if (acao.tipo === 'passarTempo') resumo.mostrar(resumoDaVolta(antes, estado));
+    if (acao.tipo === 'passarTempo') resumo.mostrar(resumoDaVolta(antes, estado, eventos, tempoDeJogo(estado.relogio, hora())));
+    // Compra que deixa pouco para o salário avisa na hora, sem impedir; depois da resposta da própria compra.
+    const minimo = folga(estado.gente?.ajudantes.length ?? 0);
+    if (acao.tipo !== 'passarTempo' && acao.tipo !== 'desfazer' && estado.moedas < antes.moedas && antes.moedas >= minimo && estado.moedas < minimo) {
+      avisouPouco = true;
+      queueMicrotask(() => avisar(`Sobraram ${moedas(jogo.estado.moedas)}: menos de 2 minutos de salário dos ajudantes.`));
+    }
     pintura.conferir();
     mostrarNumeros();
     mostrarDesfazer();

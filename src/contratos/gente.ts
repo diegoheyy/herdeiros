@@ -69,6 +69,13 @@ export interface SituacaoDaGente {
   readonly precoDoAlojamento: number | null;
 }
 
+/** Provisórios: o nome é escolha do dono do jogo. */
+export const NOMES_DOS_AJUDANTES = ['Zé', 'Bia', 'Tonho', 'Nena', 'Chico', 'Rosa', 'Duda', 'Lico'] as const;
+export const nomeDoAjudante = (i: number): string => NOMES_DOS_AJUDANTES[i] ?? `Ajudante ${i + 1}`;
+
+/** Parou porque não há moeda para o salário (e não por falta do que fazer). */
+export const paradoSemMoeda = ({ funcao, tarefa }: Ajudante, moedas: number, salario: number): boolean => funcao !== null && tarefa === null && moedas < salario;
+
 /** Os quadrados de um quarto, na ordem das posições 0 a 35. */
 export function quadradoDoQuarto(chave: ChaveQuarto, casa: number): EnderecoQuadrado {
   const { x, y, q } = abrirChave(chave);

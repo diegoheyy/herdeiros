@@ -1,5 +1,5 @@
-import { FUNCOES, type Ajudante, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
-import { LIMITES_DE_VENDA } from '../dados';
+import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
+import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -12,16 +12,20 @@ import { NOME_DA_CULTURA, duracao, numero } from './textos';
  * da área com o dedo e o resumo de quem voltou depois de um tempo. Toda ação passa pelo desfazer.
  */
 
-/** Provisórios: o nome é escolha do dono do jogo. */
-export const NOMES_DOS_AJUDANTES = ['Zé', 'Bia', 'Tonho', 'Nena', 'Chico', 'Rosa', 'Duda', 'Lico'] as const;
-export const nomeDoAjudante = (i: number): string => NOMES_DOS_AJUDANTES[i] ?? `Ajudante ${i + 1}`;
+export { nomeDoAjudante };
+
+/** Uma moeda por tarefa que rende: quem está descansando não recebe. */
+export const POR_MINUTO = (SALARIO * 60) / SEGUNDOS_DA_TAREFA;
+export const SOBRE_O_SALARIO = `Ganha ${POR_MINUTO} moedas por minuto de trabalho. Só recebe enquanto trabalha.`;
+export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a, estado.moedas, SALARIO);
 
 const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender' };
 const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete' };
 
 function oQueFaz(a: Ajudante, estado: Estado): string {
   if (a.funcao === null) return 'Sem serviço ainda';
-  if (!a.tarefa) return estado.moedas < 1 ? 'Sentado: faltam moedas para o salário' : 'Descansando: nada para fazer agora';
+  if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
+  if (!a.tarefa) return 'Descansando: nada para fazer agora';
   return {
     limpar: 'Limpando e preparando a terra',
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
@@ -50,7 +54,7 @@ export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
     ),
   );
   if (situacao.precoDoAjudante !== null) {
-    linhas.push(linha('livre', ajudantes.length ? 'Mais um ajudante' : 'Um ajudante', 'Trabalha sozinho, até com o jogo fechado', botaoDePreco(situacao.precoDoAjudante, 'Contratar ajudante', o, o.aoContratar)));
+    linhas.push(linha('livre', ajudantes.length ? 'Mais um ajudante' : 'Um ajudante', SOBRE_O_SALARIO, botaoDePreco(situacao.precoDoAjudante, 'Contratar ajudante', o, o.aoContratar)));
   }
   if (situacao.precoDoAlojamento !== null) {
     linhas.push(linha('casa', 'Alojamento', 'Cabem mais dois ajudantes', botaoDePreco(situacao.precoDoAlojamento, 'Fazer alojamento', o, o.aoAlojar)));
@@ -73,7 +77,12 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
     ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
   );
-  const partes: HTMLElement[] = [el('p', { class: 'fazendo' }, oQueFaz(a, o.estado) + termina(a, o)), funcoes];
+  const sem = parado(a, o.estado);
+  const partes: HTMLElement[] = [
+    el('p', { class: sem ? 'fazendo sem-salario' : 'fazendo' }, oQueFaz(a, o.estado) + (sem ? '. Venda a colheita e volta sozinho.' : termina(a, o))),
+    el('p', { class: 'salario' }, SOBRE_O_SALARIO),
+    funcoes,
+  ];
   if (a.funcao === 'plantar') {
     partes.push(
       el(
@@ -184,12 +193,18 @@ const FEZ: Record<IdFuncao, (n: number) => string> = {
 };
 
 /** "Zé colheu 34": o que cada um fez enquanto o jogo esteve fechado. Vazio se não há o que contar. */
-export function resumoDaVolta(antes: Estado, depois: Estado): string[] {
+export function resumoDaVolta(antes: Estado, depois: Estado, eventos: readonly Evento[], agora: TempoDeJogo): string[] {
   if (depois.relogio.ultimaHora - antes.relogio.ultimaHora < SUMIDO_MS) return [];
-  return (depois.gente?.ajudantes ?? []).flatMap((a, i) => {
+  const faltou = eventos.find((e) => e.tipo === 'faltouSalario');
+  const parou =
+    faltou?.tipo === 'faltouSalario' && depois.gente?.ajudantes.some((a) => parado(a, depois))
+      ? [`Os ajudantes pararam por falta de moedas há ${duracao(Math.max(1000, agora - faltou.desde))}`]
+      : [];
+  const fez = (depois.gente?.ajudantes ?? []).flatMap((a, i) => {
     const n = a.feito - (antes.gente?.ajudantes[i]?.feito ?? a.feito);
     return n > 0 && a.funcao ? [`${nomeDoAjudante(i)} ${FEZ[a.funcao](n)}`] : [];
   });
+  return [...parou, ...fez];
 }
 
 export function criarResumo(camada: HTMLElement) {

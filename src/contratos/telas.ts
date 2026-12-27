@@ -47,6 +47,10 @@ export interface Mundo {
   sedeNaTela(coisa: CoisaDaSede): Ponto;
   /** Onde está o ajudante `i`, em px do CSS. */
   ajudanteNaTela(i: number): Ponto;
+  /** Mostra a área do ajudante (o do painel aberto); `null` some com ela. `nomes` vai na plaquinha. */
+  mostrarArea(ajudante: number | null): void;
+  /** Leva o mapa até onde o ajudante está. Só quando o jogador pede. */
+  irAteAjudante(i: number): void;
   /** Enquanto houver pintura, o dedo marca quartos em vez de trabalhar ou mover o mapa. `null` acaba. */
   pintar(pintura: Pintura | null): void;
   destruir(): void;
