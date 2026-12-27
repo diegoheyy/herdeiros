@@ -1,0 +1,211 @@
+import { Container, Sprite } from 'pixi.js';
+import type { Ponto } from '../contratos';
+import type { Figuras, Peca } from './figuras';
+import type { NomeDaMiudeza } from './miudezas';
+import { vestir } from './lote-no-mapa';
+
+/**
+ * O PRAZER DO GESTO
+ *
+ * Respostas curtas, de menos de meio segundo, no próprio quadrado. Nada aqui mexe a câmera nem muda o
+ * jogo: se um efeito for pulado, nada se perde. Com `prefers-reduced-motion`, nada voa nem balança:
+ * fica só um clarão no quadrado.
+ */
+const MAXIMO_NO_AR = 140;
+
+interface Animacao {
+  readonly inicio: number;
+  readonly dura: number;
+  /** `k` vai de 0 a 1. */
+  readonly passo: (k: number) => void;
+  readonly fim?: () => void;
+  /** Só uma animação por coisa: a nova toma o lugar. */
+  readonly dono?: object;
+}
+
+const macio = (k: number): number => 1 - (1 - k) ** 3;
+
+export class Efeitos {
+  /** Vai por cima das coisas, na mesma escala do mapa. */
+  readonly camada = new Container();
+  #animacoes: Animacao[] = [];
+  #livres: Sprite[] = [];
+  #noAr = 0;
+  #vez = 0;
+
+  constructor(
+    private readonly figuras: Figuras,
+    private readonly calmo: () => boolean,
+    private readonly agora: () => number,
+  ) {}
+
+  get ativos(): boolean {
+    return this.#animacoes.length > 0;
+  }
+
+  avancar(): void {
+    const t = this.agora();
+    const vivas: Animacao[] = [];
+    for (const a of this.#animacoes) {
+      const k = Math.min(1, Math.max(0, (t - a.inicio) / a.dura));
+      a.passo(k);
+      if (k < 1) vivas.push(a);
+      else a.fim?.();
+    }
+    this.#animacoes = vivas;
+  }
+
+  /** O mapa mudou de âncora ou o lote saiu da tela: tudo que estava no ar some. */
+  limpar(): void {
+    for (const a of this.#animacoes) {
+      a.passo(1);
+      a.fim?.();
+    }
+    this.#animacoes = [];
+  }
+
+  /** Mato que sai pela raiz e, se havia, a tralha que salta. */
+  limpou(em: Ponto, mato: Peca | null, tralha: Peca | null): void {
+    if (this.#clarao(em)) return;
+    if (mato) this.#voar(mato, em, { dx: 14, alto: 46, dura: 300, gira: 0.5, encolhe: 0.55 });
+    if (tralha) this.#voar(tralha, em, { dx: this.#entre(-60, 60), alto: 120, dura: 430, gira: this.#entre(-1.4, 1.4), encolhe: 0.35 });
+    this.#espalhar(em, ['folhinha', 'talo', 'folhinha', 'talo'], 46, 40, 340);
+  }
+
+  /** Terra que vira: o canteiro sobe do chão e os torrões pulam. */
+  preparou(em: Ponto, chao: Sprite | null): void {
+    if (this.#clarao(em)) return;
+    if (chao) this.#crescer(chao, 0.8, 0.55, 210);
+    this.#espalhar(em, ['torrao', 'torrao', 'torrao', 'torrao'], 44, 44, 330);
+  }
+
+  plantou(em: Ponto, corpo: Sprite): void {
+    if (this.#clarao(em)) return;
+    this.#crescer(corpo, 0.4, 0.2, 260);
+    for (let i = 0; i < 3; i++) {
+      const x = em.x + (i - 1) * 20;
+      this.#soltar('semente', (s, k) => s.position.set(x, em.y - 54 * (1 - k * k) - 6), 190 + i * 45);
+    }
+  }
+
+  regou(em: Ponto, corpo: Sprite): void {
+    if (this.#clarao(em)) return;
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [em.x + this.#entre(-38, 38), em.y + this.#entre(-14, 12)];
+      this.#soltar('gota', (s, k) => {
+        s.position.set(x, y - 70 * (1 - k * k));
+        s.alpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+      }, 210 + i * 35);
+    }
+    this.balancou(corpo, 0.16);
+  }
+
+  /** O que foi colhido salta para o cesto, onde quer que a mão esteja na hora de cair. */
+  colheu(em: Ponto, planta: Peca | null, cesto: () => Ponto): void {
+    if (this.#clarao(em)) return;
+    this.#espalhar(em, ['folhinha', 'torrao', 'folhinha'], 30, 30, 280);
+    if (!planta) return;
+    this.#soltarPeca(planta, (s, k) => {
+      const fim = cesto();
+      const ida = k * k * (3 - 2 * k);
+      s.position.set(em.x + (fim.x - em.x) * ida, em.y + (fim.y - em.y) * ida - 90 * Math.sin(Math.PI * k));
+      s.scale.set(planta.escala * (1 - 0.68 * ida));
+      s.rotation = 0.5 * ida;
+      s.alpha = k > 0.88 ? (1 - k) / 0.12 : 1;
+    }, 400);
+  }
+
+  /** Planta que balança quando a mão passa. O pé fica parado. */
+  balancou(corpo: Sprite, forca = 0.12): void {
+    if (this.calmo()) return;
+    this.#animar({
+      dono: corpo,
+      dura: 460,
+      passo: (k) => {
+        if (!corpo.destroyed) corpo.skew.x = forca * Math.sin(k * Math.PI * 3) * (1 - k);
+      },
+    });
+  }
+
+  /** Com menos movimento pedido, é este o único efeito. Devolve se é o caso. */
+  #clarao(em: Ponto): boolean {
+    if (!this.calmo()) return false;
+    this.#soltar('brilho', (s, k) => {
+      s.position.set(em.x, em.y);
+      s.alpha = 0.6 * (1 - k);
+    }, 260);
+    return true;
+  }
+
+  #crescer(alvo: Sprite, deX: number, deY: number, dura: number): void {
+    const [x, y] = [alvo.scale.x, alvo.scale.y];
+    this.#animar({
+      dono: alvo,
+      dura,
+      passo: (k) => {
+        if (alvo.destroyed) return;
+        const salto = macio(k) + 0.14 * Math.sin(k * Math.PI);
+        alvo.scale.set(k < 1 ? x * (deX + (1 - deX) * salto) : x, k < 1 ? y * (deY + (1 - deY) * salto) : y);
+      },
+    });
+  }
+
+  #voar(peca: Peca, em: Ponto, o: { dx: number; alto: number; dura: number; gira: number; encolhe: number }): void {
+    this.#soltarPeca(peca, (s, k) => {
+      s.position.set(em.x + o.dx * k, em.y - o.alto * Math.sin(k * Math.PI * 0.72));
+      s.rotation = o.gira * k;
+      s.scale.set(peca.escala * (1 - (1 - o.encolhe) * k * k));
+      s.alpha = k > 0.6 ? (1 - k) / 0.4 : 1;
+    }, o.dura);
+  }
+
+  #espalhar(em: Ponto, nomes: readonly NomeDaMiudeza[], longe: number, alto: number, dura: number): void {
+    nomes.forEach((nome, i) => {
+      const lado = (i / (nomes.length - 1)) * 2 - 1;
+      const [dx, sobe, gira] = [lado * longe + this.#entre(-12, 12), alto * this.#entre(0.7, 1.4), this.#entre(-3, 3)];
+      this.#soltar(nome, (s, k) => {
+        s.position.set(em.x + dx * k, em.y - 8 - sobe * 4 * k * (1 - k) + 12 * k);
+        s.rotation = gira * k;
+        s.alpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      }, dura * this.#entre(0.85, 1.15));
+    });
+  }
+
+  #soltar(nome: NomeDaMiudeza, passo: (s: Sprite, k: number) => void, dura: number): void {
+    this.#soltarPeca(this.figuras.miudeza(nome), passo, dura);
+  }
+
+  #soltarPeca(peca: Peca, passo: (s: Sprite, k: number) => void, dura: number): void {
+    if (this.#noAr >= MAXIMO_NO_AR) return; // num gesto enorme, os últimos ficam sem farelo
+    this.#noAr++;
+    const s = this.#livres.pop() ?? new Sprite();
+    vestir(s, peca);
+    s.rotation = 0;
+    s.alpha = 1;
+    this.camada.addChild(s);
+    this.#animar({
+      dura,
+      passo: (k) => passo(s, k),
+      fim: () => {
+        this.camada.removeChild(s);
+        this.#livres.push(s);
+        this.#noAr--;
+      },
+    });
+  }
+
+  #animar(a: Omit<Animacao, 'inicio'>): void {
+    if (a.dono) {
+      const antiga = this.#animacoes.findIndex((b) => b.dono === a.dono);
+      if (antiga >= 0) this.#animacoes.splice(antiga, 1)[0]!.passo(1);
+    }
+    this.#animacoes.push({ ...a, inicio: this.agora() });
+    a.passo(0);
+  }
+
+  /** Variação de enfeite. Não é sorteio do jogo: só espalha os farelos. */
+  #entre(a: number, b: number): number {
+    this.#vez = (this.#vez * 16807 + 11) % 2147483647;
+    return a + (b - a) * (this.#vez / 2147483647);
+  }
+}

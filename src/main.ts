@@ -1,7 +1,7 @@
 import { criarJogo, type EnderecoLote, type MotivoDoErroDeProgresso } from './contratos';
 import { ligarMedidor } from './medidor';
-import { gerarLoteProvisorio } from './provisorio/gerador';
-import { criarMundoProvisorio } from './provisorio/mundo';
+import { criarMundo } from './mundo';
+import { gerarLote } from './mundo/gerador';
 import { criarRegrasProvisorias } from './provisorio/regras';
 import { criarTelaProvisoria } from './provisorio/tela';
 import { abrirProgresso } from './salvar';
@@ -28,7 +28,7 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegrasProvisorias({ gerarLote: gerarLoteProvisorio });
+  const regras = criarRegrasProvisorias({ gerarLote });
   const progresso = await abrirProgresso({
     hora,
     pedirPermanencia: async () => navigator.storage?.persist?.(),
@@ -37,7 +37,7 @@ async function iniciar(): Promise<void> {
   const salvamento = progresso.ligar(jogo);
 
   // Imagens da folha entram aqui quando a Arte do MVP entregar `public/figuras/indice.json`.
-  const mundo = await criarMundoProvisorio({ raiz, jogo, regras, figuras: null, hora });
+  const mundo = await criarMundo({ raiz, jogo, regras, figuras: null, hora });
   lotesDesenhados = () => mundo.lotesDesenhados;
   const tela = criarTelaProvisoria({ raiz, jogo, regras, mundo, salvamento, hora });
 

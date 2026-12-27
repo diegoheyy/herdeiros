@@ -110,7 +110,7 @@ export function alturaDoMato(semente: number, { x, y }: EnderecoQuadrado): numbe
   const grande = ondula(semente, x / 4.5, y / 4.5, 0);
   const fina = sortear(semente, S.mato, x, y, 9);
   // Puxa para as pontas: ou é moita, ou é descanso.
-  const k = Math.min(1, Math.max(0, (grande - 0.36) / 0.3));
+  const k = Math.min(1, Math.max(0, (grande - 0.3) / 0.3));
   return Math.min(1, Math.max(0, k * k * (3 - 2 * k) * 0.8 + fina * 0.2));
 }
 
