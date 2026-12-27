@@ -87,7 +87,8 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
 
   const cancelar = [
     preferenciaDoSom.aoMudar((ligado) => (ligado ? acordar() : acertar())),
-    jogo.aoMudar(({ eventos }) => {
+    jogo.aoMudar(({ acao, eventos }) => {
+      if (acao.tipo === 'desfazer') return tocar('desfazer');
       if (eventos.length === 0) return;
       for (const nota of partitura(eventos, performance.now())) tocar(nota.som, nota.passo, nota.depois);
     }),

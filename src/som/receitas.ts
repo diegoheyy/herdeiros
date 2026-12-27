@@ -162,6 +162,12 @@ const presente: Receita = (ctx, saida, t) => {
   );
 };
 
+/** Voltar atrás: o pano ao contrário e duas notas que descem. Manso, porque não é erro nem castigo. */
+const desfazer: Receita = (ctx, saida, t) => {
+  sopro(ctx, saida, t, { filtro: 'bandpass', de: 2300, ate: 800, q: 1.1, pico: 0.3, subida: 0.05, descida: 0.12 });
+  [7, 0].forEach((semitons, i) => tom(ctx, saida, t + 0.03 + i * 0.085, { forma: 'triangle', de: hertz(330, semitons), pico: 0.22, subida: 0.006, descida: 0.13 }));
+};
+
 /** Toque de botão: um estalo de madeira. */
 const botao: Receita = (ctx, saida, t) => {
   tom(ctx, saida, t, { forma: 'triangle', de: 520, ate: 330, pico: 0.2, subida: 0.002, descida: 0.045 });
@@ -203,7 +209,7 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao } as const;
+export const RECEITAS = { pano, enxada, semente, agua, colher, moeda, compra, recusa, presente, botao, desfazer } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */

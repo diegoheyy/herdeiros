@@ -8,6 +8,7 @@ import {
   loteGuardado,
   mesmoLugar,
   paraMundo,
+  quadradoDoIndice,
   quadradoNoLote,
   quadradosAoAlcance,
   tempoDeJogo,
@@ -16,7 +17,9 @@ import {
   type CriarMundo,
   type EnderecoLote,
   type EnderecoQuadrado,
+  type Estado,
   type Evento,
+  type Lote,
   type Mudanca,
   type Ponto,
   type Selecao,
@@ -24,6 +27,8 @@ import {
 } from '../contratos';
 import { Gesto } from '../mao/gesto';
 import { Luva } from '../mao/luva';
+import { Deslize, falta } from '../mao/movimento';
+import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
@@ -180,8 +185,36 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
   }
 
+  // ---------- o que continua depois do gesto ----------
+  const deslize = new Deslize();
+  /** Zoom pedido na roda do mouse e ainda não feito. `resta` é o logaritmo do fator. */
+  let roda: { em: Ponto; resta: number; quando: number } | null = null;
+
+  /** O gesto acabou agora mesmo e o mapa ainda termina de chegar. Nada disto começa sem o jogador. */
+  function continuar(): void {
+    const t = agora();
+    if (deslize.ativo) {
+      camera.mover({ x: 0, y: 0 }, deslize.avancar(t));
+      sujo = true;
+    }
+    if (roda) {
+      const parte = Math.abs(roda.resta) < 0.002 ? roda.resta : roda.resta * (1 - falta(t - roda.quando, RODA.demora));
+      const antes = camera.zoom;
+      camera.mover(roda.em, roda.em, Math.exp(parte));
+      const noLimite = camera.zoom === antes && parte !== 0;
+      roda = parte === roda.resta || noLimite ? null : { ...roda, resta: roda.resta - parte, quando: t };
+      sujo = true;
+    }
+  }
+
+  function pararOMapa(): void {
+    deslize.parar();
+    roda = null;
+  }
+
   function quadro(): void {
     viver();
+    continuar();
     if (efeitos.ativos || luva.ativa) sujo = true;
     if (!sujo) return;
     arrumarLotes();
@@ -227,8 +260,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
+    const voltou = acao.tipo === 'desfazer';
+    if (voltou) {
+      gesto.interromper(); // o dedo que ainda está na tela não continua o que acabou de ser desfeito
+      efeitos.limpar();
+    }
     if (estado.lotes !== antes.lotes) {
-      if (acao.tipo === 'comprarLote') {
+      if (terrasMudaram(antes, estado)) {
         // Cercas, placas e preços mudam em volta. É raro: refaz os que estão na tela.
         efeitos.limpar();
         for (const item of [...desenhados.values()]) tirar(item);
@@ -237,12 +275,24 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         const t = tempo();
         for (const item of desenhados.values()) {
           const guardado = loteGuardado(estado, item.lote);
-          if (guardado && guardado !== item.lote) item.atualizar(guardado, t);
+          if (!guardado || guardado === item.lote) continue;
+          const havia = item.lote;
+          item.atualizar(guardado, t);
+          if (voltou) mostrarVolta(item, havia);
         }
         eventos.forEach((evento, i) => responder(evento, visuais[i]!));
       }
     }
     sujo = true;
+  }
+
+  function mostrarVolta(item: LoteNoMapa, havia: Lote): void {
+    havia.quadrados.forEach((quadrado, i) => {
+      const lugar = quadrado !== item.lote.quadrados[i] && item.noQuadrado(i);
+      if (!lugar) return;
+      efeitos.proximoQuadrado();
+      efeitos.voltou(naCamada(centroDo(quadradoDoIndice(item.lote, i))), lugar.corpo, lugar.chao);
+    });
   }
 
   /** Figuras do quadrado antes da mudança: são elas que saem voando. */
@@ -261,6 +311,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const lugar = item?.noQuadrado(indiceNoLote(evento.alvo));
     if (!lugar) return;
     const em = naCamada(centroDo(evento.alvo));
+    efeitos.proximoQuadrado();
     switch (evento.tipo) {
       case 'limpou':
         return efeitos.limpou(em, antes.corpo, evento.tralha && antes.tralha);
@@ -332,6 +383,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       aoComecarTrabalho(ponto) {
         const p = camera.noChao(ponto);
         trabalho = { ponto: p, ultimo: null, parou: false, avisouDeOutro: false };
+        jogo.comecarGesto(); // a varrida inteira se desfaz de uma vez
         trabalharEm(inteiro(p));
       },
       aoTrabalhar(ponto) {
@@ -345,7 +397,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       },
       aoMoverMapa(de, para, fator) {
         camera.mover(de, para, fator);
+        deslize.anotar(de, para, fator, momento);
         marcarAlvo(null);
+      },
+      aoSoltarMapa() {
+        if (!calmo()) deslize.soltar(momento);
       },
       aoTocar(ponto) {
         const quadrado = inteiro(camera.noChao(ponto));
@@ -360,6 +416,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     () => selecao.ferramenta !== 'livre',
   );
 
+  /** Hora do aviso que está sendo tratado: a do dedo, e não a de quando o navegador entregou. */
+  let momento = 0;
   const lugarDoEvento = (e: MouseEvent, caixa = tela.getBoundingClientRect()): Ponto => ({ x: e.clientX - caixa.left, y: e.clientY - caixa.top });
 
   function aoEncostar(e: PointerEvent): void {
@@ -380,10 +438,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // Num arrasto rápido, o navegador junta vários avisos num só. A curva inteira está aqui.
     const caixa = tela.getBoundingClientRect();
     const juntos = e.getCoalescedEvents?.() ?? [];
-    for (const parte of juntos.length > 0 ? juntos : [e]) gesto.mover(e.pointerId, lugarDoEvento(parte, caixa));
+    for (const parte of juntos.length > 0 ? juntos : [e]) {
+      momento = parte.timeStamp;
+      gesto.mover(e.pointerId, lugarDoEvento(parte, caixa));
+    }
   }
 
   function aoSoltar(e: PointerEvent): void {
+    momento = e.timeStamp;
     gesto.soltar(e.pointerId, lugarDoEvento(e), e.type !== 'pointerup');
     mostrarCursor();
   }
@@ -395,9 +457,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function aoRolar(e: WheelEvent): void {
     e.preventDefault();
     const passo = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY;
-    // Pinça no touchpad chega como roda com Ctrl e passos bem menores.
-    camera.mover(lugarDoEvento(e), lugarDoEvento(e), Math.exp(-passo * (e.ctrlKey ? 0.01 : 0.0015)));
-    if (gesto.dedos === 0) marcarAlvo(lugarDoEvento(e));
+    const em = lugarDoEvento(e);
+    deslize.parar();
+    // Pinça no touchpad chega como roda com Ctrl, em passos miúdos: essa já é macia, e segue o dedo direto.
+    if (e.ctrlKey || calmo()) camera.mover(em, em, Math.exp(-passo * (e.ctrlKey ? 0.01 : 0.0015)));
+    else roda = { em, resta: (roda?.resta ?? 0) - passo * 0.0015, quando: roda?.quando ?? agora() };
+    if (gesto.dedos === 0) marcarAlvo(em);
     sujo = true;
   }
 
@@ -406,6 +471,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     tela.style.cursor = selecao.ferramenta !== 'livre' || gesto.dedos > 0 ? 'none' : 'grab';
   }
 
+  // Encostar em qualquer lugar, mesmo num botão, para o mapa na hora.
+  raiz.addEventListener('pointerdown', pararOMapa, true);
   const semMenu = (e: Event) => e.preventDefault();
   const semClique = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
   tela.addEventListener('pointerdown', aoEncostar);
@@ -451,6 +518,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       mostrarCursor();
     },
     irPara(lote) {
+      pararOMapa();
       camera.centro = paraMundo({ x: (lote.x + 0.5) * LADO_DO_LOTE, y: (lote.y + 0.5) * LADO_DO_LOTE });
       sujo = true;
     },
@@ -468,6 +536,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     destruir() {
       pararDeOuvir();
       gesto.interromper();
+      raiz.removeEventListener('pointerdown', pararOMapa, true);
       clearInterval(crescimento);
       app.destroy({ removeView: true }, { children: true });
       figuras.destruir();
@@ -476,6 +545,17 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 };
 
 const centroDo = (q: EnderecoQuadrado): Ponto => paraMundo({ x: q.x + 0.5, y: q.y + 0.5 });
+/** Se algum lote mudou de dono, comprando ou desfazendo a compra. */
+function terrasMudaram(antes: Estado, depois: Estado): boolean {
+  const ganhou = (de: Estado, para: Estado) => {
+    for (const chave in para.lotes) {
+      const [a, b] = [de.lotes[chave as ChaveLote], para.lotes[chave as ChaveLote]!];
+      if (a !== b && b.dono && !a?.dono) return true;
+    }
+    return false;
+  };
+  return ganhou(antes, depois) || ganhou(depois, antes);
+}
 const inteiro = (p: Ponto): EnderecoQuadrado => ({ x: Math.floor(p.x) + 0, y: Math.floor(p.y) + 0 });
 
 function acaoDaFerramenta({ ferramenta, cultura }: Selecao, em: number, alvos: readonly EnderecoQuadrado[]): Acao | null {

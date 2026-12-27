@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Lote, Ponto, Quadrado, Selecao } from '../../src/contratos';
-import { abrir, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, descansar, doisQuadros, expect, ondeEsta, test, tocar } from './apoio';
 
 const usar = (page: Page, ferramenta: Selecao['ferramenta']) =>
   page.evaluate((ferramenta) => window.herdeiros.mundo.usar({ ferramenta, cultura: 'alface' }), ferramenta);
@@ -115,6 +115,119 @@ test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasT
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.cesto)).toEqual({ alface: 3 });
 });
 
+/**
+ * Joga o mapa: o dedo solta ainda em movimento. A hora de cada aviso vai escrita, de 16 em 16 ms, porque a placa
+ * simulada é lenta e o teste não consegue mandar os avisos no ritmo de um dedo.
+ */
+async function jogar(page: Page, comDedo: boolean, de: Ponto, dx: number, passos = 8): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const comeco = Date.now();
+  const mandar = (qual: 'Start' | 'Move' | 'End', i: number) => {
+    const [x, y, timestamp] = [de.x + (dx * i) / passos, de.y, (comeco + i * 16) / 1000];
+    if (comDedo) return cdp.send('Input.dispatchTouchEvent', { type: `touch${qual}`, touchPoints: qual === 'End' ? [] : [{ x, y, id: 0 }], timestamp });
+    const type = ({ Start: 'mousePressed', Move: 'mouseMoved', End: 'mouseReleased' } as const)[qual];
+    return cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: qual === 'End' ? 0 : 1, clickCount: 1, timestamp });
+  };
+  await mandar('Start', 0);
+  for (let i = 1; i <= passos; i++) await mandar('Move', i);
+  await mandar('End', passos);
+}
+
+test('solto em movimento, o mapa desliza um pouco e para; encostar o dedo para na hora', async ({ page, viewport, hasTouch }) => {
+  await abrir(page);
+  const onde = () => ondeEsta(page, 3, 4);
+  const meio = { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 };
+  const antes = await onde();
+  await jogar(page, hasTouch, meio, 120);
+  await expect.poll(async () => (await onde()).x - antes.x).toBeGreaterThan(121);
+  await page.waitForTimeout(1200);
+  const parado = await onde();
+  expect(parado.x - antes.x).toBeLessThan(120 + 1.8 * 170 + 1);
+  expect(parado.y).toBeCloseTo(antes.y, 3);
+  await page.waitForTimeout(300);
+  expect(await onde()).toEqual(parado); // parou de vez
+
+  await jogar(page, hasTouch, meio, 120);
+  // O segundo toque é num botão: também para. Dali em diante o mapa não anda mais nada.
+  const [logo, depois] = await page.evaluate(async () => {
+    const { mundo } = window.herdeiros;
+    document.getElementById('melhorar')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77 }));
+    const logo = mundo.pontoNaTela({ x: 3, y: 4 });
+    await new Promise((ok) => setTimeout(ok, 400));
+    return [logo, mundo.pontoNaTela({ x: 3, y: 4 })];
+  });
+  expect(depois).toEqual(logo);
+});
+
+test('com menos movimento pedido, o mapa fica onde o dedo soltou', async ({ page, viewport, hasTouch }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  const antes = await ondeEsta(page, 3, 4);
+  await jogar(page, hasTouch, { x: viewport!.width / 2 - 60, y: viewport!.height * 0.42 }, 120);
+  await page.waitForTimeout(300);
+  expect((await ondeEsta(page, 3, 4)).x - antes.x).toBeCloseTo(120, 3);
+});
+
+test('o toque no mapa logo depois de jogar o mapa não se perde, e pega o quadrado que está debaixo do dedo', async ({ page, viewport, hasTouch }) => {
+  test.skip(!hasTouch, 'o toque engolido é do navegador do celular');
+  await abrir(page);
+  await jogar(page, true, { x: viewport!.width / 2 + 30, y: viewport!.height * 0.42 }, -60);
+  const cdp = await page.context().newCDPSession(page);
+  await page.evaluate(() => {
+    window.herdeiros.mundo.aoTocar(({ quadrado, naTela }) => {
+      const p = window.herdeiros.mundo.pontoNaTela(quadrado);
+      Object.assign(window, { longe: Math.hypot((p.x - naTela.x) / 2, p.y - naTela.y) / window.herdeiros.mundo.camera.zoom });
+    });
+  });
+  await tocar(cdp, 'touchStart', [{ x: viewport!.width / 2, y: viewport!.height * 0.42 }]);
+  await page.waitForTimeout(60);
+  await tocar(cdp, 'touchEnd', []);
+  // Do centro do quadrado até a ponta são 32 unidades do mundo.
+  expect(await page.evaluate(() => (window as unknown as { longe?: number }).longe)).toBeLessThanOrEqual(32.01);
+});
+
+test('desfazer devolve a varrida inteira ao mapa, com a tralha, e tira o lote comprado', async ({ page, hasTouch }, info) => {
+  await abrir(page);
+  await page.addStyleTag({ content: '#tela { display: none !important }' });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe: dá para comparar as fotos
+  await usar(page, 'pano');
+  const caminho = [await ondeEsta(page, 3, 4), await ondeEsta(page, 7, 4)];
+  const desfazer = () => page.evaluate(() => window.herdeiros.jogo.desfazer(Date.now()));
+  const foto = async () => {
+    await page.waitForTimeout(400);
+    return page.screenshot();
+  };
+  await gesto(page, hasTouch, caminho); // a luva fica no fim do caminho
+  expect(await limpos(page)).toBe(5);
+  const feito = await foto();
+  expect(await desfazer()).toBe(true);
+  expect(await limpos(page)).toBe(0);
+  const sujo = await foto();
+  expect(sujo.equals(feito)).toBe(false);
+  expect(await desfazer()).toBe(false);
+
+  await gesto(page, hasTouch, caminho);
+  expect((await foto()).equals(feito)).toBe(true);
+  await desfazer();
+  expect((await foto()).equals(sujo)).toBe(true);
+
+  // Comprar refaz os lotes da tela, e desfazer também: a placa e a cerca velha voltam.
+  await page.evaluate(() => {
+    const { jogo, regras } = window.herdeiros;
+    const aplicar = regras.aplicar;
+    regras.aplicar = (estado, acao) => aplicar({ ...estado, moedas: 1000 }, acao);
+    jogo.comecarGesto();
+    jogo.executar({ tipo: 'comprarLote', em: Date.now(), lote: { x: 1, y: 0 } });
+    regras.aplicar = aplicar;
+  });
+  const comprado = await foto();
+  expect(comprado.equals(sujo)).toBe(false);
+  await desfazer();
+  const devolvido = await foto();
+  expect(devolvido.equals(sujo)).toBe(true);
+  await info.attach('desfeito', { body: devolvido, contentType: 'image/png' });
+});
+
 test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, viewport, hasTouch }) => {
   test.skip(!hasTouch, 'só existe no toque');
   await abrir(page);
@@ -127,6 +240,7 @@ test('com ferramenta, dois dedos movem o mapa e não trabalham', async ({ page, 
   await tocar(cdp, 'touchStart', dedos(0));
   for (const d of [10, 20, 30]) await tocar(cdp, 'touchMove', dedos(d));
   await tocar(cdp, 'touchMove', dedos(30));
+  await descansar(page);
   await tocar(cdp, 'touchEnd', []);
   await page.waitForTimeout(200);
   expect(await limpos(page)).toBe(0);

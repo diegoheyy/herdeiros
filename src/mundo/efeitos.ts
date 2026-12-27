@@ -2,6 +2,7 @@ import { Container, Sprite } from 'pixi.js';
 import type { Ponto } from '../contratos';
 import type { Figuras, Peca } from './figuras';
 import type { NomeDaMiudeza } from './miudezas';
+import { CADENCIA } from '../mao/suavidade';
 import { vestir } from './lote-no-mapa';
 
 /**
@@ -10,6 +11,9 @@ import { vestir } from './lote-no-mapa';
  * Respostas curtas, de menos de meio segundo, no próprio quadrado. Nada aqui mexe a câmera nem muda o
  * jogo: se um efeito for pulado, nada se perde. Com `prefers-reduced-motion`, nada voa nem balança:
  * fica só um clarão no quadrado.
+ *
+ * Num arrasto rápido, ou com a mão grande, vários quadrados ficam prontos no mesmo instante. O jogo muda na
+ * hora; a resposta de cada um começa um pouco depois da do anterior, e o olho vê uma onda, e não um bloco.
  */
 const MAXIMO_NO_AR = 140;
 
@@ -32,6 +36,8 @@ export class Efeitos {
   #livres: Sprite[] = [];
   #noAr = 0;
   #vez = 0;
+  /** Quando começa a resposta do quadrado de agora. */
+  #comeco = 0;
 
   constructor(
     private readonly figuras: Figuras,
@@ -53,6 +59,12 @@ export class Efeitos {
       else a.fim?.();
     }
     this.#animacoes = vivas;
+  }
+
+  /** Chamar antes de responder a cada quadrado: dá a vez dele na fila. */
+  proximoQuadrado(): void {
+    const t = this.agora();
+    this.#comeco = this.calmo() ? t : Math.min(t + CADENCIA.atrasoMaximo, Math.max(t, this.#comeco + CADENCIA.passo));
   }
 
   /** O mapa mudou de âncora ou o lote saiu da tela: tudo que estava no ar some. */
@@ -115,11 +127,23 @@ export class Efeitos {
     }, 400);
   }
 
+  /** Desfeito: o que havia no quadrado volta ao lugar, sem alarde. */
+  voltou(em: Ponto, corpo: Sprite, chao: Sprite | null): void {
+    if (this.#clarao(em)) return;
+    this.#crescer(corpo, 0.82, 0.6, 240);
+    if (chao) this.#crescer(chao, 0.93, 0.93, 200);
+    this.#soltar('brilho', (s, k) => {
+      s.position.set(em.x, em.y);
+      s.alpha = 0.45 * (1 - k) ** 2;
+    }, 300);
+  }
+
   /** Planta que balança quando a mão passa. O pé fica parado. */
   balancou(corpo: Sprite, forca = 0.12): void {
     if (this.calmo()) return;
     this.#animar({
       dono: corpo,
+      inicio: this.agora(),
       dura: 460,
       passo: (k) => {
         if (!corpo.destroyed) corpo.skew.x = forca * Math.sin(k * Math.PI * 3) * (1 - k);
@@ -171,10 +195,16 @@ export class Efeitos {
     });
   }
 
+  /** Farelo só aparece na vez do seu quadrado. */
   #soltar(nome: NomeDaMiudeza, passo: (s: Sprite, k: number) => void, dura: number): void {
-    this.#soltarPeca(this.figuras.miudeza(nome), passo, dura);
+    const inicio = this.#comeco;
+    this.#soltarPeca(this.figuras.miudeza(nome), (s, k) => {
+      s.visible = this.agora() >= inicio;
+      passo(s, k);
+    }, dura);
   }
 
+  /** O que estava no quadrado (mato, tralha, planta) espera a vez parado no lugar. */
   #soltarPeca(peca: Peca, passo: (s: Sprite, k: number) => void, dura: number): void {
     if (this.#noAr >= MAXIMO_NO_AR) return; // num gesto enorme, os últimos ficam sem farelo
     this.#noAr++;
@@ -182,6 +212,7 @@ export class Efeitos {
     vestir(s, peca);
     s.rotation = 0;
     s.alpha = 1;
+    s.visible = true;
     this.camada.addChild(s);
     this.#animar({
       dura,
@@ -194,12 +225,12 @@ export class Efeitos {
     });
   }
 
-  #animar(a: Omit<Animacao, 'inicio'>): void {
+  #animar(a: Omit<Animacao, 'inicio'> & Partial<Pick<Animacao, 'inicio'>>): void {
     if (a.dono) {
       const antiga = this.#animacoes.findIndex((b) => b.dono === a.dono);
       if (antiga >= 0) this.#animacoes.splice(antiga, 1)[0]!.passo(1);
     }
-    this.#animacoes.push({ ...a, inicio: this.agora() });
+    this.#animacoes.push({ inicio: this.#comeco, ...a });
     a.passo(0);
   }
 

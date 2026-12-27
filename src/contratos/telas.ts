@@ -45,7 +45,7 @@ export interface Selecao {
   readonly cultura: IdCultura;
 }
 
-/** Só o dedo do jogador muda a câmera. */
+/** Só o dedo do jogador muda a câmera: arrastando, e no deslize curto que vem depois de soltar em movimento. */
 export interface Camera {
   /** Ponto no centro da tela, em quadrados e com fração. */
   readonly centro: Ponto;

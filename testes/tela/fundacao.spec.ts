@@ -118,8 +118,9 @@ test('lote de endereço um milhão não treme', async ({ page, viewport, hasTouc
   const depois = await page.screenshot();
 
   const lugares = await page.evaluate(() => (window as unknown as { lugares: number[] }).lugares);
-  // O começo do arrasto tem a folga do toque; depois dela, um passo por vez.
-  const andando = lugares.filter((x, i) => i > 0 && x !== lugares[0]);
+  // Desde o primeiro ponto do arrasto, um passo por vez: o mapa não espera o dedo se afastar.
+  const andando = lugares.filter((x, i) => i === 0 || x !== lugares[i - 1]);
+  expect(andando[1]! - andando[0]!).toBeLessThan(8);
   expect(andando.length).toBeGreaterThan(20);
   for (let i = 1; i < andando.length; i++) expect(andando[i]! - andando[i - 1]!).toBeCloseTo(Math.round(andando[i]! - andando[i - 1]!), 4);
 

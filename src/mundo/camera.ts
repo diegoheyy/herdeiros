@@ -3,8 +3,9 @@ import { ALTURA_DO_QUADRADO, LADO_DO_LOTE, LARGURA_DO_QUADRADO, doMundo, paraMun
 /**
  * A CÂMERA
  *
- * Só números, em precisão dupla (15 algarismos). Ninguém aqui anda sozinho: não há embalo, nem
- * animação, nem limite escondido. O mapa só muda de lugar com `mover`, que é o dedo.
+ * Só números, em precisão dupla (15 algarismos). Ninguém aqui anda sozinho: não há animação nem limite
+ * escondido. O mapa só muda de lugar com `mover`, que é o dedo, ou a continuação curta do gesto dele
+ * quando solta o mapa em movimento (`Deslize`, em `src/mao/movimento.ts`).
  */
 export const ZOOM_MINIMO = 0.175;
 export const ZOOM_MAXIMO = 1.5;

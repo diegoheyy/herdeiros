@@ -41,19 +41,24 @@ export async function doisQuadros(page: Page): Promise<void> {
 export const ondeEsta = (page: Page, x: number, y: number): Promise<Ponto> =>
   page.evaluate(([x, y]) => window.herdeiros.mundo.pontoNaTela({ x: x!, y: y! }), [x, y]);
 
-/** Arrasta com o dedo no celular e com o mouse no computador, passando pelos pontos do meio. */
+/** Dedo parado por mais que `DESLIZE.descanso`: o mapa fica onde foi deixado, sem deslizar. */
+export const descansar = (page: Page): Promise<void> => page.waitForTimeout(120);
+
+/** Arrasta com o dedo no celular e com o mouse no computador, passando pelos pontos do meio, e descansa antes de soltar. */
 export async function arrastar(page: Page, comDedo: boolean, de: Ponto, ate: Ponto, passos = 10): Promise<void> {
   const ponto = (i: number) => ({ x: de.x + ((ate.x - de.x) * i) / passos, y: de.y + ((ate.y - de.y) * i) / passos });
   if (!comDedo) {
     await page.mouse.move(de.x, de.y);
     await page.mouse.down();
     await page.mouse.move(ate.x, ate.y, { steps: passos });
+    await descansar(page);
     await page.mouse.up();
     return;
   }
   const cdp = await page.context().newCDPSession(page);
   await tocar(cdp, 'touchStart', [ponto(0)]);
   for (let i = 1; i <= passos; i++) await tocar(cdp, 'touchMove', [ponto(i)]);
+  await descansar(page);
   await tocar(cdp, 'touchEnd', []);
 }
 
