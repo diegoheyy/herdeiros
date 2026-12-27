@@ -64,6 +64,8 @@ test('abre perto o bastante para o dedo, com a casa à vista, e fica parado', as
 
 test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, viewport, hasTouch }) => {
   await abrirInteira(page);
+  // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
+  await page.clock.setFixedTime(Date.now());
   await usar(page, 'foice');
   const antes = await camera(page);
   // Vai e volta por fileiras do lote; só as pontas de cada fileira são avisadas.
@@ -91,6 +93,8 @@ test('30 quadrados num gesto só, sem o mapa sair do lugar', async ({ page, view
 
 test('cada ferramenta faz a sua parte, do mato à colheita', async ({ page, hasTouch }) => {
   await abrirInteira(page);
+  // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
+  await page.clock.setFixedTime(Date.now());
   const caminho = [await ondeEsta(page, 4, 4), await ondeEsta(page, 6, 4)];
   const fila = () => page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados.slice(4 * 12 + 4, 4 * 12 + 7));
   await usar(page, 'foice');
@@ -224,6 +228,8 @@ async function paraFotografar(page: Page) {
   if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
+  // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
+  await page.clock.setFixedTime(Date.now());
   await page.addStyleTag({ content: '#tela { display: none !important }' });
   return async () => {
     await page.waitForTimeout(400);
@@ -395,6 +401,8 @@ test('parado e longe de casa, a tela não é redesenhada', async ({ page }) => {
 
 test('comprar um lote tira a placa e a cerca, e abre os vizinhos', async ({ page }, info) => {
   await abrirInteira(page);
+  // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
+  await page.clock.setFixedTime(Date.now());
   await montarFazenda(page, 1, null);
   const desenhadosAntes = await page.evaluate(() => window.herdeiros.mundo.lotesDesenhados);
   const eventos = await page.evaluate(() =>
