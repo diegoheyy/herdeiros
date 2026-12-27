@@ -32,4 +32,4 @@ npm run robo
 
 ## No limite
 
-O 5º lote do distraído dá 31 min, para um teto de 32,4. Se algo o atrasar mais, é o primeiro alvo a estourar.
+O 5º lote do distraído dá 31,7 min, para um teto de 32,4. Se algo o atrasar mais, é o primeiro alvo a estourar.
