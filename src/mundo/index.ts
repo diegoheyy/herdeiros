@@ -43,6 +43,7 @@ import { quadradosNoCaminho } from '../mao/trajeto';
 import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
+import { comTom, montarBrilho, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
@@ -102,7 +103,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     antialias: false, // as figuras já têm a borda lisa
     autoDensity: true,
     resolution: nivel.qualidade.resolucao,
-    background: CAMPO,
+    background: comTom(CAMPO),
   });
   app.stage.eventMode = 'none'; // os gestos são tratados aqui, direto no canvas
   app.ticker.remove(app.render, app); // quem manda desenhar é `quadro`
@@ -135,11 +136,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   sombraUnida.filters = [new AlphaFilter({ alpha: 0.27, resolution: 1, antialias: 'off' })];
   sombraUnida.filterArea = areaDaTela;
   const luva = new Luva(figuras, calmo, agora);
-  app.stage.addChild(chao, sombraUnida, coisas, porCima, luva.corpo);
+  // O clima: o tom quente nas camadas do mapa (os avisos e anéis por cima ficam como são), brilho e nuvens.
+  for (const camada of [chao, sombras, coisas]) camada.tint = TOM;
+  const nuvens = montarNuvens();
+  const brilho = montarBrilho();
+  app.stage.addChild(chao, sombraUnida, coisas, nuvens.camada, brilho.figura, porCima, luva.corpo);
+  let comNuvem = false;
   const gente = montarGente(figuras, calmo);
   relogios.addChild(gente.relogios);
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
-  const camadasDoMapa = [chao, gente.areas, sombras, coisas, porCima];
+  const camadasDoMapa = [chao, gente.areas, sombras, coisas, nuvens.camada, porCima];
   let pintura: Pintura | null = null;
   let pintado: string | null = null;
 
@@ -409,6 +415,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camada.scale.set(camera.zoom);
     }
     relogios.visible = camera.zoom >= ZOOM_DE_PERTO;
+    // Com "reduzir movimento" nada passa; em aparelho sem fôlego, cedem a vez ao jogo.
+    comNuvem = nuvens.mover(t, camera, !calmo() && !nivel.qualidade.noUltimo, naCamada);
     const viagem = viagemNoEstado(jogo.estado);
     const andou = viagem && tempo() < viagem.saiu + viagem.dura ? (tempo() - viagem.saiu) / viagem.dura : null;
     encher(figuras, anelDaCaminhonete, andou);
@@ -575,7 +583,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     proximaVida = t + VIDA_MS;
     const chama = perto && chamando.length > 0;
     pulso = 0.3 + 0.6 * Math.abs(Math.sin(t / 450));
-    if (!sede && !ventou && !avisando && !chama) return;
+    if (!sede && !ventou && !avisando && !chama && !comNuvem) return;
     enfeitou = t;
     sujo = true;
   }
@@ -979,6 +987,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     areaDaTela.width = app.screen.width;
     areaDaTela.height = app.screen.height;
     luva.ajustar(camera.largura, camera.altura);
+    brilho.ajustar(camera.largura, camera.altura);
     sujo = true;
   }
   medir();

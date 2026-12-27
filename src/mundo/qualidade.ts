@@ -38,6 +38,11 @@ export class Qualidade {
     return this.#degraus[this.#i]!;
   }
 
+  /** Já desceu tudo o que dava: o enfeite pesado se desliga. */
+  get noUltimo(): boolean {
+    return this.#i > 0 && this.#i === this.#degraus.length - 1;
+  }
+
   /** O tempo entre dois quadros seguidos de movimento. Devolve a resolução nova, quando é hora de trocar. */
   registrar(ms: number): number | null {
     if (ms > PAUSA_MS) return null;
