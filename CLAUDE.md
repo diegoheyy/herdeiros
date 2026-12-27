@@ -18,6 +18,7 @@ Antes de começar, ler `docs/PLANO.md` e o arquivo da etapa atual (`docs/ETAPA-1
 - Publicar, tornar o repositório público ou juntar na `main` sem o ok do Diego.
 - Colocar no repositório prints de referência, fotos pessoais, música ou desenho de terceiros.
 - Parede invisível, câmera que se mexe sozinha, tarefa que não rende nada, planta que morre por ausência.
+- Coisa que aparece ou muda do nada: toda compra, construção ou chegada mostra acontecendo.
 - Dizer que está liso no celular sem medida em celular de verdade.
 
 ## Como trabalhar
