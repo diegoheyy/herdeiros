@@ -11,10 +11,11 @@ import {
 import {
   CESTO_NO_COMECO,
   CESTO_POR_NIVEL,
+  FOLGA_DO_COMECO,
   NIVEIS_DA_MAO,
   NIVEIS_DO_CESTO,
   NIVEIS_DO_REGADOR,
-  PRECO_BASE_DO_LOTE,
+  PRECO_DO_SEGUNDO_LOTE,
   PRECO_DA_MELHORIA,
   SUBIDA_DO_LOTE,
   SUBIDA_POR_NIVEL,
@@ -39,7 +40,8 @@ function quantosLotes(estado: Estado): number {
 export function precoDoLote(estado: Estado, endereco: EnderecoLote): number | null {
   if (mesmoLugar(endereco, LOTE_DA_SEDE) || eDoJogador(estado, endereco)) return null;
   if (!vizinhosDoLote(endereco).some((vizinho) => eDoJogador(estado, vizinho))) return null;
-  return redondo(PRECO_BASE_DO_LOTE * quantosLotes(estado) ** SUBIDA_DO_LOTE);
+  const parte = (quantosLotes(estado) + FOLGA_DO_COMECO) / (1 + FOLGA_DO_COMECO);
+  return redondo(PRECO_DO_SEGUNDO_LOTE * parte ** SUBIDA_DO_LOTE);
 }
 
 export function precoDaMelhoria(estado: Estado, melhoria: IdMelhoria): number | null {

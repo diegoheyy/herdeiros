@@ -9,9 +9,9 @@ export const SUBIDA_POR_NIVEL = 0.15;
 
 /** Preço do primeiro nível de cada uma. */
 export const PRECO_DA_MELHORIA: Readonly<Record<IdMelhoria, number>> = {
-  mao: 60,
+  mao: 90,
   cesto: 40,
-  regador: 50,
+  regador: 100,
 };
 
 /**
@@ -39,6 +39,6 @@ export const NIVEIS_DA_MAO: readonly (readonly IdFerramenta[])[] = [
 export const NIVEIS_DO_REGADOR = 4;
 
 /** CESTO: quantas unidades cabem no começo, e quantas a mais por nível. */
-export const CESTO_NO_COMECO = 20;
-export const CESTO_POR_NIVEL = 10;
+export const CESTO_NO_COMECO = 27;
+export const CESTO_POR_NIVEL = 20;
 export const NIVEIS_DO_CESTO = 40;

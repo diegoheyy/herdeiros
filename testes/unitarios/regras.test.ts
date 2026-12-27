@@ -205,7 +205,7 @@ describe('relógio', () => {
   it('voltar o relógio não trava o crescimento nem mata a planta', () => {
     const voltou = passar(passar(plantado, COMECO + 60_000), COMECO - 24 * HORA);
     expect(agora(voltou)).toBe(COMECO + 60_000);
-    expect(agora(passar(voltou, COMECO - 24 * HORA + 120_000))).toBe(COMECO + ms('milho'));
+    expect(agora(passar(voltou, COMECO - 24 * HORA + ms('milho') - 60_000))).toBe(COMECO + ms('milho'));
   });
 
   it('adiantar o relógio um ano vale no máximo umas horas, e consertar não prende ninguém', () => {
