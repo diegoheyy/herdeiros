@@ -343,7 +343,7 @@ test('25 lotes comprados e plantados: poucos desenhos por quadro', async ({ page
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 2, y: 2 }));
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(async () => (await camera(page)).zoom).toBe(0.175);
+  await expect.poll(async () => (await camera(page)).zoom, { timeout: 20_000 }).toBe(0.175); // a placa do GitHub é lenta
   await page.locator('#medidor').click();
   await usar(page, 'cesto');
   // São sempre os mesmos lotes: poucos quadros já dão a conta, e a placa simulada demora em cada um.
