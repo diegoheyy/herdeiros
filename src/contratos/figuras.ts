@@ -1,5 +1,6 @@
 import type { Chao } from './lote';
 import { FERRAMENTAS, type IdFerramenta } from './melhorias';
+import type { Ponto } from './medidas';
 import { CULTURAS, FASES, type FaseDaPlanta, type IdCultura } from './planta';
 import { TRALHAS, type IdTralha } from './tralha';
 
@@ -69,6 +70,8 @@ export interface Folha {
    * `docs/ESTILO.md`. O jogo desenha com escala `LARGURA_DO_QUADRADO / pixelsPorQuadrado`.
    */
   readonly pixelsPorQuadrado: number;
+  /** Só enfeite em movimento: o jogo pode abrir sem ela e baixar depois. Enquanto não chega, fica sem o enfeite. */
+  readonly depois?: true;
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -219,17 +222,26 @@ export const CENARIO_DO_COMECO_NOVO = [
   'capimCortado',
   /** Só o mourão da frente, no mesmo apoio da `porteira`: por cima da caminhonete, com a porteira inteira por baixo. */
   'porteiraFrente',
+  /** O risco que `cavaloDePau` deixa no chão, com o apoio na vaga. Aparece durante a manobra e some aos poucos. */
+  'marcaDePneu',
+  /** Nuvem de terra, 3 variações, com o apoio no chão. Crescer e apagar é do jogo. */
+  'poeira',
 ] as const;
 
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
+
+/** O que se vê dentro do cesto. */
+export const ITENS_DO_CESTO = [...CULTURAS, 'ovo'] as const;
+export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 export type NomeDaFigura =
   | `terra/${TerraDesenhada}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
-  | `mao/${IdFerramenta | 'racao'}`
+  | `mao/${IdFerramenta | 'racao' | 'cestoFundo' | 'cestoFrente'}`
+  | `colheita/${ItemDoCesto}`
   | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number]}`
-  | `movel/${(typeof MOVEIS)[number]}`;
+  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando'}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
 export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
@@ -245,7 +257,81 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
 export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   ...CENARIO_DO_COMECO_NOVO.map((c) => `cenario/${c}` as const),
   'mao/racao',
+  'mao/cestoFundo',
+  'mao/cestoFrente',
+  ...ITENS_DO_CESTO.map((i) => `colheita/${i}` as const),
+  'movel/caminhoneteGirando',
 ];
+
+export interface PecaNoCesto {
+  readonly item: ItemDoCesto;
+  /** Em px do zoom 1, a partir do apoio da mão. */
+  readonly x: number;
+  readonly y: number;
+  /** Em radianos. */
+  readonly giro: number;
+}
+
+/** x, y, giro. Na ordem em que enchem: cinco no fundo, cinco no meio, quatro no monte. */
+const LUGARES_NO_CESTO = [
+  [-3, -36, -0.15], [-21, -40, -0.4], [19, -39, 0.35], [6, -45, 0.2], [-13, -48, -0.2],
+  [25, -46, 0.4], [-26, -49, -0.45], [0, -50, 0.1], [15, -52, 0.3], [-14, -55, -0.25],
+  [23, -57, 0.3], [2, -60, -0.05], [-22, -61, -0.3], [12, -64, 0.2],
+] as const;
+const CAMADAS_DO_CESTO = [5, 10, LUGARES_NO_CESTO.length];
+
+/**
+ * O que desenhar no cesto, na ordem: `mao/cestoFundo`, estas peças (`colheita/...`) e `mao/cestoFrente` por cima,
+ * tudo no mesmo apoio. Vazio, não vem nada. As três primeiras unidades aparecem uma a uma; dali em diante, o monte
+ * cresce com a parte ocupada de `cabe`, com cada cultura na proporção em que está.
+ */
+export function arrumarNoCesto(cesto: Readonly<Partial<Record<ItemDoCesto, number>>>, cabe: number): readonly PecaNoCesto[] {
+  const total = ITENS_DO_CESTO.reduce((soma, item) => soma + (cesto[item] ?? 0), 0);
+  if (total <= 0) return [];
+  const quantas = Math.min(LUGARES_NO_CESTO.length, Math.max(Math.min(total, 3), Math.ceil((total / cabe) * LUGARES_NO_CESTO.length)));
+  const postas: Partial<Record<ItemDoCesto, number>> = {};
+  const pecas = LUGARES_NO_CESTO.slice(0, quantas).map(([x, y, giro], i) => {
+    // Vai a cultura que está mais longe da parte que lhe cabe.
+    const falta = (item: ItemDoCesto) => ((cesto[item] ?? 0) / total) * (i + 1) - (postas[item] ?? 0);
+    const item = ITENS_DO_CESTO.reduce((a, b) => (falta(b) > falta(a) + 1e-9 ? b : a));
+    postas[item] = (postas[item] ?? 0) + 1;
+    return { item, x, y, giro, camada: CAMADAS_DO_CESTO.findIndex((ate) => i < ate) };
+  });
+  return pecas.sort((a, b) => a.camada - b.camada || a.y - b.y).map(({ item, x, y, giro }) => ({ item, x, y, giro }));
+}
+
+/** Quanto dura a manobra, em ms. */
+export const CAVALO_DE_PAU_MS = 1700;
+/** Onde o eixo do giro fica à frente do meio do carro, e quanto ela escorrega até a vaga. Em quadrados. */
+const EIXO_DO_GIRO = 0.45;
+const ESCORREGA = 1.7;
+/** Em partes da manobra: até aqui ela pega velocidade, e dali ela trava. */
+const EMBALOU = 0.15;
+const TRAVOU = 0.75;
+
+/**
+ * CAVALO DE PAU: a caminhonete chega olhando NO, puxa o freio de mão, dá uma volta e meia escorregando e para na
+ * vaga olhando SE. `k` vai de 0 a 1. O lugar é em quadrados a partir da vaga; `volta` serve em `quadroDoGiro`.
+ *
+ * ```ts
+ * const { x, y, volta } = cavaloDePau(passou / CAVALO_DE_PAU_MS);
+ * const quadro = quadroDoGiro(indice.figuras['movel/caminhoneteGirando'] as FiguraFixa, volta);
+ * ```
+ */
+export function cavaloDePau(k: number): Ponto & { readonly volta: number } {
+  const t = Math.min(1, Math.max(0, k));
+  const tudo = 1 - EMBALOU / 2 - (1 - TRAVOU) / 2;
+  const andou = t < EMBALOU ? (t * t) / 2 / EMBALOU : t < TRAVOU ? t - EMBALOU / 2 : tudo - (1 - t) ** 2 / 2 / (1 - TRAVOU);
+  const volta = (0.5 + (1.5 * andou) / tudo) % 1;
+  const [cos, sen] = [Math.cos(volta * 2 * Math.PI), Math.sin(volta * 2 * Math.PI)];
+  return { x: EIXO_DO_GIRO * (1 - cos) + ESCORREGA * (1 - t) ** 3.2, y: -EIXO_DO_GIRO * sen, volta };
+}
+
+/** Os quadros são uma volta inteira, no sentido do relógio, a partir de SE. `volta`: 0,25 é SO, 0,5 é NO, 0,75 é NE. */
+export function quadroDoGiro(figura: FiguraFixa, volta: number): Quadro {
+  const n = figura.quadros.length;
+  return figura.quadros[((Math.round(volta * n) % n) + n) % n]!;
+}
 
 /** Lista os problemas de um índice, em português. Lista vazia quer dizer que está bom. */
 export function conferirIndice(
