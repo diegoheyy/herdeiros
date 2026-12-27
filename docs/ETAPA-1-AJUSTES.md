@@ -73,6 +73,26 @@ São ponto de partida, sem o tempo do tutorial. Se dois alvos brigarem, propor n
 - O formato salvo sobe para a versão 2, com conversão e teste.
 - Quem já joga não perde nada: fica com o lote inteiro, casa no nível 3 (já planta milho) e galinheiro por arrumar.
 
+## Depois de sentir o gesto novo (2026-12-27)
+
+O Diego testou a versão de H: o deslize e a luva ficaram bons e não mudam. Limpar ainda não está legal: pano não faz sentido no mato, e ele quer uma foice. E a caminhonete deve sair para vender e voltar.
+
+### Foice no lugar do pano
+- A ferramenta se chama **Foice**. O golpe é um arco largo, e o capim cai para o lado do corte, com folha voando. Som de corte no lugar do som de pano.
+- Continua uma limpeza só: o mato é cortado e a tralha daquele quadrado pula fora, em direção à caminhonete.
+- Corta 2 x 2 desde o começo. De um em um, limpar era trabalho e não prazer.
+- Por dentro do código o nome segue `pano` até K trocar tudo de uma vez, para não brigar entre os ramos. A figura nova é `mao/foice`.
+
+### Viagem da caminhonete
+- Ao vender, o cesto vai para a caçamba, a caminhonete sai pela porteira, some na estrada e volta vazia. **A moeda entra quando ela volta.**
+- A viagem dura cerca de 8 s, por horário (`viagem`, com quando saiu, o que levou e quanto vale), e termina também com o jogo fechado.
+- Enquanto ela está fora dá para continuar colhendo, mas não para vender de novo. O botão mostra que ela está na estrada.
+- Desfazer a venda no meio da viagem traz a carga de volta para o cesto.
+- Figura: `movel/caminhonete` ganha a sequência `andando` e a versão vazia, nas quatro direções.
+
+### Números
+- Alface pronta em 17 s. Alvo do 5º lote: 24 min.
+
 ## Nomes combinados
 
 Valem para os três chats. Precisa mudar um? Avisar no relatório.
