@@ -34,6 +34,8 @@ async function tocarEm(page: Page, coisa: CoisaDaSede): Promise<void> {
 
 /** Nenhum pedaço da tela por cima de outro. */
 async function semSobrepor(page: Page): Promise<void> {
+  // O aviso que acabou de entrar ainda está descendo, e sem placa de vídeo os quadros demoram: espera assentar.
+  await page.evaluate(() => Promise.all(['#novidade', '#recado'].flatMap((s) => document.querySelector(s)?.getAnimations().map((a) => a.finished) ?? [])));
   const batendo = await page.evaluate(() => {
     const caixas = ['#moedas', '#cesto', '#abrir-menu', '#novidade', '#recado', '#painel', '#melhorar', '#desfazer', '#vender', '#sementes', '#ferramentas']
       .map((s) => ({ s, e: document.querySelector<HTMLElement>(s) }))

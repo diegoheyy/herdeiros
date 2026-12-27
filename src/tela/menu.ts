@@ -7,6 +7,7 @@ import {
 import { preferenciaDoSom, tocarSom } from '../som';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
+import { guardar, lembrar } from './memoria';
 import { ERROS_AO_TRAZER, SITUACOES } from './textos';
 
 /** MENU: som, cópia da fazenda, começar de novo, instalar. Um cartão só, que troca de página. */
@@ -95,12 +96,33 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
       botaoDoSom,
       item('guardar', 'Guardar uma cópia', 'Um código com a fazenda toda', () => void copia(), 'guardar-copia'),
       item('trazer', 'Trazer uma cópia', 'De outro aparelho ou antiga', () => trazer(), 'trazer-copia'),
+      itemDeTelaCheia(),
       jaInstalado() ? null : item('instalar', 'Pôr na tela inicial', 'Abre como aplicativo', () => void comoInstalar(), 'instalar'),
       item('livre', 'Como se joga', 'Rever os primeiros passos', o.aoRever, 'rever'),
       item('recomecar', 'Começar de novo', 'Outra fazenda, do zero', () => recomecar(), 'recomecar'),
       el('p', { class: 'rodape' }, `${SITUACOES[o.salvamento.situacao]} · versão ${__VERSAO__}`),
     );
   }
+
+  /** Quem não tem tela cheia (o navegador diz) aprende a pôr na tela inicial, que abre sem as barras. */
+  function itemDeTelaCheia(): HTMLElement | null {
+    if (!document.fullscreenEnabled) {
+      return jaInstalado() ? null : item('cheia', 'Tela cheia', 'Neste navegador, pela tela inicial', () => void comoInstalar(), 'tela-cheia');
+    }
+    const cheia = document.fullscreenElement !== null;
+    return item('cheia', cheia ? 'Sair da tela cheia' : 'Tela cheia', cheia ? 'Voltar a ver as barras' : 'O jogo sem as barras do navegador', () => {
+      guardar('telaCheia', cheia ? null : 'sim');
+      fechar();
+      if (cheia) void document.exitFullscreen().catch(() => {});
+      else entrarEmTelaCheia();
+    }, 'tela-cheia');
+  }
+
+  // O navegador só deixa entrar depois de um toque: quem escolheu tela cheia volta a ela no primeiro.
+  const aoPrimeiroToque = () => {
+    if (lembrar('telaCheia') && document.fullscreenEnabled && !document.fullscreenElement) entrarEmTelaCheia();
+  };
+  window.addEventListener('pointerup', aoPrimeiroToque, { capture: true, once: true });
 
   async function copia(): Promise<void> {
     let codigo: string;
@@ -224,9 +246,15 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
     },
     destruir() {
       window.removeEventListener('beforeinstallprompt', aoOferecerInstalar);
+      window.removeEventListener('pointerup', aoPrimeiroToque, { capture: true });
       dialogo.remove();
     },
   };
+}
+
+function entrarEmTelaCheia(): void {
+  // Recusado, o jogo continua como está.
+  void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
 
 function jaInstalado(): boolean {

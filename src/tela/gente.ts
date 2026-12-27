@@ -1,9 +1,9 @@
-import { FUNCOES, type Ajudante, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo } from '../contratos';
+import { FUNCOES, type Ajudante, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
 import { LIMITES_DE_VENDA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
-import { NOME_DA_CULTURA, numero } from './textos';
+import { NOME_DA_CULTURA, duracao, numero } from './textos';
 
 /**
  * A GENTE NA TELA
@@ -29,6 +29,11 @@ function oQueFaz(a: Ajudante, estado: Estado): string {
     galinhas: 'Cuidando das galinhas',
     vender: 'Cuidando das vendas',
   }[a.funcao];
+}
+
+function termina(a: Ajudante, { estado, hora }: OpcoesDoPainel): string {
+  const falta = a.terminaEm - tempoDeJogo(estado.relogio, hora());
+  return a.tarefa && falta > 0 ? `: termina em ${duracao(falta)}` : '';
 }
 
 /** No painel da casa: quem já trabalha, contratar mais um e o alojamento. */
@@ -68,7 +73,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
     ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
   );
-  const partes: HTMLElement[] = [el('p', { class: 'fazendo' }, oQueFaz(a, o.estado)), funcoes];
+  const partes: HTMLElement[] = [el('p', { class: 'fazendo' }, oQueFaz(a, o.estado) + termina(a, o)), funcoes];
   if (a.funcao === 'plantar') {
     partes.push(
       el(

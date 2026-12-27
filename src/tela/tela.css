@@ -298,3 +298,5 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .resumo ul { margin: 0; padding: 0; list-style: none; }
 .limites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .limites .escolha { min-height: 40px; font-size: 14px; }
+/* Quanto falta para a caminhonete voltar. */
+.vender.na-estrada { background-image: linear-gradient(#7fa35a, #7fa35a); background-repeat: no-repeat; background-position: 0 100%; background-size: var(--volta, 0) 6px; }

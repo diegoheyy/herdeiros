@@ -18,6 +18,7 @@ import {
 import { SEGUNDOS_DA_TAREFA, SEGUNDOS_DE_CHEGADA } from '../dados';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
+import { encher } from './relogios';
 import { GALINHEIRO, PORTEIRA } from './sede';
 import { VAGA } from './viagem';
 
@@ -55,6 +56,7 @@ interface Boneco {
   y: number;
   visto: number;
   desenho: { corpo: Sprite; sombra: Sprite } | null;
+  anel?: Sprite;
 }
 
 interface Meta {
@@ -96,6 +98,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
   areas.addChild(tinta);
   const bonecos: Boneco[] = [];
   let pintado = '';
+  const relogios = new Container();
 
   /** O chão de cada área, numa cor suave. Só redesenha quando muda. */
   function colorir(estado: Estado, cena: CenaDaGente): boolean {
@@ -133,6 +136,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
 
   return {
     areas,
+    relogios,
     /** Devolve se o desenho mudou. */
     mover(estado: Estado, cena: CenaDaGente): boolean {
       let mudou = colorir(estado, cena);
@@ -140,6 +144,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
       // Desfeita a contratação, o desenho sai junto.
       for (const sobra of bonecos.splice(lista.length)) {
         guardar(sobra);
+        sobra.anel?.destroy();
         mudou = true;
       }
       lista.forEach((a, i) => {
@@ -159,6 +164,10 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
           boneco.y += (dy / falta) * passo;
           [sequencia, anda] = ['andando', { x: dx, y: dy }];
         }
+        const anel = (boneco.anel ??= relogios.addChild(sprite(figuras.miudeza('vazio'), { x: 0, y: 0 })));
+        const em = cena.naCamada(boneco);
+        anel.position.set(em.x, em.y - 112);
+        if (encher(figuras, anel, a.tarefa && cena.aVista(boneco) ? 1 - (a.terminaEm - cena.tempo) / (SEGUNDOS_DA_TAREFA * 1000) : null)) mudou = true;
         const item = cena.aVista(boneco) ? cena.lote(loteDoQuadrado({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
         const peca = item && figuras.enfeite(ROUPAS[i % ROUPAS.length]!, { ms: cena.t + i * 137, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
         if (!item || !peca) {
@@ -183,6 +192,9 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         if (fora || corpo.texture !== textura || corpo.x !== x || corpo.y !== y) mudou = true;
       });
       return mudou;
+    },
+    corpo(i: number): Sprite | null {
+      return bonecos[i]?.desenho?.corpo ?? null;
     },
     onde(i: number): Ponto {
       const b = bonecos[i];

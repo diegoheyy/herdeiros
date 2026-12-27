@@ -10,7 +10,7 @@ const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu', 'colher', 'faisca', 'ovoPronto', 'arrumar', 'nuvem'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu', 'colher', 'faisca', 'ovoPronto', 'arrumar', 'nuvem', 'anel0', 'anel1', 'anel2', 'anel3', 'anel4', 'anel5', 'anel6', 'anel7', 'anel8', 'anel9', 'anel10', 'anel11'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -22,6 +22,22 @@ export interface Miudeza {
 }
 
 type Desenha = (c: CanvasRenderingContext2D) => void;
+
+function anel(passo: number): [[number, number, number, number], Desenha] {
+  return [
+    [-27, -27, 27, 27],
+    (c) => {
+      c.beginPath();
+      c.arc(0, 0, 23, 0, Math.PI * 2);
+      tracar(c, '#fbf5e8', 4);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + ((passo + 0.6) / 12) * Math.PI * 2);
+      c.closePath();
+      tracar(c, '#7fa35a', 0);
+    },
+  ];
+}
 
 function tracar(c: CanvasRenderingContext2D, cor: string, w = 1.6, traco = TRACO): void {
   c.fillStyle = cor;
@@ -241,6 +257,19 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       c.fillText('Arrumar', 18, -31);
     },
   ],
+  /** O relógio do que leva tempo: enche em doze passos. */
+  anel0: anel(0),
+  anel1: anel(1),
+  anel2: anel(2),
+  anel3: anel(3),
+  anel4: anel(4),
+  anel5: anel(5),
+  anel6: anel(6),
+  anel7: anel(7),
+  anel8: anel(8),
+  anel9: anel(9),
+  anel10: anel(10),
+  anel11: anel(11),
   /** Um floco de fumaça de obra. */
   nuvem: [
     [-44, -34, 44, 32],

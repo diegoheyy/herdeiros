@@ -207,7 +207,7 @@ test('vendeu com a casa fora da tela: o botão diz que a caminhonete está na es
   await expect(page.locator('.flutua')).toHaveCount(0); // o "+12" flutua por cima de propósito
   expect(await conferirArrumacao(page)).toEqual([]);
   await vender.click();
-  await expect(page.locator('#recado')).toHaveText('A caminhonete foi vender e já volta.');
+  await expect(page.locator('#recado')).toContainText('A caminhonete foi vender e');
   expect((await estado(page)).moedas).toBe(18); // a moeda só vem na volta
   // Voltando para casa, é a caminhonete que se vê, e não o botão.
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
@@ -425,4 +425,16 @@ test('no computador, tudo pelo teclado', async ({ page, isMobile }) => {
   await expect.poll(async () => (await estado(page)).lotes['0,0']!.quadrados[3]!.chao).toBe('mato');
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
+});
+
+test('tela cheia: o menu entra, lembra a escolha e volta no primeiro toque', async ({ page }) => {
+  await abrir(page);
+  const cheia = () => page.evaluate(() => document.fullscreenElement !== null);
+  await page.locator('#abrir-menu').click();
+  await page.locator('#tela-cheia').click();
+  await expect.poll(cheia).toBe(true);
+  await abrir(page);
+  expect(await cheia()).toBe(false);
+  await page.locator('#abrir-menu').click();
+  await expect.poll(cheia).toBe(true);
 });

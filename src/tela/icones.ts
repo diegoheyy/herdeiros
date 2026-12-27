@@ -120,6 +120,7 @@ const DESENHOS = {
     '<path d="M8 28L8 41L40 41L40 28" fill="#dfc29a"/><path d="M24 6L24 30" stroke-width="3.600"/><path d="M15 21L24 31L33 21" stroke-width="3.600"/>',
   desfazer: '<path d="M10 18L29 18Q41 18 41 29Q41 40 29 40L17 40" stroke-width="5"/><path d="M19 8L9 18L19 28" stroke-width="5"/>',
   recomecar: '<path d="M38 17A16 16 0 1 0 40 27" stroke-width="3.800"/><path d="M40 7L39 18L28 17" stroke-width="3.800"/>',
+  cheia: '<path d="M8 18L8 8L18 8M30 8L40 8L40 18M40 30L40 40L30 40M18 40L8 40L8 30" stroke-width="5"/>',
   instalar:
     '<path d="M13 4L35 4Q38 4 38 7L38 41Q38 44 35 44L13 44Q10 44 10 41L10 7Q10 4 13 4Z" fill="#c3d6da"/><path d="M24 14L24 32"/><path d="M15 23L33 23"/>',
 } satisfies Record<IdFerramenta | IdCultura | string, string>;
