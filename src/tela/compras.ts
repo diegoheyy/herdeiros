@@ -8,6 +8,9 @@ import {
   cantoDoQuarto,
   LADO_DO_QUARTO,
   type EnderecoLote,
+  type EnderecoQuadrado,
+  type IdBicho,
+  type IdCriacao,
   type IdCultura,
   type IdFuncao,
   type IdProduto,
@@ -18,6 +21,7 @@ import {
 } from '../contratos';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
+import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
 import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
@@ -36,7 +40,8 @@ export type Assunto =
   | { readonly tipo: 'pedidos' }
   | { readonly tipo: 'paiol' }
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
-  | { readonly tipo: 'galinheiro' };
+  | { readonly tipo: 'galinheiro' }
+  | { readonly tipo: 'bicho'; readonly posto: Posto; readonly quadrado: EnderecoQuadrado };
 
 /** As abas do painel de melhorias, na ordem. */
 const ABAS = [
@@ -44,6 +49,7 @@ const ABAS = [
   ['casa', 'Casa'],
   ['gente', 'Gente'],
   ['licencas', 'Licenças'],
+  ['bichos', 'Bichos'],
 ] as const;
 export type Aba = (typeof ABAS)[number][0];
 
@@ -76,6 +82,14 @@ export interface OpcoesDoPainel {
   aoPintar(ajudante: number): void;
   aoLimitar(ajudante: number, vendeAcimaDe: number): void;
   aoAcelerar(ajudante: number): void;
+  aoDeixarAdubar(ajudante: number, aduba: boolean): void;
+  aoComprarLicencaDeBicho(bicho: IdBicho): void;
+  aoPor(posto: Posto, colmeia?: number): void;
+  aoCuidar(posto: Posto, quadrado?: EnderecoQuadrado): void;
+  aoVenderLugar(posto: Posto, colmeia?: number): void;
+  aoReservar(bicho: IdCriacao, reserva: number | null): void;
+  aoComprarBicho(bicho: IdCriacao): void;
+  aoRecolher(): void;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -93,6 +107,10 @@ export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement |
   if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
   if (assunto.tipo === 'paiol') return painelDoPaiol(o);
   if (assunto.tipo === 'ajudante') return painelDoAjudante(assunto.ajudante, o);
+  if (assunto.tipo === 'bicho') {
+    const quarto = assunto.posto === 'colmeia' ? assunto.quadrado : null;
+    return painelDoBicho(assunto.posto, quarto ?? assunto.quadrado, o);
+  }
   return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
 }
 
@@ -169,6 +187,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
     casa: linhasDaFazenda(o),
     gente: linhasDaGente(o),
     licencas: linhasDoNivel(o),
+    bichos: linhasDosBichos(o),
   };
   const comAlgo = ABAS.filter(([id]) => conteudo[id].length > 0);
   const aberta = conteudo[o.aba].length > 0 ? o.aba : comAlgo[0]![0];

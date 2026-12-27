@@ -841,7 +841,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       for (const [produto, n] of Object.entries(evento.itens) as [IdProduto, number][]) {
         const quarto = b?.lugares[produto === 'leite' ? 'curral' : 'chiqueiro'];
         const q = produto === 'mel' ? b?.colmeias[0] : quarto && quadradoDoQuarto(quarto, 14);
-        if (q) voar(Array.from({ length: Math.min(3, n) }, () => produto), naCamada(centroDo(q)), () => naCamada(naSede(PAIOL)));
+        if (q) voar(Array.from({ length: Math.min(3, n) }, () => produto), naCamada(centroDo(q)), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 40 })));
       }
     }
     if (evento.tipo === 'guardou') {
@@ -944,7 +944,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     for (const evento of jogo.executar(acao)) {
       if (evento.tipo === 'recusou') {
         // Sem dinheiro ou de cesto cheio, insistir no resto do gesto só repetiria o aviso.
-        if (evento.motivo === 'faltaDinheiro' || evento.motivo === 'cestoCheio') trabalho.parou = true;
+        if (evento.motivo === 'faltaDinheiro' || evento.motivo === 'cestoCheio' || evento.motivo === 'semAdubo') trabalho.parou = true;
       } else luva.bater();
     }
     sujo = true;
@@ -1108,7 +1108,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       return { centro: camera.noChao({ x: camera.largura / 2, y: camera.altura / 2 }), zoom: camera.zoom };
     },
     usar(nova) {
-      if (nova.ferramenta === selecao.ferramenta && nova.cultura === selecao.cultura) return;
+      if (nova.ferramenta === selecao.ferramenta && nova.cultura === selecao.cultura && nova.adubo === selecao.adubo) return;
       gesto.interromper();
       selecao = nova;
       luva.segurar(nova.ferramenta);
@@ -1205,7 +1205,7 @@ function terrasMudaram(antes: Estado, depois: Estado): boolean {
 }
 const inteiro = (p: Ponto): EnderecoQuadrado => ({ x: Math.floor(p.x) + 0, y: Math.floor(p.y) + 0 });
 
-function acaoDaFerramenta({ ferramenta, cultura }: Selecao, em: number, alvos: readonly EnderecoQuadrado[]): Acao | null {
+function acaoDaFerramenta({ ferramenta, cultura, adubo }: Selecao, em: number, alvos: readonly EnderecoQuadrado[]): Acao | null {
   switch (ferramenta) {
     case 'livre':
       return null;
@@ -1216,7 +1216,7 @@ function acaoDaFerramenta({ ferramenta, cultura }: Selecao, em: number, alvos: r
     case 'semente':
       return { tipo: 'plantar', em, alvos, cultura };
     case 'regador':
-      return { tipo: 'regar', em, alvos };
+      return adubo ? { tipo: 'adubar', em, alvos } : { tipo: 'regar', em, alvos };
     case 'cesto':
       return { tipo: 'colher', em, alvos };
   }

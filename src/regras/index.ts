@@ -42,8 +42,8 @@ import {
   VIZINHA_DA,
   XP_A_CADA_COLHEITAS,
 } from '../dados';
-import { alimentarBichos, bichosNovos, comMel, curtir, ocupados, rendimento, situacaoDosBichos } from './bichos';
-import { executarBicho } from './bichos-acoes';
+import { alimentarBichos, bichosNovos, comMel, curtir, ocupados, quartoServe, rendimento, situacaoDosBichos } from './bichos';
+import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
@@ -427,6 +427,16 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoNivel,
     ofertaDeLicenca: oferta,
     situacaoDosBichos: (estado, agora) => (etapa4 ? situacaoDosBichos(estado, agora) : null),
+    serveParaBicho(estado, o, quadrado, colmeia) {
+      if (o === 'colmeia') {
+        const atual = colmeia === undefined ? undefined : estado.bichos?.colmeias[colmeia];
+        return (atual?.x === quadrado.x && atual.y === quadrado.y) || quadradoServe(estado, quadrado);
+      }
+      const lote = loteDoQuadrado(quadrado);
+      const [x, y] = [quadrado.x - lote.x * 12, quadrado.y - lote.y * 12];
+      const quarto = `${lote.x},${lote.y}:${(x < 6 ? 0 : 1) + (y < 6 ? 0 : 2)}` as `${number},${number}:${0 | 1 | 2 | 3}`;
+      return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
+    },
     viagemVoltaEm: ({ viagem }) => viagem && voltaEm(viagem, duracaoDaViagem),
     precoDoLote,
     precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),

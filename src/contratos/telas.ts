@@ -77,6 +77,8 @@ export interface Pintura {
 export interface Selecao {
   readonly ferramenta: IdFerramenta;
   readonly cultura: IdCultura;
+  /** Com o regador: pôr adubo em vez de água. */
+  readonly adubo?: boolean;
 }
 
 /** Só o dedo do jogador muda a câmera: arrastando, e no deslize curto que vem depois de soltar em movimento. */

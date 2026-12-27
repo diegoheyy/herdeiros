@@ -1,0 +1,215 @@
+import {
+  LADO_DO_LOTE,
+  LADO_DO_QUARTO,
+  tempoDeJogo,
+  type ChaveQuarto,
+  type EnderecoQuadrado,
+  type IdCriacao,
+  type IdLugar,
+  type Jogo,
+  type Mundo,
+  type PreviaDeBicho,
+  type Regras,
+} from '../contratos';
+import { ALCANCE_DA_ABELHA, COMIDA, CRIACAO, RESERVAS, VENDA_DOS_BICHOS } from '../dados';
+import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
+import { el } from './elementos';
+import { icone, type NomeDoIcone } from './icones';
+import { NOME_DA_CULTURA, duracao, numero } from './textos';
+
+/**
+ * BICHOS (Etapa 4)
+ *
+ * A aba Bichos das melhorias, o painel de cada lugar, a escolha de onde pôr e, no Regador, água ou adubo.
+ */
+export type Posto = PreviaDeBicho['o'];
+
+export const NOME_DO_LUGAR: Readonly<Record<Posto, string>> = { curral: 'Curral', chiqueiro: 'Chiqueiro', colmeia: 'Caixa de abelha' };
+const DESENHO: Readonly<Record<Posto, NomeDoIcone>> = { curral: 'vaca', chiqueiro: 'porco', colmeia: 'abelha' };
+const CRIADO: Readonly<Record<IdLugar, IdCriacao>> = { curral: 'vaca', chiqueiro: 'porco' };
+const NOMES: Readonly<Record<IdCriacao, readonly [string, string]>> = { vaca: ['vaca', 'vacas'], porco: ['porco', 'porcos'] };
+
+/** O canto de cima do quarto (6 x 6) em que o quadrado está, e o nome dele. */
+export function quartoDe({ x, y }: EnderecoQuadrado): { canto: EnderecoQuadrado; chave: ChaveQuarto } {
+  const lote = { x: Math.floor(x / LADO_DO_LOTE), y: Math.floor(y / LADO_DO_LOTE) };
+  const [i, j] = [x - lote.x * LADO_DO_LOTE >= LADO_DO_QUARTO ? 1 : 0, y - lote.y * LADO_DO_LOTE >= LADO_DO_QUARTO ? 1 : 0];
+  return { canto: { x: lote.x * LADO_DO_LOTE + i * LADO_DO_QUARTO, y: lote.y * LADO_DO_LOTE + j * LADO_DO_QUARTO }, chave: `${lote.x},${lote.y}:${i + j * 2}` as ChaveQuarto };
+}
+
+const forte = (rotulo: string, foco: string, aoClicar: () => void) => el('button', { type: 'button', class: 'forte', id: foco, 'data-foco': foco, aoClicar }, rotulo);
+
+/** A aba Bichos: o que dá para pôr e o que já está na fazenda. */
+export function linhasDosBichos(o: OpcoesDoPainel): HTMLElement[] {
+  const b = o.estado.bichos;
+  const situacao = o.regras.situacaoDosBichos(o.estado, tempoDeJogo(o.estado.relogio, o.hora()));
+  if (!b || !situacao) return [];
+  const linhas: HTMLElement[] = [];
+  for (const lugar of ['curral', 'chiqueiro'] as const) {
+    const bicho = CRIADO[lugar];
+    const quarto = b.lugares[lugar];
+    const preco = situacao.precoDoLugar[lugar];
+    if (quarto) {
+      const n = bicho === 'vaca' ? b.vacas.length : b.porcos.length;
+      linhas.push(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))));
+    } else if (preco !== null) {
+      linhas.push(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))));
+    }
+  }
+  b.colmeias.forEach((q, i) => linhas.push(linha('abelha', `Caixa de abelha ${i + 1}`, b.pronto.mel ? `${numero(b.pronto.mel)} de mel esperando` : 'A horta em volta rende mais', forte('Cuidar', `cuidar-colmeia-${i}`, () => o.aoCuidar('colmeia', q)))));
+  if (situacao.precoDaColmeia !== null) {
+    linhas.push(linha('abelha', b.colmeias.length ? 'Mais uma caixa de abelha' : 'Caixa de abelha', 'Flores perto dão mel e colhem mais', botaoDePreco(situacao.precoDaColmeia, 'Pôr caixa de abelha', o, () => o.aoPor('colmeia'))));
+  }
+  return linhas;
+}
+
+function resumoDoLugar(o: OpcoesDoPainel, lugar: IdLugar): string {
+  const b = o.estado.bichos!;
+  const bicho = CRIADO[lugar];
+  const produto = CRIACAO[bicho].da;
+  if (b.pronto[produto]) return `${numero(b.pronto[produto])} de ${produto} esperando`;
+  if (b.reserva[bicho] === null) return 'Sem ração: escolha quanto pode comer';
+  return (bicho === 'vaca' ? b.vacas : b.porcos).some((x) => x.comeu !== null) ? 'Comendo e produzindo' : 'Com fome: falta comida no paiol';
+}
+
+export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: OpcoesDoPainel): HTMLElement | null {
+  const b = o.estado.bichos;
+  const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  const situacao = o.regras.situacaoDosBichos(o.estado, agora);
+  if (!b || !situacao) return null;
+
+  const recolher = (produto: 'leite' | 'trufa' | 'mel') =>
+    b.pronto[produto] ? linha(produto, `${numero(b.pronto[produto])} de ${produto}`, `Vale ${numero(b.pronto[produto] * VENDA_DOS_BICHOS[produto])} moedas`, forte('Recolher', 'recolher', o.aoRecolher)) : null;
+  const mudar = (colmeia?: number) =>
+    el(
+      'div',
+      { class: 'escolhas' },
+      el('button', { type: 'button', class: 'trocar', id: 'mudar-lugar', 'data-foco': 'mudar', aoClicar: () => o.aoPor(posto, colmeia) }, 'Mudar de lugar'),
+      el('button', { type: 'button', class: 'trocar', id: 'vender-lugar', 'data-foco': 'vender-lugar', aoClicar: () => o.aoVenderLugar(posto, colmeia) }, 'Vender pela metade'),
+    );
+
+  if (posto === 'colmeia') {
+    const i = b.colmeias.findIndex((c) => c.x === quadrado.x && c.y === quadrado.y);
+    if (i < 0) return null;
+    return moldura(
+      'Caixa de abelha',
+      o,
+      ...[recolher('mel')].filter((x) => x !== null),
+      el('p', { class: 'fazendo' }, `Morango, abóbora, feijão e tomate até ${ALCANCE_DA_ABELHA} quadrados rendem um quarto a mais e dão mel.`),
+      mudar(i),
+    );
+  }
+
+  if (!b.lugares[posto]) return null;
+  const bicho = CRIADO[posto];
+  const { come, da, segundos } = CRIACAO[bicho];
+  const lista = bicho === 'vaca' ? b.vacas : b.porcos;
+  const comendo = lista.flatMap((x) => (x.comeu === null ? [] : [x.comeu + segundos * 1000 - agora]));
+  const fome = lista.length - comendo.length;
+  const quanto = [
+    comendo.length ? `${comendo.length} produzindo${Math.min(...comendo) > 0 ? `: ${da} em ${duracao(Math.min(...comendo))}` : ''}` : '',
+    fome ? `${fome} com fome` : '',
+  ].filter(Boolean);
+  const comida = COMIDA[bicho].map((c) => NOME_DA_CULTURA[c].toLowerCase()).join(' ou ') + (bicho === 'porco' ? ' (ou o que sobrar)' : '');
+  const reserva = b.reserva[bicho];
+  const escolha = (valor: number | null, nome: string) =>
+    el('button', { type: 'button', class: 'escolha', 'data-reserva': String(valor), 'data-foco': `reserva ${valor}`, 'aria-pressed': String(reserva === valor), aoClicar: () => o.aoReservar(bicho, valor) }, el('span', {}, nome));
+  const preco = situacao.precoDoBicho[bicho];
+  return moldura(
+    NOME_DO_LUGAR[posto],
+    o,
+    ...[recolher(da as 'leite' | 'trufa')].filter((x) => x !== null),
+    el('p', { class: 'fazendo' }, quanto.join(' · ')),
+    el('p', { class: 'salario' }, `Cada um come ${come} de ${comida} do paiol. Deixe sempre guardado:`),
+    el('div', { class: 'escolhas', role: 'group', 'aria-label': 'Ração' }, escolha(null, 'Não comer'), ...RESERVAS.map((r) => escolha(r, r === 0 ? 'Nada' : String(r)))),
+    preco === null
+      ? linha(DESENHO[posto], `Mais ${NOMES[bicho][0]}`, 'O lugar está cheio', el('span', { class: 'completo' }, 'Pronto'))
+      : linha(DESENHO[posto], bicho === 'vaca' ? 'Mais uma vaca' : 'Mais um porco', `Mora no ${NOME_DO_LUGAR[posto].toLowerCase()}`, botaoDePreco(preco, `Comprar ${NOMES[bicho][0]}`, o, () => o.aoComprarBicho(bicho))),
+    el('p', { class: 'salario' }, situacao.adubo || situacao.esterco ? `Adubo pronto: ${numero(situacao.adubo)}${situacao.esterco ? ` · curtindo: ${numero(situacao.esterco)}` : ''}. Use no Regador.` : 'O esterco vai para a esterqueira e vira adubo.'),
+    mudar(),
+  );
+}
+
+export interface Colocacao {
+  readonly cartao: HTMLElement;
+  readonly ativa: boolean;
+  comecar(o: Posto, colmeia?: number): void;
+  /** O toque no mapa, enquanto se escolhe. */
+  tocar(quadrado: EnderecoQuadrado): void;
+  parar(): void;
+}
+
+/** Escolher o lugar: um toque mostra a prévia, "Pôr aqui" confirma. */
+export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; hora: () => number; aoPor(o: Posto, quadrado: EnderecoQuadrado, colmeia?: number): void; aoMudar(): void }): Colocacao {
+  const texto = el('p', {});
+  const confirmar = el('button', { type: 'button', class: 'forte', id: 'por-aqui', aoClicar: () => por() }, 'Pôr aqui');
+  const cancelar = el('button', { type: 'button', class: 'pular', id: 'cancelar-lugar', aoClicar: () => parar() }, 'Cancelar');
+  const cartao = el('div', { class: 'tutorial novidade papel', id: 'colocando', role: 'status' }, texto, el('div', {}, cancelar, confirmar));
+  cartao.hidden = true;
+  let posto: { o: Posto; colmeia?: number } | null = null;
+  let escolhido: PreviaDeBicho | null = null;
+
+  function parar(): void {
+    if (!posto) return;
+    posto = escolhido = null;
+    cartao.hidden = true;
+    c.mundo.previa(null);
+    c.aoMudar();
+  }
+
+  function por(): void {
+    if (!posto || !escolhido?.serve) return;
+    const { o, colmeia } = posto;
+    const { quadrado } = escolhido;
+    parar();
+    c.aoPor(o, quadrado, colmeia);
+  }
+
+  return {
+    cartao,
+    get ativa() {
+      return posto !== null;
+    },
+    comecar(o, colmeia) {
+      parar();
+      posto = { o, ...(colmeia !== undefined && { colmeia }) };
+      texto.textContent = `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
+      confirmar.disabled = true;
+      cartao.hidden = false;
+      c.aoMudar();
+    },
+    tocar(quadrado) {
+      if (!posto) return;
+      const em = posto.o === 'colmeia' ? quadrado : quartoDe(quadrado).canto;
+      escolhido = { o: posto.o, quadrado: em, serve: c.regras.serveParaBicho(c.jogo.estado, posto.o, quadrado, posto.colmeia) };
+      texto.textContent = escolhido.serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : posto.o === 'colmeia' ? 'Aqui não dá: precisa de um quadrado limpo, sem planta.' : 'Aqui não dá: precisa de um pedaço inteiro seu, sem planta.';
+      confirmar.disabled = !escolhido.serve;
+      c.mundo.previa(escolhido);
+    },
+    parar,
+  };
+}
+
+/** No Regador, quando há esterco ou adubo: água ou adubo, como a Semente escolhe a cultura. */
+export function criarRegas(c: { jogo: Jogo; regras: Regras; hora: () => number; aoEscolher(adubo: boolean): void }) {
+  const cartao = (id: string, desenho: NomeDoIcone, nome: string, adubo: boolean) => {
+    const conta = el('small', {});
+    return { conta, botao: el('button', { type: 'button', class: 'cartao', id, aoClicar: () => c.aoEscolher(adubo) }, icone(desenho), el('strong', {}, nome), conta) };
+  };
+  const agua = cartao('regar-agua', 'regador', 'Água', false);
+  const adubo = cartao('regar-adubo', 'adubo', 'Adubo', true);
+  const barra = el('div', { class: 'sementes papel', id: 'regas', role: 'group', 'aria-label': 'Água ou adubo' }, agua.botao, adubo.botao);
+  barra.hidden = true;
+  return {
+    barra,
+    mostrar(aberta: boolean, comAdubo: boolean): void {
+      const s = c.regras.situacaoDosBichos(c.jogo.estado, tempoDeJogo(c.jogo.estado.relogio, c.hora()));
+      barra.hidden = !aberta || !s || !(s.adubo || s.esterco || comAdubo);
+      if (!s) return;
+      agua.conta.textContent = 'cresce mais rápido';
+      adubo.conta.textContent = s.adubo ? `${numero(s.adubo)} · rende o dobro` : 'curtindo…';
+      agua.botao.setAttribute('aria-pressed', String(!comAdubo));
+      adubo.botao.setAttribute('aria-pressed', String(comAdubo));
+    },
+  };
+}
+

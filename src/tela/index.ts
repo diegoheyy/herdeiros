@@ -11,6 +11,7 @@ import { type IdMelhoria,
   lotesDoJogador,
   mesmoLugar,
   quadradoNoLote,
+  quadradoDoQuarto,
   tempoDeJogo,
   vizinhosDoLote,
   type Acao,
@@ -30,6 +31,7 @@ import { tocarSom } from '../som';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura } from './contas';
+import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posto } from './bichos';
 import { criarApresentacoes } from './apresentar';
 import { marcaDoRelogio } from './negocio';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
@@ -63,6 +65,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let ferramenta: IdFerramenta = 'livre';
   let cultura: IdCultura = 'alface';
   let sementesAbertas = false;
+  /** O Regador com adubo, e se a escolha entre os dois está à vista. */
+  let comAdubo = false;
+  let regasAbertas = false;
   let assunto: Assunto | null = null;
 
   // ---------------------------------------------------------------- em cima
@@ -120,6 +125,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   });
   const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, ...cartoes.map((c) => c.botao));
 
+  const regas = criarRegas({ jogo, regras, hora, aoEscolher: escolherRega });
+
   const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
   const ganhoDaVenda = el('b');
   const setaDaVenda = el('span', { class: 'seta-da-venda' });
@@ -135,7 +142,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     { class: 'tela', id: 'tela' },
     barra,
     el('div', { class: 'avisos' }, recado, versaoNova),
-    el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, ferramentas),
+    el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas),
   );
   // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
   for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
@@ -178,9 +185,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     hora,
     cesto: cestoNaTela,
     semente: botoes.semente,
+    regador: botoes.regador,
     assunto: () => assunto?.tipo ?? null,
     sementesAbertas: () => sementesAbertas,
-    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || resumo.aberto,
+    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || resumo.aberto || colocacao.ativa,
   });
   camada.querySelector('.avisos')!.prepend(apresentacoes.cartao);
 
@@ -192,6 +200,20 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     aoMudarPintura: () => apresentacoes.conferir([]),
   });
   const resumo = criarResumo(camada);
+  const colocacao = criarColocacao({ jogo, regras, mundo, hora, aoPor: porNoMapa, aoMudar: () => apresentacoes.conferir([]) });
+  camada.querySelector('.avisos')!.prepend(colocacao.cartao);
+
+  function porNoMapa(o: Posto, quadrado: EnderecoQuadrado, colmeia?: number): void {
+    const atual = jogo.estado.bichos;
+    const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
+    const eventos = fazer(
+      o === 'colmeia'
+        ? { tipo: 'porColmeia', em: hora(), quadrado, ...(colmeia !== undefined && { colmeia }) }
+        : { tipo: 'porLugar', em: hora(), lugar: o, quarto: quartoDe(quadrado).chave },
+    );
+    if (eventos.some((e) => e.tipo === 'recusou')) return;
+    responder(mudou ? 'Mudado de lugar.' : o === 'colmeia' ? 'A caixa de abelha está no lugar.' : `${NOME_DO_LUGAR[o]} pronto. Toque nele para cuidar.`);
+  }
 
   function rever(): void {
     menu.fechar();
@@ -261,7 +283,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || resumo.aberto) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || colocacao.ativa || resumo.aberto) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -397,6 +419,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const precos = [...MELHORIAS.map((m) => regras.precoDaMelhoria(estado, m)), regras.proximaCasa(estado)?.preco ?? null, regras.precoDaGalinha(estado)];
     const oferta = regras.ofertaDeLicenca(estado);
     if (oferta?.culturas.length) precos.push(oferta.preco);
+    if (oferta?.bicho) precos.push(oferta.precoDoBicho!);
     botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas - regras.reservado(estado)));
 
     for (const { id, botao, preco } of cartoes) {
@@ -526,6 +549,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       botao.hidden = !liberadas.includes(id); // o que pede casa maior aparece no painel da casa
     }
     sementes.hidden = !sementesAbertas || assunto !== null;
+    regas.mostrar(regasAbertas && ferramenta === 'regador' && assunto === null, comAdubo);
     camada.classList.toggle('comprando', assunto !== null);
     apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
   }
@@ -583,6 +607,30 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           fazer({ tipo: 'darFuncao', em: hora(), ajudante, funcao: 'vender', vendeAcimaDe });
         },
         aoVerAjudante: (ajudante) => abrirPainel({ tipo: 'ajudante', ajudante }),
+        aoDeixarAdubar: (ajudante, aduba) => {
+          tocarSom('botao');
+          fazer({ tipo: 'deixarAdubar', em: hora(), ajudante, aduba });
+        },
+        aoComprarLicencaDeBicho: (bicho) => comprar({ tipo: 'comprarLicencaDeBicho', em: hora(), bicho }),
+        aoComprarBicho: (bicho) => comprar({ tipo: 'comprarBicho', em: hora(), bicho }),
+        aoReservar: (bicho, reserva) => {
+          tocarSom('botao');
+          fazer({ tipo: 'reservarRacao', em: hora(), bicho, reserva });
+        },
+        aoRecolher: () => recolherDosBichos(),
+        aoCuidar: (posto, quadrado) => cuidar(posto, quadrado),
+        aoPor: (posto, colmeia) => {
+          abrirPainel(null);
+          sementesAbertas = false;
+          if (ferramenta !== 'livre') usar('livre');
+          mostrarEscolhas();
+          colocacao.comecar(posto, colmeia);
+        },
+        aoVenderLugar: (posto, colmeia) => {
+          abrirPainel(null);
+          fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: colmeia! } : { tipo: 'venderLugar', em: hora(), lugar: posto });
+          responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
+        },
         aoPintar: (ajudante) => {
           abrirPainel(null);
           sementesAbertas = false;
@@ -614,13 +662,35 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // ---------------------------------------------------------------- escolher e comprar
   function usar(nova: IdFerramenta): void {
     ferramenta = nova;
-    mundo.usar({ ferramenta, cultura });
+    mundo.usar({ ferramenta, cultura, ...(nova === 'regador' && comAdubo && { adubo: true }) });
+  }
+
+  function escolherRega(adubo: boolean): void {
+    tocarSom('botao');
+    comAdubo = adubo;
+    regasAbertas = false;
+    usar('regador');
+    mostrarEscolhas();
+  }
+
+  /** O lugar de um bicho: o quadrado é o canto do quarto dele. */
+  function cuidar(posto: Posto, quadrado?: EnderecoQuadrado): void {
+    const quarto = posto === 'colmeia' ? undefined : jogo.estado.bichos?.lugares[posto];
+    const em = quadrado ?? (quarto ? quadradoDoQuarto(quarto, 0) : null);
+    if (em) abrirPainel({ tipo: 'bicho', posto, quadrado: em });
+  }
+
+  function recolherDosBichos(): void {
+    const eventos = fazer({ tipo: 'recolherDosBichos', em: hora() });
+    if (!eventos.some((e) => e.tipo === 'recusou')) responder('Recolhido no cesto.');
   }
 
   function aoTocarFerramenta(id: IdFerramenta): void {
     tocarSom('botao');
     pintura.parar();
     const jaEstava = ferramenta === id;
+    colocacao.parar();
+    regasAbertas = id === 'regador' && (jaEstava ? !regasAbertas && comAdubo : true);
     assunto = null;
     mostrarPainel();
     if (id === 'semente') {
@@ -628,7 +698,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       usar('semente');
     } else {
       sementesAbertas = false;
-      usar(jaEstava ? 'livre' : id); // tocar de novo guarda a ferramenta
+      usar(jaEstava && !regasAbertas ? 'livre' : id); // tocar de novo guarda a ferramenta
     }
     mostrarEscolhas();
   }
@@ -645,7 +715,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let abaDaVez: Aba = 'ferramentas';
 
   function abrirPainel(novo: Assunto | null): void {
-    if (novo) pintura.parar();
+    if (novo) {
+      pintura.parar();
+      colocacao.parar();
+      regasAbertas = false;
+    }
     if (novo?.tipo === 'melhorias') aprender(['melhorar']);
     if (novo || assunto) tocarSom('botao');
     assunto = novo;
@@ -663,7 +737,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     jogo.desfazer(hora());
   }
 
-  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' | 'melhorarPaiol' | 'entregarPedido' | 'trocarPedido' | 'comprarLicenca' | 'contratar' | 'melhorarAjudante' | 'melhorarAlojamento' }>): void {
+  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' | 'melhorarPaiol' | 'entregarPedido' | 'trocarPedido' | 'comprarLicenca' | 'contratar' | 'melhorarAjudante' | 'melhorarAlojamento' | 'comprarLicencaDeBicho' | 'comprarBicho' }>): void {
     const eventos = fazer(acao);
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     if (acao.tipo === 'comprarLote' || acao.tipo === 'comprarQuarto') {
@@ -683,6 +757,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       responder('O alojamento está pronto!');
     }
     if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
+    if (acao.tipo === 'comprarBicho') responder(acao.bicho === 'vaca' ? 'Chegou mais uma vaca.' : 'Chegou mais um porco.');
+    if (acao.tipo === 'comprarLicencaDeBicho') {
+      // Já abre na aba onde se põe o bicho.
+      abaDaVez = 'bichos';
+      abrirPainel({ tipo: 'melhorias' });
+      responder('Licença sua! Agora escolha o lugar.');
+    }
     if (acao.tipo === 'melhorarPaiol') responder('O paiol cresceu!');
     if (acao.tipo === 'entregarPedido') {
       abrirPainel(null);
@@ -725,8 +806,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho }: Toque): void {
     if (pintura.ativa) return;
+    if (colocacao.ativa) return colocacao.tocar(quadrado);
+    if (bicho && jogo.estado.bichos) {
+      const { pronto } = jogo.estado.bichos;
+      const tem = bicho.o === 'colmeia' ? pronto.mel : bicho.o === 'curral' ? pronto.leite : pronto.trufa;
+      return tem ? recolherDosBichos() : cuidar(bicho.o, bicho.quadrado);
+    }
     if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
@@ -852,7 +939,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarDesfazer();
     tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
-    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
+    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos;
     if (obra) mostrarEscolhas();
     if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
@@ -905,6 +992,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       : acao.tipo === 'comprarGalinha' ? regras.precoDaGalinha(estado)
       : acao.tipo === 'melhorarPaiol' ? (regras.situacaoDoPaiol(estado)?.precoDaMelhoria ?? null)
       : acao.tipo === 'comprarLicenca' ? (regras.ofertaDeLicenca(estado)?.preco ?? null)
+      : acao.tipo === 'comprarLicencaDeBicho' ? (regras.ofertaDeLicenca(estado)?.precoDoBicho ?? null)
       : null;
     const guardado = regras.reservado(estado);
     const falta = preco === null ? 0 : preco - (estado.moedas - guardado);
@@ -954,6 +1042,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
       if (pintura.ativa) pintura.parar();
+      else if (colocacao.ativa) colocacao.parar();
       else if (assunto) abrirPainel(null);
       else if (ferramenta !== 'livre') aoTocarFerramenta('livre');
       else menu.abrir();

@@ -100,6 +100,11 @@ export function linhasDoNivel(o: OpcoesDoPainel): HTMLElement[] {
   const ofertas = oferta.culturas.map((c) =>
     linha(c, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, oferta.culturas.length > 1 ? 'Escolha uma das duas' : 'A última', botaoDePreco(oferta.preco, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, o, () => o.aoComprarLicenca(c))),
   );
+  if (oferta.bicho) {
+    const bicho = oferta.bicho;
+    const nome = bicho === 'abelha' ? 'abelhas' : bicho;
+    ofertas.push(linha(bicho, `Licença de ${nome}`, bicho === 'abelha' ? 'A horta rende mais e dá mel' : bicho === 'vaca' ? 'Dá leite e adubo' : 'Come o que sobra: trufa e adubo', botaoDePreco(oferta.precoDoBicho!, `Licença de ${nome}`, o, () => o.aoComprarLicencaDeBicho(bicho))));
+  }
   if (ofertas.length === 0 && o.regras.culturasLiberadas(o.estado).length < TODAS_AS_CULTURAS.length && nivel.proximo !== null) {
     ofertas.push(el('p', { class: 'nada' }, `No nível ${nivel.nivel + 1} você escolhe uma cultura nova.`));
   }

@@ -32,7 +32,7 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
     limpar: 'Limpando e preparando a terra',
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
-    galinhas: 'Cuidando das galinhas',
+    galinhas: estado.bichos ? 'Cuidando dos bichos' : 'Cuidando das galinhas',
     vender: 'Cuidando das vendas',
   }[a.funcao];
 }
@@ -77,7 +77,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   const funcoes = el(
     'div',
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
-    ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+    ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
@@ -85,6 +85,11 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     el('p', { class: 'salario' }, SOBRE_O_SALARIO),
     funcoes,
   ];
+  const bichos = o.estado.bichos;
+  if (bichos && a.funcao === 'plantar' && Object.keys(bichos.lugares).length) {
+    const aduba = a.aduba === true;
+    partes.push(linha('adubo', 'Adubar junto', 'Usa o adubo da esterqueira ao regar', el('button', { type: 'button', class: aduba ? 'forte' : 'trocar', id: 'adubar-junto', 'data-foco': 'adubar', 'aria-pressed': String(aduba), aoClicar: () => o.aoDeixarAdubar(i, !aduba) }, aduba ? 'Ligado' : 'Ligar')));
+  }
   if (a.funcao === 'plantar') {
     partes.push(
       el(
@@ -190,7 +195,7 @@ const FEZ: Record<IdFuncao, (n: number) => string> = {
   limpar: (n) => `fez ${numero(n)} ${n === 1 ? 'limpeza' : 'limpezas'} de terra`,
   plantar: (n) => `plantou ${numero(n)}`,
   colher: (n) => `colheu ${numero(n)}`,
-  galinhas: (n) => `cuidou das galinhas ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
+  galinhas: (n) => `cuidou dos bichos ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
   vender: (n) => `mandou a caminhonete ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
 };
 
