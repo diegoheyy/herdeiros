@@ -9,6 +9,7 @@ import {
   loteGuardado,
   mesmoLugar,
   quartoDoQuadrado,
+  sortear,
   tempoDeJogo,
   type Acao,
   type CriarRegras,
@@ -35,7 +36,7 @@ import {
   SEGUNDOS_DA_VIAGEM,
   SUCATA,
   VIZINHA_DA,
-  XP_POR_COLHEITA,
+  XP_A_CADA_COLHEITAS,
 } from '../dados';
 import { criarCrescimento } from './crescimento';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
@@ -270,7 +271,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
         const depois = trabalhar(estado, acao, crescimento.faseDaPlanta, liberadas, eventos);
         if (!etapa2 || !depois.negocio || acao.tipo !== 'colher') return depois;
         const colhidas = eventos.reduce((n, e) => n + (e.tipo === 'colheu' ? e.quantidade : 0), 0);
-        const negocio = comExperiencia(depois.negocio, colhidas * XP_POR_COLHEITA, eventos);
+        const negocio = comExperiencia(depois.negocio, pontosDaColheita(estado.relogio.ultimaHora, acao.alvos, colhidas), eventos);
         return negocio === depois.negocio ? depois : { ...depois, negocio };
       }
     }
@@ -337,6 +338,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
     rendeRacao: (racao) => RENDE_RACAO[racao],
   };
 };
+
+/**
+ * Um ponto a cada tantas unidades, sem guardar a sobra: a conta sai de onde e quando se colheu,
+ * então colher uma de cada vez ou tudo de uma vez rende o mesmo na média.
+ */
+function pontosDaColheita(em: number, alvos: readonly EnderecoQuadrado[], colhidas: number): number {
+  const resto = sortear(em % 2147483647, alvos[0]!.x, alvos[0]!.y);
+  return Math.floor(colhidas / XP_A_CADA_COLHEITAS + resto);
+}
 
 const comGalinheiro = (estado: Estado, mudou: Partial<Galinheiro>): Estado => ({
   ...estado,

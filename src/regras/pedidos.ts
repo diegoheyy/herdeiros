@@ -16,6 +16,7 @@ import {
   PARTE_DO_OVO_NO_PEDIDO,
   PREMIO_DO_PEDIDO,
   PRODUTOS_POR_PEDIDO,
+  SEGUNDOS_ATE_OS_PRIMEIROS,
   TAMANHO_DO_PEDIDO,
   VAGAS_NO_QUADRO,
   XP_DO_PEDIDO,
@@ -72,7 +73,7 @@ export function negocioNovo(estado: Estado, agora: TempoDeJogo): Negocio {
   };
   const quadro = Array.from({ length: VAGAS_NO_QUADRO }, (_, numero) => ({
     numero,
-    chegaEm: agora,
+    chegaEm: comoTempoDeJogo(agora + SEGUNDOS_ATE_OS_PRIMEIROS[numero]! * 1000),
     pedido: gerarPedido(estado, base, numero),
   }));
   return { ...base, quadro };

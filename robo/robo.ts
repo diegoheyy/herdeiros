@@ -22,12 +22,14 @@ import {
   type Evento,
   type IdCultura,
   type IdFerramenta,
+  type IdProduto,
   type IdMelhoria,
   type IdQuarto,
   type IdRacao,
   type Lote,
   type Regras,
 } from '../src/contratos';
+import { faltaPlantar, reservado, sobraParaVender } from './negocio';
 import { ate, criarOlhar, serve, type Tarefa } from './olhar';
 import type { Perfil } from './perfis';
 
@@ -85,6 +87,12 @@ export interface Partida {
   readonly plantou: Readonly<Record<IdCultura, number>>;
   readonly melhorias: readonly { readonly em: number; readonly qual: IdMelhoria }[];
   readonly vizinha: number;
+  /** Etapa 2: quando entregou o primeiro pedido e quando comprou cada licença. */
+  readonly primeiroPedido: number | null;
+  readonly licencas: readonly number[];
+  readonly pedidos: number;
+  /** Em cada compra com os pedidos abertos: quanto a 2ª melhor opção rende, comparada à melhor (0 a 1). */
+  readonly escolhas: readonly number[];
 }
 
 interface Plano {
@@ -134,6 +142,9 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const melhorias: { em: number; qual: IdMelhoria }[] = [];
   const plantou = Object.fromEntries(TODAS_AS_CULTURAS.map((c) => [c, 0])) as Record<IdCultura, number>;
   let vizinha = 0;
+  const licencas: number[] = [];
+  let pedidos = 0;
+  const escolhas: number[] = [];
 
   const segundos = () => (agora - inicio) / 1000;
   const tempo = () => tempoDeJogo(jogo.estado.relogio, agora);
@@ -176,6 +187,8 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
         if (e.melhoria === 'cesto') cestoEncheu = 0;
       } else if (e.tipo === 'recusou' && e.motivo === 'cestoCheio') cestoEncheu++;
       else if (e.tipo === 'vizinhaAjudou') vizinha++;
+      else if (e.tipo === 'entregouPedido') pedidos++;
+      else if (e.tipo === 'comprouLicenca') licencas.push(segundos());
       else if (e.tipo === 'caminhoneteVoltou' || e.tipo === 'limpou') lucrar(e.moedas);
       else if (e.tipo === 'plantou') {
         lucrar(-e.custo);
@@ -271,14 +284,14 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     return passada('semente') + passada('cesto') + (rega ? passada('regador') : 0) + arrumar + vender;
   }
 
-  const liberadas = (e: Estado): readonly IdCultura[] => regras.casaLibera(e.casa).culturas;
+  const liberadas = (e: Estado): readonly IdCultura[] => regras.culturasLiberadas(e);
 
   /** Enquanto há terra para abrir, o dedo rende mais nela que no regador. */
   const valeRegar = () => perfil.rega && total('limpar') + total('preparar') === 0;
 
   /** A cultura que mais rende com esta terra, esta mão e este dinheiro, e se vale a pena regar. */
-  function melhorCultura(e: Estado, moedas: number): Plano {
-    const terra = Object.values(e.lotes).reduce((soma, l) => soma + (l.dono ? olhar(e, l).canteiro : 0), 0);
+  function melhorCultura(e: Estado, moedas: number, maisTerra = 0): Plano {
+    const terra = maisTerra + Object.values(e.lotes).reduce((soma, l) => soma + (l.dono ? olhar(e, l).canteiro : 0), 0);
     const vazios = Math.max(1, total('plantar'));
     let melhor: Plano = { cultura: 'alface', rega: false, porMinuto: 0 };
     for (const rega of valeRegar() ? [false, true] : [false]) {
@@ -303,13 +316,64 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (perfil.escolhe === 'calcula') return melhorCultura(jogo.estado, moedas).cultura;
     // Não arrisca mais que metade do que tem numa planta cara.
     const canteiro = Math.min(total('plantar'), perfil.porVez);
-    return [...liberadas(jogo.estado)].reverse().find((c) => regras.precoDaSemente(c) * canteiro <= moedas / 2) ?? 'alface';
+    // Quem está jogando não enche a terra com planta de meia hora.
+    const curtas = liberadas(jogo.estado).filter((c) => tempoDeCrescer(regras, c, false) <= 300);
+    return curtas.reverse().find((c) => regras.precoDaSemente(c) * canteiro <= moedas / 2) ?? 'alface';
   }
 
   /** Compra uma coisa, se quiser e puder. Guarda sempre um pouco para a semente. */
+  /** Quanto cada jeito de gastar acrescenta por minuto, para cada moeda. Guarda o quão perto ficam os dois melhores. */
+  function compararEscolhas(): void {
+    const e = jogo.estado;
+    if (!e.negocio) return;
+    const hoje = melhorCultura(e, Infinity).porMinuto;
+    const valores: number[] = [];
+    const ganha = (porMinuto: number, custo: number | null | undefined) => {
+      if (custo && porMinuto > 0) valores.push(porMinuto / custo);
+    };
+    const lote = proximoLote();
+    if (lote) ganha(melhorCultura(e, Infinity, LADO_DO_LOTE * LADO_DO_LOTE).porMinuto - hoje, regras.precoDoLote(e, lote));
+    for (const m of MELHORIAS) {
+      let com: Estado = e;
+      let custo = 0;
+      let melhor = 0;
+      for (let niveis = 0; niveis < 3; niveis++) {
+        const preco = regras.precoDaMelhoria(com, m);
+        if (preco === null) break;
+        custo += preco;
+        com = { ...com, melhorias: { ...com.melhorias, [m]: com.melhorias[m] + 1 } };
+        melhor = Math.max(melhor, (melhorCultura(com, Infinity).porMinuto - hoje) / custo);
+      }
+      if (melhor > 0) valores.push(melhor);
+    }
+    if (opcoes.comGalinhas) ganha(Math.max(...RACOES.map(lucroPorMinutoDaRacao)), regras.precoDaGalinha(e));
+    const oferta = regras.ofertaDeLicenca(e);
+    for (const cultura of oferta?.culturas ?? []) {
+      const com = { ...e, negocio: { ...e.negocio, licencas: [...e.negocio.licencas, cultura] } };
+      // Além de plantar, a cultura nova aparece nos pedidos, que pagam mais que a venda: conta um pedido dela a cada 3 minutos.
+      const nosPedidos = (10 * (regras.precoDeVenda(cultura) * 1.6 - regras.precoDaSemente(cultura))) / 3;
+      ganha(Math.max(0, melhorCultura(com, Infinity).porMinuto - hoje) + nosPedidos, oferta!.preco);
+    }
+    valores.sort((a, b) => b - a);
+    if (valores.length) escolhas.push((valores[1] ?? 0) / valores[0]!);
+  }
+
   function comprar(): boolean {
     if (opcoes.semCompras) return false;
     const { estado } = jogo;
+    const oferta = regras.ofertaDeLicenca(estado);
+    if (oferta?.culturas.length && oferta.preco <= estado.moedas) {
+      compararEscolhas();
+      gastar(perfil.decidir + perfil.comprar);
+      executar({ tipo: 'comprarLicenca', em: agora, cultura: oferta.culturas[0]! });
+      return true;
+    }
+    const paiol = regras.situacaoDoPaiol(estado);
+    if (paiol?.quaseCheio && paiol.precoDaMelhoria !== null && paiol.precoDaMelhoria <= estado.moedas / 2) {
+      gastar(perfil.decidir + perfil.comprar);
+      executar({ tipo: 'melhorarPaiol', em: agora });
+      return true;
+    }
     const objetivo = proximoObjetivo();
     const doLote = objetivo?.preco ?? Infinity;
     const melhoria = melhoriaDesejada(doLote);
@@ -320,16 +384,19 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
 
     const daGalinha = galinhaDesejada();
     if (daGalinha !== null && daGalinha <= perfil.gostaDeMelhoria * doLote && daGalinha <= sobra) {
+      compararEscolhas();
       gastar(perfil.decidir + perfil.comprar);
       executar({ tipo: 'comprarGalinha', em: agora });
       return true;
     }
     if (melhoria && daMelhoria <= perfil.gostaDeMelhoria * doLote && daMelhoria <= sobra) {
+      compararEscolhas();
       gastar(perfil.decidir + perfil.comprar);
       executar({ tipo: 'comprarMelhoria', em: agora, melhoria });
       return true;
     }
     if (objetivo && doLote <= sobra) {
+      compararEscolhas();
       gastar(perfil.decidir + perfil.comprar);
       executar(objetivo.comprar());
       return true;
@@ -481,17 +548,29 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const naPorteira = estado.viagem === null;
     const noCesto = Object.values(estado.cesto).reduce((a, b) => a + b, 0);
     const cheio = noCesto >= regras.tamanhoDoCesto(estado);
+    const paraPedidos = reservado(regras, estado);
+    const aVender = estado.negocio ? sobraParaVender(estado, paraPedidos) : estado.cesto;
+    const vendavel = Math.min(noCesto + (estado.negocio ? 1e9 : 0), Object.values(aVender).reduce((a, b) => a + b, 0));
+    const paiol = regras.situacaoDoPaiol(estado);
+    const guardar = () => {
+      gastar(perfil.decidir + perfil.mirar);
+      executar({ tipo: 'guardar', em: agora });
+      return true;
+    };
+    const cabeNoPaiol = paiol !== null && paiol.usado < paiol.cabe && noCesto > 0;
     const prontas = total('colher');
     const vazios = total('plantar');
     const cultura = escolherCultura();
     const temSemente = estado.moedas >= regras.precoDaSemente(cultura) || (estado.sementes[cultura] ?? 0) > 0;
     const vender = () => {
       gastar(perfil.decidir + perfil.vender);
-      executar({ tipo: 'vender', em: agora });
+      executar({ tipo: 'vender', em: agora, ...(estado.negocio && { itens: aVender }) });
       return true;
     };
     const fazer = (tarefa: Tarefa, vezes = Infinity) => {
       gastar(perfil.decidir);
+      const pedido = tarefa === 'plantar' && estado.negocio ? faltaPlantar(estado, paraPedidos) : null;
+      if (pedido && estado.moedas >= regras.precoDaSemente(pedido.cultura)) passar('plantar', pedido.quantas, pedido.cultura);
       const racao = tarefa === 'plantar' && cultura !== 'alface' ? alfacesParaAsGalinhas() : 0;
       if (racao > 0) passar('plantar', racao, 'alface');
       passar(tarefa, vezes * perfil.porVez * regras.alcance(estado, FERRAMENTA_DA[tarefa]), cultura);
@@ -506,20 +585,41 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       return fazer(sujos === 0 || limpos >= perfil.porVez ? 'preparar' : 'limpar', 1);
     };
 
+    if (estado.negocio && naPorteira) {
+      const quadro = regras.pedidos(estado, tempo());
+      const pronto = quadro.findIndex((p) => p.jaChegou && Object.keys(p.falta).length === 0);
+      if (pronto >= 0) {
+        gastar(perfil.decidir + perfil.vender);
+        executar({ tipo: 'entregarPedido', em: agora, vaga: pronto });
+        return true;
+      }
+    }
+    if (estado.negocio) {
+      // Pedido que só sai com planta demorada é trocado.
+      const chato = regras.pedidos(estado, tempo()).findIndex(
+        (p) => p.jaChegou && (Object.keys(p.falta) as IdProduto[]).some((f) => f !== 'ovo' && tempoDeCrescer(regras, f, false) > 600),
+      );
+      if (chato >= 0) {
+        gastar(perfil.decidir + perfil.comprar);
+        executar({ tipo: 'trocarPedido', em: agora, vaga: chato });
+        return true;
+      }
+    }
     if (cuidarDasGalinhas()) return true;
-    if (cheio && naPorteira) return vender();
+    if (cheio && naPorteira && vendavel > 0) return vender();
+    if (cheio && cabeNoPaiol) return guardar();
     if (comprar()) return true;
     if (vezDeArrumar && arrumar()) return true;
     if (prontas >= 5 && !cheio) return fazer('colher');
-    if (noCesto > 0 && !temSemente && naPorteira) return vender();
+    if (vendavel > 0 && !temSemente && naPorteira) return vender();
     if (vazios >= 5 && temSemente) return fazer('plantar', 3);
     if (total('regar') >= 5 && melhorCultura(estado, Infinity).rega) return fazer('regar', 3);
     if (prontas > 0 && !cheio) return fazer('colher');
-    if (noCesto >= 5 && naPorteira) return vender();
+    if (vendavel >= 5 && naPorteira) return vender();
     if (arrumar()) return true;
     if (vazios > 0 && temSemente) return fazer('plantar');
     if (cuidarDasGalinhas(true)) return true;
-    if (noCesto > 0 && naPorteira) return vender();
+    if (vendavel > 0 && naPorteira) return vender();
     return false;
   }
 
@@ -530,6 +630,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     const cheio = cabeNoCesto() <= 0;
     const prontas = cheio && volta !== null ? [] : meus().flatMap((l) => verLote(l).prontas.slice(0, 1));
     if (volta !== null) prontas.push(volta);
+    for (const vaga of jogo.estado.negocio?.quadro ?? []) if (vaga.chegaEm > tempo()) prontas.push(vaga.chegaEm);
     if (opcoes.comGalinhas) {
       for (const g of jogo.estado.galinheiro.galinhas) prontas.push(regras.botaEm(g) ?? Infinity);
     }
@@ -550,7 +651,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     return (
       moedas +
       (jogo.estado.viagem?.moedas ?? 0) +
-      PRODUTOS.reduce((soma, p) => soma + (cesto[p] ?? 0) * regras.precoDeVenda(p), 0) +
+      PRODUTOS.reduce((soma, p) => soma + ((cesto[p] ?? 0) + (jogo.estado.negocio?.paiol[p] ?? 0)) * regras.precoDeVenda(p), 0) +
       noNinho() * regras.precoDeVenda('ovo') +
       plantas.reduce((soma, c) => soma + regras.precoDaSemente(c), 0)
     );
@@ -579,6 +680,10 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     plantou,
     melhorias,
     vizinha,
+    primeiroPedido: primeira.entregouPedido ?? null,
+    licencas,
+    pedidos,
+    escolhas,
   };
 }
 

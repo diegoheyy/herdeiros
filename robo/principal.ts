@@ -2,8 +2,11 @@ import { CULTURAS } from '../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
 import {
+  LINHAS_ETAPA2,
   LINHAS_NOVAS,
+  PARTIDAS_ETAPA2,
   PARTIDAS_NOVAS,
+  partidasEtapa2,
   escreverLinha,
   partidasNovas,
   projecao,
@@ -21,6 +24,11 @@ console.log(`\nTEMPOS DO COMEÇO: valor do meio de ${PARTIDAS_NOVAS} partidas (t
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
 const novas = PERFIS.map((p) => partidasNovas(p));
 for (const l of LINHAS_NOVAS) linha(l.nome, ...novas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+
+console.log(`\nETAPA 2, contando da casa com varanda: valor do meio de ${PARTIDAS_ETAPA2} partidas\n`);
+linha('', ...PERFIS.map((p) => p.nome), 'alvo');
+const pedidos = PERFIS.map((p) => partidasEtapa2(p));
+for (const l of LINHAS_ETAPA2) linha(l.nome, ...pedidos.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
 
 console.log('\nGALINHAS: moedas por minuto da mesma fazenda, com e sem elas, já contando o tempo do dedo\n');
 linha('', ...PERFIS.map((p) => p.nome));

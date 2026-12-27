@@ -70,6 +70,29 @@ export const LINHAS_NOVAS: readonly Linha[] = [
   { nome: 'ajudas da vizinha', unidade: 'moedas', medir: (p) => p.vizinha },
 ];
 
+export const regrasEtapa2 = criarRegras({ gerarLote, etapa2: true });
+export const PARTIDAS_ETAPA2 = 10;
+/** Os tempos da Etapa 2 contam a partir da casa com varanda, que é quando ela abre. */
+const depoisDaCasa = (p: Partida, quando: number | undefined | null) => nunca(quando) - nunca(p.casas[1]);
+
+export const partidasEtapa2 = (perfil: Perfil, quantas = PARTIDAS_ETAPA2, minutos = 130): Partida[] =>
+  Array.from({ length: quantas }, (_, i) =>
+    jogar({ regras: regrasEtapa2, perfil, semente: 1 + i, minutos, comGalinhas: true }),
+  );
+
+const meioDe = (valores: readonly number[]) => [...valores].sort((a, b) => a - b)[valores.length >> 1] ?? 0;
+
+export const LINHAS_ETAPA2: readonly Linha[] = [
+  { nome: 'primeiro pedido entregue', ...alvoDe(5), medir: (p) => depoisDaCasa(p, p.primeiroPedido) },
+  { nome: 'primeira licença', ...alvoDe(8), medir: (p) => depoisDaCasa(p, p.licencas[0]) },
+  { nome: '5 culturas', ...alvoDe(25), medir: (p) => depoisDaCasa(p, p.licencas[1]) },
+  { nome: '10 culturas', ...alvoDe(90), medir: (p) => depoisDaCasa(p, p.licencas[6]) },
+  { nome: 'pedidos entregues', unidade: 'moedas', medir: (p) => p.pedidos },
+  { nome: '2ª opção / melhor, %', alvo: '70 ou mais', unidade: 'moedas', medir: (p) => 100 * meioDe(p.escolhas) },
+  { nome: 'compras com 2 boas opções, %', unidade: 'moedas', medir: (p) => (100 * p.escolhas.filter((r) => r >= 0.7).length) / Math.max(1, p.escolhas.length) },
+  { nome: 'lotes no fim', unidade: 'moedas', medir: (p) => p.lotes.length },
+];
+
 export function escreverLinha(linha: Linha, partidas: readonly Partida[]): string {
   const valores = partidas.map(linha.medir).sort((a, b) => a - b);
   const texto = (n: number) =>

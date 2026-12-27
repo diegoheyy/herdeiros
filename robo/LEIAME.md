@@ -33,3 +33,9 @@ npm run robo
 ## No limite
 
 O 5º lote do distraído dá 31,7 min, para um teto de 32,4. Se algo o atrasar mais, é o primeiro alvo a estourar.
+
+## Etapa 2
+
+A tabela da Etapa 2 joga com a opção `etapa2` ligada: o robô entrega pedido, guarda no paiol o que eles pedem, planta o que falta, troca o que só sai com planta de mais de 10 minutos e compra licença assim que pode. Os tempos contam da casa com varanda.
+
+"2ª opção / melhor" é uma estimativa: em cada compra, quanto cada jeito de gastar (lote, melhoria, galinha, licença) acrescenta de moedas por minuto para cada moeda paga. Quarto e casa ficam de fora, porque nessa hora já foram comprados.

@@ -22,7 +22,10 @@ const COMECO = Date.UTC(2026, 0, 1);
 /** Casa com varanda, lote inteiro e os pedidos já abertos. */
 function aberta(mudou: Partial<Estado> = {}): Estado {
   const inicio: Estado = { ...regras.estadoInicial(7, COMECO), casa: 3, quartos: [true, true, true, true], ...mudou };
-  return regras.aplicar(inicio, { tipo: 'passarTempo', em: COMECO }).estado;
+  const aberto = regras.aplicar(inicio, { tipo: 'passarTempo', em: COMECO }).estado;
+  // Os primeiros pedidos já chegados.
+  const quadro = aberto.negocio!.quadro.map((v) => ({ ...v, chegaEm: tempoDeJogo(aberto.relogio, COMECO) }));
+  return com(aberto, { quadro });
 }
 const com = (e: Estado, mudou: Partial<Negocio>): Estado => ({ ...e, negocio: { ...e.negocio!, ...mudou } });
 const motivos = (eventos: readonly Evento[]) => eventos.flatMap((e) => (e.tipo === 'recusou' ? [e.motivo] : []));
@@ -140,15 +143,15 @@ describe('níveis e licenças', () => {
   });
 
   it('colher dá experiência e planta nova se planta', () => {
-    const alvos = [{ x: 1, y: 1 }];
+    const alvos = Array.from({ length: 10 }, (_, x) => ({ x, y: 1 }));
     const acoes: Acao[] = [
       { tipo: 'limpar', alvos, em: COMECO },
       { tipo: 'preparar', alvos, em: COMECO },
       { tipo: 'plantar', cultura: 'tomate', alvos, em: COMECO },
       { tipo: 'colher', alvos, em: COMECO + 60_000 },
     ];
-    const fim = repetir(regras, { ...com(aberta(), { licencas: ['tomate'] }), moedas: 50 }, acoes);
-    expect(fim.cesto).toEqual({ tomate: 1 });
+    const fim = repetir(regras, { ...com(aberta(), { licencas: ['tomate'] }), moedas: 500 }, acoes);
+    expect(fim.cesto).toEqual({ tomate: 10 });
     expect(fim.negocio!.experiencia).toBe(1);
   });
 });

@@ -10,6 +10,8 @@ export const VAGAS_NO_QUADRO = 3;
 /** O pedido paga isto vezes a venda comum. */
 export const PREMIO_DO_PEDIDO = 1.6;
 export const SEGUNDOS_ATE_NOVO_PEDIDO = { entregue: 30, trocado: 120 } as const;
+/** Na abertura, os vizinhos demoram um pouco a saber da casa nova: cada vaga chega nesta hora. */
+export const SEGUNDOS_ATE_OS_PRIMEIROS: readonly number[] = [210, 240, 270];
 /** Quantos produtos diferentes, no máximo. */
 export const PRODUTOS_POR_PEDIDO = 3;
 /** Unidades de cada produto: de `menor` a `menor + varia`, mais `porNivel` a cada nível. */
@@ -33,16 +35,16 @@ export const UNIDADES_ATE_O_MINIMO = 400;
 export const MINUTOS_PARA_O_PRECO_VOLTAR = 10;
 export const PRECO_NA_PROCURA = 1.3;
 
-/** Experiência por unidade colhida e a cada tantas moedas de venda. */
-export const XP_POR_COLHEITA = 1;
-export const MOEDAS_POR_XP = 100;
+/** Experiência: um ponto a cada tantas unidades colhidas e a cada tantas moedas de venda. */
+export const XP_A_CADA_COLHEITAS = 10;
+export const MOEDAS_POR_XP = 200;
 /** Cada pedido vale isto, mais um tanto por unidade. */
 export const XP_DO_PEDIDO = 60;
 export const XP_POR_UNIDADE_DO_PEDIDO = 2;
 /** Experiência total para chegar ao nível 2, 3, ... Cada um dá uma licença: são 7. */
-export const XP_DOS_NIVEIS: readonly number[] = [600, 1600, 3200, 5500, 8500, 12500, 17500];
+export const XP_DOS_NIVEIS: readonly number[] = [620, 1900, 3000, 4200, 5400, 6600, 7900];
 /** Quem já jogava começa com isto por lote além do primeiro e por nível de melhoria. */
-export const XP_JA_CONQUISTADA = { porLote: 250, porMelhoria: 15 } as const;
+export const XP_JA_CONQUISTADA = { porLote: 100, porMelhoria: 5 } as const;
 
 /** Preço da 1ª, da 2ª, ... licença, qualquer que seja a cultura escolhida. */
 export const PRECO_DAS_LICENCAS: readonly number[] = [300, 500, 800, 1200, 1700, 2300, 3000];
