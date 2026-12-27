@@ -48,7 +48,7 @@ import { comTom, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
-import { ALTURA_DO_CONSERTO, CASA, COMEDOURO, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
+import { ALTURA_DO_CONSERTO, CASA, COMEDOURO, ESTERQUEIRA, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 import { montarContornos } from './contorno';
@@ -403,6 +403,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       ['comedouro', COMEDOURO, 16, 70],
       ['caminhonete', VAGA, 50, 110],
       ...(vida.paiol ? ([['paiol', PAIOL, 70, 120], ['quadro', QUADRO, 55, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
+      ...(vida.esterqueira ? ([['esterqueira', ESTERQUEIRA, 30, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
       ...vida.galinhas.map((s, i): [CoisaDaSede, Ponto, number, number] => ['galinha', ondeAnda(i, t, s).lugar, 25, 48]),
     ];
     let melhor: CoisaDaSede | null = null;
@@ -533,7 +534,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (!sede) return null;
     if (coisa === 'ninho') return sede.ninho;
 
-    return coisa === 'casa' || coisa === 'galinheiro' || coisa === 'paiol' || coisa === 'quadro' ? sede.construcao(coisa).corpo : null;
+    return coisa === 'casa' || coisa === 'galinheiro' || coisa === 'paiol' || coisa === 'quadro' || coisa === 'esterqueira' ? sede.construcao(coisa).corpo : null;
   }
 
   function figuraEm(ponto: Ponto): Sprite | null {
@@ -1121,9 +1122,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sujo = true;
     },
     sedeNaTela(coisa) {
-      const em = { paiol: PAIOL, quadro: QUADRO, casa: CASA, galinheiro: GALINHEIRO, ninho: NINHO, comedouro: COMEDOURO, caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar }[coisa];
+      const em = { esterqueira: ESTERQUEIRA, paiol: PAIOL, quadro: QUADRO, casa: CASA, galinheiro: GALINHEIRO, ninho: NINHO, comedouro: COMEDOURO, caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar }[coisa];
       const p = camera.naTela(naSede(em));
-      const sobe = { paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
+      const sobe = { esterqueira: 30, paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
       return { x: p.x, y: p.y - sobe * camera.zoom };
     },
     mostrarArea(ajudante) {

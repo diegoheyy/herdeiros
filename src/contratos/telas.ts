@@ -102,7 +102,7 @@ export interface Toque {
   readonly bicho: { readonly o: IdLugar | 'colmeia'; readonly quadrado: EnderecoQuadrado } | null;
 }
 
-export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol';
+export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';
 
 export interface OpcoesDoMundo {
   readonly raiz: HTMLElement;

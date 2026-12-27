@@ -294,7 +294,8 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       }
       const desenho = balao.children[1] as Sprite;
       if (desenho.texture !== peca.textura) {
-        vestir(desenho, peca);
+        vestir(desenho, peca, 1.5);
+        desenho.position.y = -9;
         mudou = true;
       }
       const p = cena.naCamada(em);

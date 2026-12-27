@@ -849,6 +849,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (coisa === 'caminhonete') return vender();
     if (coisa === 'quadro') return abrirPainel({ tipo: 'pedidos' });
     if (coisa === 'paiol') return abrirPainel({ tipo: 'paiol' });
+    if (coisa === 'esterqueira') {
+      const s = regras.situacaoDosBichos(estado, tempoDeJogo(estado.relogio, hora()));
+      return avisar(s?.adubo ? `Adubo pronto: ${numero(s.adubo)}. Use no Regador.` : s?.esterco ? 'O esterco está virando adubo.' : 'Esterqueira vazia: a vaca e o porco é que enchem.');
+    }
     if (!arrumado) return abrirPainel({ tipo: 'galinheiro' });
     const agora = tempoDeJogo(estado.relogio, hora());
     if (coisa === 'ninho') {
