@@ -14,16 +14,18 @@ export const SEGUNDOS_ATE_NOVO_PEDIDO = { entregue: 30, trocado: 120 } as const;
 export const SEGUNDOS_ATE_OS_PRIMEIROS: readonly number[] = [210, 240, 270];
 /** Quantos produtos diferentes, no máximo. */
 export const PRODUTOS_POR_PEDIDO = 3;
-/** Unidades de cada produto: de `menor` a `menor + varia`, mais `porNivel` a cada nível. */
-export const TAMANHO_DO_PEDIDO = { menor: 8, varia: 10, porNivel: 3 } as const;
+/** Unidades de cada produto: de `menor` a `menor + varia`, e `porNivelDoPaiol` a mais (em partes) a cada nível dele. */
+export const TAMANHO_DO_PEDIDO = { menor: 8, varia: 10, porNivelDoPaiol: 0.1 } as const;
+/** A experiência do pedido para de crescer aqui, para o paiol grande não disparar os níveis. */
+export const UNIDADES_QUE_DAO_XP = 40;
 /** Ovo sai devagar: pede bem menos. */
 export const PARTE_DO_OVO_NO_PEDIDO = 0.25;
 
 export const PAIOL_NO_COMECO = 60;
-export const PAIOL_POR_NIVEL = 40;
-export const NIVEIS_DO_PAIOL = 20;
+export const PAIOL_POR_NIVEL = 20;
+export const NIVEIS_DO_PAIOL = 60;
 export const PRECO_DO_PAIOL = 150;
-export const SUBIDA_DO_PAIOL = 0.3;
+export const SUBIDA_DO_PAIOL = 0.2;
 /** A partir desta parte, a tela avisa. */
 export const PAIOL_QUASE_CHEIO = 0.85;
 
@@ -42,7 +44,7 @@ export const MOEDAS_POR_XP = 200;
 export const XP_DO_PEDIDO = 60;
 export const XP_POR_UNIDADE_DO_PEDIDO = 2;
 /** Experiência total para chegar ao nível 2, 3, ... Cada um dá uma licença: são 7. */
-export const XP_DOS_NIVEIS: readonly number[] = [620, 1900, 3000, 4200, 5400, 6600, 7900];
+export const XP_DOS_NIVEIS: readonly number[] = [550, 1800, 2800, 3800, 4800, 5800, 6800];
 /** Quem já jogava começa com isto por lote além do primeiro e por nível de melhoria. */
 export const XP_JA_CONQUISTADA = { porLote: 100, porMelhoria: 5 } as const;
 
@@ -51,3 +53,8 @@ export const PRECO_DAS_LICENCAS: readonly number[] = [300, 500, 800, 1200, 1700,
 
 /** A ordem em que as culturas entram na escolha. */
 export const ORDEM_DAS_LICENCAS: readonly IdCultura[] = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana'];
+
+/** Vagas de galinha que a casa com varanda ganha a mais com os pedidos abertos. O preço segue subindo. */
+export const VAGAS_A_MAIS_DE_GALINHA = 32;
+/** Cada uma dessas custa só isto a mais que a anterior. */
+export const SUBIDA_DA_GALINHA_A_MAIS = 0.05;

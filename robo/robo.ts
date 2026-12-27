@@ -91,8 +91,10 @@ export interface Partida {
   readonly primeiroPedido: number | null;
   readonly licencas: readonly number[];
   readonly pedidos: number;
-  /** Em cada compra com os pedidos abertos: quanto a 2ª melhor opção rende, comparada à melhor (0 a 1). */
+  /** Em cada compra com os pedidos abertos: quantas vezes mais a 2ª opção demora a se pagar que a 1ª. */
   readonly escolhas: readonly number[];
+  /** O mesmo, contando também o que o dinheiro ainda não compra. Só para informação. */
+  readonly escolhasNaLoja: readonly number[];
 }
 
 interface Plano {
@@ -111,6 +113,18 @@ const FERRAMENTA_DA: Readonly<Record<Tarefa, IdFerramenta>> = {
 /** Onde o dedo vai para cuidar das galinhas: o galinheiro, na sede. */
 const GALINHEIRO: EnderecoQuadrado = { x: 8, y: -8 };
 const ERRO = 1;
+/** Para a estimativa de renda: pedidos entregues por minuto e quanto do paiol cada um leva. */
+const PEDIDOS_POR_MINUTO = 0.7;
+/** Unidades de um pedido médio com o paiol no nível 0, e quanto cada nível soma. Os mesmos de `src/dados/`. */
+const UNIDADES_NO_PEDIDO = 26;
+const CRESCE_COM_O_PAIOL = 0.1;
+
+interface Opcao {
+  readonly custo: number;
+  /** Minutos para se pagar. */
+  readonly paga: number;
+  readonly acao: () => Acao;
+}
 const COMECO = Date.UTC(2026, 0, 1);
 
 export function jogar(opcoes: OpcoesDaPartida): Partida {
@@ -145,6 +159,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const licencas: number[] = [];
   let pedidos = 0;
   const escolhas: number[] = [];
+  const escolhasNaLoja: number[] = [];
 
   const segundos = () => (agora - inicio) / 1000;
   const tempo = () => tempoDeJogo(jogo.estado.relogio, agora);
@@ -322,57 +337,105 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   }
 
   /** Compra uma coisa, se quiser e puder. Guarda sempre um pouco para a semente. */
-  /** Quanto cada jeito de gastar acrescenta por minuto, para cada moeda. Guarda o quão perto ficam os dois melhores. */
-  function compararEscolhas(): void {
+  /** Moedas por minuto que a fazenda `e` rende: horta, galinhas e o que os pedidos pagam a mais. Estimativa. */
+  function renda(e: Estado, maisTerra = 0): number {
+    const horta = melhorCultura(e, Infinity, maisTerra).porMinuto;
+    // Cada refeição custa o milho e o toque do dedo, que na horta renderia.
+    const { ovos, segundos: s } = regras.rendeRacao('milho');
+    const porRefeicao = ovos * regras.precoDeVenda('ovo') - regras.precoDeVenda('milho') - (perfil.mirar * horta) / 60;
+    const galinhas = e.galinheiro.galinhas.length * Math.max(0, (60 * porRefeicao) / s);
+    const paiol = regras.situacaoDoPaiol(e);
+    if (!paiol) return horta + galinhas;
+    const culturas = liberadas(e);
+    const media = culturas.reduce((soma, c) => soma + regras.precoDeVenda(c), 0) / culturas.length;
+    const pedidos = Math.min(0.6 * horta, PEDIDOS_POR_MINUTO * UNIDADES_NO_PEDIDO * (1 + CRESCE_COM_O_PAIOL * e.negocio!.nivelDoPaiol) * media * 0.6);
+    return horta + galinhas + pedidos;
+  }
+
+  /** Tudo em que dá para gastar agora, e em quantos minutos cada coisa se paga. */
+  function ondeGastar(): Opcao[] {
     const e = jogo.estado;
-    if (!e.negocio) return;
-    const hoje = melhorCultura(e, Infinity).porMinuto;
-    const valores: number[] = [];
-    const ganha = (porMinuto: number, custo: number | null | undefined) => {
-      if (custo && porMinuto > 0) valores.push(porMinuto / custo);
+    const hoje = renda(e);
+    const lista: Opcao[] = [];
+    const juntar = (custo: number | null | undefined, a: number, acao: () => Acao) => {
+      if (custo) lista.push({ custo, paga: a > 1e-9 ? custo / a : Infinity, acao });
     };
     const lote = proximoLote();
-    if (lote) ganha(melhorCultura(e, Infinity, LADO_DO_LOTE * LADO_DO_LOTE).porMinuto - hoje, regras.precoDoLote(e, lote));
-    for (const m of MELHORIAS) {
+    if (lote) {
+      juntar(regras.precoDoLote(e, lote), renda(e, LADO_DO_LOTE * LADO_DO_LOTE) - hoje, () => ({ tipo: 'comprarLote', em: agora, lote }));
+    }
+    for (const melhoria of MELHORIAS) {
+      // Olha até três níveis: um sozinho pode não render e abrir caminho para o seguinte.
       let com: Estado = e;
       let custo = 0;
-      let melhor = 0;
+      let melhor = Infinity;
       for (let niveis = 0; niveis < 3; niveis++) {
-        const preco = regras.precoDaMelhoria(com, m);
+        const preco = regras.precoDaMelhoria(com, melhoria);
         if (preco === null) break;
         custo += preco;
-        com = { ...com, melhorias: { ...com.melhorias, [m]: com.melhorias[m] + 1 } };
-        melhor = Math.max(melhor, (melhorCultura(com, Infinity).porMinuto - hoje) / custo);
+        com = { ...com, melhorias: { ...com.melhorias, [melhoria]: com.melhorias[melhoria] + 1 } };
+        const ganho = renda(com) - hoje;
+        if (ganho > 1e-9) melhor = Math.min(melhor, custo / ganho);
       }
-      if (melhor > 0) valores.push(melhor);
+      const preco = regras.precoDaMelhoria(e, melhoria);
+      if (preco !== null) lista.push({ custo: preco, paga: melhor, acao: () => ({ tipo: 'comprarMelhoria', em: agora, melhoria }) });
     }
-    if (opcoes.comGalinhas) ganha(Math.max(...RACOES.map(lucroPorMinutoDaRacao)), regras.precoDaGalinha(e));
-    const oferta = regras.ofertaDeLicenca(e);
-    for (const cultura of oferta?.culturas ?? []) {
-      const com = { ...e, negocio: { ...e.negocio, licencas: [...e.negocio.licencas, cultura] } };
-      // Além de plantar, a cultura nova aparece nos pedidos, que pagam mais que a venda: conta um pedido dela a cada 3 minutos.
-      const nosPedidos = (10 * (regras.precoDeVenda(cultura) * 1.6 - regras.precoDaSemente(cultura))) / 3;
-      ganha(Math.max(0, melhorCultura(com, Infinity).porMinuto - hoje) + nosPedidos, oferta!.preco);
+    const galinha = opcoes.comGalinhas ? regras.precoDaGalinha(e) : null;
+    if (galinha !== null) {
+      const com = { ...e, galinheiro: { ...e.galinheiro, galinhas: [...e.galinheiro.galinhas, { comeu: null }] } };
+      juntar(galinha, renda(com) - hoje, () => ({ tipo: 'comprarGalinha', em: agora }));
     }
-    valores.sort((a, b) => b - a);
-    if (valores.length) escolhas.push((valores[1] ?? 0) / valores[0]!);
+    const { negocio } = e;
+    if (!negocio) return lista;
+    const paiol = regras.situacaoDoPaiol(e)!;
+    juntar(paiol.precoDaMelhoria, renda({ ...e, negocio: { ...negocio, nivelDoPaiol: negocio.nivelDoPaiol + 1 } }) - hoje, () => ({
+      tipo: 'melhorarPaiol',
+      em: agora,
+    }));
+    const oferta = regras.ofertaDeLicenca(e)!;
+    for (const cultura of oferta.culturas) {
+      const com = { ...e, negocio: { ...negocio, licencas: [...negocio.licencas, cultura] } };
+      juntar(oferta.preco, renda(com) - hoje, () => ({ tipo: 'comprarLicenca', em: agora, cultura }));
+    }
+    return lista;
+  }
+
+  /** Há duas boas opções se a segunda que o dinheiro compra se paga em até o dobro do tempo da primeira. */
+  function compararEscolhas(lista = ondeGastar()): void {
+    if (!jogo.estado.negocio) return;
+    const vezes = (opcoes: readonly Opcao[]) => {
+      const [a, b] = opcoes.map((o) => o.paga).sort((x, y) => x - y);
+      return b !== undefined && Number.isFinite(a!) ? b / a! : Infinity;
+    };
+    escolhas.push(vezes(lista.filter((o) => o.custo <= jogo.estado.moedas)));
+    escolhasNaLoja.push(vezes(lista));
+  }
+
+  function gastarNa(lista: readonly Opcao[], opcao: Opcao): true {
+    compararEscolhas(lista as Opcao[]);
+    gastar(perfil.decidir + perfil.comprar);
+    executar(opcao.acao());
+    return true;
   }
 
   function comprar(): boolean {
     if (opcoes.semCompras) return false;
     const { estado } = jogo;
-    const oferta = regras.ofertaDeLicenca(estado);
-    if (oferta?.culturas.length && oferta.preco <= estado.moedas) {
-      compararEscolhas();
-      gastar(perfil.decidir + perfil.comprar);
-      executar({ tipo: 'comprarLicenca', em: agora, cultura: oferta.culturas[0]! });
-      return true;
+    if (estado.negocio && perfil.seEmMinutos !== null) {
+      const lista = ondeGastar();
+      const licenca = lista.find((o) => o.custo <= estado.moedas && o.acao().tipo === 'comprarLicenca');
+      if (licenca) return gastarNa(lista, licenca);
+      const serve = lista.filter((o) => o.custo <= estado.moedas && o.paga < Infinity);
+      const melhor = serve.sort((x, y) => x.paga - y.paga)[0];
+      return melhor ? gastarNa(lista, melhor) : false;
     }
-    const paiol = regras.situacaoDoPaiol(estado);
-    if (paiol?.quaseCheio && paiol.precoDaMelhoria !== null && paiol.precoDaMelhoria <= estado.moedas / 2) {
-      gastar(perfil.decidir + perfil.comprar);
-      executar({ tipo: 'melhorarPaiol', em: agora });
-      return true;
+    if (estado.negocio) {
+      const lista = ondeGastar();
+      const doDistraido = lista.find((o) => o.custo <= estado.moedas && o.acao().tipo === 'comprarLicenca')
+        ?? (regras.situacaoDoPaiol(estado)!.quaseCheio
+          ? lista.find((o) => o.custo <= estado.moedas / 2 && o.acao().tipo === 'melhorarPaiol')
+          : undefined);
+      if (doDistraido) return gastarNa(lista, doDistraido);
     }
     const objetivo = proximoObjetivo();
     const doLote = objetivo?.preco ?? Infinity;
@@ -423,7 +486,10 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   /** O preço da próxima galinha, se quer mais uma. Quem faz conta quer que ela se pague depressa. */
   function galinhaDesejada(): number | null {
     const preco = opcoes.comGalinhas ? regras.precoDaGalinha(jogo.estado) : null;
-    if (preco === null || perfil.seEmMinutos === null) return preco;
+    // Quem não faz conta não enche o galinheiro: dar comida a quarenta cansa.
+    const muitas = jogo.estado.galinheiro.galinhas.length >= regras.casaLibera(jogo.estado.casa).galinhas + 4;
+    if (perfil.seEmMinutos === null) return muitas ? null : preco;
+    if (preco === null) return preco;
     const porMinuto = Math.max(...RACOES.filter((r) => liberadas(jogo.estado).includes(r)).map(lucroPorMinutoDaRacao));
     return preco / porMinuto <= perfil.seEmMinutos ? preco : null;
   }
@@ -684,6 +750,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     licencas,
     pedidos,
     escolhas,
+    escolhasNaLoja,
   };
 }
 

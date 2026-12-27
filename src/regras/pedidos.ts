@@ -18,13 +18,14 @@ import {
   PRODUTOS_POR_PEDIDO,
   SEGUNDOS_ATE_OS_PRIMEIROS,
   TAMANHO_DO_PEDIDO,
+  UNIDADES_QUE_DAO_XP,
   VAGAS_NO_QUADRO,
   XP_DO_PEDIDO,
   XP_JA_CONQUISTADA,
   XP_POR_UNIDADE_DO_PEDIDO,
 } from '../dados';
 import { precoComum } from './mercado';
-import { culturasLiberadas, nivelDe } from './niveis';
+import { culturasLiberadas } from './niveis';
 import { cabeNoPaiol, estoque } from './paiol';
 
 /** Cada pedido nasce da semente e do seu número: repetindo as mesmas ações, sai o mesmo quadro. */
@@ -40,13 +41,14 @@ function gerarPedido(estado: Estado, negocio: Negocio, numero: number): Pedido {
   const quantos = 1 + Math.floor(sorte(0) * Math.min(PRODUTOS_POR_PEDIDO, restam.length));
   // Tudo tem de caber no paiol de uma vez, com folga.
   const teto = Math.floor(cabeNoPaiol(negocio) / PRODUTOS_POR_PEDIDO);
-  const nivel = nivelDe(negocio.experiencia);
   const itens: Partial<Record<IdProduto, number>> = {};
   let unidades = 0;
   let valor = 0;
   for (let i = 0; i < quantos; i++) {
     const [produto] = restam.splice(Math.floor(sorte(1, i) * restam.length), 1) as [IdProduto];
-    const cheio = TAMANHO_DO_PEDIDO.menor + sorte(2, i) * TAMANHO_DO_PEDIDO.varia + TAMANHO_DO_PEDIDO.porNivel * (nivel - 1);
+    const cheio =
+      (TAMANHO_DO_PEDIDO.menor + sorte(2, i) * TAMANHO_DO_PEDIDO.varia) *
+      (1 + TAMANHO_DO_PEDIDO.porNivelDoPaiol * negocio.nivelDoPaiol);
     const n = Math.max(1, Math.min(teto, Math.round(cheio * (produto === 'ovo' ? PARTE_DO_OVO_NO_PEDIDO : 1))));
     itens[produto] = n;
     unidades += n;
@@ -55,7 +57,7 @@ function gerarPedido(estado: Estado, negocio: Negocio, numero: number): Pedido {
   return {
     itens,
     moedas: Math.round(valor * PREMIO_DO_PEDIDO),
-    experiencia: XP_DO_PEDIDO + XP_POR_UNIDADE_DO_PEDIDO * unidades,
+    experiencia: XP_DO_PEDIDO + XP_POR_UNIDADE_DO_PEDIDO * Math.min(unidades, UNIDADES_QUE_DAO_XP),
   };
 }
 

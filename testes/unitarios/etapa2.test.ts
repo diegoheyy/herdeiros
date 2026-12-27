@@ -169,6 +169,24 @@ describe('quem já jogava', () => {
     if (lotes > 5) expect(regras.situacaoDoNivel(estado)!.nivel).toBeGreaterThan(1);
   });
 
+  it('quem está no máximo tem o que comprar além de terra', () => {
+    const antes = desempacotar(JSON.parse(readFileSync('testes/progressos/etapa-1.json', 'utf8')), FORMATO_ATUAL);
+    const em = antes.relogio.ultimaHora;
+    let estado = regras.aplicar(antes, { tipo: 'arrumarGalinheiro', em }).estado;
+    expect(regras.situacaoDoPaiol(estado)!.precoDaMelhoria).not.toBeNull();
+    expect(regras.ofertaDeLicenca(estado)!.culturas.length).toBeGreaterThan(0);
+    // As vagas além das 8 da casa vêm com os pedidos, cada uma mais cara.
+    let preco = 0;
+    estado = { ...estado, moedas: 1_000_000 };
+    for (let i = 0; i < 20; i++) {
+      const agora = regras.precoDaGalinha(estado)!;
+      expect(agora).toBeGreaterThan(preco);
+      preco = agora;
+      estado = regras.aplicar(estado, { tipo: 'comprarGalinha', em }).estado;
+    }
+    expect(estado.galinheiro.galinhas).toHaveLength(21);
+  });
+
   it('o que é novo vai e volta pelo salvamento', () => {
     let e = paraEntregar(com(aberta(), { licencas: ['tomate'], paiol: { tomate: 3 } }));
     e = regras.aplicar(e, { tipo: 'entregarPedido', vaga: 0, em: COMECO }).estado;

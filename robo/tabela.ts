@@ -1,3 +1,4 @@
+import type { Estado } from '../src/contratos';
 import { gerarLote } from '../src/mundo/gerador';
 import { criarRegras } from '../src/regras';
 import type { Perfil } from './perfis';
@@ -80,7 +81,13 @@ export const partidasEtapa2 = (perfil: Perfil, quantas = PARTIDAS_ETAPA2, minuto
     jogar({ regras: regrasEtapa2, perfil, semente: 1 + i, minutos, comGalinhas: true }),
   );
 
-const meioDe = (valores: readonly number[]) => [...valores].sort((a, b) => a - b)[valores.length >> 1] ?? 0;
+/** Parte das compras em que a 2ª opção se paga em até o dobro do tempo da melhor. */
+export const parteBoa = (p: Partida, lista = p.escolhas): number => (100 * lista.filter((r) => r <= 2).length) / Math.max(1, lista.length);
+
+/** A fazenda de verdade em `testes/progressos/etapa-1.json`: 8 lotes e todas as melhorias no máximo. */
+export function noMaximo(perfil: Perfil, inicio: Estado, minutos = 60): Partida {
+  return jogar({ regras: regrasEtapa2, perfil, inicio, semente: 1, minutos, comGalinhas: true });
+}
 
 export const LINHAS_ETAPA2: readonly Linha[] = [
   { nome: 'primeiro pedido entregue', ...alvoDe(5), medir: (p) => depoisDaCasa(p, p.primeiroPedido) },
@@ -88,8 +95,8 @@ export const LINHAS_ETAPA2: readonly Linha[] = [
   { nome: '5 culturas', ...alvoDe(25), medir: (p) => depoisDaCasa(p, p.licencas[1]) },
   { nome: '10 culturas', ...alvoDe(90), medir: (p) => depoisDaCasa(p, p.licencas[6]) },
   { nome: 'pedidos entregues', unidade: 'moedas', medir: (p) => p.pedidos },
-  { nome: '2ª opção / melhor, %', alvo: '70 ou mais', unidade: 'moedas', medir: (p) => 100 * meioDe(p.escolhas) },
-  { nome: 'compras com 2 boas opções, %', unidade: 'moedas', medir: (p) => (100 * p.escolhas.filter((r) => r >= 0.7).length) / Math.max(1, p.escolhas.length) },
+  { nome: 'compras com 2 boas opções, %', alvo: '80 ou mais', unidade: 'moedas', medir: (p) => parteBoa(p) },
+  { nome: 'idem, sem olhar o dinheiro, %', unidade: 'moedas', medir: (p) => parteBoa(p, p.escolhasNaLoja) },
   { nome: 'lotes no fim', unidade: 'moedas', medir: (p) => p.lotes.length },
 ];
 
