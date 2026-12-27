@@ -142,7 +142,18 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* ---------- compras ---------- */
 .painel { width: 100%; padding: 4px 10px 9px 12px; pointer-events: auto; animation: sobe 0.16s ease-out; }
 /* Tela baixa: a lista rola por dentro, e as ferramentas não saem da tela. */
-.painel { max-height: calc(100dvh - 337px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.painel { display: flex; flex-direction: column; max-height: calc(100dvh - 337px); }
+.painel > * { flex: none; }
+.painel > .rolagem { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  /* A sombra na beira diz que há mais; no fim da lista, a faixa de papel que anda junto a cobre. */
+  background: linear-gradient(transparent, var(--papel) 70%) bottom / 100% 30px no-repeat local,
+    linear-gradient(var(--papel) 30%, transparent) top / 100% 30px no-repeat local,
+    radial-gradient(farthest-side at 50% 100%, #4a342a73, transparent) bottom / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 0, #4a342a73, transparent) top / 100% 14px no-repeat scroll; }
+.abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 3px; margin-bottom: 3px; border-bottom: 2px solid var(--traco); }
+.tela .aba { position: relative; min-height: 44px; padding: 0 4px; border: 2px solid #4a342a59; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; font-size: 14px; font-weight: 600; }
+.tela .aba[aria-selected="true"] { border-color: var(--traco); background: #fbe3a4; }
+.aba .ponto { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border: 1.5px solid var(--traco); border-radius: 50%; background: #3f8f4a; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }

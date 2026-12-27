@@ -28,7 +28,7 @@ import { type IdMelhoria,
 } from '../contratos';
 import { tocarSom } from '../som';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
-import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
+import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura } from './contas';
 import { criarApresentacoes } from './apresentar';
 import { marcaDoRelogio } from './negocio';
@@ -141,11 +141,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     camada.addEventListener(tipo, (e) => e.stopPropagation(), { passive: true });
   }
   // Varrida que começa em cima de um botão: sem isto, o navegador a toma por rolagem com embalo e engole o
-  // toque seguinte. O menu é o único que rola de verdade.
+  // toque seguinte. Só o menu e a lista de um painel que não cabe rolam de verdade.
   camada.addEventListener(
     'touchmove',
     (e) => {
-      if (e.cancelable && !(e.target instanceof Element && e.target.closest('dialog'))) e.preventDefault();
+      const alvo = e.target instanceof Element ? e.target : null;
+      const lista = alvo?.closest('.rolagem');
+      const rola = alvo?.closest('dialog') || (lista && lista.scrollHeight > lista.clientHeight);
+      if (e.cancelable && !rola) e.preventDefault();
     },
     { passive: false },
   );
@@ -521,6 +524,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       montarPainel(assunto, {
         regras,
         estado: jogo.estado,
+        aba: abaDaVez,
+        aoTrocarAba: (aba) => {
+          tocarSom('botao');
+          abaDaVez = aba;
+          mostrarPainel();
+        },
         aoFechar: () => abrirPainel(null),
         aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
         aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
@@ -571,13 +580,19 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const oMesmo = Boolean(painel) && velho?.getAttribute('aria-label') === painel!.getAttribute('aria-label');
     // Com ajudantes o tempo anda sozinho: painel igual não se refaz, senão o botão foge debaixo do dedo.
     if (!(oMesmo && velho!.innerHTML === painel!.innerHTML)) {
-      const rolagem = oMesmo ? velho!.scrollTop : 0;
-      if (oMesmo) painel!.style.animation = 'none';
-      lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
-      if (painel) painel.scrollTop = rolagem;
+      const lista = velho?.querySelector('.rolagem');
+      if (oMesmo && lista && velho!.getAttribute('data-aba') === painel!.getAttribute('data-aba')) {
+        // A lista que rola continua a mesma: trocá-la cortaria o arrasto no meio e voltaria ao começo.
+        const abas = painel!.querySelector('.abas');
+        if (abas) velho!.querySelector('.abas')?.replaceWith(abas);
+        lista.replaceChildren(...painel!.querySelector('.rolagem')!.childNodes);
+      } else {
+        if (oMesmo) painel!.style.animation = 'none';
+        lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+      }
     }
     marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
-    if (foco) painel?.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus();
+    if (foco) lugarDoPainel.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- escolher e comprar
@@ -609,6 +624,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     usar('semente');
     mostrarEscolhas();
   }
+
+  /** A aba das melhorias em que se mexeu por último. */
+  let abaDaVez: Aba = 'ferramentas';
 
   function abrirPainel(novo: Assunto | null): void {
     if (novo) pintura.parar();
@@ -720,7 +738,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function tocarNaSede(coisa: CoisaDaSede): void {
     const { estado } = jogo;
     const { arrumado } = estado.galinheiro;
-    if (coisa === 'casa') return abrirPainel({ tipo: 'melhorias' });
+    if (coisa === 'casa') {
+      // Com um convite para a casa na tela, abre direto na aba dele.
+      abaDaVez = apresentacoes.qual === 'licenca' ? 'licencas' : apresentacoes.qual === 'contratar' ? 'gente' : 'casa';
+      return abrirPainel({ tipo: 'melhorias' });
+    }
     if (coisa === 'caminhonete') return vender();
     if (coisa === 'quadro') return abrirPainel({ tipo: 'pedidos' });
     if (coisa === 'paiol') return abrirPainel({ tipo: 'paiol' });
