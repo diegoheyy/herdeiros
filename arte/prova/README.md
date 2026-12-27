@@ -2,6 +2,8 @@
 
 A mesma cena, um lote antes e depois, de quatro jeitos. Comece por `saida/COMPARACAO.png`.
 
+**Decisão do Diego em 2026-12-26: versão 4, com a mão refeita.** As regras estão em `docs/ESTILO.md`. As quatro mãos em estudo estão em `saida/MAO.png` (`mao/mao.js`, `node fotografar.mjs mao`).
+
 | | 1. Desenho por código | 2. Modelo 3D fotografado | 3. Google Flow | 4. Mistura |
 |---|---|---|---|---|
 | **Fazer uma figura nova** | uma função de desenho por figura. Simples para tralha e planta; cada ângulo ou pose é outro desenho | um modelo por figura. Mais trabalho na planta e no pano; ângulo e pose saem de graça | gerar, escolher, recortar e corrigir o que sair diferente. Depende do Diego em cada leva | cada figura pelo caminho mais fácil |
