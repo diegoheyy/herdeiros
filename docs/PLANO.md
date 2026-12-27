@@ -79,7 +79,7 @@ Chegar na qualidade do print. Por isso a arte é a primeira coisa a ser provada,
 3. Imagem gerada por IA no Google Flow, com instruções prontas para você rodar, depois recortada.
 4. Mistura: cenário de um jeito, personagens de outro.
 
-**Escolha do Diego em 2026-12-26: a versão 4 (mistura).** Cenário, plantas e tralha em desenho por código; gente, bicho e veículo a partir do modelo 3D. A mão será refeita, com 4 opções para ele escolher.
+**Escolha do Diego em 2026-12-26: a versão 4 (mistura).** Cenário, plantas e tralha em desenho por código; gente, bicho e veículo a partir do modelo 3D. A mão é a luva creme de punho azul (opção D). O guia completo está em `docs/ESTILO.md`, no ramo `e1-arte` até ser juntado.
 
 O jogo recebe todas do mesmo jeito (folha de figuras e um índice), então dá para trocar a arte depois sem refazer o jogo.
 
