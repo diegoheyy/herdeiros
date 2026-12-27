@@ -23,7 +23,7 @@
     max(var(--folga), env(safe-area-inset-left));
   pointer-events: none;
   color: var(--traco);
-  font: 700 16px/1.2 ui-rounded, "SF Pro Rounded", "Trebuchet MS", system-ui, sans-serif;
+  font: 700 16px/1.2 ui-rounded, "SF Pro Rounded", "Trebuchet MS", Roboto, Arial, system-ui, sans-serif;
 }
 .tela *, .tela *::before { box-sizing: border-box; }
 .tela [hidden] { display: none !important; }
@@ -46,9 +46,9 @@
 .topo { position: relative; display: flex; align-items: center; gap: 6px; }
 /* Com ?fps, o medidor ocupa o canto: a tela desce para não ficar por baixo. */
 body:has(#medidor) .topo { margin-top: 88px; }
-.conta { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 11px 0 7px; font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conta { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 11px 0 7px; font-size: calc(19px * var(--encolhe, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conta .icone { width: 28px; height: 28px; }
-.medida { display: grid; gap: 3px; min-width: 42px; font-size: 16px; line-height: 1; text-align: center; }
+.medida { display: grid; gap: 3px; min-width: 42px; font-size: calc(16px * var(--encolhe, 1)); line-height: 1; text-align: center; }
 .trilho { display: block; height: 7px; overflow: hidden; border: 1.5px solid var(--traco); border-radius: 5px; background: var(--creme); }
 .enchimento { display: block; height: 100%; background: #92a968; transition: width 0.15s; }
 .cheio { background: #fbe3a4; }
@@ -69,14 +69,15 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .lugar-do-painel { grid-area: painel; width: 100%; max-width: 400px; }
 .lugar-do-painel:empty { display: none; }
 .linha { grid-area: linha; display: flex; justify-content: space-between; gap: 8px; width: 100%; max-width: 400px; }
-.acao { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 0 13px 0 9px; font-size: 16px; white-space: nowrap; }
+.acao { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 0 13px 0 9px; white-space: nowrap; }
+.tela .acao { font-size: calc(1em * var(--encolhe, 1)); } /* mais forte que o "font: inherit" dos botões */
 .acao .icone { width: 30px; height: 30px; }
 .vender { background: var(--amarelo); }
-.vender b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.vender b { font-size: 1.12em; font-variant-numeric: tabular-nums; }
 .sumido { visibility: hidden; }
 .tem { background: #e4ebc6; }
 
-.ferramentas { grid-area: ferramentas; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 400px; padding: 4px; }
+.ferramentas { grid-area: ferramentas; display: grid; grid-template-columns: repeat(6, minmax(44px, auto)); gap: 2px; width: 100%; max-width: 400px; padding: 4px; }
 .ferramenta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: calc(var(--botao) + 6px); padding: 0; border: 2px solid transparent; border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px; background: none; }
 .ferramenta .icone { width: 34px; height: 34px; }
 .ferramenta .nome { font-size: 12.5px; line-height: 1; letter-spacing: -0.01em; }
@@ -92,6 +93,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .cartao { display: grid; grid-template: "icone nome" auto "icone valor" auto "icone tempo" auto / auto 1fr; align-items: center; justify-items: start; column-gap: 6px; row-gap: 1px; min-width: 0; min-height: 62px; padding: 4px 5px; border: 2px solid #4a342a59; border-radius: 12px; background: none; text-align: left; }
 .cartao .icone { grid-area: icone; width: 32px; height: 32px; }
 .cartao strong { font-size: 15px; }
+.cartao .valor { font-size: 15px; }
 .cartao small { font-size: 13px; font-weight: 600; }
 .cartao[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 .valor { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -103,7 +105,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
-.fechar { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; padding: 0; border: 0; background: none; }
+.fechar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -6px; padding: 0; border: 0; background: none; }
 .fechar .icone { width: 24px; height: 24px; }
 .compra { display: flex; align-items: center; gap: 9px; min-height: 58px; padding: 5px 0; }
 .compra + .compra { border-top: 2px dashed #4a342a33; }
@@ -145,13 +147,13 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* ---------- celular estreito ---------- */
 @media (max-width: 379px) {
-  .conta { gap: 4px; padding: 0 8px 0 5px; font-size: 17px; }
+  .conta { gap: 4px; padding: 0 8px 0 5px; font-size: calc(17px * var(--encolhe, 1)); }
   .conta .icone { width: 25px; height: 25px; }
-  .medida { font-size: 15px; }
+  .medida { font-size: calc(15px * var(--encolhe, 1)); }
   .ferramenta .nome { font-size: 12px; letter-spacing: -0.03em; }
   .cartao { column-gap: 4px; padding: 4px; }
   .cartao .icone { width: 28px; height: 28px; }
-  .cartao strong { font-size: 14px; }
+  .cartao strong, .cartao .valor { font-size: 13.5px; }
 }
 
 /* ---------- celular deitado: um polegar de cada lado ---------- */
@@ -162,7 +164,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .baixo { grid-template: "linha centro ferramentas" / auto minmax(0, 1fr) auto; gap: 0 10px; margin-top: auto; }
   .linha { flex-direction: column-reverse; align-items: flex-start; width: auto; }
   .linha[hidden] { display: flex !important; visibility: hidden; }
-  .ferramentas { grid-template-columns: repeat(2, 60px); width: auto; }
+  .ferramentas { grid-template-columns: repeat(2, minmax(60px, auto)); width: auto; }
   .sementes, .lugar-do-painel { grid-area: centro; max-width: 390px; }
   .painel { padding-bottom: 6px; }
   .painel header { min-height: 40px; margin-bottom: -4px; }
@@ -179,6 +181,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .medida { font-size: 18px; min-width: 56px; }
   .redondo { width: 54px; height: 54px; }
   .linha, .ferramentas, .sementes, .lugar-do-painel { max-width: 540px; }
+  .ferramentas { grid-template-columns: repeat(6, 1fr); }
   .ferramenta .icone { width: 42px; height: 42px; }
   .ferramenta .nome { font-size: 14px; }
   .ferramenta .etiqueta { width: 24px; height: 24px; right: 6px; }

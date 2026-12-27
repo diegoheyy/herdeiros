@@ -22,7 +22,7 @@ import { tocarSom } from '../som';
 import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura, valorDoCesto } from './contas';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
-import { el, escrever } from './elementos';
+import { caber, el, escrever } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { criarMenu } from './menu';
@@ -266,17 +266,35 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       }
       botao.classList.toggle('falta', falta);
     }
+    arrumar();
   }
+
+  /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
+  let comprimento = '';
+  function arrumar(): void {
+    const novo = [numero(jogo.estado.moedas), valorDoCestoNaTela.textContent, ganhoDaVenda.textContent].map((t) => t.length).join();
+    if (novo === comprimento) return;
+    comprimento = novo;
+    caber(barra);
+    caber(linha);
+  }
+  const aoMudarTamanho = () => {
+    comprimento = '';
+    arrumar();
+  };
 
   /** As moedas sobem contando na venda; gastando, trocam na hora. */
   function mostrarMoedas(contando: boolean): void {
     cancelAnimationFrame(contagem);
     const [de, para] = [moedasMostradas, jogo.estado.moedas];
+    // Mede com o número final, para a letra não encolher no meio da contagem.
+    escrever(valorDasMoedas, numero(para));
+    arrumar();
     if (!contando || para <= de || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       moedasMostradas = para;
-      escrever(valorDasMoedas, numero(para));
       return;
     }
+    escrever(valorDasMoedas, numero(de));
     const inicio = performance.now();
     const passo = (agora: number) => {
       const parte = Math.min(1, Math.max(0, (agora - inicio) / 550));
@@ -505,6 +523,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   raiz.addEventListener('pointerdown', aoEncostarNoMapa, true);
   window.addEventListener('keydown', aoApertarTecla);
+  window.addEventListener('resize', aoMudarTamanho);
   const relogio = setInterval(cuidarDosRecados, 500);
   const cancelar = [
     jogo.aoMudar(aoMudar),
@@ -531,6 +550,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       clearTimeout(bolha?.some);
       raiz.removeEventListener('pointerdown', aoEncostarNoMapa, true);
       window.removeEventListener('keydown', aoApertarTecla);
+      window.removeEventListener('resize', aoMudarTamanho);
       menu.destruir();
       camada.remove();
     },

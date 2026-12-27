@@ -69,7 +69,16 @@ function conferirArrumacao(page: Page): Promise<string[]> {
 // O som tem o seu teste. Aqui fica desligado: a máquina pode não ter placa de som.
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('herdeiros.som', 'nao')));
 
-test('nada se sobrepõe, sai da tela ou corta, nem com 9 algarismos', async ({ page, viewport }) => {
+// A letra muda de aparelho para aparelho. A larga imita quem trocou a letra do celular.
+for (const [qual, letra] of [['a letra do jogo', ''], ['uma letra larga', 'Verdana, "DejaVu Sans"']] as const)
+test(`nada se sobrepõe, sai da tela ou corta, nem com 9 algarismos, com ${qual}`, async ({ page, viewport }) => {
+  if (letra) {
+    await page.addInitScript((l) => {
+      const estilo = new CSSStyleSheet();
+      estilo.replaceSync(`.tela, .tela * { font-family: ${l} !important }`);
+      document.adoptedStyleSheets = [estilo];
+    }, letra);
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' }); // mede tudo já no lugar, e não chegando
   await abrir(page);
   expect(await conferirArrumacao(page), 'começo').toEqual([]);
@@ -77,6 +86,7 @@ test('nada se sobrepõe, sai da tela ou corta, nem com 9 algarismos', async ({ p
   await comProgresso(page, { moedas: 987_654_321, cesto: { milho: 108 }, sementes: { alface: 3 }, melhorias: { mao: 1, cesto: 12, regador: 5 } });
   await expect(page.locator('#moedas')).toHaveText('987.654.321');
   await expect(page.locator('#cesto')).toHaveText('108/108');
+  expect(await page.locator('#moedas').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), 'legível').toBeGreaterThanOrEqual(12);
   await page.evaluate(() => (document.getElementById('versao-nova')!.hidden = false));
   await page.locator('[data-ferramenta=semente]').click();
   expect(await conferirArrumacao(page), 'sementes abertas').toEqual([]);
