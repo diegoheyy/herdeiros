@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
-import type { IdFerramenta, Ponto } from '../contratos';
-import type { Figuras } from '../mundo/figuras';
+import type { IdFerramenta, PecaNoCesto, Ponto } from '../contratos';
+import type { Figuras, Peca } from '../mundo/figuras';
 import { vestir } from '../mundo/lote-no-mapa';
 import { Ritmo, falta, perseguir } from './movimento';
 import { GOLPE, LUVA } from './suavidade';
@@ -33,7 +33,9 @@ const GOLPES: Record<IdFerramenta, (v: number, lado: number, pulso: Ponto) => { 
 
 export class Luva {
   readonly corpo = new Container({ visible: false });
-  #figura = new Sprite();
+  /** A mão com o que segura: um desenho só, ou o cesto em camadas. O golpe gira tudo junto. */
+  #figura = new Container();
+  #noCesto: readonly PecaNoCesto[] = [];
   #ferramenta: IdFerramenta = 'livre';
   #tamanho = 1;
   #pulso: Ponto = { x: 0, y: 0 };
@@ -74,6 +76,13 @@ export class Luva {
     this.#ritmo.parar();
     this.#vestir();
     this.corpo.visible = ferramenta !== 'livre';
+  }
+
+  /** O que se vê dentro do cesto. */
+  encher(pecas: readonly PecaNoCesto[]): void {
+    if (JSON.stringify(pecas) === JSON.stringify(this.#noCesto)) return;
+    this.#noCesto = pecas;
+    if (this.#ferramenta === 'cesto') this.#vestir();
   }
 
   /** Menor no celular, para não cobrir a horta. Antes do primeiro toque, espera à direita. */
@@ -141,10 +150,29 @@ export class Luva {
     this.#inclinacao = 0;
   }
 
+  #camadas(): { peca: Peca; x: number; y: number; giro: number }[] {
+    const no = (peca: Peca, x = 0, y = 0, giro = 0) => ({ peca, x, y, giro });
+    const fundo = this.#ferramenta === 'cesto' && this.figuras.enfeite('mao/cestoFundo');
+    const frente = fundo && this.figuras.enfeite('mao/cestoFrente');
+    if (!fundo || !frente) return [no(this.figuras.mao(this.#ferramenta))];
+    const colhido = this.#noCesto.flatMap(({ item, x, y, giro }) => {
+      const peca = this.figuras.enfeite(`colheita/${item}`);
+      return peca ? [no(peca, x, y, giro)] : [];
+    });
+    return [no(fundo), ...colhido, no(frente)];
+  }
+
   #vestir(): void {
     const { x, y } = this.figuras.pulsoDaFoice;
     this.#pulso = { x: x * this.#tamanho, y: y * this.#tamanho };
-    vestir(this.#figura, this.figuras.mao(this.#ferramenta), this.#tamanho);
+    for (const velho of this.#figura.removeChildren()) velho.destroy();
+    for (const { peca, x, y, giro } of this.#camadas()) {
+      const desenho = new Sprite();
+      vestir(desenho, peca, this.#tamanho);
+      desenho.position.set(x * this.#tamanho, y * this.#tamanho);
+      desenho.rotation = giro;
+      this.#figura.addChild(desenho);
+    }
     this.avancar();
   }
 }

@@ -1,6 +1,7 @@
 import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite } from 'pixi.js';
 import {
   CULTURAS,
+  arrumarNoCesto,
   LADO_DO_LOTE,
   LOTE_DA_SEDE,
   QUARTOS,
@@ -409,6 +410,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
+    // Colhendo, o cesto enche quando a planta cai nele; vendendo ou desfazendo, na hora.
+    if (eventos.some((e) => e.tipo === 'colheu') && !calmo()) enchendo ??= setTimeout(encherOCesto, CAI_NO_CESTO_MS);
+    else if (estado.cesto !== antes.cesto || estado.melhorias !== antes.melhorias) {
+      if (enchendo !== null) clearTimeout(enchendo);
+      encherOCesto();
+    }
     for (const evento of eventos) if (evento.tipo === 'caminhoneteSaiu') partir(evento.itens);
     for (const evento of eventos) responderNaSede(evento);
     if (voltou) {
@@ -440,6 +447,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       }
     }
     mostrarSede();
+    sujo = true;
+  }
+
+  /** Quanto a planta colhida leva para cair no cesto. */
+  const CAI_NO_CESTO_MS = 400;
+  let enchendo: ReturnType<typeof setTimeout> | null = null;
+
+  function encherOCesto(): void {
+    enchendo = null;
+    luva.encher(arrumarNoCesto(jogo.estado.cesto, regras.tamanhoDoCesto(jogo.estado)));
     sujo = true;
   }
 
@@ -683,6 +700,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   medir();
   camera.zoom = Math.min(CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura), camera.largura / CABE_AO_ABRIR);
   app.renderer.on('resize', medir);
+  encherOCesto(); // quem já jogava abre com o que tinha colhido
   const pararDeOuvir = jogo.aoMudar(aoMudar);
   app.ticker.add(quadro);
 
@@ -729,6 +747,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       gesto.interromper();
       raiz.removeEventListener('pointerdown', pararOMapa, true);
       clearInterval(crescimento);
+      if (enchendo !== null) clearTimeout(enchendo);
       app.destroy({ removeView: true }, { children: true });
       figuras.destruir();
     },
