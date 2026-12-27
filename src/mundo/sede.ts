@@ -30,7 +30,15 @@ export interface SedeNoMapa {
   mostrar(vida: VidaNaSede): boolean;
   /** Fumaça e galinhas no instante `ms`. Conta pura: não depende de quando foi chamado antes. */
   mexer(ms: number): void;
+  /** Os desenhos de uma construção, para a obra mexer neles. */
+  construcao(qual: 'casa' | 'galinheiro'): { readonly corpo: Sprite; readonly sombra: Sprite };
+  /** A galinha `i` sai pela porta do galinheiro e vai para o lugar dela; `k` vai de 0 a 1, e `null` acaba. */
+  chegar(i: number, k: number | null): void;
 }
+
+/** A porta do galinheiro, e a parte da chegada em que a galinha ainda está lá dentro. */
+const PORTA: Ponto = { x: GALINHEIRO.x - 0.2, y: GALINHEIRO.y + 1.3 };
+const LA_DENTRO = 0.4;
 
 export function montarSede(
   figuras: Figuras,
@@ -45,10 +53,11 @@ export function montarSede(
     const sombra = sprite(nada, p);
     por(em.x + em.y, corpo);
     sombras.addChild(sombra);
-    return (peca: PecaComSombra) => {
+    const vestirLugar = (peca: PecaComSombra) => {
       vestir(corpo, peca);
       vestir(sombra, peca.sombra ?? nada);
     };
+    return Object.assign(vestirLugar, { corpo, sombra });
   };
   const casa = lugar(CASA);
   const galinheiro = lugar(GALINHEIRO);
@@ -71,6 +80,7 @@ export function montarSede(
 
   let vida: VidaNaSede | null = null;
   let quando = 0;
+  const chegando = new Map<number, number>();
   const mexer = (ms: number): void => {
     quando = ms;
     vestir(fumaca, figuras.peca('cenario/fumaca', { ms }));
@@ -78,7 +88,15 @@ export function montarSede(
       const situacao = vida?.galinhas[i];
       corpo.visible = sombra.visible = situacao !== undefined;
       if (!situacao) return;
-      const { lugar: onde, sequencia, anda } = ondeAnda(i, ms, situacao);
+      let { lugar: onde, sequencia, anda } = ondeAnda(i, ms, situacao);
+      const k = chegando.get(i);
+      if (k !== undefined) {
+        corpo.visible = sombra.visible = k >= LA_DENTRO;
+        const u = Math.max(0, (k - LA_DENTRO) / (1 - LA_DENTRO));
+        anda = { x: onde.x - PORTA.x, y: onde.y - PORTA.y };
+        onde = { x: PORTA.x + anda.x * u, y: PORTA.y + anda.y * u };
+        sequencia = 'andando';
+      }
       const peca = figuras.peca('movel/galinha', { ms, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) });
       const p = paraMundo(onde);
       vestir(corpo, peca);
@@ -103,6 +121,12 @@ export function montarSede(
       return true;
     },
     mexer,
+    construcao: (qual) => (qual === 'casa' ? casa : galinheiro),
+    chegar(i, k) {
+      if (k === null) chegando.delete(i);
+      else chegando.set(i, k);
+      if (!fumaca.destroyed) mexer(quando + 16);
+    },
   };
 }
 

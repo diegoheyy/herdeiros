@@ -225,3 +225,12 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .tela *, .tela { animation: none !important; transition: none !important; }
   .chama { outline: 3px solid var(--traco); }
 }
+
+/* Ficou melhor: o botão pulsa. */
+@keyframes pulsa {
+  30%, 70% { transform: scale(1.18); filter: brightness(1.25); }
+  50% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ferramenta.pulsa { animation: pulsa 1.2s ease-in-out; }
+}

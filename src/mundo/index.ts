@@ -1,4 +1,4 @@
-import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite } from 'pixi.js';
+import { AlphaFilter, Application, Batcher, Container, Rectangle, type Sprite, type Texture } from 'pixi.js';
 import {
   CULTURAS,
   arrumarNoCesto,
@@ -35,6 +35,7 @@ import { Luva } from '../mao/luva';
 import { Deslize, falta } from '../mao/movimento';
 import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
+import { cercar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
 import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
 import { Efeitos } from './efeitos';
@@ -425,7 +426,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       gesto.interromper(); // o dedo que ainda está na tela não continua o que acabou de ser desfeito
       efeitos.limpar();
     }
-    if (estado.quartos !== antes.quartos) {
+    const comprouTerra = !calmo() && eventos.some((e) => e.tipo === 'comprouQuarto' || e.tipo === 'comprouLote');
+    if (comprouTerra) refazerComObra();
+    else if (estado.quartos !== antes.quartos) {
       efeitos.limpar();
       for (const item of [...desenhados.values()]) tirar(item);
     } else if (estado.lotes !== antes.lotes) {
@@ -446,8 +449,57 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         eventos.forEach((evento, i) => responder(evento, visuais[i]!));
       }
     }
+    const obras = calmo() ? [] : eventos.filter((e) => e.tipo === 'melhorouCasa' || e.tipo === 'arrumouGalinheiro' || e.tipo === 'comprouGalinha');
+    // A foto de antes, para a construção velha encolher.
+    const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
+    const fotos = obras.map((e) => (e.tipo === 'comprouGalinha' || !sede?.sede ? null : foto(sede.sede.construcao(e.tipo === 'melhorouCasa' ? 'casa' : 'galinheiro').corpo)));
     mostrarSede();
+    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
+    for (const evento of eventos) if (evento.tipo === 'comprouMelhoria') luva.festejar(FERRAMENTA_DA_MELHORIA[evento.melhoria], { x: camera.largura / 2, y: camera.altura * 0.36 });
     sujo = true;
+  }
+
+  const FERRAMENTA_DA_MELHORIA = { mao: 'enxada', cesto: 'cesto', regador: 'regador' } as const;
+
+  const foto = (s: Sprite): { textura: Texture; ax: number; ay: number; escala: number } => ({ textura: s.texture, ax: s.anchor.x, ay: s.anchor.y, escala: s.scale.x });
+
+  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
+    const sede = item.sede!;
+    const galinhaSai = (i: number, ms: number) => efeitos.obra(ms, (k) => sede.chegar(i, k < 1 ? k : null));
+    if (evento.tipo === 'comprouGalinha') return galinhaSai(evento.galinha, 1600);
+    const { corpo, sombra } = sede.construcao(evento.tipo === 'melhorouCasa' ? 'casa' : 'galinheiro');
+    if (velha) reformar(efeitos, corpo, sombra, velha, { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y });
+    if (evento.tipo === 'arrumouGalinheiro') galinhaSai(0, 2200); // sai depois que o galinheiro fica de pé
+  }
+
+  /** Comprou terra: cercas e placas mudam em volta. Refaz os lotes e mostra o que saiu e o que entrou. */
+  function refazerComObra(): void {
+    efeitos.limpar();
+    const antes = new Map<string, Marco>();
+    for (const item of desenhados.values()) {
+      for (const [chave, marco] of item.marcos) {
+        marco.coisa.removeFromParent();
+        marco.coisa.position.x += item.coisas.x;
+        marco.coisa.position.y += item.coisas.y;
+        antes.set(chave, marco);
+      }
+    }
+    for (const item of [...desenhados.values()]) tirar(item);
+    arrumarLotes();
+    const entram: Marco[] = [];
+    const ficam = new Set<string>();
+    for (const item of desenhados.values()) {
+      for (const [chave, marco] of item.marcos) {
+        if (antes.has(chave)) ficam.add(chave);
+        else entram.push(marco);
+      }
+    }
+    const saem: Marco[] = [];
+    for (const [chave, marco] of antes) {
+      if (ficam.has(chave)) marco.coisa.destroy({ children: true });
+      else saem.push(marco);
+    }
+    cercar(efeitos, saem, entram);
   }
 
   /** Quanto a planta colhida leva para cair no cesto. */

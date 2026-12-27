@@ -31,6 +31,8 @@ const GOLPES: Record<IdFerramenta, (v: number, lado: number, pulso: Ponto) => { 
   cesto: (v) => ({ x: 0, y: 6 * v, giro: 0.05 * v }),
 };
 
+const FESTA_MS = 1200;
+
 export class Luva {
   readonly corpo = new Container({ visible: false });
   /** A mão com o que segura: um desenho só, ou o cesto em camadas. O golpe gira tudo junto. */
@@ -40,6 +42,9 @@ export class Luva {
   #tamanho = 1;
   #pulso: Ponto = { x: 0, y: 0 };
   #estreou = false;
+  /** Comprou uma ferramenta melhor: ela cresce na luva, com um brilho, e depois volta o que estava. */
+  #festa: { inicio: number; ferramenta: IdFerramenta; lugar: Ponto; visivel: boolean } | null = null;
+  #brilho: Sprite;
   readonly #ritmo = new Ritmo(GOLPE);
   /** Onde o dedo está, e onde estava no quadro anterior. */
   #dedo: Ponto = { x: 0, y: 0 };
@@ -52,7 +57,9 @@ export class Luva {
     private readonly calmo: () => boolean,
     private readonly agora: () => number,
   ) {
-    this.corpo.addChild(this.#figura);
+    this.#brilho = new Sprite();
+    this.#brilho.visible = false;
+    this.corpo.addChild(this.#brilho, this.#figura);
     this.#vestir();
   }
 
@@ -68,10 +75,37 @@ export class Luva {
   /** Ainda se mexe: falta chegar ao dedo, endireitar ou acabar o golpe. */
   get ativa(): boolean {
     const { x, y } = this.corpo.position;
-    return this.#ritmo.ativo || this.#inclinacao !== 0 || x !== this.#dedo.x || y !== this.#dedo.y;
+    return this.#festa !== null || this.#ritmo.ativo || this.#inclinacao !== 0 || x !== this.#dedo.x || y !== this.#dedo.y;
+  }
+
+  festejar(ferramenta: IdFerramenta, em: Ponto): void {
+    if (this.calmo()) return;
+    this.#acabarFesta();
+    this.#festa = { inicio: this.agora(), ferramenta: this.#ferramenta, lugar: { x: this.corpo.x, y: this.corpo.y }, visivel: this.corpo.visible };
+    this.#ferramenta = ferramenta;
+    this.#ritmo.parar();
+    this.#pousar(em);
+    this.corpo.visible = true;
+    vestir(this.#brilho, this.figuras.miudeza('brilho'));
+    this.#brilho.position.set(0, -60 * this.#tamanho);
+    this.#brilho.visible = true;
+    this.#vestir();
+  }
+
+  #acabarFesta(): void {
+    const festa = this.#festa;
+    if (!festa) return;
+    this.#festa = null;
+    this.#brilho.visible = false;
+    this.#figura.scale.set(1);
+    this.#ferramenta = festa.ferramenta;
+    this.#pousar(festa.lugar);
+    this.corpo.visible = festa.visivel;
+    this.#vestir();
   }
 
   segurar(ferramenta: IdFerramenta): void {
+    this.#acabarFesta();
     this.#ferramenta = ferramenta;
     this.#ritmo.parar();
     this.#vestir();
@@ -93,6 +127,7 @@ export class Luva {
   }
 
   apontar(p: Ponto): void {
+    this.#acabarFesta();
     // Parada, o relógio dela também parou: o tempo conta a partir de agora.
     if (!this.ativa) this.#quadro = this.agora();
     this.#estreou = true;
@@ -125,6 +160,15 @@ export class Luva {
     const { x, y, giro } = GOLPES[this.#ferramenta](altura, lado, this.#pulso);
     this.#figura.position.set(x, y);
     this.#figura.rotation = giro + this.#inclinacao;
+    if (this.#festa) this.#festejando((agora - this.#festa.inicio) / FESTA_MS);
+  }
+
+  #festejando(k: number): void {
+    if (k >= 1) return this.#acabarFesta();
+    const sobe = Math.sin(Math.PI * k);
+    this.#figura.scale.set(1 + 0.6 * sobe);
+    this.#brilho.scale.set(this.#tamanho * (1 + 5 * k));
+    this.#brilho.alpha = 0.8 * sobe;
   }
 
   #seguir(ms: number): void {

@@ -27,7 +27,7 @@ const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVolto
   comprouQuarto: 'compra',
   melhorouCasa: 'compra',
   comprouGalinha: 'compra',
-  arrumouGalinheiro: 'foice',
+  arrumouGalinheiro: 'martelo',
   alimentou: 'semente',
   recolheuOvos: 'colher',
   vizinhaAjudou: 'presente',
@@ -65,6 +65,8 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
         const som = SOM_DO_EVENTO[evento.tipo];
         // A recusa se repete a cada quadrado do arrasto: uma por segundo basta.
         if (pode(som, som === 'recusa' ? 1000 : INTERVALO_MS)) notas.push({ som, depois: 0 });
+        // A casa nova, além da compra, se ouve sendo erguida.
+        if (evento.tipo === 'melhorouCasa' && pode('martelo', INTERVALO_MS)) notas.push({ som: 'martelo', depois: 0.3 });
         // Tralha que vira sucata: uma moedinha por cima do corte.
         if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
       }

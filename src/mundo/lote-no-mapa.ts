@@ -97,6 +97,8 @@ export class LoteNoMapa {
   temPlanta = false;
   #lugares: (Lugar | null)[] = [];
   #placas: Container[] = [];
+  /** Cercas e placas, por lugar do mundo: comprar terra mostra quais saem e quais entram. */
+  readonly marcos = new Map<string, { coisa: Container; placa: boolean }>();
 
   constructor(
     private readonly ctx: Contexto,
@@ -314,7 +316,9 @@ export class LoteNoMapa {
   #tramo(lado: 'X' | 'Y', cerca: Cerca, p: Ponto, k: number, por: (fundo: number, coisa: Container) => void): void {
     const variacao = this.#sorte(S.variacao, lado === 'X' ? k : k * LADO_DO_LOTE, 7);
     const peca = this.ctx.figuras.peca(`cenario/cerca${cerca === 'nova' ? 'Nova' : ''}${lado}`, { variacao });
-    por(p.x + p.y, sprite(peca, paraMundo(p)));
+    const tramo = sprite(peca, paraMundo(p));
+    this.marcos.set(`${cerca}${lado}:${this.lote.x * LADO_DO_LOTE + p.x}:${this.lote.y * LADO_DO_LOTE + p.y}`, { coisa: tramo, placa: false });
+    por(p.x + p.y, tramo);
     if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(p)));
   }
 
@@ -357,6 +361,7 @@ export class LoteNoMapa {
     for (const l of letras) l.x -= x / 2;
     conta.addChild(...letras);
     placa.addChild(conta);
+    this.marcos.set(`placa:${this.lote.x * LADO_DO_LOTE + lugar.x}:${this.lote.y * LADO_DO_LOTE + lugar.y}`, { coisa: placa, placa: true });
     por(lugar.x + lugar.y, placa);
     if (peca.sombra) this.sombras.addChild(sprite(peca.sombra, paraMundo(lugar)));
     return placa;
