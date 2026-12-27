@@ -46,7 +46,7 @@ import {
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { precoComum, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia } from './niveis';
-import { cabeNoPaiol, estoque, semOsItens, somar } from './paiol';
+import { cabeNoPaiol, semOsItens, somar } from './paiol';
 import { tamanhoDoCesto } from './precos';
 
 /**
@@ -471,7 +471,8 @@ class Conta {
     if (this.viagem || !this.horaDeVender()) return 0;
     const agora = comoTempoDeJogo(t);
     const vista = this.vista();
-    const itens = estoque(vista);
+    // Com o paiol aberto, ele vende o paiol: o cesto é do jogador.
+    const itens = { ...(this.negocio ? this.negocio.paiol : this.cesto) };
     let moedas: number;
     if (this.negocio) {
       moedas = valorDaVenda(vista, itens, agora);
@@ -483,8 +484,10 @@ class Conta {
       moedas = Object.entries(itens).reduce((s, [p, n]) => s + precoComum(p as IdProduto) * n, 0);
       this.viagem = { saiuEm: agora, itens, moedas };
     }
-    this.cesto = {};
-    this.cestoCheio = 0;
+    if (!this.negocio) {
+      this.cesto = {};
+      this.cestoCheio = 0;
+    }
     if (avisar) eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
     return 1;
   }

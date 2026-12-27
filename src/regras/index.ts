@@ -45,7 +45,7 @@ import { criarCrescimento } from './crescimento';
 import { avancarGente, precoDaVelocidade, situacaoDaGente } from './gente';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
-import { estoque, guardarNoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
+import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
 import { comPedidoNovo, faltaPara, negocioNovo, pedidosNoQuadro } from './pedidos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import {
@@ -99,12 +99,11 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'vender': {
         if (estado.viagem) return recusar('caminhoneteFora');
         const agora = tempoDeJogo(estado.relogio, acao.em);
-        // Com os pedidos abertos, o cesto e o paiol valem como um só.
+        // Só o cesto vai para a caminhonete: o que está no paiol foi guardado para não vender.
         const negocio = etapa2 ? estado.negocio : undefined;
-        const tudo = negocio ? estoque(estado) : estado.cesto;
-        const itens = negocio && acao.itens ? acao.itens : tudo;
+        const itens = negocio && acao.itens ? acao.itens : estado.cesto;
         if (somar(itens) === 0) return recusar('cestoVazio');
-        if (Object.entries(itens).some(([p, n]) => n > (tudo[p as IdProduto] ?? 0))) return recusar('faltaProduto');
+        if (Object.entries(itens).some(([p, n]) => n > (estado.cesto[p as IdProduto] ?? 0))) return recusar('faltaProduto');
         const saiuEm = tempoDeJogo(estado.relogio, acao.em);
         if (!negocio) {
           const moedas = valorDoCesto(estado);
@@ -113,10 +112,16 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         }
         const moedas = valorDaVenda(estado, itens, agora);
         eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
-        const sem = semOsItens(estado, itens);
+        const cesto = Object.fromEntries(
+          Object.entries(estado.cesto).flatMap(([p, n]) => {
+            const fica = n - (itens[p as IdProduto] ?? 0);
+            return fica > 0 ? [[p, fica]] : [];
+          }),
+        );
         return {
-          ...sem,
-          negocio: { ...sem.negocio!, vendas: vendasDepois(negocio.vendas, itens, agora) },
+          ...estado,
+          cesto,
+          negocio: { ...negocio, vendas: vendasDepois(negocio.vendas, itens, agora) },
           viagem: { saiuEm, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) },
         };
       }
@@ -128,6 +133,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         if (!guardado) return recusar('paiolCheio');
         eventos.push({ tipo: 'guardou', itens: guardado.itens });
         return guardado.estado;
+      }
+
+      case 'pegar': {
+        if (!etapa2 || !estado.negocio) return recusar('pedidoIndisponivel');
+        if (!estado.negocio.paiol[acao.produto]) return recusar('faltaProduto');
+        const pego = pegarDoPaiol(estado, acao.produto, tamanhoDoCesto(estado) - somar(estado.cesto));
+        if (!pego) return recusar('cestoCheio');
+        eventos.push({ tipo: 'pegou', itens: pego.itens });
+        return pego.estado;
       }
 
       case 'melhorarPaiol': {
@@ -381,7 +395,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoPaiol,
     pedidos: pedidosNoQuadro,
     precoDeHoje,
-    valorDaVenda: (estado, agora, itens) => valorDaVenda(estado, itens ?? estoque(estado), agora),
+    valorDaVenda: (estado, agora, itens) => valorDaVenda(estado, itens ?? estado.cesto, agora),
     situacaoDoNivel,
     ofertaDeLicenca,
     viagemVoltaEm: ({ viagem }) => viagem && voltaEm(viagem, duracaoDaViagem),

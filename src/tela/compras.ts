@@ -10,7 +10,7 @@ import {
   type EnderecoLote,
   type IdCultura,
   type IdFuncao,
-  type Produtos,
+  type IdProduto,
   type Estado,
   type IdMelhoria,
   type IdQuarto,
@@ -35,7 +35,8 @@ export type Assunto =
   | { readonly tipo: 'quarto'; readonly quarto: IdQuarto }
   | { readonly tipo: 'pedidos' }
   | { readonly tipo: 'paiol' }
-  | { readonly tipo: 'ajudante'; readonly ajudante: number };
+  | { readonly tipo: 'ajudante'; readonly ajudante: number }
+  | { readonly tipo: 'galinheiro' };
 
 export interface OpcoesDoPainel {
   readonly regras: Regras;
@@ -47,10 +48,11 @@ export interface OpcoesDoPainel {
   aoComprarQuarto(quarto: IdQuarto): void;
   aoMelhorarCasa(): void;
   aoComprarGalinha(): void;
+  aoArrumarGalinheiro(): void;
   hora(): number;
   aoAvisar(texto: string): void;
   aoGuardar(): void;
-  aoVender(itens: Produtos): void;
+  aoPegar(produto: IdProduto): void;
   aoMelhorarPaiol(): void;
   aoEntregar(vaga: number): void;
   aoTrocar(vaga: number): void;
@@ -73,11 +75,19 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
+  if (assunto.tipo === 'galinheiro') return painelDoGalinheiro(o);
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
   if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
   if (assunto.tipo === 'paiol') return painelDoPaiol(o);
   if (assunto.tipo === 'ajudante') return painelDoAjudante(assunto.ajudante, o);
   return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
+}
+
+/** Um toque sem querer não conserta nada: pergunta antes. */
+function painelDoGalinheiro(o: OpcoesDoPainel): HTMLElement | null {
+  if (o.estado.galinheiro.arrumado) return null;
+  const botao = el('button', { type: 'button', class: 'forte', id: 'arrumar-galinheiro', 'data-foco': 'arrumar', aoClicar: o.aoArrumarGalinheiro }, 'Arrumar');
+  return moldura('Galinheiro velho', o, linha('galinha', 'Arrumar o galinheiro', 'De graça. Uma galinha vem morar nele', botao));
 }
 
 function painelDoQuarto(quarto: IdQuarto, o: OpcoesDoPainel): HTMLElement | null {

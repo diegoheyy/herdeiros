@@ -1,4 +1,5 @@
-import type { Jogo } from '../contratos';
+import { CAVALO_DE_PAU_MS, type Jogo } from '../contratos';
+import { SEGUNDOS_DA_VIAGEM } from '../dados/melhorias';
 import { criarPartitura } from './partitura';
 import { preferenciaDoSom } from './preferencia';
 import { RECEITAS, mesa, passarinho, vento, type NomeDoSom } from './receitas';
@@ -101,10 +102,17 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   document.addEventListener('visibilitychange', acertar);
   if (querTocar()) criar();
 
+  /** A derrapada da volta, marcada na saída: a caminhonete faz a manobra pouco antes de chegar. */
+  let chegada: ReturnType<typeof setTimeout> | undefined;
+
   const cancelar = [
     preferenciaDoSom.aoMudar((ligado) => (ligado ? acordar() : acertar())),
     jogo.aoMudar(({ acao, eventos }) => {
       if (acao.tipo === 'desfazer') return tocar('desfazer');
+      if (eventos.some((e) => e.tipo === 'caminhoneteSaiu')) {
+        clearTimeout(chegada);
+        chegada = setTimeout(() => jogo.estado.viagem && tocar('chegada'), SEGUNDOS_DA_VIAGEM * 1000 - CAVALO_DE_PAU_MS);
+      }
       if (eventos.length === 0) return;
       for (const nota of partitura(eventos, performance.now())) tocar(nota.som, nota.passo, nota.depois);
     }),
@@ -115,6 +123,7 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
     soltarGestos();
     document.removeEventListener('visibilitychange', acertar);
     clearTimeout(proximoPio);
+    clearTimeout(chegada);
     tocar = () => {};
     void ctx?.close();
     ctx = null;

@@ -44,6 +44,7 @@ export type Evento =
   /** A casa com varanda ficou pronta: chegam o quadro, o paiol e as licenças. */
   | { readonly tipo: 'abriuOsPedidos' }
   | { readonly tipo: 'guardou'; readonly itens: Produtos }
+  | { readonly tipo: 'pegou'; readonly itens: Produtos }
   | { readonly tipo: 'melhorouPaiol'; readonly nivel: number; readonly custo: number }
   /** O pedido saiu; a caminhonete avisa com `caminhoneteSaiu` no mesmo passo. */
   | { readonly tipo: 'entregouPedido'; readonly vaga: number }
