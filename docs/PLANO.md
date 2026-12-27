@@ -79,7 +79,9 @@ Chegar na qualidade do print. Por isso a arte é a primeira coisa a ser provada,
 3. Imagem gerada por IA no Google Flow, com instruções prontas para você rodar, depois recortada.
 4. Mistura: cenário de um jeito, personagens de outro.
 
-Você escolhe. O jogo recebe todas do mesmo jeito (folha de figuras e um índice), então dá para trocar a arte depois sem refazer o jogo.
+**Escolha do Diego em 2026-12-26: a versão 4 (mistura).** Cenário, plantas e tralha em desenho por código; gente, bicho e veículo a partir do modelo 3D. A mão será refeita, com 4 opções para ele escolher.
+
+O jogo recebe todas do mesmo jeito (folha de figuras e um índice), então dá para trocar a arte depois sem refazer o jogo.
 
 ## 5. Técnica
 
