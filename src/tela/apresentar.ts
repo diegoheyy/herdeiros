@@ -1,0 +1,146 @@
+import { PRODUTOS, tempoDeJogo, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
+import type { Assunto } from './compras';
+import { el } from './elementos';
+import { icone } from './icones';
+import { guardar, lembrar } from './memoria';
+
+/**
+ * AS NOVIDADES DA ETAPA 2, uma de cada vez: a mãozinha mostra onde tocar, com uma frase. É um passo só,
+ * acaba quando o jogador faz (ou diz "Entendi") e não volta.
+ */
+type Opcoes = Parameters<CriarTela>[0];
+
+export interface OpcoesDaApresentacao extends Pick<Opcoes, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'hora'> {
+  readonly camada: HTMLElement;
+  readonly cesto: HTMLElement;
+  readonly semente: HTMLElement;
+  assunto(): Assunto['tipo'] | null;
+  sementesAbertas(): boolean;
+  /** Menu aberto ou o tutorial do começo: espera. */
+  ocupada(): boolean;
+}
+
+type Id = 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco';
+
+interface Novidade {
+  readonly id: Id;
+  readonly texto: string;
+  serve(estado: Estado): boolean;
+  /** Já fez o que se ia mostrar. */
+  feita(eventos: readonly Evento[]): boolean;
+  alvo(): Ponto;
+}
+
+const CICLO_MS = 1600;
+
+export function criarApresentacoes(o: OpcoesDaApresentacao) {
+  const vistas = new Set((lembrar('novidades') ?? '').split(',').filter(Boolean));
+  const texto = el('p', {});
+  const cartao = el(
+    'div',
+    { class: 'tutorial novidade papel', id: 'novidade', role: 'status' },
+    texto,
+    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'entendi', aoClicar: () => atual && acabar(atual) }, 'Entendi')),
+  );
+  const mao = el('div', { class: 'maozinha', id: 'maozinha-nova', 'aria-hidden': 'true' }, icone('livre'));
+  cartao.hidden = mao.hidden = true;
+  o.camada.append(mao);
+
+  const meioDe = (alvo: HTMLElement): Ponto => {
+    const [a, b] = [alvo.getBoundingClientRect(), o.raiz.getBoundingClientRect()];
+    return { x: a.x + a.width / 2 - b.x, y: a.y + a.height / 2 - b.y };
+  };
+  const agora = () => tempoDeJogo(o.jogo.estado.relogio, o.hora());
+
+  const NOVIDADES: readonly Novidade[] = [
+    {
+      id: 'quadro',
+      texto: 'Chegaram os pedidos! Toque no quadro, ao lado da porteira.',
+      serve: (e) => Boolean(e.negocio),
+      feita: () => o.assunto() === 'pedidos',
+      alvo: () => o.mundo.sedeNaTela('quadro'),
+    },
+    {
+      id: 'paiol',
+      texto: 'Toque no cesto para guardar no paiol.',
+      serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.cesto[p] ?? 0) > 0),
+      feita: (eventos) => eventos.some((ev) => ev.tipo === 'guardou'),
+      alvo: () => meioDe(o.cesto),
+    },
+    {
+      id: 'licenca',
+      texto: 'Subiu de nível! Toque na casa e escolha uma cultura nova.',
+      serve: (e) => Boolean(o.regras.ofertaDeLicenca(e)?.culturas.length),
+      feita: (eventos) => o.assunto() === 'melhorias' || eventos.some((ev) => ev.tipo === 'comprouLicenca'),
+      alvo: () => o.mundo.sedeNaTela('casa'),
+    },
+    {
+      id: 'semente-nova',
+      texto: 'Cultura nova! Ela está nas sementes.',
+      serve: (e) => Boolean(e.negocio?.licencas.length),
+      feita: (eventos) => o.sementesAbertas() || eventos.some((ev) => ev.tipo === 'plantou'),
+      alvo: () => meioDe(o.semente),
+    },
+    {
+      id: 'preco',
+      texto: 'O preço muda: a seta no paiol mostra quanto pagam hoje.',
+      serve: (e) => Boolean(e.negocio) && PRODUTOS.some((p) => (e.negocio!.paiol[p] ?? 0) > 0 && o.regras.precoDeHoje(e, p, agora()).parte !== 1),
+      feita: () => o.assunto() === 'paiol',
+      alvo: () => o.mundo.sedeNaTela('paiol'),
+    },
+  ];
+
+  let atual: Novidade | null = null;
+  let quadro = 0;
+
+  function acabar(qual: Novidade): void {
+    vistas.add(qual.id);
+    guardar('novidades', [...vistas].join(','));
+    if (atual === qual) esconder();
+  }
+
+  function esconder(): void {
+    atual = null;
+    cancelAnimationFrame(quadro);
+    cartao.hidden = mao.hidden = true;
+  }
+
+  /** A mãozinha, a cada quadro: o mapa pode estar andando. Fora da tela, ela encosta na beira daquele lado. */
+  function animar(ms: number): void {
+    quadro = requestAnimationFrame(animar);
+    if (!atual) return;
+    const em = atual.alvo();
+    const { clientWidth: l, clientHeight: a } = o.raiz;
+    const aperto = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, Math.sin(((ms % CICLO_MS) / CICLO_MS) * Math.PI * 2));
+    const x = Math.min(l - 40, Math.max(20, em.x));
+    const y = Math.min(a - 60, Math.max(20, em.y));
+    mao.style.transform = `translate(${x - 16}px, ${y - 4}px) scale(${1 - 0.14 * aperto})`;
+    mao.hidden = false;
+  }
+
+  return {
+    cartao,
+    get ativa() {
+      return atual !== null;
+    },
+    /** A cada mudança e a cada meio segundo. */
+    conferir(eventos: readonly Evento[]) {
+      const { estado } = o.jogo;
+      for (const n of NOVIDADES) if (!vistas.has(n.id) && n.serve(estado) && n.feita(eventos)) acabar(n);
+      // Com um painel aberto ou o menu, a mãozinha sai da frente.
+      const livre = !o.ocupada() && o.assunto() === null && !o.sementesAbertas();
+      const proxima = livre ? (NOVIDADES.find((n) => !vistas.has(n.id) && n.serve(estado)) ?? null) : null;
+      if (proxima === atual) return;
+      esconder();
+      if (!proxima) return;
+      atual = proxima;
+      texto.textContent = proxima.texto;
+      cartao.hidden = false;
+      quadro = requestAnimationFrame(animar);
+    },
+    destruir() {
+      cancelAnimationFrame(quadro);
+      mao.remove();
+    },
+  };
+}

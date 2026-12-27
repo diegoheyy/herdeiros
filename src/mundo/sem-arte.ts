@@ -55,7 +55,7 @@ const tramo = (cor: string, lado: 1 | -1, quantos = 1): Forma => [
 ];
 
 const CHAO: Record<string, string> = { seco: '#eee5cf', limpo: '#d3dab2', preparado: '#9c7556', molhado: '#7b5946', estradaX: '#f2e4c8', estradaY: '#f2e4c8' };
-const FRUTO: Record<string, string> = { alface: '#92a968', cenoura: '#e38d4f', milho: '#efc65f' };
+const FRUTO: Record<string, string> = { alface: '#92a968', cenoura: '#e38d4f', milho: '#efc65f', tomate: '#d9584a', batata: '#dcb47a', feijao: '#e2b878', morango: '#d6453f', abobora: '#eda23d', trigo: '#e3b24c', cana: '#c3b458' };
 const CENARIO: Record<string, Forma> = {
   cercaX: tramo('#c0b09c', 1),
   cercaY: tramo('#c0b09c', -1),
@@ -78,6 +78,10 @@ const CENARIO: Record<string, Forma> = {
   ovo: bloco('#fbf5e8', 34, 42, 8),
   capimCortado: bloco('#b8c981', 70, 12, 4),
   porteiraFrente: bloco('#987252', 14, 70, 4),
+  quadro: bloco('#dfc29a', 110, 90),
+  paiol1: bloco('#c8a076', 130, 100, 30),
+  paiol2: bloco('#c8a076', 180, 120, 36),
+  paiol3: bloco('#c8a076', 220, 140, 40),
 };
 
 function formaDe(nome: NomeDaFigura): Forma {

@@ -1,6 +1,7 @@
 import { type IdMelhoria,
-  CULTURAS,
   FERRAMENTAS,
+  PRODUTOS,
+  TODAS_AS_CULTURAS,
   LOTE_DA_SEDE,
   MELHORIAS,
   QUADRADOS_NO_LOTE,
@@ -22,11 +23,14 @@ import { type IdMelhoria,
   type IdCultura,
   type IdFerramenta,
   type Mudanca,
+  type Produtos,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
 import { impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto, tempoDaCultura } from './contas';
+import { criarApresentacoes } from './apresentar';
+import { marcaDoRelogio } from './negocio';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
 import { icone } from './icones';
@@ -66,7 +70,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const moedasNaTela = el('div', { class: 'conta papel', id: 'moedas', 'aria-hidden': 'true' }, icone('moeda'), valorDasMoedas);
   const valorDoCestoNaTela = el('b');
   const enchimento = el('i', { class: 'enchimento' });
-  const cestoNaTela = el('div', { class: 'conta papel', id: 'cesto', 'aria-hidden': 'true' }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)));
+  const cestoNaTela = el('button', { type: 'button', class: 'conta papel', id: 'cesto', aoClicar: () => guardarCesto() }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)), icone('paiol', 'vai-ao-paiol'));
   const botaoDoMenu = el('button', { type: 'button', class: 'redondo papel', id: 'abrir-menu', 'aria-label': 'Menu', title: 'Menu', aoClicar: () => menu.abrir() }, icone('menu'));
   const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDoMenu);
 
@@ -98,7 +102,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   botoes.semente.append(etiqueta);
   const ferramentas = el('div', { class: 'ferramentas papel', id: 'ferramentas', role: 'toolbar', 'aria-label': 'Ferramentas' }, ...FERRAMENTAS.map((id) => botoes[id]));
 
-  const cartoes = CULTURAS.map((id) => {
+  const cartoes = TODAS_AS_CULTURAS.map((id) => {
     const preco = el('span', { class: 'valor' });
     const botao = el(
       'button',
@@ -114,8 +118,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
   const ganhoDaVenda = el('b');
+  const setaDaVenda = el('span', { class: 'seta-da-venda' });
   const nomeDaVenda = el('span', {}, 'Vender');
-  const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: vender }, icone('caminhonete'), nomeDaVenda, ganhoDaVenda);
+  const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: () => vender() }, icone('caminhonete'), nomeDaVenda, ganhoDaVenda, setaDaVenda);
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
   const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
@@ -157,6 +162,20 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     aoAcabar: () => avisar('Agora é com você. Quando o ovo aparecer no ninho, toque nele.'),
   });
   camada.querySelector('.avisos')!.prepend(tutorial.cartao);
+  const apresentacoes = criarApresentacoes({
+    raiz,
+    camada,
+    jogo,
+    regras,
+    mundo,
+    hora,
+    cesto: cestoNaTela,
+    semente: botoes.semente,
+    assunto: () => assunto?.tipo ?? null,
+    sementesAbertas: () => sementesAbertas,
+    ocupada: () => menu.aberto || tutorial.ativo,
+  });
+  camada.querySelector('.avisos')!.prepend(apresentacoes.cartao);
 
   function rever(): void {
     menu.fechar();
@@ -217,7 +236,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -287,6 +306,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function mostrarNumeros(): void {
     const { estado } = jogo;
     const noCesto = quantosNoCesto(estado.cesto);
+    const { negocio } = estado;
+    const agora = tempoDeJogo(estado.relogio, hora());
+    const tudo = noCesto + (negocio ? quantosNoCesto(negocio.paiol) : 0);
+    const guarda = Boolean(negocio) && noCesto > 0;
+    cestoNaTela.classList.toggle('guarda', guarda);
+    cestoNaTela.setAttribute('aria-label', `Cesto: ${noCesto} de ${regras.tamanhoDoCesto(estado)}${guarda ? '. Toque para guardar no paiol' : ''}`);
+    cestoNaTela.tabIndex = guarda ? 0 : -1;
     const cabem = regras.tamanhoDoCesto(estado);
     escrever(numeros, `${moedas(estado.moedas)}, cesto ${noCesto} de ${cabem}`);
     escrever(valorDoCestoNaTela, `${numero(noCesto)}/${numero(cabem)}`);
@@ -294,8 +320,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     cestoNaTela.classList.toggle('cheio', noCesto >= cabem);
 
     mostrarCaminhonete();
-    escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(regras.valorDoCesto(estado))}`);
+    const valor = tudo === 0 ? 0 : negocio ? regras.valorDaVenda(estado, agora) : regras.valorDoCesto(estado);
+    escrever(ganhoDaVenda, tudo === 0 ? '' : `+${numero(valor)}`);
+    // A seta diz se hoje se paga mais ou menos que o comum.
+    const comum = negocio ? PRODUTOS.reduce((s, p) => s + regras.precoDeVenda(p) * ((estado.cesto[p] ?? 0) + (negocio.paiol[p] ?? 0)), 0) : 0;
+    const seta = !negocio || tudo === 0 ? '' : valor > comum * 1.03 ? 'sobe' : valor < comum * 0.97 ? 'desce' : '';
+    if (setaDaVenda.dataset['seta'] !== seta) {
+      setaDaVenda.dataset['seta'] = seta;
+      setaDaVenda.replaceChildren(...(seta ? [icone(seta)] : []));
+    }
     const precos = [...MELHORIAS.map((m) => regras.precoDaMelhoria(estado, m)), regras.proximaCasa(estado)?.preco ?? null, regras.precoDaGalinha(estado)];
+    const oferta = regras.ofertaDeLicenca(estado);
+    if (oferta?.culturas.length) precos.push(oferta.preco);
     botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas));
 
     for (const { id, botao, preco } of cartoes) {
@@ -314,13 +350,19 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   /** Com a sede fora da tela não se vê a caminhonete sair: o botão conta. Com ela à vista, basta olhar. */
   function mostrarCaminhonete(): void {
-    const vazio = quantosNoCesto(jogo.estado.cesto) === 0;
+    const vazio = quantosParaVender() === 0;
     const { naEstrada, aVista } = mundo.caminhonete;
     const conta = vazio && naEstrada && !aVista;
     botaoVender.classList.toggle('sumido', vazio && !conta);
     // Com o cesto cheio e ela fora, o botão também diz por que não vende.
     botaoVender.classList.toggle('na-estrada', naEstrada && (!vazio || conta));
     escrever(nomeDaVenda, naEstrada && (!vazio || conta) ? 'Na estrada' : 'Vender');
+  }
+
+  /** O que a caminhonete leva se vender agora: o cesto e, com os pedidos abertos, o paiol. */
+  function quantosParaVender(): number {
+    const { cesto, negocio } = jogo.estado;
+    return quantosNoCesto(cesto) + (negocio ? quantosNoCesto(negocio.paiol) : 0);
   }
 
   /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
@@ -406,7 +448,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const nova = icone(cultura, 'etiqueta');
     etiqueta.replaceWith(nova);
     etiqueta = nova;
-    const liberadas = regras.casaLibera(jogo.estado.casa).culturas;
+    const liberadas = regras.culturasLiberadas(jogo.estado);
+    sementes.classList.toggle('muitas', liberadas.length > 3);
     if (!liberadas.includes(cultura)) escolher(liberadas[0]!);
     for (const { id, botao } of cartoes) {
       botao.setAttribute('aria-pressed', String(id === cultura));
@@ -414,8 +457,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     sementes.hidden = !sementesAbertas || assunto !== null;
     camada.classList.toggle('comprando', assunto !== null);
+    apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
   }
 
+  /** O que o relógio muda no painel aberto. */
+  let marca = '';
   function mostrarPainel(): void {
     const foco = document.activeElement instanceof HTMLElement && lugarDoPainel.contains(document.activeElement) ? document.activeElement.dataset['foco'] : undefined;
     const painel =
@@ -429,13 +475,27 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         aoComprarQuarto: (quarto) => comprar({ tipo: 'comprarQuarto', em: hora(), quarto }),
         aoMelhorarCasa: () => comprar({ tipo: 'melhorarCasa', em: hora() }),
         aoComprarGalinha: () => comprar({ tipo: 'comprarGalinha', em: hora() }),
+        hora,
+        aoAvisar: (texto) => {
+          tocarSom('recusa');
+          avisar(texto);
+        },
+        aoGuardar: guardarCesto,
+        aoVender: (itens) => vender(itens),
+        aoMelhorarPaiol: () => comprar({ tipo: 'melhorarPaiol', em: hora() }),
+        aoEntregar: (vaga) => comprar({ tipo: 'entregarPedido', em: hora(), vaga }),
+        aoTrocar: (vaga) => comprar({ tipo: 'trocarPedido', em: hora(), vaga }),
+        aoComprarLicenca: (nova) => comprar({ tipo: 'comprarLicenca', em: hora(), cultura: nova }),
         aoFaltar: (quanto) => {
           tocarSom('recusa');
           avisar(faltam(quanto));
         },
       });
     if (!painel) assunto = null;
+    const rolagem = lugarDoPainel.firstElementChild?.getAttribute('aria-label') === painel?.getAttribute('aria-label') ? (lugarDoPainel.firstElementChild?.scrollTop ?? 0) : 0;
     lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+    if (painel) painel.scrollTop = rolagem;
+    marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
     if (foco) painel?.querySelector<HTMLElement>(`[data-foco="${foco}"]`)?.focus();
   }
 
@@ -486,7 +546,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     jogo.desfazer(hora());
   }
 
-  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' }>): void {
+  function comprar(acao: Extract<Acao, { tipo: 'comprarLote' | 'comprarMelhoria' | 'comprarQuarto' | 'melhorarCasa' | 'comprarGalinha' | 'melhorarPaiol' | 'entregarPedido' | 'trocarPedido' | 'comprarLicenca' }>): void {
     const eventos = fazer(acao);
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     if (acao.tipo === 'comprarLote' || acao.tipo === 'comprarQuarto') {
@@ -498,11 +558,29 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       responder('A casa cresceu!');
     }
     if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
+    if (acao.tipo === 'melhorarPaiol') responder('O paiol cresceu!');
+    if (acao.tipo === 'entregarPedido') {
+      abrirPainel(null);
+      responder('A caminhonete foi entregar o pedido.');
+    }
+    if (acao.tipo === 'comprarLicenca') {
+      abrirPainel(null);
+      responder(`Licença sua! Agora dá para plantar ${NOME_DA_CULTURA[acao.cultura].toLowerCase()}.`);
+    }
   }
 
-  function vender(): void {
+  function vender(itens?: Produtos): void {
     if (mundo.caminhonete.naEstrada) return avisar('A caminhonete foi vender e já volta.');
-    fazer({ tipo: 'vender', em: hora() });
+    fazer({ tipo: 'vender', em: hora(), ...(itens && { itens }) });
+  }
+
+  /** Um toque no cesto leva o que há nele para o paiol. */
+  function guardarCesto(): void {
+    if (!jogo.estado.negocio || quantosNoCesto(jogo.estado.cesto) === 0) return;
+    const eventos = fazer({ tipo: 'guardar', em: hora() });
+    if (eventos.some((e) => e.tipo === 'recusou')) return;
+    const situacao = regras.situacaoDoPaiol(jogo.estado)!;
+    responder(situacao.quaseCheio ? `Guardado. O paiol está quase cheio: ${situacao.usado} de ${situacao.cabe}.` : 'Guardado no paiol.');
   }
 
   // ---------------------------------------------------------------- toque no mapa
@@ -547,6 +625,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const { arrumado } = estado.galinheiro;
     if (coisa === 'casa') return abrirPainel({ tipo: 'melhorias' });
     if (coisa === 'caminhonete') return vender();
+    if (coisa === 'quadro') return abrirPainel({ tipo: 'pedidos' });
+    if (coisa === 'paiol') return abrirPainel({ tipo: 'paiol' });
     if (!arrumado) return void fazer({ tipo: 'arrumarGalinheiro', em: hora() });
     const agora = tempoDeJogo(estado.relogio, hora());
     if (coisa === 'ninho') return void fazer({ tipo: 'recolherOvos', em: hora() });
@@ -560,7 +640,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const agora = tempoDeJogo(jogo.estado.relogio, em);
     const esperando = jogo.estado.galinheiro.galinhas.flatMap((g, i) => (regras.situacaoDaGalinha(g, agora) === 'chocando' ? [] : [i]));
     if (esperando.length === 0) return avisar('As galinhas já comeram.');
-    const comida = (): IdRacao | null => ((jogo.estado.cesto.milho ?? 0) > 0 ? 'milho' : (jogo.estado.cesto.alface ?? 0) > 0 ? 'alface' : null);
+    const tem = (r: IdRacao) => (jogo.estado.cesto[r] ?? 0) + (jogo.estado.negocio?.paiol[r] ?? 0) > 0;
+    const comida = (): IdRacao | null => (tem('milho') ? 'milho' : tem('alface') ? 'alface' : null);
     if (!comida()) return avisar('Galinha come alface ou milho do cesto. Colha primeiro.');
     jogo.comecarGesto();
     for (const galinha of esperando) {
@@ -602,6 +683,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         pulsar(evento.melhoria);
       }
       if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
+      if (evento.tipo === 'pedidoPago') avisar(`Pedido entregue! +${numero(evento.experiencia)} de experiência.`);
+      if (evento.tipo === 'subiuDeNivel') avisar(`Nível ${evento.nivel}!`);
     }
     if (acao.tipo === 'desfazer') {
       esconderBolha(); // o "+15" de uma venda que não houve
@@ -619,9 +702,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarNumeros();
     mostrarDesfazer();
     tutorial.conferir();
-    const obra = estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
+    apresentacoes.conferir(eventos);
+    const obra = estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro;
     if (obra) mostrarEscolhas();
-    if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias)) {
+    if (assunto && (obra || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
       mostrarEscolhas();
     }
@@ -647,6 +731,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       : acao.tipo === 'comprarQuarto' ? regras.precoDoQuarto(estado, acao.quarto)
       : acao.tipo === 'melhorarCasa' ? (regras.proximaCasa(estado)?.preco ?? null)
       : acao.tipo === 'comprarGalinha' ? regras.precoDaGalinha(estado)
+      : acao.tipo === 'melhorarPaiol' ? (regras.situacaoDoPaiol(estado)?.precoDaMelhoria ?? null)
+      : acao.tipo === 'comprarLicenca' ? (regras.ofertaDeLicenca(estado)?.preco ?? null)
       : null;
     return preco !== null && preco > estado.moedas ? faltam(preco - estado.moedas) : RECUSAS.faltaDinheiro;
   }
@@ -683,7 +769,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const daVez = FERRAMENTAS[Number(e.key) - 1];
     if (daVez === 'semente' && ferramenta === 'semente') {
       // De novo no 4: passa para a próxima cultura.
-      const liberadas = regras.casaLibera(jogo.estado.casa).culturas;
+      const liberadas = regras.culturasLiberadas(jogo.estado);
       escolherCultura(liberadas[(liberadas.indexOf(cultura) + 1) % liberadas.length]!);
       sementesAbertas = true;
       mostrarEscolhas();
@@ -703,10 +789,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   window.addEventListener('keydown', aoApertarTecla);
   window.addEventListener('resize', aoMudarTamanho);
   const relogio = setInterval(() => {
+    apresentacoes.conferir([]);
     cuidarDosRecados();
     tutorial.conferir(); // a planta fica pronta sem ação nenhuma
     mostrarCaminhonete();
     arrumar();
+    if (assunto && (assunto.tipo === 'pedidos' || assunto.tipo === 'paiol') && marcaDoRelogio({ regras, estado: jogo.estado, hora }) !== marca) {
+      mostrarPainel();
+      mostrarNumeros();
+    }
   }, 500);
   const cancelar = [
     jogo.aoMudar(aoMudar),
@@ -722,6 +813,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   mostrarNumeros();
   mostrarEscolhas();
   tutorial.abrir();
+  apresentacoes.conferir([]);
   cuidarDosRecados();
 
   return {
@@ -738,6 +830,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       window.removeEventListener('resize', aoMudarTamanho);
       menu.destruir();
       tutorial.destruir();
+      apresentacoes.destruir();
       camada.remove();
     },
   };

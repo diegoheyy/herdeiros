@@ -32,8 +32,10 @@ import {
   PRECO_DOS_QUARTOS,
   PRECO_DO_SEGUNDO_LOTE,
   SUBIDA_DA_GALINHA,
+  SUBIDA_DA_GALINHA_A_MAIS,
   SUBIDA_DO_LOTE,
   SUBIDA_POR_NIVEL,
+  VAGAS_A_MAIS_DE_GALINHA,
 } from '../dados';
 
 const NIVEL_MAXIMO: Readonly<Record<IdMelhoria, number>> = {
@@ -66,11 +68,13 @@ export function proximaCasa({ casa }: Estado): { nivel: NivelDaCasa; preco: numb
   return { nivel, preco: PRECO_DA_CASA[nivel] };
 }
 
-export function precoDaGalinha({ casa, galinheiro }: Estado): number | null {
+export function precoDaGalinha({ casa, galinheiro, negocio }: Estado): number | null {
   const tem = galinheiro.galinhas.length;
-  if (!galinheiro.arrumado || tem >= CASA_LIBERA[casa].galinhas) return null;
+  if (!galinheiro.arrumado || tem >= CASA_LIBERA[casa].galinhas + (negocio ? VAGAS_A_MAIS_DE_GALINHA : 0)) return null;
   // A primeira veio de graça.
-  return Math.round(PRECO_DA_GALINHA * (1 + SUBIDA_DA_GALINHA) ** (tem - 1));
+  const daCasa = Math.min(tem, CASA_LIBERA[casa].galinhas) - 1;
+  const aMais = tem - 1 - daCasa;
+  return Math.round(PRECO_DA_GALINHA * (1 + SUBIDA_DA_GALINHA) ** daCasa * (1 + SUBIDA_DA_GALINHA_A_MAIS) ** aMais);
 }
 
 export function precoDoLote(estado: Estado, endereco: EnderecoLote): number | null {

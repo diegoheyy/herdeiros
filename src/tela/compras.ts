@@ -8,6 +8,8 @@ import {
   cantoDoQuarto,
   LADO_DO_QUARTO,
   type EnderecoLote,
+  type IdCultura,
+  type Produtos,
   type Estado,
   type IdMelhoria,
   type IdQuarto,
@@ -16,6 +18,7 @@ import {
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
+import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
 import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero } from './textos';
 
 /**
@@ -27,7 +30,9 @@ import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltam, moedas, numero
 export type Assunto =
   | { readonly tipo: 'melhorias' }
   | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
-  | { readonly tipo: 'quarto'; readonly quarto: IdQuarto };
+  | { readonly tipo: 'quarto'; readonly quarto: IdQuarto }
+  | { readonly tipo: 'pedidos' }
+  | { readonly tipo: 'paiol' };
 
 export interface OpcoesDoPainel {
   readonly regras: Regras;
@@ -39,6 +44,14 @@ export interface OpcoesDoPainel {
   aoComprarQuarto(quarto: IdQuarto): void;
   aoMelhorarCasa(): void;
   aoComprarGalinha(): void;
+  hora(): number;
+  aoAvisar(texto: string): void;
+  aoGuardar(): void;
+  aoVender(itens: Produtos): void;
+  aoMelhorarPaiol(): void;
+  aoEntregar(vaga: number): void;
+  aoTrocar(vaga: number): void;
+  aoComprarLicenca(cultura: IdCultura): void;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -52,6 +65,8 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
+  if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
+  if (assunto.tipo === 'paiol') return painelDoPaiol(o);
   return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
 }
 
@@ -107,6 +122,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
   return moldura(
     'Melhorias',
     o,
+    ...linhasDoNivel(o),
     ...linhasDaFazenda(o),
     ...MELHORIAS.map((id) => {
       const preco = o.regras.precoDaMelhoria(o.estado, id);
@@ -123,7 +139,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
   );
 }
 
-function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElement[]): HTMLElement {
+export function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElement[]): HTMLElement {
   return el(
     'section',
     { class: 'painel papel', id: 'painel', 'aria-label': titulo },
@@ -137,12 +153,12 @@ function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElement[]): H
   );
 }
 
-function linha(desenho: NomeDoIcone, nome: string, ganho: string, acao: HTMLElement): HTMLElement {
+export function linha(desenho: NomeDoIcone, nome: string, ganho: string, acao: HTMLElement): HTMLElement {
   return el('div', { class: 'compra' }, icone(desenho), el('div', { class: 'ganho' }, el('strong', {}, nome), el('span', {}, ganho)), acao);
 }
 
 /** Sem moeda bastante o botão continua ali e responde: diz quanto falta, em vez de ficar mudo. */
-function botaoDePreco(preco: number, rotulo: string, o: OpcoesDoPainel, comprar: () => void): HTMLElement {
+export function botaoDePreco(preco: number, rotulo: string, o: OpcoesDoPainel, comprar: () => void): HTMLElement {
   const falta = preco - o.estado.moedas;
   return el(
     'button',

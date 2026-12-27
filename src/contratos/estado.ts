@@ -10,6 +10,7 @@ import {
   type EnderecoQuadrado,
 } from './medidas';
 import type { NiveisDasMelhorias } from './melhorias';
+import type { Negocio } from './negocio';
 import type { Produtos, Quantidades } from './planta';
 import type { QuartosDoJogador } from './quarto';
 import type { Relogio } from './tempo';
@@ -49,6 +50,8 @@ export interface Estado {
   readonly galinheiro: Galinheiro;
   /** `null` com a caminhonete na porteira. */
   readonly viagem: Viagem | null;
+  /** Pedidos, paiol, preços e licenças. Ausente: ainda não abriram (ver `negocio.ts`). */
+  readonly negocio?: Negocio;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

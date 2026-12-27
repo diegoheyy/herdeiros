@@ -1,6 +1,6 @@
 // O quintal das galinhas: galinheiro (velho e arrumado), ninho, comedouro e ovo.
 (function (g) {
-  const { P, COR: C, ZH, SOMBRA } = g.CENA; const { sombra, luz, varia, mistura, elipse, curva, casco } = g.T; const { LISTA, chapa, bolha, sombras, sCaixa, sCil, sOval, caixa, em, capim } = g.MVP; const { ret, naFrente, noLado, area, multiplica, telhas, cumeeira } = g.CASAS; const PI = Math.PI;
+  const { P, COR: C, ZH, SOMBRA } = g.CENA; const { sombra, luz, varia, mistura, elipse, curva, casco } = g.T; const { LISTA, chapa, bolha, sombras, sCaixa, sCil, sOval, caixa, tubo, em, capim } = g.MVP; const { ret, naFrente, noLado, area, multiplica, telhas, cumeeira } = g.CASAS; const PI = Math.PI;
   const PALHA = '#e3c27a', PALHAS = ['#ecd08c', '#d9b566', '#f3dc9f', '#cda65a'];
   const entre = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
   const palhinha = (t, x, y, rx, ry, n, c = 13) => { for (let i = 0; i < n; i++) { const a = t.r() * 2 * PI, k = Math.sqrt(t.r()), X = x + Math.cos(a) * rx * k, Y = y + Math.sin(a) * ry * k, u = (t.r() - .5) * 1.5; t.linha([[X - Math.cos(u) * c / 2, Y - Math.sin(u) * c / 4], [X + Math.cos(u) * c / 2, Y + Math.sin(u) * c / 4]], { w: 2, cor: PALHAS[i % 4], trem: .2 }); } };
@@ -115,4 +115,42 @@
   // ---------- mourão da frente da porteira: o mesmo desenho, recortado. A caminhonete passa entre os dois ----------
   { const p = LISTA['cenario/porteira'], q = p.quadros[0]; LISTA['cenario/porteiraFrente'] = { modo: 'parada', novo: true, area: p.area, quadros: [{ semente: q.semente, d: t => { t.c.beginPath(); t.c.rect(-140, -180, 118, 360); t.c.clip(); q.d(t); } }] }; }
   g.QUINTAL = { ovo };
+  // ================= Etapa 2: quadro de pedidos e paiol =================
+  const tabua = (t, pts, cor, w = 2.2, o = {}) => t.forma(pts, { cor, r: 1.2, w, trem: .3, ...o });
+
+  // ---------- quadro de pedidos: três papéis num quadro com telhadinho ----------
+  function quadroDePedidos(t) { const q = (x, z) => P(x, 0, z), mad = '#c8a076';
+    for (const x of [-.52, .52]) caixa(t, x - .06, -.06, 0, .12, .12, 1.2, '#a97f59', { w: 2, wi: 1.1 });
+    tabua(t, [q(-.62, 1.16), q(.62, 1.16), q(.62, .42), q(-.62, .42)], '#dfc29a', 2.6, { dentro: () => { for (const z of [.66, .9]) t.linha([q(-.62, z), q(.62, z)], { w: 1.1, cor: '#a97f59' }); } });
+    [[-.38, .02, '#fbf5e8'], [0, -.03, '#fdf0c4'], [.38, .01, '#fbf5e8']].forEach(([x, dz, cor], i) => { tabua(t, [q(x - .15, 1.06 + dz), q(x + .15, 1.06 + dz), q(x + .15, .56 + dz), q(x - .15, .56 + dz)], cor, 1.6);
+      for (const z of [.93, .84, .75]) t.linha([q(x - .09, z + dz), q(x + (z < .8 ? .02 : .09), z + dz)], { w: 1.4, cor: '#987252' }); const [a, b] = q(x, 1.04 + dz); t.forma(elipse(a, b, 3.6, 3.6), { cor: ['#cf6f5c', '#6f8a57', '#9bb9c2'][i], r: 0, w: 1.3 }); });
+    tabua(t, [P(-.78, -.2, 1.34), P(.78, -.2, 1.34), P(.78, .12, 1.18), P(-.78, .12, 1.18)], C.telha || '#cd8a6a', 2.4);
+    for (let i = 1; i < 8; i++) { const x = -.78 + i * .195; t.linha([P(x, -.2, 1.34), P(x, .12, 1.18)], { w: 1.2, cor: '#a2664c' }); } }
+  LISTA['cenario/quadro'] = { modo: 'parada', novo: true, area: [240, 240, 120, 190], quadros: [{ semente: 41, d: quadroDePedidos }], s: sombras(sCaixa(-.62, -.08, 1.3, .16, 1.1)) };
+
+  // ---------- paiol: cresce com as melhorias ----------
+  function saco(t, x, y, k = 1, cor = '#ead9b0') { const [X, Y] = P(x, y); t.forma([[X - 13 * k, Y], [X - 14 * k, Y - 15 * k], [X - 6 * k, Y - 25 * k], [X - 8 * k, Y - 31 * k], [X + 8 * k, Y - 31 * k], [X + 6 * k, Y - 25 * k], [X + 14 * k, Y - 15 * k], [X + 13 * k, Y], [X, Y + 3 * k]], { cor, curva: true, w: 2, trem: .3, sombra: [[[X + 4, Y - 40], [X + 24, Y - 30], [X + 24, Y + 9], [X + 1, Y + 9]]], corS: '#cdb583' }); t.linha([[X - 7 * k, Y - 25 * k], [X + 7 * k, Y - 25 * k]], { w: 3, cor: '#987252' }); }
+  function galpao(t, L, F, H) { const mad = '#dfc29a', lado = '#b89068', x0 = -L, x1 = L, y0 = -F, y1 = F, topo = H + .55;
+    // oitão do lado, em sombra
+    tabua(t, [P(x1, y1, 0), P(x1, y1, H), P(x1, 0, topo), P(x1, y0, H), P(x1, y0, 0)], lado);
+    for (let y = y0 + .22; y < y1; y += .22) t.linha([P(x1, y, .04), P(x1, y, H)], { w: 1.1, cor: '#8a684a' });
+    // água de trás e frente de tábuas
+    tabua(t, [P(x0 - .12, y0 - .12, H - .02), P(x1 + .12, y0 - .12, H - .02), P(x1 + .12, 0, topo), P(x0 - .12, 0, topo)], '#8fadb6');
+    tabua(t, [P(x0, y1, 0), P(x0, y1, H), P(x1, y1, H), P(x1, y1, 0)], mad);
+    for (let x = x0 + .2; x < x1; x += .2) t.linha([P(x, y1, .04), P(x, y1, H)], { w: 1.1, cor: '#a97f59' });
+    // porta dupla com o X
+    const a = -.34, b = .34, h = H * .72; tabua(t, [P(a, y1, 0), P(a, y1, h), P(b, y1, h), P(b, y1, 0)], '#987252');
+    for (const [p, q] of [[a, 0], [0, b]]) { t.linha([P(p, y1, .03), P(q, y1, h - .03)], { w: 2.6, cor: '#c8a076' }); t.linha([P(p, y1, h - .03), P(q, y1, .03)], { w: 2.6, cor: '#c8a076' }); } t.linha([P(0, y1, 0), P(0, y1, h)], { w: 2 });
+    // água da frente, de telha azul-acinzentada: se distingue da casa
+    tabua(t, [P(x0 - .14, y1 + .18, H - .06), P(x1 + .14, y1 + .18, H - .06), P(x1 + .12, 0, topo), P(x0 - .12, 0, topo)], '#9bb9c2', 2.6);
+    for (let x = x0 + .1; x < x1; x += .24) t.linha([P(x, y1 + .18, H - .06), P(x, 0, topo)], { w: 1.2, cor: '#6f929d' });
+    t.linha([P(x0 - .12, 0, topo), P(x1 + .12, 0, topo)], { w: 5.5 }); t.linha([P(x0 - .12, 0, topo), P(x1 + .12, 0, topo)], { w: 2.6, cor: '#c3d6da' }); }
+  function silo(t, x, y) { const [X, Y] = P(x, y), r = 31, h = 140; tubo(t, X, Y, r, r, h, '#c3d6da', { dentro: () => { for (const q of [.25, .5, .75]) t.linha(elipse(X, Y - h * q, r, r * .5, 0, 0, PI, 14), { w: 1.6, cor: '#7c9fab' }); } });
+    t.forma([...elipse(X, Y - h, r + 4, (r + 4) * .5, 0, 0, PI, 14), [X - 10, Y - h - 24], [X, Y - h - 30], [X + 10, Y - h - 24]], { cor: '#9bb9c2', r: 1.5, w: 2.4, sombra: [[[X + 4, Y - h - 40], [X + 50, Y - h], [X + 40, Y - h + 30], [X + 6, Y - h + 20]]] }); }
+  const PAIOIS = [
+    { L: .66, F: .46, H: .82, sacos: [[-.55, .72, .9]] },
+    { L: .9, F: .56, H: 1, sacos: [[-.75, .84, 1], [-.42, .96, .85], [.72, .88, .95]] },
+    { L: 1.05, F: .62, H: 1.16, silo: true, sacos: [[-.9, .92, 1], [-.56, 1.04, .9], [-.74, 1.12, .8], [.8, .96, 1], [1.05, .86, .85]] },
+  ];
+  PAIOIS.forEach((p, i) => { LISTA['cenario/paiol' + (i + 1)] = { modo: 'parada', novo: true, area: [460, 420, 220, 300], quadros: [{ semente: 47, d: t => { if (p.silo) silo(t, p.L + .5, -.3); galpao(t, p.L, p.F, p.H); p.sacos.forEach(([x, y, k]) => saco(t, x, y, k)); } }], s: sombras(sCaixa(-p.L, -p.F, p.L * 2, p.F * 2, p.H), ...(p.silo ? [sCil(p.L + .5, -.3, .24, 1.3)] : [])) }; });
 })(window);

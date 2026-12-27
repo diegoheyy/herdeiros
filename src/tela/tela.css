@@ -238,3 +238,39 @@ body:has(#medidor) .topo { margin-top: 88px; }
 @media (prefers-reduced-motion: no-preference) {
   .ferramenta.pulsa { animation: pulsa 1.2s ease-in-out; }
 }
+/* ---------- Etapa 2: paiol, pedidos e licenças ---------- */
+/* O cesto vira botão de guardar; sem o que guardar, o dedo passa para o mapa. */
+.tela button.conta { pointer-events: none; font-weight: 700; }
+.tela button.conta.guarda { pointer-events: auto; background: #e4ebc6; }
+.cheio.conta.guarda { background: #fbe3a4; }
+.conta .vai-ao-paiol { display: none; }
+.conta.guarda .vai-ao-paiol { display: inline-block; width: 24px; height: 24px; }
+.seta-da-venda:empty { display: none; }
+.seta-da-venda .icone { width: 16px; height: 16px; }
+.seta { width: 16px; height: 16px; }
+.valor .icone.seta { width: 14px; height: 14px; }
+.pedido { display: grid; gap: 1px; padding: 3px 0; }
+.pedido .preco { min-height: 44px; }
+.pedido + .pedido { border-top: 2px dashed #4a342a33; }
+.pedido.vazio { min-height: 44px; align-content: center; text-align: center; font-size: 14px; font-weight: 600; }
+.itens-do-pedido { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 15px; }
+.item-pedido { display: inline-flex; align-items: center; gap: 3px; }
+.item-pedido .icone { width: 21px; height: 21px; }
+.item-pedido.falta { color: var(--vermelho); }
+.pe-do-pedido { display: flex; align-items: center; gap: 8px; }
+.premio { display: flex; flex: 1; flex-wrap: wrap; gap: 2px 10px; }
+.tela .trocar { min-height: 44px; padding: 0 10px; border: 2px solid #4a342a59; border-radius: 12px; background: none; font-size: 14px; }
+.lotacao { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; font-size: 14px; }
+.lotacao.cheio { background: none; color: var(--vermelho); }
+.nada { padding: 6px 0; font-size: 14px; font-weight: 600; }
+.nivel { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.nivel .icone { width: 24px; height: 24px; }
+.nivel .trilho { flex: 1; height: 10px; }
+/* Muitas culturas: cinco por linha, só desenho, nome e preço. */
+.sementes.muitas { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px; }
+.sementes.muitas .cartao { grid-template: "icone" auto "nome" auto "valor" auto / minmax(0, 1fr); justify-items: center; min-height: 68px; padding: 3px 0; text-align: center; }
+.sementes.muitas .cartao .icone { width: 30px; height: 30px; }
+.sementes.muitas .cartao strong { font-size: 12px; letter-spacing: -0.03em; }
+.sementes.muitas .cartao .valor { font-size: 12.5px; }
+.sementes.muitas .cartao .valor .icone { width: 13px; height: 13px; }
+.sementes.muitas .cartao small { display: none; }

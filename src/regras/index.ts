@@ -1,7 +1,7 @@
 import {
-  CULTURAS,
   LOTE_DA_SEDE,
   PRODUTOS,
+  TODAS_AS_CULTURAS,
   chaveDoLote,
   comLote,
   eEstrada,
@@ -9,6 +9,7 @@ import {
   loteGuardado,
   mesmoLugar,
   quartoDoQuadrado,
+  sortear,
   tempoDeJogo,
   type Acao,
   type CriarRegras,
@@ -17,6 +18,7 @@ import {
   type Evento,
   type Galinha,
   type Galinheiro,
+  type IdCultura,
   type IdProduto,
   type MotivoDaRecusa,
   type Quadrado,
@@ -28,13 +30,19 @@ import {
   CASA_LIBERA,
   DADOS_DAS_CULTURAS,
   MOEDAS_NO_COMECO,
+  MOEDAS_POR_XP,
   RENDE_RACAO,
+  SEGUNDOS_ATE_NOVO_PEDIDO,
   SEGUNDOS_DA_VIAGEM,
   SUCATA,
-  VENDA_DO_OVO,
   VIZINHA_DA,
+  XP_A_CADA_COLHEITAS,
 } from '../dados';
 import { criarCrescimento } from './crescimento';
+import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
+import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
+import { estoque, guardarNoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
+import { comPedidoNovo, faltaPara, negocioNovo, pedidosNoQuadro } from './pedidos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import {
   alcance,
@@ -62,9 +70,13 @@ import { comCaminhoneteDeVolta, voltaEm } from './viagem';
  * | `galinhas.ts` | quando o ovo sai e quantos há no ninho |
  * | `precos.ts` | preços, o que é do jogador, alcance da mão e tamanho do cesto |
  * | `viagem.ts` | quando a caminhonete volta com a moeda |
+ * | `pedidos.ts` | o quadro de pedidos (Etapa 2) |
+ * | `paiol.ts` | o que se guarda e quanto cabe (Etapa 2) |
+ * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
+ * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote }) => {
+export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false }) => {
   const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
   const duracaoDaViagem = SEGUNDOS_DA_VIAGEM * 1000;
   const lote: Regras['lote'] = (estado, endereco) =>
@@ -82,11 +94,82 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
 
       case 'vender': {
         if (estado.viagem) return recusar('caminhoneteFora');
-        if (somar(estado.cesto) === 0) return recusar('cestoVazio');
-        const moedas = valorDoCesto(estado);
-        eventos.push({ tipo: 'caminhoneteSaiu', itens: estado.cesto, moedas });
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        // Com os pedidos abertos, o cesto e o paiol valem como um só.
+        const negocio = etapa2 ? estado.negocio : undefined;
+        const tudo = negocio ? estoque(estado) : estado.cesto;
+        const itens = negocio && acao.itens ? acao.itens : tudo;
+        if (somar(itens) === 0) return recusar('cestoVazio');
+        if (Object.entries(itens).some(([p, n]) => n > (tudo[p as IdProduto] ?? 0))) return recusar('faltaProduto');
         const saiuEm = tempoDeJogo(estado.relogio, acao.em);
-        return { ...estado, cesto: {}, viagem: { saiuEm, itens: estado.cesto, moedas } };
+        if (!negocio) {
+          const moedas = valorDoCesto(estado);
+          eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
+          return { ...estado, cesto: {}, viagem: { saiuEm, itens, moedas } };
+        }
+        const moedas = valorDaVenda(estado, itens, agora);
+        eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
+        const sem = semOsItens(estado, itens);
+        return {
+          ...sem,
+          negocio: { ...sem.negocio!, vendas: vendasDepois(negocio.vendas, itens, agora) },
+          viagem: { saiuEm, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) },
+        };
+      }
+
+      case 'guardar': {
+        if (!etapa2 || !estado.negocio) return recusar('pedidoIndisponivel');
+        if (somar(estado.cesto) === 0) return recusar('cestoVazio');
+        const guardado = guardarNoPaiol(estado);
+        if (!guardado) return recusar('paiolCheio');
+        eventos.push({ tipo: 'guardou', itens: guardado.itens });
+        return guardado.estado;
+      }
+
+      case 'melhorarPaiol': {
+        const { negocio } = estado;
+        if (!etapa2 || !negocio) return recusar('pedidoIndisponivel');
+        const custo = precoDoPaiol(negocio);
+        if (custo === null) return recusar('paiolNoMaximo');
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        const nivel = negocio.nivelDoPaiol + 1;
+        eventos.push({ tipo: 'melhorouPaiol', nivel, custo });
+        return { ...estado, moedas: estado.moedas - custo, negocio: { ...negocio, nivelDoPaiol: nivel } };
+      }
+
+      case 'entregarPedido': {
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        const vaga = etapa2 ? estado.negocio?.quadro[acao.vaga] : undefined;
+        if (!vaga || agora < vaga.chegaEm) return recusar('pedidoIndisponivel');
+        if (estado.viagem) return recusar('caminhoneteFora');
+        const { itens, moedas, experiencia } = vaga.pedido;
+        if (somar(faltaPara(estado, itens)) > 0) return recusar('faltaProduto');
+        eventos.push({ tipo: 'entregouPedido', vaga: acao.vaga }, { tipo: 'caminhoneteSaiu', itens, moedas });
+        const sem = semOsItens(estado, itens);
+        return {
+          ...sem,
+          negocio: comPedidoNovo(sem, acao.vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue),
+          viagem: { saiuEm: agora, itens, moedas, experiencia, pedido: true },
+        };
+      }
+
+      case 'trocarPedido': {
+        const agora = tempoDeJogo(estado.relogio, acao.em);
+        const vaga = etapa2 ? estado.negocio?.quadro[acao.vaga] : undefined;
+        if (!vaga || agora < vaga.chegaEm) return recusar('pedidoIndisponivel');
+        eventos.push({ tipo: 'trocouPedido', vaga: acao.vaga });
+        return { ...estado, negocio: comPedidoNovo(estado, acao.vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.trocado) };
+      }
+
+      case 'comprarLicenca': {
+        const { cultura } = acao;
+        const oferta = etapa2 ? ofertaDeLicenca(estado) : null;
+        if (!oferta?.culturas.includes(cultura)) return recusar('licencaNaoOferecida');
+        const { preco: custo } = oferta;
+        if (estado.moedas < custo) return recusar('faltaDinheiro');
+        eventos.push({ tipo: 'comprouLicenca', cultura, custo });
+        const negocio = estado.negocio!;
+        return { ...estado, moedas: estado.moedas - custo, negocio: { ...negocio, licencas: [...negocio.licencas, cultura] } };
       }
 
       case 'comprarLote': {
@@ -151,11 +234,14 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
         const galinha = galinhas[numero];
         if (!galinha) return estado;
         if (situacaoDaGalinha(galinha, agora) === 'chocando') return recusar('galinhaCheia');
-        const tem = estado.cesto[racao] ?? 0;
+        const tem = (etapa2 ? estoque(estado) : estado.cesto)[racao] ?? 0;
         if (tem === 0) return recusar('semComidaNoCesto');
         eventos.push({ tipo: 'alimentou', galinha: numero, racao });
+        const semRacao = etapa2 && estado.negocio
+          ? semOsItens(estado, { [racao]: 1 })
+          : { ...estado, cesto: { ...estado.cesto, [racao]: tem - 1 } };
         return comGalinheiro(
-          { ...estado, cesto: { ...estado.cesto, [racao]: tem - 1 } },
+          semRacao,
           {
             galinhas: galinhas.with(numero, { comeu: { racao, quando: agora } }),
             ovosGuardados: ovosGuardados + ovosDa(galinha, agora),
@@ -180,9 +266,22 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
         );
       }
 
-      default:
-        return trabalhar(estado, acao, crescimento.faseDaPlanta, eventos);
+      default: {
+        const liberadas = etapa2 ? culturasLiberadas(estado) : CASA_LIBERA[estado.casa].culturas;
+        const depois = trabalhar(estado, acao, crescimento.faseDaPlanta, liberadas, eventos);
+        if (!etapa2 || !depois.negocio || acao.tipo !== 'colher') return depois;
+        const colhidas = eventos.reduce((n, e) => n + (e.tipo === 'colheu' ? e.quantidade : 0), 0);
+        const negocio = comExperiencia(depois.negocio, pontosDaColheita(estado.relogio.ultimaHora, acao.alvos, colhidas), eventos);
+        return negocio === depois.negocio ? depois : { ...depois, negocio };
+      }
     }
+  }
+
+  /** Quando a casa com varanda fica pronta (ou na primeira ação de quem já a tem), os pedidos se abrem. */
+  function comPedidosAbertos(estado: Estado, em: number, eventos: Evento[]): Estado {
+    if (!etapa2 || estado.negocio || estado.casa < 3) return estado;
+    eventos.push({ tipo: 'abriuOsPedidos' });
+    return { ...estado, negocio: negocioNovo(estado, tempoDeJogo(estado.relogio, em)) };
   }
 
   return {
@@ -207,14 +306,22 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
       const eventos: Evento[] = [];
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const comMoeda = comCaminhoneteDeVolta(noHorario, tempoDeJogo(noHorario.relogio, acao.em), duracaoDaViagem, eventos);
-      return { estado: comAjudaDaVizinha(executar(comMoeda, acao, eventos), eventos), eventos };
+      const depois = comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos);
+      return { estado: comAjudaDaVizinha(depois, eventos), eventos };
     },
 
     lote,
     ...crescimento,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
-    precoDeVenda,
+    precoDeVenda: precoComum,
     valorDoCesto,
+    culturasLiberadas,
+    situacaoDoPaiol,
+    pedidos: pedidosNoQuadro,
+    precoDeHoje,
+    valorDaVenda: (estado, agora, itens) => valorDaVenda(estado, itens ?? estoque(estado), agora),
+    situacaoDoNivel,
+    ofertaDeLicenca,
     viagemVoltaEm: ({ viagem }) => viagem && voltaEm(viagem, duracaoDaViagem),
     precoDoLote,
     precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),
@@ -232,6 +339,15 @@ export const criarRegras: CriarRegras = ({ gerarLote }) => {
   };
 };
 
+/**
+ * Um ponto a cada tantas unidades, sem guardar a sobra: a conta sai de onde e quando se colheu,
+ * então colher uma de cada vez ou tudo de uma vez rende o mesmo na média.
+ */
+function pontosDaColheita(em: number, alvos: readonly EnderecoQuadrado[], colhidas: number): number {
+  const resto = sortear(em % 2147483647, alvos[0]!.x, alvos[0]!.y);
+  return Math.floor(colhidas / XP_A_CADA_COLHEITAS + resto);
+}
+
 const comGalinheiro = (estado: Estado, mudou: Partial<Galinheiro>): Estado => ({
   ...estado,
   galinheiro: { ...estado.galinheiro, ...mudou },
@@ -244,9 +360,10 @@ function trabalhar(
   estado: Estado,
   acao: AcaoNosQuadrados,
   faseDaPlanta: Regras['faseDaPlanta'],
+  liberadas: readonly IdCultura[],
   eventos: Evento[],
 ): Estado {
-  if (acao.tipo === 'plantar' && !CASA_LIBERA[estado.casa].culturas.includes(acao.cultura)) {
+  if (acao.tipo === 'plantar' && !liberadas.includes(acao.cultura)) {
     eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'culturaNaoLiberada' });
     return estado;
   }
@@ -342,13 +459,14 @@ function comAjudaDaVizinha(estado: Estado, eventos: Evento[]): Estado {
   return { ...estado, sementes: { ...estado.sementes, [cultura]: quantidade } };
 }
 
-const SEMENTE_MAIS_BARATA = Math.min(...CULTURAS.map((c) => DADOS_DAS_CULTURAS[c].semente));
+const SEMENTE_MAIS_BARATA = Math.min(...TODAS_AS_CULTURAS.map((c) => DADOS_DAS_CULTURAS[c].semente));
 
 function semSaida(estado: Estado): boolean {
   return (
     estado.moedas < SEMENTE_MAIS_BARATA &&
     somar(estado.sementes) === 0 &&
     somar(estado.cesto) === 0 &&
+    somar(estado.negocio?.paiol ?? {}) === 0 &&
     estado.viagem === null &&
     // Galinha com fome não tira ninguém do aperto. Ovo guardado ou a caminho, sim: ele vende.
     estado.galinheiro.ovosGuardados === 0 &&
@@ -358,15 +476,5 @@ function semSaida(estado: Estado): boolean {
 }
 
 function valorDoCesto({ cesto }: Estado): number {
-  return PRODUTOS.reduce((soma, p) => soma + precoDeVenda(p) * (cesto[p] ?? 0), 0);
-}
-
-function precoDeVenda(produto: IdProduto): number {
-  return produto === 'ovo' ? VENDA_DO_OVO : DADOS_DAS_CULTURAS[produto].venda;
-}
-
-function somar(quantidades: Readonly<Record<string, number>>): number {
-  let soma = 0;
-  for (const n of Object.values(quantidades)) soma += n;
-  return soma;
+  return PRODUTOS.reduce((soma, p) => soma + precoComum(p) * (cesto[p] ?? 0), 0);
 }

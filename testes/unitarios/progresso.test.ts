@@ -5,7 +5,7 @@ import { FORMATO_ATUAL } from '../../src/salvar';
 import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 import { desempacotar, empacotar, type ProgressoBruto } from '../../src/salvar/formato';
 import { COMECO, fazendaJogada } from './apoio';
-import { FORMATO_V3_DE_MENTIRA } from './versao-de-mentira';
+import { FORMATO_V4_DE_MENTIRA } from './versao-de-mentira';
 
 const ler = (arquivo: string) => JSON.parse(readFileSync(arquivo, 'utf8')) as ProgressoBruto;
 const V1 = 'testes/progressos/v1-exemplo.json';
@@ -31,7 +31,7 @@ describe('progresso salvo', () => {
     expect(desempacotar(JSON.parse(texto), FORMATO_ATUAL)).toEqual(estado);
   });
 
-  it('fazenda da versão 1 vira 2 sem perder nada: lote inteiro, casa maior e galinheiro por arrumar', () => {
+  it('fazenda da versão 1 vira 3 sem perder nada: lote inteiro, casa maior e galinheiro por arrumar', () => {
     const antigo = ler(V1);
     expect(antigo.versao).toBe(1);
     const { quartos, casa, galinheiro, viagem, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
@@ -45,19 +45,19 @@ describe('progresso salvo', () => {
     expect(cabecalho).toEqual(antigo.cabecalho);
     // Regravado, cada lote sai igualzinho ao que estava no aparelho.
     const regravado = empacotar({ ...resto, quartos, casa, galinheiro, viagem }, COMECO, FORMATO_ATUAL);
-    expect(regravado.versao).toBe(2);
+    expect(regravado.versao).toBe(3);
     expect(regravado.lotes).toEqual(antigo.lotes);
     expect(Object.keys(lotes)).toEqual(Object.keys(antigo.lotes));
   });
 
-  it('progresso da versão 1 passa pela 2 e abre numa versão 3 de mentira', () => {
+  it('progresso da versão 1 passa pela 3 e abre numa versão 4 de mentira', () => {
     const antigo = ler(V1);
-    const naV2 = desempacotar(antigo, FORMATO_ATUAL);
-    const naV3 = desempacotar(antigo, FORMATO_V3_DE_MENTIRA);
-    expect(naV3).toEqual(naV2);
-    const regravado = empacotar(naV3, COMECO, FORMATO_V3_DE_MENTIRA);
-    expect(regravado).toMatchObject({ versao: 3, cabecalho: { cofre: { moedas: naV2.moedas } } });
-    expect(desempacotar(regravado, FORMATO_V3_DE_MENTIRA)).toEqual(naV2);
+    const naHoje = desempacotar(antigo, FORMATO_ATUAL);
+    const naV4 = desempacotar(antigo, FORMATO_V4_DE_MENTIRA);
+    expect(naV4).toEqual(naHoje);
+    const regravado = empacotar(naV4, COMECO, FORMATO_V4_DE_MENTIRA);
+    expect(regravado).toMatchObject({ versao: 4, cabecalho: { cofre: { moedas: naHoje.moedas } } });
+    expect(desempacotar(regravado, FORMATO_V4_DE_MENTIRA)).toEqual(naHoje);
   });
 
   it('confere quartos, casa, galinheiro e viagem da versão 2', () => {

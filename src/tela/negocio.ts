@@ -1,0 +1,114 @@
+import {
+  PRODUTOS,
+  TODAS_AS_CULTURAS,
+  tempoDeJogo,
+  type IdProduto,
+  type Produtos,
+} from '../contratos';
+import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
+import { el } from './elementos';
+import { icone } from './icones';
+import { NOME_DA_CULTURA, numero } from './textos';
+
+/**
+ * PEDIDOS, PAIOL, NÍVEL E LICENÇAS
+ *
+ * Os painéis da Etapa 2: tocar no quadro, no paiol ou na casa. Tudo o que é conta vem das regras.
+ */
+export const nomeDoProduto = (p: IdProduto): string => (p === 'ovo' ? 'Ovo' : NOME_DA_CULTURA[p]);
+const iconeDoProduto = (p: IdProduto) => icone(p === 'ovo' ? 'galinha' : p);
+const lista = (q: Produtos) => PRODUTOS.flatMap((p) => ((q[p] ?? 0) > 0 ? [[p, q[p]!] as const] : []));
+
+/** Quanto falta, sem segundo correndo: o painel só é refeito quando o texto muda. */
+export function chegaEm(ms: number): string {
+  return ms <= 60_000 ? 'Outro pedido já está chegando' : `Outro pedido chega em ${Math.ceil(ms / 60_000)} min`;
+}
+
+const tempo = (o: OpcoesDoPainel) => tempoDeJogo(o.estado.relogio, o.hora());
+
+/** O que, se mudar com o relógio, pede o painel refeito. */
+export function marcaDoRelogio(o: Pick<OpcoesDoPainel, 'regras' | 'estado' | 'hora'>): string {
+  const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  const pedidos = o.regras.pedidos(o.estado, agora).map((p) => (p.jaChegou ? '' : chegaEm(p.chegaEm - agora)));
+  const precos = PRODUTOS.map((p) => o.regras.precoDeHoje(o.estado, p, agora).preco);
+  return `${pedidos.join()}|${precos.join()}`;
+}
+
+export function painelDosPedidos(o: OpcoesDoPainel): HTMLElement | null {
+  if (!o.estado.negocio) return null;
+  const agora = tempo(o);
+  const linhas = o.regras.pedidos(o.estado, agora).map((pedido, vaga) => {
+    if (!pedido.jaChegou) return el('div', { class: 'pedido vazio' }, el('span', {}, chegaEm(pedido.chegaEm - agora)));
+    const falta = lista(pedido.falta);
+    const itens = el(
+      'div',
+      { class: 'itens-do-pedido' },
+      ...lista(pedido.pedido.itens).map(([p, n]) => el('span', { class: pedido.falta[p] ? 'item-pedido falta' : 'item-pedido', title: nomeDoProduto(p) }, iconeDoProduto(p), `${n} ${nomeDoProduto(p).toLowerCase()}`)),
+    );
+    const premio = el('div', { class: 'premio' }, el('span', { class: 'valor' }, icone('moeda'), numero(pedido.pedido.moedas)), el('span', { class: 'valor' }, icone('estrela'), numero(pedido.pedido.experiencia)));
+    const entregar = el(
+      'button',
+      {
+        type: 'button',
+        class: falta.length ? 'preco falta' : 'preco',
+        'data-foco': `entregar${vaga}`,
+        'data-entregar': vaga,
+        aoClicar: falta.length ? () => o.aoAvisar(`Falta ${falta.map(([p, n]) => `${n} ${nomeDoProduto(p).toLowerCase()}`).join(' e ')}`) : () => o.aoEntregar(vaga),
+      },
+      'Entregar',
+    );
+    const trocar = el('button', { type: 'button', class: 'trocar', 'data-foco': `trocar${vaga}`, aoClicar: () => o.aoTrocar(vaga) }, 'Trocar');
+    return el('div', { class: 'pedido' }, itens, el('div', { class: 'pe-do-pedido' }, premio, trocar, entregar));
+  });
+  return moldura('Pedidos', o, ...linhas);
+}
+
+export function painelDoPaiol(o: OpcoesDoPainel): HTMLElement | null {
+  const situacao = o.regras.situacaoDoPaiol(o.estado);
+  const negocio = o.estado.negocio;
+  if (!negocio || !situacao) return null;
+  const agora = tempo(o);
+  const tem: Partial<Record<IdProduto, number>> = {};
+  for (const p of PRODUTOS) {
+    const n = (negocio.paiol[p] ?? 0) + (o.estado.cesto[p] ?? 0);
+    if (n) tem[p] = n;
+  }
+  const noCesto = lista(o.estado.cesto).length > 0;
+  const cabe = el(
+    'div',
+    { class: situacao.quaseCheio ? 'lotacao cheio' : 'lotacao' },
+    el('span', {}, `No paiol: ${numero(situacao.usado)} de ${numero(situacao.cabe)}${situacao.quaseCheio ? ' · quase cheio' : ''}`),
+    noCesto ? el('button', { type: 'button', class: 'preco', 'data-foco': 'guardar', id: 'guardar', aoClicar: o.aoGuardar }, 'Guardar o cesto') : null,
+  );
+  const produtos = lista(tem).map(([p, n]) => {
+    const { preco, parte } = o.regras.precoDeHoje(o.estado, p, agora);
+    const seta = parte > 1.005 ? icone('sobe', 'seta') : parte < 0.995 ? icone('desce', 'seta') : null;
+    return linha(
+      p === 'ovo' ? 'galinha' : p,
+      `${nomeDoProduto(p)} · ${numero(n)}`,
+      '',
+      el('button', { type: 'button', class: 'preco', 'data-foco': `vender-${p}`, 'data-vender': p, 'aria-label': `Vender ${nomeDoProduto(p).toLowerCase()}, ${preco} cada`, aoClicar: () => o.aoVender({ [p]: n }) }, el('span', { class: 'valor' }, seta, icone('moeda'), numero(preco)), el('small', {}, 'vender')),
+    );
+  });
+  const maior =
+    situacao.precoDaMelhoria === null
+      ? null
+      : linha('paiol', 'Paiol maior', `Cabe mais coisa que os ${numero(situacao.cabe)} de agora`, botaoDePreco(situacao.precoDaMelhoria, 'Aumentar o paiol', o, o.aoMelhorarPaiol));
+  return moldura('Paiol', o, cabe, ...produtos, ...(produtos.length ? [] : [el('p', { class: 'nada' }, 'Vazio. Depois de colher, toque no cesto, em cima, para guardar.')]), ...(maior ? [maior] : []));
+}
+
+/** No painel da casa: o nível, e a licença para escolher. */
+export function linhasDoNivel(o: OpcoesDoPainel): HTMLElement[] {
+  const nivel = o.regras.situacaoDoNivel(o.estado);
+  const oferta = o.regras.ofertaDeLicenca(o.estado);
+  if (!nivel || !oferta) return [];
+  const parte = nivel.proximo === null ? 1 : Math.min(1, (nivel.experiencia - nivel.desde) / (nivel.proximo - nivel.desde));
+  const barra = el('div', { class: 'nivel' }, icone('estrela'), el('strong', {}, `Nível ${nivel.nivel}`), el('span', { class: 'trilho' }, el('i', { class: 'enchimento', style: `width:${Math.round(parte * 100)}%` })));
+  const ofertas = oferta.culturas.map((c) =>
+    linha(c, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, oferta.culturas.length > 1 ? 'Escolha uma das duas' : 'A última', botaoDePreco(oferta.preco, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, o, () => o.aoComprarLicenca(c))),
+  );
+  if (ofertas.length === 0 && o.regras.culturasLiberadas(o.estado).length < TODAS_AS_CULTURAS.length && nivel.proximo !== null) {
+    ofertas.push(el('p', { class: 'nada' }, `No nível ${nivel.nivel + 1} você escolhe uma cultura nova.`));
+  }
+  return [barra, ...ofertas];
+}

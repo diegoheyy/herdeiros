@@ -30,7 +30,7 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegras({ gerarLote });
+  const regras = criarRegras({ gerarLote, etapa2: true });
   const figuras = baixarIndice(); // já vai baixando, enquanto o progresso abre
   const progresso = await abrirProgresso({
     hora,

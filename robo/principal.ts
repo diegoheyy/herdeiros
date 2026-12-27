@@ -1,10 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { FORMATO_ATUAL } from '../src/salvar';
+import { desempacotar } from '../src/salvar/formato';
 import { CULTURAS } from '../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
 import {
+  LINHAS_ETAPA2,
   LINHAS_NOVAS,
+  PARTIDAS_ETAPA2,
   PARTIDAS_NOVAS,
+  partidasEtapa2,
   escreverLinha,
+  noMaximo,
+  parteBoa,
   partidasNovas,
   projecao,
 } from './tabela';
@@ -21,6 +29,22 @@ console.log(`\nTEMPOS DO COMEÇO: valor do meio de ${PARTIDAS_NOVAS} partidas (t
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
 const novas = PERFIS.map((p) => partidasNovas(p));
 for (const l of LINHAS_NOVAS) linha(l.nome, ...novas.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+
+console.log(`\nETAPA 2, contando da casa com varanda: valor do meio de ${PARTIDAS_ETAPA2} partidas\n`);
+linha('', ...PERFIS.map((p) => p.nome), 'alvo');
+const pedidos = PERFIS.map((p) => partidasEtapa2(p));
+for (const l of LINHAS_ETAPA2) linha(l.nome, ...pedidos.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+
+const salvo = JSON.parse(readFileSync('testes/progressos/etapa-1.json', 'utf8')) as unknown;
+const fazendaCheia = desempacotar(salvo, FORMATO_ATUAL);
+console.log('\nFAZENDA NO MÁXIMO (8 lotes, todas as melhorias): 60 minutos\n');
+linha('', ...PERFIS.map((p) => p.nome), 'alvo');
+const cheias = PERFIS.map((p) => noMaximo(p, fazendaCheia));
+linha('compras', ...cheias.map((p) => String(p.escolhas.length)));
+linha('compras com 2 boas opções, %', ...cheias.map((p) => parteBoa(p).toFixed(0)), '80 ou mais');
+linha('idem, sem olhar o dinheiro, %', ...cheias.map((p) => parteBoa(p, p.escolhasNaLoja).toFixed(0)));
+linha('lotes no fim', ...cheias.map((p) => String(Object.values(p.estado.lotes).filter((l) => l.dono).length)));
+linha('paiol / galinhas no fim', ...cheias.map((p) => `${p.estado.negocio?.nivelDoPaiol} / ${p.estado.galinheiro.galinhas.length}`));
 
 console.log('\nGALINHAS: moedas por minuto da mesma fazenda, com e sem elas, já contando o tempo do dedo\n');
 linha('', ...PERFIS.map((p) => p.nome));

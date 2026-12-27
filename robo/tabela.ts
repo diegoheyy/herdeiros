@@ -1,3 +1,4 @@
+import type { Estado } from '../src/contratos';
 import { gerarLote } from '../src/mundo/gerador';
 import { criarRegras } from '../src/regras';
 import type { Perfil } from './perfis';
@@ -68,6 +69,35 @@ export const LINHAS_NOVAS: readonly Linha[] = [
   { nome: 'moedas/min, 10 a 20 min', unidade: 'moedas', medir: (p) => lucro(p, 10, 20) },
   { nome: 'maior espera até 10 min', alvo: 'até 30 s', unidade: 's', faixa: [0, 30], medir: (p) => maiorEspera(p, 600) },
   { nome: 'ajudas da vizinha', unidade: 'moedas', medir: (p) => p.vizinha },
+];
+
+export const regrasEtapa2 = criarRegras({ gerarLote, etapa2: true });
+export const PARTIDAS_ETAPA2 = 10;
+/** Os tempos da Etapa 2 contam a partir da casa com varanda, que é quando ela abre. */
+const depoisDaCasa = (p: Partida, quando: number | undefined | null) => nunca(quando) - nunca(p.casas[1]);
+
+export const partidasEtapa2 = (perfil: Perfil, quantas = PARTIDAS_ETAPA2, minutos = 130): Partida[] =>
+  Array.from({ length: quantas }, (_, i) =>
+    jogar({ regras: regrasEtapa2, perfil, semente: 1 + i, minutos, comGalinhas: true }),
+  );
+
+/** Parte das compras em que a 2ª opção se paga em até o dobro do tempo da melhor. */
+export const parteBoa = (p: Partida, lista = p.escolhas): number => (100 * lista.filter((r) => r <= 2).length) / Math.max(1, lista.length);
+
+/** A fazenda de verdade em `testes/progressos/etapa-1.json`: 8 lotes e todas as melhorias no máximo. */
+export function noMaximo(perfil: Perfil, inicio: Estado, minutos = 60): Partida {
+  return jogar({ regras: regrasEtapa2, perfil, inicio, semente: 1, minutos, comGalinhas: true });
+}
+
+export const LINHAS_ETAPA2: readonly Linha[] = [
+  { nome: 'primeiro pedido entregue', ...alvoDe(5), medir: (p) => depoisDaCasa(p, p.primeiroPedido) },
+  { nome: 'primeira licença', ...alvoDe(8), medir: (p) => depoisDaCasa(p, p.licencas[0]) },
+  { nome: '5 culturas', ...alvoDe(25), medir: (p) => depoisDaCasa(p, p.licencas[1]) },
+  { nome: '10 culturas', ...alvoDe(90), medir: (p) => depoisDaCasa(p, p.licencas[6]) },
+  { nome: 'pedidos entregues', unidade: 'moedas', medir: (p) => p.pedidos },
+  { nome: 'compras com 2 boas opções, %', alvo: '80 ou mais', unidade: 'moedas', medir: (p) => parteBoa(p) },
+  { nome: 'idem, sem olhar o dinheiro, %', unidade: 'moedas', medir: (p) => parteBoa(p, p.escolhasNaLoja) },
+  { nome: 'lotes no fim', unidade: 'moedas', medir: (p) => p.lotes.length },
 ];
 
 export function escreverLinha(linha: Linha, partidas: readonly Partida[]): string {

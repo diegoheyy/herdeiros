@@ -6,14 +6,14 @@ test('abre, ocupa a tela toda e nada sai da borda', async ({ page, viewport }, i
   await expect(page).toHaveTitle('Herdeiros');
   expect(await page.locator('#jogo canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height });
   await expect(page.locator('#recado')).toBeVisible();
-  for (const item of ['#barra', '#recado', '#barra button', '#ferramentas', '#melhorar']) {
+  for (const item of ['#barra', '#recado', '#abrir-menu', '#ferramentas', '#melhorar']) {
     const caixa = (await page.locator(item).boundingBox())!;
     expect(caixa.x, item).toBeGreaterThanOrEqual(0);
     expect(caixa.y, item).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width, item).toBeLessThanOrEqual(width);
     expect(caixa.y + caixa.height, item).toBeLessThanOrEqual(height);
   }
-  expect((await page.locator('#barra button').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.locator('#abrir-menu').boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   await info.attach('tela', { body: await page.screenshot(), contentType: 'image/png' });
 });
