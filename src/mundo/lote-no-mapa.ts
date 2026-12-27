@@ -57,6 +57,8 @@ interface Lugar {
   aparencia: number;
   readonly chao: Sprite | null;
   readonly sombra: Sprite;
+  /** O quadriculado leve da terra do jogador. */
+  readonly marca: Sprite;
   /** Mato ou planta. */
   readonly corpo: Sprite;
   /** `null` se nunca houve tralha aqui desde que o lote foi desenhado. */
@@ -72,6 +74,8 @@ const PARTE_DO_SECO = 0.5;
 /** Mato de terra sem dono é mais alto. */
 const CRESCIDO = 1.12;
 const S = { variacao: 201, lugar: 202, seco: 203 } as const;
+/** Quanto aparece o que não é do jogador. */
+const APAGADO = 0.62;
 /** Onde a porteira da sede já tem mourão. */
 const PORTOES: readonly Ponto[] = [-1, 1].map((d) => ({ x: (LOTE_DA_SEDE.x + 1) * LADO_DO_LOTE, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + PORTEIRA.y + d }));
 
@@ -115,6 +119,11 @@ export class LoteNoMapa {
 
     const eSede = mesmoLugar(lote, LOTE_DA_SEDE);
     for (const indice of ORDEM) this.#lugares[indice] = this.#criarLugar(indice, eSede, por);
+    // Por cima de todo o chão, senão o quadrado vizinho come a linha.
+    for (const indice of ORDEM) {
+      const lugar = this.#lugares[indice];
+      if (lugar) this.chao.addChild(lugar.marca);
+    }
     this.#cercar(por);
     if (arredores.preco !== null) this.#placas.push(this.#criarPlaca(arredores.preco, arredores.placa, por));
     this.#dividir(por);
@@ -198,7 +207,10 @@ export class LoteNoMapa {
     const chao = eSede || naEstrada || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
     if (chao) this.chao.addChild(chao);
     if (eSede) {
-      vestir(chao!, this.ctx.figuras.peca(chaoDaSede(coluna, linha), { variacao: this.#sorte(S.variacao, indice) }));
+      // O quintal não é terra de plantar: tem cor e desenho próprios.
+      const nome = chaoDaSede(coluna, linha);
+      const variacao = this.#sorte(S.variacao, indice);
+      vestir(chao!, nome === 'terra/limpo' ? this.ctx.figuras.miudeza(variacao < 0.5 ? 'quintal1' : 'quintal2') : this.ctx.figuras.peca(nome, { variacao }));
       return null;
     }
     // Estrada de verdade: sem mato, sem tralha, e nada se põe nela.
@@ -211,7 +223,7 @@ export class LoteNoMapa {
     const corpo = sprite(this.#vazio, meio);
     this.sombras.addChild(sombra);
     por(fundo, corpo);
-    return { quadrado: null, aparencia: -1, chao, sombra, corpo, tralha: null, sombraDaTralha: null };
+    return { quadrado: null, aparencia: -1, chao, marca: sprite(this.#vazio, meio), sombra, corpo, tralha: null, sombraDaTralha: null };
   }
 
   /** Some ao limpar, e volta ao desfazer: mesmo num lote que foi desenhado já limpo. */
@@ -256,13 +268,18 @@ export class LoteNoMapa {
     const [coluna, linha] = [indice % LADO_DO_LOTE, Math.floor(indice / LADO_DO_LOTE)];
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
     if (chao) vestir(chao, this.#chaoDe(quadrado, aparencia, indice));
+    const meu = this.#meu(coluna, linha);
+    vestir(lugar.marca, meu && quadrado.chao !== 'preparado' ? this.ctx.figuras.miudeza('meu') : this.#vazio);
+    // O que não é dele fica mais apagado.
+    const forca = meu ? 1 : APAGADO;
+    corpo.alpha = sombra.alpha = forca;
+    if (chao) chao.alpha = forca;
 
     let peca: PecaComSombra | null = null;
     let tamanho = 1;
     corpo.position.copyFrom(meio);
     if (quadrado.chao === 'mato') {
       const altura = alturaDoMato(this.ctx.semente, quadradoDoIndice(this.lote, indice));
-      const meu = this.#meu(coluna, linha);
       const folga = meu ? 0 : 0.18;
       // Debaixo da tralha o mato é baixo, para ela aparecer.
       // Na beira da estrada também, senão o mato alto entra nela.
@@ -282,6 +299,7 @@ export class LoteNoMapa {
     vestir(sombra, peca?.sombra ?? this.#vazio, tamanho);
 
     this.#porTralha(lugar, indice, quadrado, meio);
+    if (lugar.tralha) lugar.tralha.alpha = forca;
   }
 
   /** Em volta da placa, e na frente dela, o mato é baixo: o preço tem de se ler. */

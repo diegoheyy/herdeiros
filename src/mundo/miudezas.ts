@@ -10,7 +10,7 @@ const TRACO = '#4a342a';
 const DOBRO = 2;
 
 export const ALGARISMOS = '0123456789.,milbtr+' as const;
-const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice'] as const;
+const MIUDEZAS = ['vazio', 'alvo', 'brilho', 'folhinha', 'talo', 'torrao', 'semente', 'gota', 'moeda', 'poeira', 'rastro', 'foice', 'quintal1', 'quintal2', 'meu'] as const;
 export type NomeDaMiudeza = (typeof MIUDEZAS)[number] | `letra/${string}`;
 
 export interface Miudeza {
@@ -108,6 +108,32 @@ function foice(c: CanvasRenderingContext2D): void {
   c.restore();
 }
 
+/** Gramado do quintal: verde mais fechado, com tufos de grama e uma pedrinha. */
+function quintal(tufos: readonly (readonly [number, number])[], pedra: readonly [number, number]): readonly [readonly [number, number, number, number], Desenha] {
+  return [
+    [-L / 2 - 2, -A / 2 - 1, L / 2 + 2, A / 2 + 1],
+    (c) => {
+      losango(c, -3);
+      c.fillStyle = '#b9c795';
+      c.fill();
+      c.strokeStyle = '#8a9a66';
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      for (const [x, y] of tufos) {
+        for (const lado of [-1, 0, 1]) {
+          c.beginPath();
+          c.moveTo(x + lado * 3, y);
+          c.lineTo(x + lado * 6, y - (lado ? 6 : 9));
+          c.stroke();
+        }
+      }
+      c.beginPath();
+      c.ellipse(pedra[0], pedra[1], 4, 2.6, 0, 0, Math.PI * 2);
+      tracar(c, '#e9e1c8', 1.2, '#8a9a66');
+    },
+  ];
+}
+
 const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [number, number, number, number], desenha: Desenha]> = {
   vazio: [[-1, -1, 1, 1], () => {}],
   alvo: [
@@ -122,6 +148,19 @@ const DESENHOS: Record<(typeof MIUDEZAS)[number], readonly [caixa: readonly [num
       c.stroke();
       c.strokeStyle = '#fffaf0';
       c.lineWidth = 3;
+      c.stroke();
+    },
+  ],
+  quintal1: quintal([[-22, -4], [18, 9], [4, -16]], [30, -6]),
+  quintal2: quintal([[-6, 12], [26, -2], [-30, 2]], [-8, -10]),
+  /** A borda leve da terra que é do jogador. */
+  meu: [
+    [-L / 2, -A / 2, L / 2, A / 2],
+    (c) => {
+      losango(c, 3);
+      c.lineJoin = 'round';
+      c.strokeStyle = '#7a5a4366';
+      c.lineWidth = 2;
       c.stroke();
     },
   ],
