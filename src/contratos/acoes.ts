@@ -1,6 +1,8 @@
+import type { IdRacao } from './galinha';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura } from './planta';
+import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho } from './tempo';
 
 /**
@@ -25,10 +27,21 @@ export type Acao =
   | (AcaoNosQuadrados<'plantar'> & { readonly cultura: IdCultura })
   | AcaoNosQuadrados<'regar'>
   | AcaoNosQuadrados<'colher'>
-  /** Põe o cesto inteiro na caminhonete e recebe. */
+  /** Põe o cesto inteiro na caminhonete. Com `comecoNovo`, ela sai e a moeda entra na volta. */
   | AcaoSimples<'vender'>
   | (AcaoSimples<'comprarLote'> & { readonly lote: EnderecoLote })
   | (AcaoSimples<'comprarMelhoria'> & { readonly melhoria: IdMelhoria })
+  /** Um pedaço de 6 x 6 do lote (0, 0). */
+  | (AcaoSimples<'comprarQuarto'> & { readonly quarto: IdQuarto })
+  /** Para o próximo tamanho. */
+  | AcaoSimples<'melhorarCasa'>
+  /** De graça, uma vez só. Traz a primeira galinha. */
+  | AcaoSimples<'arrumarGalinheiro'>
+  | AcaoSimples<'comprarGalinha'>
+  /** Uma unidade do cesto para uma galinha. `galinha` é a posição em `estado.galinheiro.galinhas`. */
+  | (AcaoSimples<'alimentar'> & { readonly galinha: number; readonly racao: IdRacao })
+  /** Todos os ovos do ninho que couberem no cesto. */
+  | AcaoSimples<'recolherOvos'>
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>;
 

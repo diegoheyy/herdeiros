@@ -8,10 +8,10 @@ import {
 import { Banco, type Leitura } from './banco';
 import { deCodigo, paraCodigo } from './codigo';
 import { desempacotar, empacotar, type FormatoDeProgresso } from './formato';
-import { FORMATO_V1 } from './v1';
+import { FORMATO_V2 } from './v2';
 
 /** O formato em que o jogo salva hoje. */
-export const FORMATO_ATUAL: FormatoDeProgresso = FORMATO_V1;
+export const FORMATO_ATUAL: FormatoDeProgresso = FORMATO_V2;
 
 const ESPERA_MS = 1000;
 const ESPERA_DEPOIS_DE_FALHA_MS = 5000;

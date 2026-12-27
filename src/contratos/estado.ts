@@ -1,4 +1,6 @@
 import type { Lote, Quadrado } from './lote';
+import type { NivelDaCasa } from './casa';
+import type { Galinheiro } from './galinha';
 import {
   chaveDoLote,
   indiceNoLote,
@@ -8,8 +10,10 @@ import {
   type EnderecoQuadrado,
 } from './medidas';
 import type { NiveisDasMelhorias } from './melhorias';
-import type { Quantidades } from './planta';
+import type { Produtos, Quantidades } from './planta';
+import type { QuartosDoJogador } from './quarto';
 import type { Relogio } from './tempo';
+import type { Viagem } from './viagem';
 
 /**
  * ESTADO
@@ -35,10 +39,16 @@ export interface Estado {
   /** Sempre inteiro. */
   readonly moedas: number;
   /** Colhido e ainda não vendido. */
-  readonly cesto: Quantidades;
+  readonly cesto: Produtos;
   /** Sementes ganhas. `plantar` gasta daqui primeiro e só cobra moedas quando acabam. */
   readonly sementes: Quantidades;
   readonly melhorias: NiveisDasMelhorias;
+  /** Quais dos 4 quartos do lote (0, 0) são do jogador. */
+  readonly quartos: QuartosDoJogador;
+  readonly casa: NivelDaCasa;
+  readonly galinheiro: Galinheiro;
+  /** `null` com a caminhonete na porteira. */
+  readonly viagem: Viagem | null;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

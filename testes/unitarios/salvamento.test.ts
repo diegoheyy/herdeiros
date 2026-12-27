@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarJogo, type Acao, type Estado, type Jogo } from '../../src/contratos';
 import { FORMATO_ATUAL, abrirProgresso, type OpcoesDoSalvamento } from '../../src/salvar';
 import { Banco } from '../../src/salvar/banco';
-import type { FormatoDeProgresso } from '../../src/salvar/formato';
+import { desempacotar, type FormatoDeProgresso, type ProgressoBruto } from '../../src/salvar/formato';
 import { COMECO, fazendaJogada, partida, regras } from './apoio';
-import { FORMATO_V2_DE_MENTIRA } from './versao-de-mentira';
+import { FORMATO_V3_DE_MENTIRA } from './versao-de-mentira';
 
 let nome: string;
 let contador = 0;
@@ -136,25 +137,50 @@ describe('salvar sozinho', () => {
 });
 
 describe('versões', () => {
-  it('versão 1 no aparelho abre na versão 2 de mentira, com cópia do original', async () => {
-    const naV1 = await abrir();
-    jogar(naV1.jogo, partida(2000));
-    await naV1.salvamento.salvarAgora();
+  it('fazenda da versão 1 no aparelho abre inteira, é gravada na 2 e guarda a cópia de antes', async () => {
+    const antigo = JSON.parse(readFileSync('testes/progressos/v1-exemplo.json', 'utf8')) as ProgressoBruto;
+    // Grava do jeito que a versão 1 gravava: o cabeçalho e os lotes crus.
+    const v1: FormatoDeProgresso = {
+      ...FORMATO_ATUAL,
+      versao: 1,
+      guardarCabecalho: () => antigo.cabecalho,
+      guardarLote: (lote) => antigo.lotes[`${lote.x},${lote.y}`],
+    };
+    const esperado = desempacotar(antigo, FORMATO_ATUAL);
+    const banco = await Banco.abrir(v1, nome);
+    await banco.gravar(esperado, COMECO);
+    banco.fechar();
 
-    const naV2 = await abrir({ formato: FORMATO_V2_DE_MENTIRA });
-    expect(naV2.leitura?.convertidoDe).toBe(1);
-    expect(naV2.jogo.estado).toEqual(naV1.jogo.estado);
+    const { leitura, jogo, salvamento } = await abrir();
+    expect(leitura?.convertidoDe).toBe(1);
+    expect(jogo.estado).toEqual(esperado);
+    await salvamento.salvarAgora();
+    const deNovo = await abrir();
+    expect(deNovo.leitura?.convertidoDe).toBeNull();
+    expect(deNovo.jogo.estado).toEqual(esperado);
+    const depois = await Banco.abrir(FORMATO_ATUAL, nome);
+    expect(await depois.lerCopia('antes-da-versao-2')).toMatchObject({ versao: 1, cabecalho: antigo.cabecalho });
+  });
+
+  it('versão de hoje no aparelho abre na versão 3 de mentira, com cópia do original', async () => {
+    const naV2 = await abrir();
+    jogar(naV2.jogo, partida(2000));
     await naV2.salvamento.salvarAgora();
 
-    const deNovo = await abrir({ formato: FORMATO_V2_DE_MENTIRA });
+    const naV3 = await abrir({ formato: FORMATO_V3_DE_MENTIRA });
+    expect(naV3.leitura?.convertidoDe).toBe(2);
+    expect(naV3.jogo.estado).toEqual(naV2.jogo.estado);
+    await naV3.salvamento.salvarAgora();
+
+    const deNovo = await abrir({ formato: FORMATO_V3_DE_MENTIRA });
     expect(deNovo.leitura?.convertidoDe).toBeNull();
-    expect(deNovo.jogo.estado).toEqual(naV1.jogo.estado);
-    const banco = await Banco.abrir(FORMATO_V2_DE_MENTIRA, nome);
-    expect(await banco.lerCopia('antes-da-versao-2')).toMatchObject({ versao: 1 });
+    expect(deNovo.jogo.estado).toEqual(naV2.jogo.estado);
+    const banco = await Banco.abrir(FORMATO_V3_DE_MENTIRA, nome);
+    expect(await banco.lerCopia('antes-da-versao-3')).toMatchObject({ versao: FORMATO_ATUAL.versao });
   });
 
   it('jogo antigo não abre nem apaga progresso de versão mais nova', async () => {
-    const nova = await abrir({ formato: FORMATO_V2_DE_MENTIRA });
+    const nova = await abrir({ formato: FORMATO_V3_DE_MENTIRA });
     jogar(nova.jogo, partida(100));
     await nova.salvamento.salvarAgora();
 
@@ -163,7 +189,7 @@ describe('versões', () => {
     expect(velha.salvamento.situacao).toBe('desligado');
     jogar(velha.jogo, partida(100, 2));
     await velha.salvamento.salvarAgora();
-    expect((await abrir({ formato: FORMATO_V2_DE_MENTIRA })).jogo.estado).toEqual(nova.jogo.estado);
+    expect((await abrir({ formato: FORMATO_V3_DE_MENTIRA })).jogo.estado).toEqual(nova.jogo.estado);
   });
 });
 
@@ -183,7 +209,7 @@ describe('exportar e importar', () => {
 
     expect((await abrir()).jogo.estado).toEqual(origem.jogo.estado);
     const banco = await Banco.abrir(FORMATO_ATUAL, nome);
-    expect(await banco.lerCopia('antes-de-importar')).toMatchObject({ versao: 1 });
+    expect(await banco.lerCopia('antes-de-importar')).toMatchObject({ versao: FORMATO_ATUAL.versao });
   });
 
   it('código ruim não muda nada, e o jogo continua salvando', async () => {
@@ -205,7 +231,7 @@ describe('exportar e importar', () => {
     expect(salvamento.situacao).toBe('desligado');
     expect((await abrir()).jogo.estado).toEqual(nova);
     const banco = await Banco.abrir(FORMATO_ATUAL, nome);
-    expect(await banco.lerCopia('antes-de-importar')).toMatchObject({ versao: 1 });
+    expect(await banco.lerCopia('antes-de-importar')).toMatchObject({ versao: FORMATO_ATUAL.versao });
   });
 
   it('importar conserta um aparelho com progresso ilegível', async () => {
@@ -213,7 +239,7 @@ describe('exportar e importar', () => {
     const { jogo, salvamento } = await abrir();
     jogar(jogo, partida(10));
     await salvamento.salvarAgora();
-    await estragar((loja, vaga) => loja('capas').put({ versao: 1, quantosLotes: 1, cabecalho: null }, vaga));
+    await estragar((loja, vaga) => loja('capas').put({ versao: FORMATO_ATUAL.versao, quantosLotes: 1, cabecalho: null }, vaga));
 
     const ruim = await abrir();
     expect(ruim.erro?.motivo).toBe('ilegivel');

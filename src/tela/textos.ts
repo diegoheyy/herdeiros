@@ -39,10 +39,23 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   faltaDinheiro: 'Faltam moedas',
   cestoCheio: 'Cesto cheio. Toque em Vender.',
   cestoVazio: 'O cesto está vazio',
+  caminhoneteFora: 'A caminhonete ainda não voltou',
   loteNaoVizinho: 'Este lote ainda não encosta no seu',
   loteJaComprado: 'Este lote já é seu',
   loteDeOutro: 'Este lote ainda não é seu',
   melhoriaNoMaximo: 'Já está no máximo',
+  faltaQuarto: 'Complete o seu lote primeiro',
+  quartoJaComprado: 'Este pedaço já é seu',
+  quartoNaoVizinho: 'Este pedaço ainda não encosta no seu',
+  quartoDeOutro: 'Este pedaço ainda não é seu',
+  casaNoMaximo: 'A casa já está do maior tamanho',
+  culturaNaoLiberada: 'Precisa de uma casa maior',
+  galinheiroJaArrumado: 'O galinheiro já está arrumado',
+  galinheiroBaguncado: 'Arrume o galinheiro primeiro',
+  semVagaNaCasa: 'Para mais galinhas, aumente a casa',
+  galinhaCheia: 'Esta galinha já comeu',
+  semComidaNoCesto: 'Não há comida no cesto',
+  semOvos: 'Ainda não há ovos',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {
