@@ -195,9 +195,12 @@ test('vendeu, o aviso de cesto cheio some', async ({ page }) => {
   for (const tipo of ['limpar', 'preparar']) await executar(page, { tipo, alvos: quadrados(1) });
   await executar(page, { tipo: 'plantar', cultura: 'alface', alvos: quadrados(1) });
   await executar(page, pronta);
-  await expect(page.locator('#recado')).toHaveText('Cesto cheio. Toque em Vender.');
+  // Escondido, o recado guarda o texto velho: o que conta é o que se vê.
+  const aviso = page.locator('#recado').filter({ hasText: 'Cesto cheio', visible: true });
+  await expect(aviso).toHaveCount(1);
   await page.locator('#vender').click();
-  await expect(page.locator('#recado')).not.toHaveText('Cesto cheio. Toque em Vender.');
+  // Bem antes dos 4 s em que ele sumiria sozinho.
+  await expect(aviso).toHaveCount(0, { timeout: 2000 });
 });
 
 test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ page, hasTouch }) => {
