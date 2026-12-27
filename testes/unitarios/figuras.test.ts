@@ -5,9 +5,8 @@ import {
   CAVALO_DE_PAU_MS,
   DIRECOES_DO_CHAO,
   FERRAMENTAS,
-  FIGURAS_DA_ETAPA_1,
+  FIGURAS_DA_ETAPA_1, FIGURAS_DA_ETAPA_2,
   FIGURAS_DO_COMECO_NOVO,
-  ITENS_DO_CESTO,
   TRALHAS,
   arrumarNoCesto,
   cavaloDePau,
@@ -39,14 +38,15 @@ function medidaDoWebp(arquivo: string): { largura: number; altura: number } {
 
 describe('figuras da etapa 1', () => {
   it('tem todas as figuras, sem problema nenhum no índice', () => {
-    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO])).toEqual([]);
+    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2])).toEqual([]);
   });
 
-  it('para abrir, baixa até quatro folhas e 1,6 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
+  it('para abrir, baixa até cinco folhas e 2,2 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
     const peso = (arquivos: readonly string[]) => arquivos.reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0);
     const [abrir, depois] = [indice.folhas.filter((f) => !f.depois), indice.folhas.filter((f) => f.depois)].map((l) => l.map((f) => f.arquivo)) as [string[], string[]];
-    expect(abrir.length).toBeLessThanOrEqual(4);
-    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(1_600_000);
+    expect(abrir.length).toBeLessThanOrEqual(5);
+    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(2_200_000);
+    expect(peso([...abrir, ...depois])).toBeLessThanOrEqual(2_500_000);
     expect(peso(depois)).toBeLessThanOrEqual(500_000);
     const enfeites = Object.entries(indice.figuras).filter(([, f]) => indice.folhas[f.folha]!.depois).map(([nome]) => nome);
     expect(enfeites.sort()).toEqual(['cenario/marcaDePneu', 'cenario/poeira', 'movel/caminhoneteGirando']);
@@ -168,7 +168,7 @@ describe('figuras da etapa 1', () => {
       expect(antes).toBe(14);
     }
     const cheio = arrumarNoCesto({ alface: 9, cenoura: 9, milho: 6, ovo: 3 }, 27);
-    expect(new Set(cheio.map((p) => p.item))).toEqual(new Set(ITENS_DO_CESTO));
+    expect(new Set(cheio.map((p) => p.item))).toEqual(new Set(['alface', 'cenoura', 'milho', 'ovo']));
   });
 
   it('o que é vivo se mexe', () => {

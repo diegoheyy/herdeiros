@@ -1,6 +1,7 @@
 import { ImageSource, Rectangle, Texture } from 'pixi.js';
 import {
   FIGURAS_DA_ETAPA_1,
+  FIGURAS_DA_ETAPA_2,
   FIGURAS_DO_COMECO_NOVO,
   LARGURA_DO_QUADRADO,
   conferirIndice,
@@ -64,7 +65,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const imagens = indice ? await baixarFolhas(indice) : null;
   // Folha que não baixou não impede o jogo: o que era dela sai em formas lisas.
   const daArte = indice && imagens ? indice : null;
-  const faltam = [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO].filter((nome) => {
+  const faltam = [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2].filter((nome) => {
     const figura = daArte?.figuras[nome];
     // O que está numa folha de `depois` só é pedido como enfeite: até ela chegar, o jogo passa sem.
     return !figura || (!imagens?.[figura.folha] && !daArte!.folhas[figura.folha]!.depois);

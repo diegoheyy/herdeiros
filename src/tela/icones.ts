@@ -69,6 +69,29 @@ const DESENHOS = {
     '<g stroke-width="1.500"><path d="M20 6L20 30"/><path d="M28 6L28 30"/><path d="M15 14L33 14"/><path d="M14 21L34 21"/></g>' +
     '<path d="M23 45Q7 41 8 19Q20 25 24 45Z" fill="#92a968"/><path d="M25 45Q41 41 40 19Q28 25 24 45Z" fill="#b8c981"/>',
 
+  tomate:
+    '<circle cx="24" cy="27" r="17" fill="#d9584a"/><path d="M36 16A17 17 0 0 1 20 43A20 20 0 0 0 36 16Z" fill="#ae3d36" stroke="none"/><circle cx="24" cy="27" r="17"/><path d="M24 11L16 6M24 11L32 6M24 11L13 15M24 11L35 15M24 11L24 4" stroke="#6f8a57" stroke-width="3.400"/><path d="M14 23Q15 18 19 17" stroke="#fff1e0" stroke-width="3"/>',
+  batata:
+    '<path d="M9 30Q6 14 22 12Q42 8 43 22Q44 38 26 40Q11 42 9 30Z" fill="#dcb47a"/><path d="M39 17Q46 36 24 40Q40 34 39 17Z" fill="#bd945c" stroke="none"/><path d="M9 30Q6 14 22 12Q42 8 43 22Q44 38 26 40Q11 42 9 30Z"/><g stroke="#8a6338" stroke-width="3.400"><path d="M18 22L18 22.200"/><path d="M28 31L28 31.200"/><path d="M32 19L32 19.200"/></g>',
+  feijao:
+    '<path d="M13 7Q23 6 23 14Q23 34 14 43Q6 36 10 26Q14 18 13 7Z" fill="#e2b878"/><path d="M29 7Q39 4 39 12Q40 30 46 39Q36 45 31 36Q26 24 29 7Z" fill="#e2b878"/><g stroke="#b4553f" stroke-width="5"><path d="M17 16L17 17"/><path d="M16 27L15.500 28"/><path d="M33 16L33 17"/><path d="M36 29L37 30"/></g>',
+  morango:
+    '<path d="M7 17Q24 8 41 17Q40 33 24 45Q8 33 7 17Z" fill="#d6453f"/><path d="M24 14L13 9M24 14L35 9M24 14L24 4" stroke="#6f8a57" stroke-width="4"/><g stroke="#f8d98a" stroke-width="3"><path d="M16 22L16 22.200"/><path d="M27 25L27 25.200"/><path d="M33 20L33 20.200"/><path d="M21 33L21 33.200"/></g>',
+  abobora:
+    '<ellipse cx="24" cy="29" rx="20" ry="15" fill="#eda23d"/><path d="M24 14Q10 29 24 44M24 14Q38 29 24 44" stroke="#b86f24" stroke-width="2"/><ellipse cx="24" cy="29" rx="20" ry="15"/><path d="M23 14Q22 7 29 5" stroke="#987252" stroke-width="5"/>',
+  trigo:
+    '<path d="M24 44L24 18M24 44L13 22M24 44L35 22"/><g fill="#efc65f"><path d="M24 3Q31 12 24 22Q17 12 24 3Z"/><path d="M8 10Q18 14 15 25Q7 21 8 10Z"/><path d="M40 10Q30 14 33 25Q41 21 40 10Z"/></g>',
+  cana:
+    '<g stroke-width="11"><path d="M15 43L19 8"/><path d="M33 43L29 8"/></g><g stroke="#c3b458" stroke-width="6"><path d="M15 43L19 8"/><path d="M33 43L29 8"/></g><g stroke="#8a5670" stroke-width="3"><path d="M14 30L21 31M16 18L22 19M27 31L35 30M26 19L33 18"/></g><path d="M19 8Q12 2 5 6M29 8Q36 2 43 6" stroke="#6f8a57" stroke-width="3.600"/>',
+  paiol:
+    '<path d="M8 20L8 42L40 42L40 20" fill="#dfc29a"/><path d="M4 23L24 5L44 23Z" fill="#9bb9c2"/><path d="M17 42L17 27L31 27L31 42Z" fill="#987252"/><path d="M17 27L31 42M31 27L17 42" stroke-width="1.800"/>',
+  pedido:
+    '<path d="M9 8L39 8L39 44L9 44Z" fill="#fbf5e8"/><circle cx="24" cy="8" r="4.500" fill="#cf6f5c"/><g stroke-width="2.200"><path d="M16 20L32 20"/><path d="M16 28L32 28"/><path d="M16 36L26 36"/></g>',
+  estrela:
+    '<path d="M24 4L30 17L44 19L34 29L37 43L24 36L11 43L14 29L4 19L18 17Z" fill="#efc65f"/>',
+  sobe: '<path d="M24 8L40 28L30 28L30 40L18 40L18 28L8 28Z" fill="#92a968"/>',
+  desce: '<path d="M24 40L8 20L18 20L18 8L30 8L30 20L40 20Z" fill="#cf6f5c"/>',
+
   moeda:
     '<circle cx="24" cy="24" r="19" fill="#efc65f"/><path d="M37 11A19 19 0 0 1 24 43A24 24 0 0 0 37 11Z" fill="#d9a548" stroke="none"/><circle cx="24" cy="24" r="19"/>' +
     '<circle cx="24" cy="24" r="12.500" stroke-width="1.800"/><path d="M24 31L24 22" stroke-width="2.200"/><path d="M24 25Q17 25 17 18Q24 18 24 25Z" fill="#fbf5e8" stroke-width="1.800"/><path d="M24 23Q24 16 31 17Q31 23 24 23Z" fill="#fbf5e8" stroke-width="1.800"/>',

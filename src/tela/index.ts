@@ -403,7 +403,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function mostrarEscolhas(): void {
     for (const id of FERRAMENTAS) botoes[id].setAttribute('aria-pressed', String(id === ferramenta));
     botoes.semente.setAttribute('aria-expanded', String(sementesAbertas));
-    const nova = icone(cultura as (typeof CULTURAS)[number], 'etiqueta'); // ícones das culturas com licença: Parte 2
+    const nova = icone(cultura, 'etiqueta');
     etiqueta.replaceWith(nova);
     etiqueta = nova;
     const liberadas = regras.casaLibera(jogo.estado.casa).culturas;

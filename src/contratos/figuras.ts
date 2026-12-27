@@ -1,7 +1,7 @@
 import type { Chao } from './lote';
 import { FERRAMENTAS, type IdFerramenta } from './melhorias';
 import type { Ponto } from './medidas';
-import { CULTURAS, FASES, type FaseDaPlanta, type IdCultura } from './planta';
+import { CULTURAS, CULTURAS_COM_LICENCA, FASES, TODAS_AS_CULTURAS, type FaseDaPlanta, type IdCultura } from './planta';
 import { TRALHAS, type IdTralha } from './tralha';
 
 /**
@@ -228,10 +228,13 @@ export const CENARIO_DO_COMECO_NOVO = [
   'poeira',
 ] as const;
 
+/** Etapa 2: o quadro de pedidos ao lado da porteira e o paiol, que cresce com as melhorias. */
+export const CENARIO_DA_ETAPA_2 = ['quadro', 'paiol1', 'paiol2', 'paiol3'] as const;
+
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
 
 /** O que se vê dentro do cesto. */
-export const ITENS_DO_CESTO = [...CULTURAS, 'ovo'] as const;
+export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 export type NomeDaFigura =
@@ -240,7 +243,7 @@ export type NomeDaFigura =
   | `tralha/${IdTralha}`
   | `mao/${IdFerramenta | 'racao' | 'cestoFundo' | 'cestoFrente'}`
   | `colheita/${ItemDoCesto}`
-  | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number]}`
+  | `cenario/${(typeof CENARIO)[number] | (typeof CENARIO_DO_COMECO_NOVO)[number] | (typeof CENARIO_DA_ETAPA_2)[number]}`
   | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando'}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
@@ -261,6 +264,11 @@ export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   'mao/cestoFrente',
   ...ITENS_DO_CESTO.map((i) => `colheita/${i}` as const),
   'movel/caminhoneteGirando',
+];
+
+export const FIGURAS_DA_ETAPA_2: readonly NomeDaFigura[] = [
+  ...CULTURAS_COM_LICENCA.flatMap((c) => FASES.map((f) => `planta/${c}/${f}` as const)),
+  ...CENARIO_DA_ETAPA_2.map((c) => `cenario/${c}` as const),
 ];
 
 export interface PecaNoCesto {
