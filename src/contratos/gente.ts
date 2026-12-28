@@ -20,7 +20,7 @@ import type { TempoDeJogo } from './tempo';
  * jogo.executar({ tipo: 'pintarArea', em, ajudante: 0, area: ['0,0:0', '0,0:1'] });
  * ```
  */
-export const FUNCOES = ['limpar', 'plantar', 'colher', 'galinhas', 'vender'] as const;
+export const FUNCOES = ['limpar', 'plantar', 'colher', 'galinhas', 'vender', 'trator'] as const;
 export type IdFuncao = (typeof FUNCOES)[number];
 
 export type ChaveQuarto = `${number},${number}:${number}`;
@@ -54,6 +54,8 @@ export interface Ajudante {
   readonly contratadoEm: TempoDeJogo;
   /** Quem planta também aduba, se o jogador deixar (Etapa 4). */
   readonly aduba?: boolean;
+  /** O setor em que está (Etapa 5); a área dele é a do setor. */
+  readonly setor?: number;
   /** Só quando o jogador troca; sem ele vale o de nascença (`nomes.ts`). */
   readonly nome?: string;
 }

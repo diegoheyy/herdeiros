@@ -9,3 +9,4 @@ export * from './melhorias';
 export * from './negocio';
 export * from './tempo';
 export * from './bichos';
+export * from './campo';

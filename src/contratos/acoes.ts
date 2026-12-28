@@ -1,4 +1,5 @@
 import type { IdBicho, IdCriacao, IdLugar } from './bichos';
+import type { IdArvore, TipoDeSetor } from './campo';
 import type { IdRacao } from './galinha';
 import type { ChaveQuarto, IdFuncao } from './gente';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
@@ -80,6 +81,27 @@ export type Acao =
   | AcaoSimples<'recolherDosBichos'>
   | AcaoNosQuadrados<'adubar'>
   | (AcaoSimples<'deixarAdubar'> & { readonly ajudante: number; readonly aduba: boolean })
+  /** Etapa 5. Setor novo, do tamanho que se pintou. */
+  | (AcaoSimples<'criarSetor'> & { readonly setor: TipoDeSetor; readonly quartos: readonly ChaveQuarto[]; readonly cultura?: IdCultura })
+  /** Troca os quartos ou o resto do setor. Sem quartos, ele acaba e quem estava nele fica sem serviço. */
+  | (AcaoSimples<'mudarSetor'> & { readonly setor: number; readonly quartos?: readonly ChaveQuarto[]; readonly nome?: string; readonly cor?: number; readonly cultura?: IdCultura })
+  /** Um a mais (`muda` 1) ou a menos (-1) nesta função do setor. */
+  | (AcaoSimples<'ajudanteNoSetor'> & { readonly setor: number; readonly funcao: IdFuncao; readonly muda: 1 | -1 })
+  /** O jogo escolhe quem faz o quê no setor, com os dele e os parados. */
+  | (AcaoSimples<'escolherNoSetor'> & { readonly setor: number })
+  | AcaoNosQuadrados<'abrirEstrada'>
+  /** Devolve metade. */
+  | AcaoNosQuadrados<'tirarEstrada'>
+  | (AcaoSimples<'plantarArvore'> & { readonly arvore: IdArvore; readonly quadrado: EnderecoQuadrado })
+  | (AcaoSimples<'arrancarArvore'> & { readonly quadrado: EnderecoQuadrado })
+  | AcaoSimples<'comprarTrator'>
+  | (AcaoSimples<'melhorarTrator'> & { readonly trator: number })
+  | AcaoSimples<'comprarCarreta'>
+  | AcaoSimples<'melhorarCarreta'>
+  /** `outro`: posição em `bichos.mais`; sem ele, o primeiro. */
+  | (AcaoSimples<'melhorarLugar'> & { readonly lugar: IdLugar; readonly outro?: number })
+  | (AcaoSimples<'porOutroLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto })
+  | AcaoSimples<'melhorarEsterqueira'>
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>
   /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */

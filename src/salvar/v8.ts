@@ -20,6 +20,10 @@ import {
   type Ajudante,
   type Bicho,
   type Bichos,
+  type Campo,
+  ARVORES,
+  CORES_DE_SETOR,
+  TIPOS_DE_SETOR,
   type EnderecoQuadrado,
   type ChaveLote,
   type ChaveQuarto,
@@ -38,13 +42,15 @@ import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 7 do progresso salvo. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 8 do progresso salvo. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
 interface CabecalhoV7 {
+  /** Sem ele, as regras o criam das áreas dos ajudantes (versão 8). */
+  campo?: Campo;
   /** Sem ele, nenhuma licença de bicho. */
   bichos?: Bichos;
   /** Sem ela, ninguém foi contratado. */
@@ -86,8 +92,8 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V7: FormatoDeProgresso = {
-  versao: 7,
+export const FORMATO_V8: FormatoDeProgresso = {
+  versao: 8,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -119,11 +125,13 @@ export const FORMATO_V7: FormatoDeProgresso = {
     },
     // Nada muda no que estava guardado: só passou a valer casa acima do nível 3, que o jogo antigo recusaria.
     6: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // Os setores nascem nas regras, das áreas de hoje: nada muda no que estava guardado.
+    7: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -144,6 +152,7 @@ export const FORMATO_V7: FormatoDeProgresso = {
       ...(negocio && { negocio: structuredClone(negocio) }),
       ...(gente && { gente: structuredClone(gente) }),
       ...(bichos && { bichos: structuredClone(bichos) }),
+      ...(campo && { campo: structuredClone(campo) }),
     };
   },
 
@@ -187,6 +196,7 @@ export const FORMATO_V7: FormatoDeProgresso = {
       ...(c['negocio'] !== undefined && { negocio: abrirNegocio(c['negocio']) }),
       ...(c['gente'] !== undefined && { gente: abrirGente(c['gente']) }),
       ...(c['bichos'] !== undefined && { bichos: abrirBichos(c['bichos']) }),
+      ...(c['campo'] !== undefined && { campo: abrirCampo(c['campo']) }),
     };
   },
 };
@@ -362,6 +372,7 @@ function abrirAjudante(salvo: unknown): Ajudante {
     feito: inteiro(a['feito'], 'ajudante'),
     contratadoEm: comoTempoDeJogo(numero(a['contratadoEm'], 'ajudante')),
     ...(a['aduba'] !== undefined && { aduba: a['aduba'] === true }),
+    ...(a['setor'] !== undefined && { setor: inteiro(a['setor'], 'setor', 1) }),
   };
 }
 
@@ -395,6 +406,51 @@ function abrirBichos(salvo: unknown): Bichos {
     esterco: inteiro(b['esterco'], 'esterco'),
     curtindoDesde: comoTempoDeJogo(numero(b['curtindoDesde'], 'curtindoDesde')),
     adubo: inteiro(b['adubo'], 'adubo'),
+    ...(b['mais'] !== undefined && {
+      mais: lista(b['mais'], 'mais').map((v) => {
+        const m = objeto(v, 'mais');
+        return { lugar: umDe(['curral', 'chiqueiro'] as const, m['lugar'], 'mais'), quarto: quarto(m['quarto']), nivel: inteiro(m['nivel'], 'mais') };
+      }),
+    }),
+    ...(b['niveis'] !== undefined && {
+      niveis: Object.fromEntries(Object.entries(objeto(b['niveis'], 'niveis')).map(([l, n]) => [umDe(['curral', 'chiqueiro'] as const, l, 'niveis'), inteiro(n, 'niveis')])),
+    }),
+    ...(b['esterqueira'] !== undefined && { esterqueira: inteiro(b['esterqueira'], 'esterqueira') }),
+  };
+}
+
+function abrirCampo(salvo: unknown): Campo {
+  const c = objeto(salvo, 'campo');
+  const quarto = (v: unknown): ChaveQuarto => (typeof v === 'string' && /^-?\d+,-?\d+:[0-3]$/.test(v) ? (v as ChaveQuarto) : falhar('setor'));
+  const casa = (v: unknown): string => (typeof v === 'string' && /^-?\d+,-?\d+$/.test(v) ? v : falhar('estrada'));
+  const tempo = (v: unknown) => comoTempoDeJogo(numero(v, 'arvore'));
+  return {
+    setores: lista(c['setores'], 'setores').map((v) => {
+      const s = objeto(v, 'setor');
+      const nome = s['nome'];
+      return {
+        id: inteiro(s['id'], 'setor', 1),
+        tipo: umDe(TIPOS_DE_SETOR, s['tipo'], 'setor'),
+        nome: typeof nome === 'string' && limparNome(nome) === nome ? nome : falhar('setor: nome'),
+        cor: inteiro(s['cor'], 'setor', 0, CORES_DE_SETOR - 1),
+        quartos: lista(s['quartos'], 'setor').map(quarto),
+        cultura: umDe(TODAS_AS_CULTURAS, s['cultura'], 'setor'),
+      };
+    }),
+    estradas: lista(c['estradas'], 'estradas').map(casa),
+    arvores: lista(c['arvores'], 'arvores').map((v) => {
+      const a = objeto(v, 'arvore');
+      return {
+        tipo: umDe(ARVORES, a['tipo'], 'arvore'),
+        x: inteiro(a['x'], 'arvore', -Number.MAX_SAFE_INTEGER),
+        y: inteiro(a['y'], 'arvore', -Number.MAX_SAFE_INTEGER),
+        plantadaEm: tempo(a['plantadaEm']),
+        prontaEm: tempo(a['prontaEm']),
+      };
+    }),
+    tratores: lista(c['tratores'], 'tratores').map((n) => inteiro(n, 'tratores')),
+    carreta: c['carreta'] === null ? null : inteiro(c['carreta'], 'carreta'),
+    viagemDaCarreta: abrirViagem(c['viagemDaCarreta']),
   };
 }
 

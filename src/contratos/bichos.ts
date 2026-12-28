@@ -47,6 +47,17 @@ export interface Bichos {
   readonly esterco: number;
   readonly curtindoDesde: TempoDeJogo;
   readonly adubo: number;
+  /** Etapa 5. Outros currais e chiqueiros, e os níveis (cada um dá mais vagas). */
+  readonly mais?: readonly OutroLugar[];
+  readonly niveis?: Readonly<Partial<Record<IdLugar, number>>>;
+  /** Nível da esterqueira: cada um curte mais depressa. */
+  readonly esterqueira?: number;
+}
+
+export interface OutroLugar {
+  readonly lugar: IdLugar;
+  readonly quarto: ChaveQuarto;
+  readonly nivel: number;
 }
 
 export interface SituacaoDosBichos {

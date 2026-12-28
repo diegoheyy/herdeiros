@@ -29,7 +29,9 @@ import {
   MAX_DE_COLMEIAS,
   MEL_POR_COLMEIA,
   PRECO_DA_COLMEIA,
+  POTENCIA,
   SEGUNDOS_PARA_CURTIR,
+  VAGAS_POR_NIVEL_DO_LUGAR,
   SUBIDA_DA_COLMEIA,
   SUBIDA_DO_BICHO,
   UMA_EM,
@@ -38,6 +40,15 @@ import {
 export const CRIACOES: readonly IdCriacao[] = ['vaca', 'porco'];
 const LISTA = { vaca: 'vacas', porco: 'porcos' } as const;
 const CURTE = SEGUNDOS_PARA_CURTIR * 1000;
+/** Cada nível da esterqueira curte mais depressa. */
+export const tempoDeCurtir = (nivel = 0): number => Math.max(100, Math.round(CURTE / (1 + nivel)));
+
+/** Quantos bichos cabem neste tipo de lugar, somando todos e os níveis. */
+export function capacidadeDoLugar(b: Bichos, lugar: IdLugar): number {
+  if (!b.lugares[lugar]) return 0;
+  const vagas = (nivel: number) => BICHOS_POR_LUGAR + nivel * VAGAS_POR_NIVEL_DO_LUGAR;
+  return (b.mais ?? []).reduce((soma, m) => soma + (m.lugar === lugar ? vagas(m.nivel) : 0), vagas(b.niveis?.[lugar] ?? 0));
+}
 
 export const bichosNovos = (agora: TempoDeJogo): Bichos => ({
   licencas: [],
@@ -56,16 +67,17 @@ export const bichosDe = (b: Bichos, qual: IdCriacao): readonly Bicho[] => b[LIST
 
 /** O esterco que já virou adubo até `t`. Contar aos pedaços ou de uma vez dá no mesmo. */
 export function curtir(b: Bichos, t: number): Bichos {
-  const n = Math.min(b.esterco, Math.floor((t - b.curtindoDesde) / CURTE));
+  const dura = tempoDeCurtir(b.esterqueira);
+  const n = Math.min(b.esterco, Math.floor((t - b.curtindoDesde) / dura));
   if (n <= 0) return b;
-  return { ...b, esterco: b.esterco - n, adubo: b.adubo + n, curtindoDesde: comoTempoDeJogo(b.curtindoDesde + n * CURTE) };
+  return { ...b, esterco: b.esterco - n, adubo: b.adubo + n, curtindoDesde: comoTempoDeJogo(b.curtindoDesde + n * dura) };
 }
 
 /** Os quadrados onde não se planta: os lugares dos bichos e as caixas de abelha. */
 export function ocupados(b: Bichos | undefined): ReadonlySet<string> {
   const casas = new Set<string>();
   if (!b) return casas;
-  for (const quarto of Object.values(b.lugares)) {
+  for (const quarto of [...Object.values(b.lugares), ...(b.mais ?? []).map((m) => m.quarto)]) {
     for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
       const { x, y } = quadradoDoQuarto(quarto, i);
       casas.add(`${x},${y}`);
@@ -177,8 +189,17 @@ export function alimentarBichos(
 
 const preco = (base: number, subida: number, n: number) => Math.round(base * (1 + subida) ** n);
 
-export const precoDaColmeia = (b: Bichos): number | null =>
-  b.licencas.includes('abelha') && b.colmeias.length < MAX_DE_COLMEIAS ? preco(PRECO_DA_COLMEIA, SUBIDA_DA_COLMEIA, b.colmeias.length) : null;
+/** Da 7ª em diante (só com o campo aberto) o preço sobe por potência, e não dobrando. */
+const precoDaCaixa = (n: number): number =>
+  n < MAX_DE_COLMEIAS ? preco(PRECO_DA_COLMEIA, SUBIDA_DA_COLMEIA, n) : Math.round(preco(PRECO_DA_COLMEIA, SUBIDA_DA_COLMEIA, MAX_DE_COLMEIAS - 1) * ((n + 1) / MAX_DE_COLMEIAS) ** POTENCIA.lugar);
+
+export const precoDaColmeia = (b: Bichos, semFim = false): number | null =>
+  b.licencas.includes('abelha') && (semFim || b.colmeias.length < MAX_DE_COLMEIAS) ? precoDaCaixa(b.colmeias.length) : null;
+
+const precoDaCabeca = (qual: IdCriacao, n: number): number =>
+  n <= BICHOS_POR_LUGAR - 1
+    ? preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, n - 1)
+    : Math.round(preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, BICHOS_POR_LUGAR - 2) * (n / (BICHOS_POR_LUGAR - 1)) ** POTENCIA.extra);
 
 export const precoDoLugar = (b: Bichos, lugar: IdLugar): number | null => {
   const qual: IdCriacao = lugar === 'curral' ? 'vaca' : 'porco';
@@ -187,24 +208,24 @@ export const precoDoLugar = (b: Bichos, lugar: IdLugar): number | null => {
 
 export const precoDoBicho = (b: Bichos, qual: IdCriacao): number | null => {
   const tem = b[LISTA[qual]].length;
-  return b.lugares[LUGAR_DO_BICHO[qual]] && tem < BICHOS_POR_LUGAR ? preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, tem - 1) : null;
+  return tem < capacidadeDoLugar(b, LUGAR_DO_BICHO[qual]) ? precoDaCabeca(qual, tem) : null;
 };
 
 /** O que vender o lugar (com os bichos) ou a caixa devolve: metade do que custou. */
 export function devolveOLugar(b: Bichos, lugar: IdLugar): number {
   const qual: IdCriacao = lugar === 'curral' ? 'vaca' : 'porco';
   let gasto = CRIACAO[qual].precoDoLugar;
-  for (let i = 1; i < b[LISTA[qual]].length; i++) gasto += preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, i - 1);
+  for (let i = 1; i < b[LISTA[qual]].length; i++) gasto += precoDaCabeca(qual, i);
   return Math.floor(gasto / 2);
 }
-export const devolveAColmeia = (b: Bichos): number => Math.floor(preco(PRECO_DA_COLMEIA, SUBIDA_DA_COLMEIA, b.colmeias.length - 1) / 2);
+export const devolveAColmeia = (b: Bichos): number => Math.floor(precoDaCaixa(b.colmeias.length - 1) / 2);
 
-export function situacaoDosBichos({ bichos }: Estado, agora: TempoDeJogo): SituacaoDosBichos | null {
+export function situacaoDosBichos({ bichos, campo }: Estado, agora: TempoDeJogo): SituacaoDosBichos | null {
   if (!bichos) return null;
   const b = curtir(bichos, agora);
   return {
     precoDoLugar: { curral: precoDoLugar(b, 'curral'), chiqueiro: precoDoLugar(b, 'chiqueiro') },
-    precoDaColmeia: precoDaColmeia(b),
+    precoDaColmeia: precoDaColmeia(b, !!campo),
     precoDoBicho: { vaca: precoDoBicho(b, 'vaca'), porco: precoDoBicho(b, 'porco') },
     adubo: b.adubo,
     esterco: b.esterco,
@@ -221,6 +242,8 @@ export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar,
   for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
     const q = quadradoDoQuarto(quarto, i);
     if (!eDoJogador(q) || usados.has(`${q.x},${q.y}`)) return false;
+    const c = estado.campo;
+    if (c && (c.estradas.includes(`${q.x},${q.y}`) || c.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1))) return false;
     const dentro = (((q.y % 12) + 12) % 12) * 12 + (((q.x % 12) + 12) % 12);
     if (lote.quadrados[dentro]!.planta) return false;
   }

@@ -6,6 +6,7 @@ import {
   eEstrada,
   quadradoDoIndice,
   type Ajudante,
+  type Arvore,
   type Bichos,
   type ChaveLote,
   type ChaveQuarto,
@@ -25,11 +26,14 @@ import {
 } from '../contratos';
 import {
   COLHEITAS_ADUBADAS,
+  DADOS_DAS_ARVORES,
   DADOS_DAS_CULTURAS,
   DADOS_DAS_CULTURAS as CULTURAS_DOS_DADOS,
   MINUTOS_DE_RESERVA,
   MOEDAS_POR_XP,
   NIVEIS_DO_AJUDANTE,
+  FOLGA_DO_TRATOR,
+  QUADRADOS_DO_TRATOR,
   PRECO_DA_VELOCIDADE,
   PRECO_DO_AJUDANTE,
   PRECO_DO_ALOJAMENTO,
@@ -48,7 +52,9 @@ import {
   vagasDaCasa,
   VAGAS_POR_ALOJAMENTO,
 } from '../dados';
-import { alimentarBichos, comMel, curtir, ocupados, produzir, proximoDosBichos, rendimento } from './bichos';
+import { alimentarBichos, comMel, curtir, produzir, proximoDosBichos, rendimento } from './bichos';
+import { foraDoUso, frutasDaArvore, ligacao, sobraDaEstrada, type Ligacao } from './campo';
+import { duracaoDaCarreta } from './viagem';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { comBonus, precoComum, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia } from './niveis';
@@ -132,6 +138,8 @@ interface Grade {
   readonly quantos: Int32Array;
   /** Por quarto, quando a primeira planta fica pronta (pode ser mais cedo que isso, nunca mais tarde). */
   readonly cedo: Float64Array;
+  /** Posição do canto de cada árvore e qual é ela na lista. */
+  readonly arvores: Map<number, number>;
 }
 
 const TIPOS = 5;
@@ -183,6 +191,11 @@ class Conta {
   private readonly sementes: Record<string, number>;
   private negocio: Negocio | undefined;
   private viagem: Viagem | null;
+  private carreta: Viagem | null;
+  private readonly campo: Estado['campo'];
+  private readonly ligada: Ligacao;
+  private arvores: Arvore[];
+  private colheuFruta = false;
   private bichos: Bichos | undefined;
   private readonly fora: ReadonlySet<string>;
   private comeram = false;
@@ -213,7 +226,11 @@ class Conta {
     this.viagem = estado.viagem;
     this.galinheiro = estado.galinheiro;
     this.bichos = estado.bichos;
-    this.fora = ocupados(estado.bichos);
+    this.campo = estado.campo;
+    this.ligada = ligacao(estado.campo?.estradas);
+    this.arvores = [...(estado.campo?.arvores ?? [])];
+    this.carreta = estado.campo?.viagemDaCarreta ?? null;
+    this.fora = foraDoUso(estado);
     this.guardado = somar(this.negocio?.paiol ?? {});
     this.cestoCheio = somar(this.cesto);
     this.cabeNoCesto = tamanhoDoCesto(estado);
@@ -247,21 +264,30 @@ class Conta {
       const t = vivo.terminaEm;
       if (t > agora) break;
       this.bichosAte(t);
-      if (this.viagem && this.viagem.saiuEm + segundosDaViagem(this.estado.casa) * 1000 <= t) this.chegarCaminhonete(eventos);
+      if (this.viagem && this.viagem.saiuEm + segundosDaViagem(this.estado.casa) * 1000 <= t) this.chegarCaminhonete(eventos, false);
+      if (this.carreta && this.carreta.saiuEm + duracaoDaCarreta(segundosDaViagem(this.estado.casa) * 1000, this.campo!.carreta!) <= t) this.chegarCaminhonete(eventos, true);
       const fez = this.terminar(i, vivo, t, agora, eventos);
       if (fez) this.alimentar(t);
       this.comecar(vivo, t);
-      vivo.terminaEm = t + (vivo.tarefa ? DURA : esperaDe(vivo));
+      vivo.terminaEm = t + (vivo.tarefa ? (vivo.funcao === 'trator' ? this.duraDoTrator(i) : DURA) : esperaDe(vivo));
       this.descer();
       paradosSeguidos = !fez && !vivo.tarefa ? paradosSeguidos + 1 : 0;
       // Uma volta inteira sem ninguém ter o que fazer, e nada por vir: daqui até `agora` é igual.
-      if (paradosSeguidos >= this.vivos.length && !this.viagem && t >= this.ultimaPronta && !this.vaiBotar(t) && !this.vaiChegarPedido(t)) {
+      if (paradosSeguidos >= this.vivos.length && !this.viagem && !this.carreta && t >= this.ultimaPronta && !this.vaiBotar(t) && !this.vaiChegarPedido(t)) {
         this.pular(agora);
         break;
       }
     }
     this.bichosAte(agora);
     return this.pronto();
+  }
+
+  /** O nível do trator encurta a tarefa. Cada motorista pega um, na ordem. */
+  private duraDoTrator(ajudante: number): number {
+    let qual = 0;
+    for (let i = 0; i < ajudante; i++) if (this.vivos[i]!.funcao === 'trator') qual++;
+    const nivel = this.campo?.tratores[qual] ?? 0;
+    return Math.max(2000, Math.round((DURA * FOLGA_DO_TRATOR) / (FOLGA_DO_TRATOR + nivel)));
   }
 
   /** Quem acaba de produzir até `t`, na ordem, e já come de novo. */
@@ -347,6 +373,16 @@ class Conta {
           this.ultimaPronta = Math.max(this.ultimaPronta, pronta[i]!);
         }
       }
+      // A árvore vale como uma planta no canto dela; os outros três quadrados ficam fora.
+      const arvores = new Map<number, number>();
+      this.arvores.forEach((a, n) => {
+        if (Math.floor(a.x / LADO_DO_LOTE) !== x || Math.floor(a.y / LADO_DO_LOTE) !== y) return;
+        const i = (a.y - y * LADO_DO_LOTE) * LADO_DO_LOTE + (a.x - x * LADO_DO_LOTE);
+        arvores.set(i, n);
+        tipo[i] = PLANTADO;
+        pronta[i] = a.prontaEm;
+        this.ultimaPronta = Math.max(this.ultimaPronta, a.prontaEm);
+      });
       const quantos = new Int32Array(4 * TIPOS);
       const cedo = new Float64Array(4).fill(Infinity);
       for (let i = 0; i < tipo.length; i++) {
@@ -354,7 +390,7 @@ class Conta {
         quantos[q * TIPOS + tipo[i]!]!++;
         if (tipo[i] === PLANTADO) cedo[q] = Math.min(cedo[q]!, pronta[i]!);
       }
-      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo };
+      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo, arvores };
     }
     this.grades.set(chave, grade);
     return grade;
@@ -383,6 +419,8 @@ class Conta {
         return tipo === PREPARADO;
       case 'colher':
         return tipo === PLANTADO && grade.pronta[i]! <= t;
+      case 'trator':
+        return (tipo === LIMPO || tipo === PREPARADO || (tipo === PLANTADO && grade.pronta[i]! <= t && !grade.arvores.has(i))) && this.ligada.bonus.has(quartoDoIndice(grade, i));
       default:
         return false;
     }
@@ -395,6 +433,8 @@ class Conta {
         return grade.quantos[de + SUJO]! + grade.quantos[de + LIMPO]! > 0;
       case 'plantar':
         return grade.quantos[de + PREPARADO]! > 0;
+      case 'trator':
+        return grade.quantos[de + PREPARADO]! + grade.quantos[de + LIMPO]! > 0 || (grade.quantos[de + PLANTADO]! > 0 && grade.cedo[q]! <= t);
       default:
         return grade.quantos[de + PLANTADO]! > 0 && grade.cedo[q]! <= t;
     }
@@ -420,7 +460,7 @@ class Conta {
     if (this.moedas >= PAGA) this.semSalarioDesde = null;
     else this.semSalarioDesde ??= t;
     if (vivo.funcao === 'vender') {
-      if (!this.viagem && this.moedas >= PAGA && this.haNaPorteira(vivo, t)) vivo.tarefa = { onde: 'porteira', casas: [] };
+      if ((!this.viagem || this.carretaLivre()) && this.moedas >= PAGA && this.haNaPorteira(vivo, t)) vivo.tarefa = { onde: 'porteira', casas: [] };
       return;
     }
     if (this.moedas < PAGA) return;
@@ -430,6 +470,8 @@ class Conta {
     }
     if (vivo.funcao === 'colher' && this.lugar() <= 0) return;
     if (vivo.funcao === 'plantar' && !this.temSemente(vivo.base.cultura)) return;
+
+    if (vivo.funcao === 'trator' && !this.campo?.tratores.length) return;
 
     const { area } = vivo;
     const total = area.length * NO_QUARTO;
@@ -446,7 +488,7 @@ class Conta {
       }
       const daqui = casa;
       let casas: number[] | null = null;
-      const max = casasPorTarefa(vivo.base);
+      const max = vivo.funcao === 'trator' ? QUADRADOS_DO_TRATOR : casasPorTarefa(vivo.base);
       for (; casa < NO_QUARTO && (casas?.length ?? 0) < max; casa++, vistos++) {
         const i = indices[casa]!;
         if (grade.reservado[i] || !this.serve(vivo, grade, i, t)) continue;
@@ -477,7 +519,7 @@ class Conta {
       for (const casa of tarefa.casas) {
         const i = indices[casa]!;
         grade.reservado[i] = 0;
-        if (this.serve(vivo, grade, i, t) && this.fazer(vivo, grade, i, t)) {
+        if (this.serve(vivo, grade, i, t) && (vivo.funcao === 'trator' ? this.passarOTrator(vivo, grade, i, t) : this.fazer(vivo, grade, i, t))) {
           fez++;
           if (agora - t <= RECENTE) (quadrados ??= []).push(quadradoDoIndice(grade.lote, i));
         }
@@ -492,7 +534,25 @@ class Conta {
     return true;
   }
 
+  /** O trator faz de uma vez o que der no quadrado: colhe, prepara e planta. */
+  private passarOTrator(vivo: Vivo, grade: Grade, i: number, t: number): boolean {
+    let fez = false;
+    const como = (funcao: Ajudante['funcao']) => {
+      const era = vivo.funcao;
+      vivo.funcao = funcao;
+      const deu = this.fazer(vivo, grade, i, t);
+      vivo.funcao = era;
+      return deu;
+    };
+    if (grade.tipo[i] === PLANTADO) fez = como('colher');
+    else if (grade.tipo[i] === LIMPO) fez = como('limpar');
+    if (grade.tipo[i] === PREPARADO && this.temSemente(vivo.base.cultura)) fez = como('plantar') || fez;
+    return fez;
+  }
+
   private fazer(vivo: Vivo, grade: Grade, i: number, t: number): boolean {
+    const arvore = grade.arvores.get(i);
+    if (arvore !== undefined) return this.colherArvore(grade, i, arvore, t);
     const quadrado = grade.mexidos.get(i) ?? grade.lote.quadrados[i]!;
     let novo: Quadrado;
     if (vivo.funcao === 'limpar') {
@@ -525,7 +585,9 @@ class Conta {
       const planta = quadrado.planta!;
       const { adubo } = quadrado;
       const { x, y } = quadradoDoIndice(grade.lote, i);
-      const { quantidade, mel } = rendimento(this.bichos?.colmeias, planta, !!adubo, x, y);
+      const { quantidade: colhida, mel } = rendimento(this.bichos?.colmeias, planta, !!adubo, x, y);
+      // Com estrada, sai uma a mais de tantas em tantas.
+      const quantidade = colhida + (sobraDaEstrada(this.ligada.bonus.get(quartoDoIndice(grade, i)) ?? 0, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0);
       if (this.lugar() < quantidade) return false;
       this.guardar(planta.cultura, quantidade);
       if (mel && this.bichos) this.bichos = comMel(this.bichos, mel);
@@ -538,6 +600,24 @@ class Conta {
     if (grade.tipo[i] === PLANTADO) grade.cedo[q] = Math.min(grade.cedo[q]!, grade.pronta[i]!);
     grade.mexidos.set(i, novo);
     return true;
+  }
+
+  private colherArvore(grade: Grade, i: number, n: number, t: number): boolean {
+    const arvore = this.arvores[n]!;
+    const quantidade = frutasDaArvore(arvore.tipo, this.ligada.bonus.get(quartoDoIndice(grade, i)) ?? 0);
+    if (this.lugar() < quantidade) return false;
+    this.guardar(arvore.tipo, quantidade);
+    const prontaEm = comoTempoDeJogo(t + DADOS_DAS_ARVORES[arvore.tipo].cada * 1000);
+    this.arvores[n] = { ...arvore, prontaEm };
+    this.colheuFruta = true;
+    grade.pronta[i] = prontaEm;
+    this.ultimaPronta = Math.max(this.ultimaPronta, prontaEm);
+    grade.cedo[quartoDe(i)] = Math.min(grade.cedo[quartoDe(i)]!, prontaEm);
+    return true;
+  }
+
+  private carretaLivre(): boolean {
+    return !!this.campo && this.campo.carreta !== null && !this.carreta && this.ligada.passos.size > 0;
   }
 
   private guardar(produto: IdProduto, n: number): void {
@@ -618,7 +698,13 @@ class Conta {
 
   /** Primeiro o pedido que o paiol cobre, que paga mais; senão, a venda do que passa do limite. */
   private despachar(vivo: Vivo, t: number, eventos: Evento[], avisar: boolean): number {
-    if (this.viagem) return 0;
+    const naCarreta = this.viagem !== null;
+    if (naCarreta && !this.carretaLivre()) return 0;
+    const partir = (viagem: Viagem) => {
+      if (naCarreta) this.carreta = viagem;
+      else this.viagem = viagem;
+    };
+    const qual = naCarreta ? ({ carreta: true } as const) : {};
     const agora = comoTempoDeJogo(t);
     const vaga = this.pedidoCoberto(t);
     if (vaga >= 0) {
@@ -628,8 +714,8 @@ class Conta {
       this.negocio = sem.negocio!;
       this.negocio = comPedidoNovo(this.vista(), vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue);
       this.guardado = somar(this.negocio.paiol);
-      this.viagem = { saiuEm: agora, itens, moedas, experiencia, pedido: true };
-      if (avisar) eventos.push({ tipo: 'entregouPedido', vaga }, { tipo: 'caminhoneteSaiu', itens, moedas });
+      partir({ saiuEm: agora, itens, moedas, experiencia, pedido: true });
+      if (avisar) eventos.push({ tipo: 'entregouPedido', vaga }, { tipo: 'caminhoneteSaiu', itens, moedas, ...qual });
       return 1;
     }
     const itens = this.sobra(vivo);
@@ -640,22 +726,23 @@ class Conta {
       const sem = semOsItens(this.vista(), itens);
       this.negocio = { ...sem.negocio!, vendas: vendasDepois(this.negocio.vendas, itens, agora) };
       this.guardado = somar(this.negocio.paiol);
-      this.viagem = { saiuEm: agora, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) };
+      partir({ saiuEm: agora, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) });
     } else {
       moedas = comBonus(this.estado, Object.entries(itens).reduce((s, [p, n]) => s + precoComum(p as IdProduto) * n, 0));
       this.cesto = {};
       this.cestoCheio = 0;
-      this.viagem = { saiuEm: agora, itens, moedas };
+      partir({ saiuEm: agora, itens, moedas });
     }
-    if (avisar) eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
+    if (avisar) eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas, ...qual });
     return 1;
   }
 
-  private chegarCaminhonete(eventos: Evento[]): void {
-    const { itens, moedas, experiencia, pedido } = this.viagem!;
-    this.viagem = null;
+  private chegarCaminhonete(eventos: Evento[], carreta: boolean): void {
+    const { itens, moedas, experiencia, pedido } = (carreta ? this.carreta : this.viagem)!;
+    if (carreta) this.carreta = null;
+    else this.viagem = null;
     this.moedas += moedas;
-    eventos.push({ tipo: 'caminhoneteVoltou', itens, moedas });
+    eventos.push({ tipo: 'caminhoneteVoltou', itens, moedas, ...(carreta && { carreta }) });
     if (!this.negocio || experiencia === undefined) return;
     if (pedido) eventos.push({ tipo: 'pedidoPago', experiencia });
     this.negocio = comExperiencia(this.negocio, experiencia, eventos);
@@ -742,7 +829,8 @@ class Conta {
     }));
     // O que não mudou continua o mesmo objeto: o desfazer e quem redesenha comparam por ele.
     const trabalhou = ajudantes.some((a, i) => a.feito !== this.gente.ajudantes[i]!.feito);
-    const { negocio, viagem, galinheiro } = this;
+    const { negocio, viagem, galinheiro, campo } = this;
+    const carretaMudou = !!campo && this.carreta !== campo.viagemDaCarreta;
     return {
       ...this.estado,
       ...(this.estado.gente && { gente: { ...this.gente, ajudantes } }),
@@ -752,10 +840,13 @@ class Conta {
       viagem,
       galinheiro,
       ...(trabalhou && { cesto: this.cesto, sementes: this.sementes }),
-      ...(negocio && (trabalhou || this.comeram || viagem !== this.estado.viagem) && { negocio }),
+      ...(negocio && (trabalhou || this.comeram || viagem !== this.estado.viagem || carretaMudou) && { negocio }),
+      ...(campo && (this.colheuFruta || carretaMudou) && { campo: { ...campo, arvores: this.colheuFruta ? this.arvores : campo.arvores, viagemDaCarreta: this.carreta } }),
     };
   }
 }
+
+const quartoDoIndice = (grade: Grade, i: number): ChaveQuarto => `${grade.lote.x},${grade.lote.y}:${quartoDe(i) as 0 | 1 | 2 | 3}`;
 
 function tipoDe({ chao, tralha, planta }: Quadrado): number {
   if (tralha || chao === 'mato') return SUJO;

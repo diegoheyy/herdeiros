@@ -9,6 +9,7 @@ import {
   type VendaRecente,
 } from '../contratos';
 import {
+  DADOS_DAS_ARVORES,
   DADOS_DAS_CULTURAS,
   MINUTOS_PARA_O_PRECO_VOLTAR,
   PRECO_MINIMO,
@@ -33,7 +34,9 @@ export const precoComum = (produto: IdProduto): number =>
     ? VENDA_DO_OVO
     : produto === 'leite' || produto === 'trufa' || produto === 'mel'
       ? VENDA_DOS_BICHOS[produto]
-      : DADOS_DAS_CULTURAS[produto].venda;
+      : produto === 'laranja' || produto === 'banana'
+        ? DADOS_DAS_ARVORES[produto].venda
+        : DADOS_DAS_CULTURAS[produto].venda;
 
 export function pesoAgora(venda: VendaRecente | undefined, agora: TempoDeJogo): number {
   return venda ? Math.max(0, venda.peso - Math.max(0, agora - venda.em) * VOLTA_POR_MS) : 0;
