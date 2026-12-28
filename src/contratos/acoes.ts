@@ -7,6 +7,7 @@ import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, IdFeito, IdProduto, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
+import type { IdPredio } from './sede';
 import type { HoraDoAparelho } from './tempo';
 
 /**
@@ -113,6 +114,12 @@ export type Acao =
   | (AcaoSimples<'tirarDaFila'> & { readonly fabrica: IdFabrica; readonly posicao: number })
   | (AcaoSimples<'reservarFabrica'> & { readonly fabrica: IdFabrica; readonly reserva: number | null })
   | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
+  /** Junta ao quintal estes pedaços da terra do jogador, na ordem. Planta sai, com a semente de volta. */
+  | (AcaoSimples<'aumentarQuintal'> & { readonly quartos: readonly ChaveQuarto[] })
+  /** Volta a ser terra de plantar. Devolve metade. */
+  | (AcaoSimples<'tirarQuintal'> & { readonly quartos: readonly ChaveQuarto[] })
+  /** De graça. `canto` nulo: volta para o lugar de nascença. */
+  | (AcaoSimples<'mudarPredio'> & { readonly predio: IdPredio; readonly canto: EnderecoQuadrado | null })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>
   /** Pausa: o relógio do jogo para. Em pausa dá para organizar (áreas, estradas, ajudantes, prédios, compras), e não para trabalhar na horta nem vender. */

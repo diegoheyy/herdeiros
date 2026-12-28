@@ -420,3 +420,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .passo.trava { border-color: #a8321f; background: #fbd9c9; }
 .passos .seta { width: auto; height: auto; font-size: 22px; font-style: normal; font-weight: 700; line-height: 1; }
 .pe-da-cadeia { font-size: 14px; font-weight: 600; }
+
+/* Áreas: a lista é baixa de propósito, para se ver a cor de cada uma na terra. */
+@media (orientation: portrait) { .painel[aria-label="Áreas"] { max-height: 38dvh; } }

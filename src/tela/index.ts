@@ -38,7 +38,7 @@ import { quantosNoCesto } from './contas';
 import { criarDesenho, mandaNoCampo, nomeDoSetor, ondeAjudar, semServico, type PedidoDeDesenho } from './campo';
 import { criarLicoes, type IdLicao } from './licoes';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
-import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posta, type Posto } from './bichos';
+import { NOME_DO_LUGAR, NOME_DO_PREDIO, criarColocacao, criarRegas, ePredio, quartoDe, type Posta, type Posto } from './bichos';
 import { eFabrica } from './industria';
 import { criarApresentacoes, jaAdiantada } from './apresentar';
 import { marcaDoRelogio, nomeDoProduto } from './negocio';
@@ -138,6 +138,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     gente: deOrganizar('gente', 'livre', 'Ajudantes', () => {
       const aberta = assunto?.tipo === 'melhorias' && abaDaVez === 'gente';
       abaDaVez = 'gente';
+      abrirPainel(aberta ? null : { tipo: 'melhorias' });
+    }),
+    casa: deOrganizar('casa', 'casa', 'Quintal', () => {
+      const aberta = assunto?.tipo === 'melhorias' && abaDaVez === 'casa';
+      abaDaVez = 'casa';
       abrirPainel(aberta ? null : { tipo: 'melhorias' });
     }),
     longe: deOrganizar('longe', 'cheia', 'Ver tudo', () => {
@@ -334,13 +339,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     comecarDesenho({ o: 'estrada' });
   }
   function comecarDesenho(pedido: PedidoDeDesenho): void {
+    comecarNoMapa();
+    if (pedido.o === 'quintal') mundo.irPara(LOTE_DA_SEDE);
+    desenho.comecar(pedido);
+  }
+  /** Guarda a ferramenta, fecha o que está aberto: o dedo agora é do mapa. */
+  function comecarNoMapa(): void {
     abrirPainel(null);
     sementesAbertas = false;
     if (ferramenta !== 'livre') usar('livre');
     mostrarEscolhas();
     pintura.parar();
     colocacao.parar();
-    desenho.comecar(pedido);
   }
 
   let depoisDaObra: ReturnType<typeof setTimeout> | undefined;
@@ -364,11 +374,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (setor) return abrirPainel({ tipo: 'setor', setor: setor.id });
     abaDaVez = 'campo';
     abrirPainel({ tipo: 'melhorias' });
-    avisar(`Nenhum setor planta ${nomeDoProduto(produto).toLowerCase()}. Abra um setor e troque a cultura.`);
+    avisar(`Nenhuma área planta ${nomeDoProduto(produto).toLowerCase()}. Abra uma área e troque a cultura.`);
   }
 
   function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void {
     if (eFabrica(o)) return porFabrica(o, quadrado);
+    if (ePredio(o)) {
+      if (!fazer({ tipo: 'mudarPredio', em: hora(), predio: o, canto: quadrado }).some((e) => e.tipo === 'recusou')) responder(`${NOME_DO_PREDIO[o]} no lugar novo.`);
+      return;
+    }
     const atual = jogo.estado.bichos;
     const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
     const eventos = fazer(
@@ -769,6 +783,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
             if (!fazer(acao).some((e) => e.tipo === 'recusou')) responder(recado);
           },
           desenhar: comecarDesenho,
+          mudarPredio: (predio) => {
+            comecarNoMapa();
+            colocacao.comecar(predio);
+          },
           abrirSetor: (id) => abrirPainel({ tipo: 'setor', setor: id }),
           renomear: (inicial, salvar) => renomeio.abrirTexto(inicial, salvar),
           verDeLonge: () => {
@@ -1001,6 +1019,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     camada.classList.toggle('desenhando', desenhando());
     organizar.areas.hidden = organizar.estrada.hidden = !mandaNoCampo(jogo.estado);
     organizar.gente.hidden = !regras.situacaoDaGente(jogo.estado);
+    organizar.casa.hidden = !regras.situacaoDaSede(jogo.estado);
     organizar.longe.hidden = !jogo.estado.campo?.setores.length;
     barraDeOrganizar.hidden = !parado || desenhando() || Object.values(organizar).every((b) => b.hidden);
     ferramentas.hidden = parado;
@@ -1139,8 +1158,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       else abrirPainel({ tipo: 'lote', lote });
       return;
     }
+    const { chave } = quartoDe(quadrado);
+    if (jogo.estado.sede?.quintal.includes(chave)) {
+      if (!fechouAgora) avisar('Aqui é o quintal. Cabe prédio, fábrica, árvore e caixa de abelha.');
+      return;
+    }
     if (emPausa()) {
-      const { chave } = quartoDe(quadrado);
       const area = jogo.estado.campo?.setores.find((s) => s.quartos.includes(chave));
       if (area) return abrirPainel({ tipo: 'setor', setor: area.id });
       if (!fechouAgora) avisar(mandaNoCampo(jogo.estado) ? 'Esta terra não está em nenhuma área. Toque em Áreas para criar uma.' : RECUSAS.pausado);
@@ -1260,7 +1283,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
     licoes.conferir(eventos);
-    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria;
+    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria || estado.sede !== antes.sede || estado.campo !== antes.campo;
     if (obra) mostrarEscolhas();
     if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();

@@ -1,6 +1,7 @@
 import {
   CORES_DE_SETOR,
   LADO_DO_QUARTO,
+  QUARTOS,
   quadradoDoQuarto,
   tempoDeJogo,
   type Acao,
@@ -11,6 +12,7 @@ import {
   type IdCultura,
   type IdFuncao,
   type IdLugar,
+  type IdPredio,
   type Jogo,
   type Mundo,
   type Regras,
@@ -19,7 +21,7 @@ import {
 } from '../contratos';
 import { DADOS_DAS_ARVORES, PRECO_DA_ESTRADA } from '../dados';
 import { COR_DO_SETOR } from '../mundo/campo';
-import { quartoDe } from './bichos';
+import { NOME_DO_PREDIO, quartoDe } from './bichos';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el, escrever } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -32,6 +34,7 @@ import { numero } from './textos';
 export type PedidoDeDesenho =
   | { readonly o: 'setor'; readonly tipo: TipoDeSetor; readonly id?: number }
   | { readonly o: 'estrada' }
+  | { readonly o: 'quintal' }
   | { readonly o: 'arvore'; readonly arvore: 'laranja' | 'banana' }
   | { readonly o: 'lugar'; readonly lugar: IdLugar };
 
@@ -42,10 +45,12 @@ export interface AcoesDoCampo {
   abrirSetor(id: number): void;
   renomear(inicial: string, salvar: (texto: string) => void): void;
   verDeLonge(): void;
+  mudarPredio(predio: IdPredio): void;
 }
 
 const NOME_DO_TIPO: Record<TipoDeSetor, string> = { horta: 'Horta', pomar: 'Pomar', pasto: 'Pasto' };
 const ICONE_DO_TIPO: Record<TipoDeSetor, NomeDoIcone> = { horta: 'alface', pomar: 'laranja', pasto: 'leite' };
+const ICONE_DO_PREDIO: Record<IdPredio, NomeDoIcone> = { paiol: 'paiol', alojamento: 'casa', esterqueira: 'adubo' };
 const NOME_DA_ARVORE = { laranja: 'laranjeira', banana: 'bananeira' } as const;
 const GARGALO: Record<GargaloDoSetor, string> = {
   andando: 'Tudo andando',
@@ -58,6 +63,24 @@ const GARGALO: Record<GargaloDoSetor, string> = {
   semEstrada: 'Sem estrada',
   semArvores: 'Sem árvores: plante no pomar',
 };
+/** Na aba "Casa": o quintal que cresce e os prédios que mudam de lugar. */
+export function linhasDoQuintal(o: OpcoesDoPainel): HTMLElement[] {
+  const s = o.regras.situacaoDaSede(o.estado);
+  if (!s) return [];
+  const n = s.quintal.length;
+  return [
+    linha('lote', n ? `Quintal · mais ${n} ${n === 1 ? 'pedaço' : 'pedaços'}` : 'Quintal maior', `Junta terra sua ao terreno da casa, para caber mais prédio. ${numero(o.regras.precoDoQuintal(o.estado, 1))} moedas o próximo`, botao('Escolher', 'quintal', () => o.campo.desenhar({ o: 'quintal' }), true)),
+    ...s.predios.map(({ id, fora }) =>
+      linha(
+        ICONE_DO_PREDIO[id],
+        NOME_DO_PREDIO[id],
+        fora ? 'Fora do lugar de sempre' : 'Dá para levar para outro lugar, de graça',
+        el('div', { class: 'mais-menos' }, fora ? botao('Voltar', `voltar-${id}`, () => void o.campo.fazer({ tipo: 'mudarPredio', em: o.hora(), predio: id, canto: null })) : null, botao('Mudar', `mudar-${id}`, () => o.campo.mudarPredio(id))),
+      ),
+    ),
+  ];
+}
+
 export const nomeDoSetor = (s: Setor): string => s.nome || `${NOME_DO_TIPO[s.tipo]} ${s.id}`;
 const iconeDoSetor = (s: Setor): NomeDoIcone => (s.tipo === 'horta' ? s.cultura : ICONE_DO_TIPO[s.tipo]);
 const css = (cor: number): string => `#${cor.toString(16).padStart(6, '0')}`;
@@ -103,10 +126,10 @@ export function linhasDoCampo(o: OpcoesDoPainel): HTMLElement[] {
 
   const temEstrada = campo.estradas.length > 0;
   linhas.push(
-    linha('estrada', 'Estrada', temEstrada ? 'Setor na estrada rende mais' : `Liga a sede aos setores: eles rendem até 40% mais. ${numero(PRECO_DA_ESTRADA)} por quadrado`, botao('Desenhar', 'estrada', () => o.campo.desenhar({ o: 'estrada' }), true)),
+    linha('estrada', 'Estrada', temEstrada ? 'Área na estrada rende mais' : `Liga a casa às áreas: elas rendem até 40% mais. ${numero(PRECO_DA_ESTRADA)} por quadrado`, botao('Desenhar', 'estrada', () => o.campo.desenhar({ o: 'estrada' }), true)),
   );
 
-  linhas.push(linha('trator', `Trator${campo.tratores.length ? ` · ${campo.tratores.length}` : ''}`, s.temEstrada ? 'Um ajudante dirige e faz o serviço de 4' : 'Precisa de estrada ligada à sede', botaoDePreco(s.precoDoTrator, 'Comprar trator', o, () => o.campo.comprar({ tipo: 'comprarTrator', em: o.hora() }, 'O trator chegou! Abra um setor na estrada e ponha um motorista.'))));
+  linhas.push(linha('trator', `Trator${campo.tratores.length ? ` · ${campo.tratores.length}` : ''}`, s.temEstrada ? 'Um ajudante dirige e faz o serviço de 4' : 'Precisa de estrada ligada à casa', botaoDePreco(s.precoDoTrator, 'Comprar trator', o, () => o.campo.comprar({ tipo: 'comprarTrator', em: o.hora() }, 'O trator chegou! Abra uma área na estrada e ponha um motorista.'))));
   campo.tratores.forEach((nivel, trator) => {
     linhas.push(linha('trator', `Trator ${trator + 1} · nível ${nivel + 1}`, 'Melhorar: anda mais rápido', botaoDePreco(s.precoDoNivelDoTrator[trator]!, `Melhorar trator ${trator + 1}`, o, () => o.campo.comprar({ tipo: 'melhorarTrator', em: o.hora(), trator }, 'O trator ficou melhor.'))));
   });
@@ -266,9 +289,23 @@ export function criarDesenho(o: OpcoesDoDesenho) {
           .filter((s) => s.depois > s.antes)
           .map((s) => `${nomeDoSetor(estado.campo!.setores.find((c) => c.id === s.id)!)} +${s.depois}%`);
         detalhe = previa.quadrados.length
-          ? `${previa.quadrados.length} quadrados · ${numero(previa.custo)} moedas${previa.plantas ? ` · tira ${previa.plantas} plantas (a semente volta)` : ''}. ${ganhos.length ? ganhos.slice(0, 4).join(' · ') : 'Ainda nenhum setor ganha'}`
-          : 'O ganho de cada setor aparece aqui antes de confirmar';
+          ? `${previa.quadrados.length} quadrados · ${numero(previa.custo)} moedas${previa.plantas ? ` · tira ${previa.plantas} plantas (a semente volta)` : ''}. ${ganhos.length ? ganhos.slice(0, 4).join(' · ') : 'Ainda nenhuma área ganha'}`
+          : 'O ganho de cada área aparece aqui antes de confirmar';
         estrada = previa.quadrados;
+      }
+    } else if (pedido.o === 'quintal') {
+      const meus = estado.sede?.quintal ?? [];
+      const n = quartos.size;
+      if (tirando) {
+        recado = 'Toque nos pedaços do quintal que voltam a ser de plantar. Volta metade.';
+        detalhe = `${n} ${n === 1 ? 'pedaço' : 'pedaços'}`;
+        marcas = [...meus.filter((q) => !quartos.has(q)).map((q) => marcaDoQuarto(q, 0x6fa84a)), ...[...quartos].map((q) => marcaDoQuarto(q, 0xc4483a))];
+      } else {
+        recado = 'Toque nos pedaços verdes que vão virar quintal. O que está plantado sai, e a semente volta.';
+        detalhe = n ? `${n} ${n === 1 ? 'pedaço' : 'pedaços'} · ${numero(o.regras.precoDoQuintal(estado, n))} moedas` : `O próximo custa ${numero(o.regras.precoDoQuintal(estado, 1))} moedas`;
+        const marcados = [...quartos];
+        const podem = Object.values(estado.lotes).flatMap((l) => (l.dono ? QUARTOS.map((q): ChaveQuarto => `${l.x},${l.y}:${q}`) : [])).filter((q) => !quartos.has(q) && o.regras.podeQuintal(estado, q, marcados));
+        marcas = [...podem.map((q) => marcaDoQuarto(q, 0x6fa84a)), ...marcados.map((q) => marcaDoQuarto(q, 0xefc65f))];
       }
     } else if (pedido.o === 'arvore') {
       recado = `Toque onde a ${NOME_DA_ARVORE[pedido.arvore]} vai. Ocupa 2 x 2, sem planta.`;
@@ -278,9 +315,9 @@ export function criarDesenho(o: OpcoesDoDesenho) {
     }
     escrever(texto, recado);
     escrever(ganho, detalhe);
-    tirar.hidden = pedido.o !== 'estrada' || !estado.campo?.estradas.length;
-    escrever(tirar, tirando ? 'Desenhar' : 'Apagar');
-    escrever(pronto, pedido.o === 'estrada' ? (tirando ? 'Tirar' : 'Abrir estrada') : 'Pronto');
+    tirar.hidden = !(pedido.o === 'estrada' ? estado.campo?.estradas.length : pedido.o === 'quintal' && estado.sede?.quintal.length);
+    escrever(tirar, tirando ? (pedido.o === 'quintal' ? 'Aumentar' : 'Desenhar') : 'Apagar');
+    escrever(pronto, tirando ? 'Tirar' : pedido.o === 'estrada' ? 'Abrir estrada' : pedido.o === 'quintal' ? 'Aumentar' : 'Pronto');
     cancelar.hidden = pedido.o === 'arvore' || pedido.o === 'lugar';
     // Na estrada a cor das áreas só atrapalha: o ganho de cada uma já está escrito no cartão.
     o.mundo.campo({ traco, marcas, estrada, setores: pedido.o === 'setor' });
@@ -294,6 +331,16 @@ export function criarDesenho(o: OpcoesDoDesenho) {
       if (marcando === quartos.has(chave)) return;
       if (marcando) quartos.add(chave);
       else quartos.delete(chave);
+    } else if (pedido.o === 'quintal') {
+      const { chave } = quartoDe(quadrado);
+      if (comeco) marcando = !quartos.has(chave);
+      if (marcando === quartos.has(chave)) return;
+      if (!marcando) {
+        quartos.delete(chave);
+        // Tirado um do meio, o que só encostava nele sai junto.
+        if (!tirando) for (const q of [...quartos]) if (!o.regras.podeQuintal(o.jogo.estado, q, [...quartos].filter((v) => v !== q))) quartos.delete(q);
+      } else if (tirando ? o.jogo.estado.sede?.quintal.includes(chave) : o.regras.podeQuintal(o.jogo.estado, chave, [...quartos])) quartos.add(chave);
+      else return;
     } else if (pedido.o === 'estrada') {
       const chave = `${quadrado.x},${quadrado.y}`;
       if (comeco) marcando = !quadrados.has(chave);
@@ -312,6 +359,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
   function trocarModo(): void {
     tirando = !tirando;
     quadrados.clear();
+    quartos.clear();
     mostrar();
   }
 
@@ -328,6 +376,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
       }
       if (!o.fazer({ tipo: 'mudarSetor', em: o.hora(), setor: atual.id, quartos: lista })) return;
     }
+    if (atual.o === 'quintal' && quartos.size && !o.fazer({ tipo: tirando ? 'tirarQuintal' : 'aumentarQuintal', em: o.hora(), quartos: [...quartos] })) return;
     if (atual.o === 'estrada' && quadrados.size) {
       const alvos = [...quadrados.values()];
       if (!o.fazer({ tipo: tirando ? 'tirarEstrada' : 'abrirEstrada', em: o.hora(), alvos })) return;

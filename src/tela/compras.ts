@@ -24,7 +24,7 @@ import {
   NIVEL_DO_SOBRADO,
 } from '../contratos';
 import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
-import { linhasDoCampo, linhasDosLugares, painelDaArvore, painelDasAreas, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
+import { linhasDoCampo, linhasDoQuintal, linhasDosLugares, painelDaArvore, painelDasAreas, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
@@ -225,7 +225,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
         botaoDePreco(preco, `Comprar ${NOME_DA_MELHORIA[id].toLowerCase()}`, o, () => o.aoComprarMelhoria(id)),
       );
     }),
-    casa: linhasDaFazenda(o),
+    casa: [...linhasDaFazenda(o), ...linhasDoQuintal(o)],
     gente: linhasDaGente(o),
     licencas: linhasDoNivel(o),
     bichos: [...linhasDosBichos(o), ...linhasDosLugares(o)],

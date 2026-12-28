@@ -1,3 +1,4 @@
+import type { IdPredio } from './sede';
 import type { IdLugar } from './bichos';
 import type { IndiceDeFiguras } from './figuras';
 import type { IdFabrica } from './industria';
@@ -79,7 +80,7 @@ export interface VistaDoCampo {
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
 export interface PreviaDeBicho {
-  readonly o: IdLugar | 'colmeia' | IdFabrica;
+  readonly o: IdLugar | 'colmeia' | IdFabrica | IdPredio;
   readonly quadrado: EnderecoQuadrado;
   readonly serve: boolean;
 }

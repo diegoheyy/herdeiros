@@ -1,5 +1,5 @@
 import { Container, Text, type Sprite } from 'pixi.js';
-import { DETALHES_DA_CASA, NIVEL_DO_CAMINHAO, NIVEL_DO_SOBRADO, direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
+import { DETALHES_DA_CASA, NIVEL_DO_CAMINHAO, NIVEL_DO_SOBRADO, direcaoDoPasso, paraMundo, type IdPredio, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
 import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
@@ -57,6 +57,17 @@ export interface VidaNaSede {
   readonly folhaGrande?: boolean;
   /** Tamanho do paiol; `null` antes de os pedidos abrirem (e aí também não há quadro). */
   readonly paiol: 1 | 2 | 3 | null;
+  /** Prédios que o jogador levou para outro lugar: quem desenha é `predios.ts`. */
+  readonly fora?: readonly IdPredio[];
+}
+
+/** Como está cada prédio que pode mudar de lugar; `null` se ainda não existe (ou o desenho não chegou). */
+export function pecaDoPredio(figuras: Figuras, vida: VidaNaSede, predio: IdPredio): PecaComSombra | null {
+  if (predio === 'paiol') return vida.paiol ? figuras.peca(`cenario/paiol${vida.paiol}`) : null;
+  if (predio === 'esterqueira') return vida.esterqueira ? figuras.enfeite('cenario/esterqueira') : null;
+  if (!vida.alojamento) return null;
+  const barraco = figuras.peca('cenario/barraco');
+  return figuras.enfeite('cenario/alojamento') ?? { ...barraco, escala: barraco.escala * DO_ALOJAMENTO, ...(barraco.sombra && { sombra: { ...barraco.sombra, escala: barraco.sombra.escala * DO_ALOJAMENTO } }) };
 }
 
 export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento' | 'esterqueira' | `detalhe${number}`;
@@ -215,15 +226,12 @@ export function montarSede(
       ninho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
       comedouro(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
       const vazio = { ...nada, sombra: null, sobre: [] };
-      paiol(nova.paiol ? figuras.peca(`cenario/paiol${nova.paiol}`) : vazio);
+      const aqui = (predio: IdPredio) => (nova.fora?.includes(predio) ? null : pecaDoPredio(figuras, nova, predio)) ?? vazio;
+      paiol(aqui('paiol'));
       quadro(nova.paiol ? figuras.peca('cenario/quadro') : vazio);
-      const proprio = figuras.enfeite('cenario/alojamento');
-      alojamento(nova.alojamento ? (proprio ?? figuras.peca('cenario/barraco')) : vazio);
-      if (nova.alojamento && !proprio) {
-        for (const desenho of [alojamento.corpo, alojamento.sombra]) desenho.scale.set(figuras.peca('cenario/barraco').escala * DO_ALOJAMENTO);
-      }
-      esterqueira((nova.esterqueira && figuras.enfeite('cenario/esterqueira')) || vazio);
-      quantosAlojamentos.visible = (nova.alojamento ?? 0) > 1;
+      alojamento(aqui('alojamento'));
+      esterqueira(aqui('esterqueira'));
+      quantosAlojamentos.visible = (nova.alojamento ?? 0) > 1 && !nova.fora?.includes('alojamento');
       if (quantosAlojamentos.visible) quantosAlojamentos.text = `x${nova.alojamento}`;
       const quantas = nova.total ?? nova.galinhas.length;
       total.visible = quantas > GALINHAS;

@@ -15,7 +15,7 @@ import { guardar, lembrar } from './memoria';
  * O passo não se guarda: é o ÚLTIMO da lista que já vale agora. Fechou o painel no meio? A lição volta para o passo
  * que abre ele de novo, e ninguém fica preso.
  */
-export type IdLicao = 'pausa' | 'areas' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca';
+export type IdLicao = 'pausa' | 'areas' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca' | 'quintal';
 
 export interface OpcoesDasLicoes extends Pick<OpcoesDaApresentacao, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'camada'> {
   assunto(): Assunto | null;
@@ -149,6 +149,23 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       ],
       feita: (ev) => ev.some((x) => x.tipo === 'abriuEstrada'),
       fim: 'Estrada aberta! Para tirar um pedaço: Estrada, Apagar. Volta metade das moedas.',
+    },
+    {
+      id: 'quintal',
+      nome: 'Aumentar o quintal',
+      icone: 'casa',
+      convite: 'Apertado em volta da casa? Junte terra sua ao quintal e leve o paiol para lá.',
+      cabe: (e) => Boolean(e.negocio && jaAdiantada(e)),
+      oferece: (e) => Boolean(!e.sede && Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA && e.negocio && o.regras.precoDoQuintal(e, 1) <= livre(e)),
+      passos: [
+        pausar,
+        { quando: pausado, texto: 'Toque em Quintal.', alvo: em('#organizar-casa') },
+        { quando: () => assunto('melhorias')() && aba('casa')(), texto: 'Em Quintal maior, toque em Escolher.', alvo: em('#painel [data-campo="quintal"]') },
+        { quando: desenha('quintal'), texto: 'Toque num pedaço verde encostado na casa. O que está plantado ali sai, e a semente volta.' },
+        { quando: () => desenha('quintal')() && Boolean(o.desenhando()?.marcado), texto: 'Veja o preço e toque em Aumentar.', alvo: em('#pronto-desenho') },
+      ],
+      feita: (ev) => ev.some((x) => x.tipo === 'aumentouQuintal'),
+      fim: 'Agora, em Quintal, toque em Mudar no paiol, no alojamento ou na esterqueira e escolha o lugar novo.',
     },
     {
       id: 'fabrica',

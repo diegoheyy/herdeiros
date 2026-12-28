@@ -40,7 +40,7 @@ import {
   SUCATA,
 } from '../dados';
 import { curtir, quartoServe } from './bichos';
-import { arvoreEm, bonusDoSetor, casasDaArvore, chaveDoQuadrado, corNova, foraDoUso, ligacao, loteDe, proximoId, quartoDe } from './campo';
+import { arvoreEm, bonusDoSetor, casasDaArvore, chaveDoQuadrado, corNova, ocupadosPorObra, ligacao, loteDe, proximoId, quartoDe } from './campo';
 import { reservaCheia } from './gente';
 import { culturasLiberadas } from './niveis';
 import { eDoJogador } from './precos';
@@ -90,7 +90,7 @@ function serveParaEstrada(estado: Estado, q: EnderecoQuadrado, ocupadas: Readonl
 
 export function previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada {
   const campo = estado.campo;
-  const ocupadas = foraDoUso(estado);
+  const ocupadas = ocupadosPorObra(estado);
   const novos = new Map<string, EnderecoQuadrado>();
   let plantas = 0;
   for (const q of alvos) {
@@ -124,7 +124,7 @@ function comServico(estado: Estado, ajudante: number, mudou: Partial<Ajudante>, 
 }
 
 /** Os setores mudaram: quem está em cada um acompanha a área; setor vazio acaba. */
-function comSetores(estado: Estado, setores: readonly Setor[], em: number): Estado {
+export function comSetores(estado: Estado, setores: readonly Setor[], em: number): Estado {
   const vivos = setores.filter((s) => s.quartos.length);
   let novo: Estado = { ...estado, campo: { ...estado.campo!, setores: vivos } };
   (estado.gente?.ajudantes ?? []).forEach((a, i) => {
@@ -349,6 +349,6 @@ export function executarCampo(estado: Estado, acao: AcaoDoCampo, eventos: Evento
 /** Cabe uma árvore 2 x 2 com o canto aqui: num quarto só, do jogador, sem planta nem outra coisa. */
 export function podeArvore(estado: Estado, q: EnderecoQuadrado): boolean {
   const casas = casasDaArvore(q);
-  const fora = foraDoUso(estado);
+  const fora = ocupadosPorObra(estado);
   return casas.every((c) => quartoDe(c) === quartoDe(q) && eDoJogador(estado, c) && !eEstrada(c) && !fora.has(chaveDoQuadrado(c)) && !estado.lotes[loteDe(c)]!.quadrados[indiceNoLote(c)]!.planta);
 }

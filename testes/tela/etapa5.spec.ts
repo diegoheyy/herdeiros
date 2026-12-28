@@ -176,10 +176,12 @@ test.describe('aparelho que já tinha aberto o jogo', () => {
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Trocar a minha fazenda' }).click()]);
     await page.waitForFunction(() => window.herdeiros?.mundo.lotesDesenhados > 0);
     expect(Object.keys((await estado(page)).lotes).length).toBeGreaterThan(9);
-    // Só a novidade desta versão, que é nova para ela.
-    await expect(page.locator('#novidade')).toContainText('virou setores');
+    // Só o convite das lições, que são novas para ela, e uma de cada vez.
+    await expect(page.locator('#licao')).toContainText('a pausa serve para organizar');
+    await expect(page.locator('#novidade')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
-    await page.locator('#entendi').click();
+    await page.locator('#licao-depois').click();
+    await expect(page.locator('#licao')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
     await expect(page.locator('#recado')).toBeHidden();
     const guardadas = await page.evaluate(() => (localStorage.getItem('herdeiros.novidades') ?? '').split(','));

@@ -71,6 +71,7 @@ import {
   temTodosOsQuartos,
 } from './precos';
 import { podeEmPausa } from './pausa';
+import { executarSede, podePredio, podeQuintal, precoDoQuintal, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
@@ -94,6 +95,8 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
+ * | `sede.ts` | quintal maior e prédios da casa que mudam de lugar |
+ * | `pausa.ts` | o que se pode fazer com o tempo parado |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
 export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false, etapa6 = false }) => {
@@ -253,6 +256,11 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'reservarFabrica':
       case 'porMarca':
         return etapa6 ? executarIndustria(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'aumentarQuintal':
+      case 'tirarQuintal':
+      case 'mudarPredio':
+        return etapa5 ? executarSede(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
@@ -536,6 +544,10 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     fichaDaReceita,
     cadeias: (estado) => (etapa6 && estado.negocio ? cadeias(estado) : []),
     podeFabrica,
+    situacaoDaSede: (estado) => (etapa5 ? situacaoDaSede(estado) : null),
+    precoDoQuintal,
+    podeQuintal,
+    podePredio,
   };
 };
 
