@@ -21,6 +21,8 @@ async function fazendaDele(page: Page): Promise<void> {
   await abrir(page);
   await page.evaluate((c) => window.herdeiros.salvamento.importar(c), await paraCodigo(BRUTO as never));
   await abrir(page);
+  // As áreas de quem já arrumou as suas.
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'arrumarSetores', em: Date.now() as never }));
 }
 
 test('em pausa: as áreas ganham cor só com a lista aberta, e o toque na terra abre a área', async ({ page }) => {
@@ -33,6 +35,10 @@ test('em pausa: as áreas ganham cor só com a lista aberta, e o toque na terra 
   await expect(page.locator('#painel')).toContainText('Nova área');
   await foto(page, 'o2-areas');
   await page.locator('#painel [data-campo^="setor-"]').first().click();
+  // Da área para outra pela fileira, sem voltar à lista.
+  const titulo = await page.locator('#painel h2').textContent();
+  await page.locator('.tira [aria-pressed="false"]').first().click();
+  await expect(page.locator('#painel h2')).not.toHaveText(titulo!);
   // Trocar a cultura vale com o tempo parado.
   const antes = await estado(page);
   await page.locator('#painel [data-campo="cultura-milho"], #painel [data-campo="cultura-alface"]').first().click();
@@ -142,4 +148,60 @@ test('a rua diz quanto cada área ganhou, o trecho solto avisa, e o trator parad
   await page.mouse.click(p.x, p.y - 15);
   await expect(page.locator('#painel')).toContainText('Nova área');
   await expect(page.locator('#recado')).toContainText('Falta motorista');
+});
+
+test('de uma pessoa para outra sem voltar ao menu, e a área muda num toque', async ({ page }) => {
+  await fazendaDele(page);
+  await page.locator('#pausar').click();
+  await page.locator('#organizar-gente').click();
+  // Abre em quem está sem serviço: um toque na área e já tem o que fazer.
+  const quem = await page.evaluate(() => window.herdeiros.jogo.estado.gente!.ajudantes.findIndex((a) => a.funcao === null));
+  await expect(page.locator(`.tira [data-ficha="pessoa-${quem}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await foto(page, 'p1-pessoa');
+  await page.locator('#painel [data-ficha^="area-"]').first().click();
+  await expect.poll(async () => (await estado(page)).gente!.ajudantes[quem]!.setor).toBeDefined();
+  await page.locator('.tira [data-ficha="pessoa-2"]').click();
+  await expect(page.locator('.tira [data-ficha="pessoa-2"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#voltar')).toHaveCount(0);
+  const area = page.locator('#painel [data-ficha^="area-"][aria-pressed="false"]').first();
+  const id = Number((await area.getAttribute('data-ficha'))!.slice(5));
+  const funcao = (await estado(page)).gente!.ajudantes[2]!.funcao;
+  await area.click();
+  await expect.poll(async () => (await estado(page)).gente!.ajudantes[2]).toMatchObject({ setor: id, funcao });
+  // Pintar e tocar em Pronto volta para a mesma pessoa.
+  await page.locator('#pintar-area').click();
+  await page.locator('#pintura-pronta').click();
+  await expect(page.locator('.tira [data-ficha="pessoa-2"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('redesenhar: parar todos, limpar a terra, apagar as áreas, criar outra e repartir', async ({ page }) => {
+  await fazendaDele(page);
+  await page.locator('#pausar').click();
+  await page.locator('#organizar-areas').click();
+  await foto(page, 'p2-areas');
+  await page.locator('[data-campo="parar-todos"]').click();
+  await expect(page.locator('#recado')).toContainText('largaram o serviço');
+  expect((await estado(page)).gente!.ajudantes.map((a) => a.funcao).filter((f) => f !== null)).toEqual(['galinhas', 'vender']);
+  await page.locator('[data-campo="apagar-todas"]').click();
+  await expect.poll(async () => (await estado(page)).campo!.setores.length).toBe(0);
+
+  await page.locator('[data-campo="limpar-terra"]').click();
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: 0 }));
+  await doisQuadros(page);
+  const p = await ondeEsta(page, 5, 7);
+  await page.mouse.click(p.x, p.y);
+  await expect(page.locator('#ganho')).toContainText('plantas saem');
+  await foto(page, 'p3-limpar');
+  await page.locator('#pronto-desenho').click();
+  await expect(page.locator('#recado')).toContainText('plantas saíram');
+
+  await page.locator('#organizar-areas').click();
+  await page.locator('[data-campo="novo-horta"]').click();
+  await page.mouse.click(p.x, p.y);
+  await page.locator('#pronto-desenho').click();
+  await expect(page.locator('#painel h2')).toContainText('Horta');
+  await foto(page, 'p4-area');
+  await page.locator('#organizar-areas').click();
+  await page.locator('[data-campo="repartir"]').click();
+  await expect.poll(async () => (await estado(page)).gente!.ajudantes.filter((a) => a.funcao === null).length).toBe(0);
 });

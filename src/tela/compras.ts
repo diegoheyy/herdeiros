@@ -49,7 +49,8 @@ export type Assunto =
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' }
   | { readonly tipo: 'areas' }
-  | { readonly tipo: 'setor'; readonly setor: number }
+  /** `modo`: escolhendo com qual área juntar, ou quem trazer para esta. */
+  | { readonly tipo: 'setor'; readonly setor: number; readonly modo?: 'juntar' | 'trazer' }
   | { readonly tipo: 'fabrica'; readonly fabrica: IdFabrica }
   | { readonly tipo: 'marca' }
   | { readonly tipo: 'producao' }
@@ -75,6 +76,8 @@ export interface OpcoesDoPainel {
   readonly aba: Aba;
   aoTrocarAba(aba: Aba): void;
   aoFechar(): void;
+  /** Volta ao painel de onde este se abriu; ausente, não há. */
+  readonly aoVoltar?: (() => void) | undefined;
   aoComprarLote(lote: EnderecoLote): void;
   aoComprarMelhoria(melhoria: IdMelhoria): void;
   aoFaltar(quanto: number): void;
@@ -93,6 +96,7 @@ export interface OpcoesDoPainel {
   aoContratar(): void;
   aoAlojar(): void;
   aoVerAjudante(ajudante: number): void;
+  aoVerGente(): void;
   aoDarFuncao(ajudante: number, funcao: IdFuncao, cultura?: IdCultura): void;
   aoPintar(ajudante: number): void;
   aoRenomear(ajudante: number): void;
@@ -120,7 +124,7 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
-  if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o);
+  if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o, assunto.modo);
   if (assunto.tipo === 'areas') return painelDasAreas(o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
   if (assunto.tipo === 'fabrica') return painelDaFabrica(assunto.fabrica, o);
@@ -261,11 +265,37 @@ export function moldura(titulo: string, o: OpcoesDoPainel, ...linhas: HTMLElemen
     el(
       'header',
       {},
+      o.aoVoltar ? el('button', { type: 'button', class: 'voltar', id: 'voltar', 'aria-label': 'Voltar', 'data-foco': 'voltar', aoClicar: o.aoVoltar }, icone('voltar')) : null,
       el('h2', {}, titulo),
       el('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar', 'data-foco': 'fechar', aoClicar: o.aoFechar }, icone('fechar')),
     ),
     el('div', { class: 'rolagem', tabindex: '0' }, ...linhas),
   );
+}
+
+export interface Ficha {
+  readonly chave: string;
+  readonly desenho: NomeDoIcone;
+  readonly nome: string;
+  readonly marcada?: boolean;
+  /** Precisa de atenção: sem serviço, sem moeda. */
+  readonly alerta?: boolean;
+  /** Cor na beira, em CSS. */
+  readonly cor?: string;
+  aoClicar(): void;
+}
+
+export const ficha = (f: Ficha): HTMLElement => {
+  const b = el('button', { type: 'button', class: `ficha-de-troca${f.alerta ? ' alerta' : ''}`, 'data-ficha': f.chave, 'data-foco': `ficha ${f.chave}`, 'aria-pressed': f.marcada === undefined ? undefined : String(f.marcada), aoClicar: () => f.aoClicar() }, icone(f.desenho), el('span', {}, f.nome));
+  if (f.cor) b.style.borderColor = f.cor;
+  return b;
+};
+
+/** A fileira de cima do painel: passa de um para outro sem sair dele. Rola para o lado. */
+export function comTira(painel: HTMLElement, qual: string, fichas: readonly Ficha[]): HTMLElement {
+  if (fichas.length < 2) return painel;
+  painel.querySelector('header')!.after(el('div', { class: 'tira', 'data-tira': qual, role: 'group', 'aria-label': 'Trocar' }, ...fichas.map(ficha)));
+  return painel;
 }
 
 export function linha(desenho: NomeDoIcone, nome: string, ganho: string, acao: HTMLElement): HTMLElement {

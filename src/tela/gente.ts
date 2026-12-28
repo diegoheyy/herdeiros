@@ -1,6 +1,7 @@
 import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
-import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
+import { botaoDePreco, comTira, ficha, linha, moldura, type Ficha, type OpcoesDoPainel } from './compras';
+import { corDoSetor, iconeDoSetor, nomeDoSetor } from './campo';
 import { el } from './elementos';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
@@ -45,6 +46,12 @@ function termina(a: Ajudante, { estado, hora }: OpcoesDoPainel): string {
   const falta = a.terminaEm - tempoDeJogo(estado.relogio, hora());
   return a.tarefa && falta > 0 ? `: termina em ${duracao(falta)}` : '';
 }
+
+/** Uma ficha por pessoa: o desenho é o serviço dela. */
+export const fichaDaPessoa = (o: OpcoesDoPainel, i: number, aoClicar: () => void, marcada?: boolean): Ficha => {
+  const a = o.estado.gente!.ajudantes[i]!;
+  return { chave: `pessoa-${i}`, desenho: a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre', nome: nomeDoAjudante(o.estado, i), alerta: a.funcao === null || parado(a, o.estado), aoClicar, ...(marcada !== undefined && { marcada }) };
+};
 
 /** No painel da casa: quem já trabalha, contratar mais um e o alojamento. */
 export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
@@ -124,9 +131,18 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       ),
     );
   }
-  if (a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher') {
-    const area = a.area.length ? `${numero(a.area.length)} ${a.area.length === 1 ? 'pedaço pintado' : 'pedaços pintados'}` : 'A horta perto da casa';
-    partes.push(linha('lote', 'Onde trabalha', area, el('button', { type: 'button', class: 'forte', id: 'pintar-area', 'data-foco': 'pintar', aoClicar: () => o.aoPintar(i) }, 'Pintar')));
+  const setores = (o.estado.campo?.setores ?? []).filter((v) => v.tipo !== 'pasto');
+  const naTerra = a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher';
+  // Quem está sem serviço também: um toque na área já põe para trabalhar.
+  if (setores.length && (naTerra || a.funcao === null || a.funcao === 'trator')) {
+    partes.push(
+      el('p', { class: 'pergunta' }, 'Trabalha em qual área?'),
+      el('div', { class: 'fichas', role: 'group', 'aria-label': 'Área' }, ...setores.map((v) => ficha({ chave: `area-${v.id}`, desenho: iconeDoSetor(v), nome: nomeDoSetor(v), cor: corDoSetor(v), marcada: a.setor === v.id, aoClicar: () => void o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: v.id }) }))),
+    );
+  }
+  if (naTerra) {
+    const area = a.setor !== undefined ? 'Só dele, fora das áreas' : a.area.length ? `${numero(a.area.length)} ${a.area.length === 1 ? 'pedaço pintado' : 'pedaços pintados'}` : 'A horta perto da casa';
+    partes.push(linha('lote', a.setor !== undefined ? 'Outro lugar' : 'Onde trabalha', area, el('button', { type: 'button', class: setores.length ? 'trocar' : 'forte', id: 'pintar-area', 'data-foco': 'pintar', aoClicar: () => o.aoPintar(i) }, 'Pintar')));
   }
   const preco = o.regras.precoDaVelocidade(o.estado, i);
   partes.push(
@@ -139,7 +155,8 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   painel.querySelector('h2')!.after(
     el('button', { type: 'button', class: 'lapis', id: 'trocar-nome', 'data-foco': 'nome', 'aria-label': 'Trocar o nome', title: 'Trocar o nome', aoClicar: () => o.aoRenomear(i) }, icone('lapis')),
   );
-  return painel;
+  const todos = o.estado.gente!.ajudantes.map((_, n) => fichaDaPessoa(o, n, () => o.aoVerAjudante(n), n === i));
+  return comTira(painel, 'pessoas', [...todos, { chave: 'contratar', desenho: 'melhorar', nome: 'Contratar', aoClicar: o.aoVerGente }]);
 }
 
 export interface OpcoesDaGenteNaTela {
@@ -149,6 +166,8 @@ export interface OpcoesDaGenteNaTela {
   readonly lugar: HTMLElement;
   hora(): number;
   aoMudarPintura(): void;
+  /** Tocou em "Pronto": volta à pessoa. */
+  aoPintar(ajudante: number): void;
 }
 
 /** A pintura da área: o dedo marca (ou desmarca) quartos até tocar em "Pronto". */
@@ -160,7 +179,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     'div',
     { class: 'tutorial pintura papel', id: 'pintura', role: 'status' },
     texto,
-    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => parar() }, 'Pronto')),
+    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => pronto() }, 'Pronto')),
   );
   cartao.hidden = true;
   o.lugar.prepend(cartao);
@@ -176,6 +195,12 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     if (tem === marcando) return;
     const area = marcando ? [...a.area, quarto] : a.area.filter((q) => q !== quarto);
     o.jogo.executar({ tipo: 'pintarArea', em: o.hora(), ajudante: quem!, area });
+  }
+
+  function pronto(): void {
+    const de = quem;
+    parar();
+    if (de !== null) o.aoPintar(de);
   }
 
   function parar(): void {

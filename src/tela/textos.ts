@@ -79,6 +79,7 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   semVagaDeBicho: 'Não cabe mais nenhum por enquanto',
   semAdubo: 'Acabou o adubo',
   nadaNosBichos: 'Ainda não há nada para recolher',
+  semArea: 'Crie uma área primeiro',
   faltaLote: 'Precisa de mais lotes primeiro',
   semAjudanteLivre: 'Ninguém está livre. Contrate ou tire alguém de outro serviço.',
   semEstrada: 'A área precisa encostar na estrada',

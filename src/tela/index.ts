@@ -79,6 +79,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let comAdubo = false;
   let regasAbertas = false;
   let assunto: Assunto | null = null;
+  /** Os painéis por onde se passou para chegar neste: o "Voltar" segue por eles. */
+  let antesDeste: Assunto[] = [];
+  let ultimaPessoa = 0;
 
   // ---------------------------------------------------------------- em cima
   const numeros = el('span', { id: 'numeros', class: 'so-leitor' });
@@ -136,9 +139,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     areas: deOrganizar('areas', 'setor', 'Áreas', () => abrirPainel(assunto?.tipo === 'areas' ? null : { tipo: 'areas' })),
     estrada: deOrganizar('estrada', 'estrada', 'Estrada', () => desenharEstrada()),
     gente: deOrganizar('gente', 'livre', 'Ajudantes', () => {
-      const aberta = assunto?.tipo === 'melhorias' && abaDaVez === 'gente';
-      abaDaVez = 'gente';
-      abrirPainel(aberta ? null : { tipo: 'melhorias' });
+      if (assunto?.tipo === 'ajudante') return abrirPainel(null);
+      // Direto na pessoa: a última em que se mexeu, ou alguém sem serviço. As outras estão na fileira de cima.
+      const [semNada] = semServico(jogo.estado);
+      const quem = semNada ?? (jogo.estado.gente?.ajudantes[ultimaPessoa] ? ultimaPessoa : 0);
+      assunto = null;
+      if (jogo.estado.gente?.ajudantes.length) return abrirPainel({ tipo: 'ajudante', ajudante: quem });
+      verGente();
     }),
     casa: deOrganizar('casa', 'casa', 'Quintal', () => {
       const aberta = assunto?.tipo === 'melhorias' && abaDaVez === 'casa';
@@ -198,7 +205,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     (e) => {
       const alvo = e.target instanceof Element ? e.target : null;
       const lista = alvo?.closest('.rolagem');
-      const rola = alvo?.closest('dialog') || (lista && lista.scrollHeight > lista.clientHeight);
+      const tira = alvo?.closest('.tira');
+      const rola = alvo?.closest('dialog') || (tira && tira.scrollWidth > tira.clientWidth) || (lista && lista.scrollHeight > lista.clientHeight);
       if (e.cancelable && !rola) e.preventDefault();
     },
     { passive: false },
@@ -241,6 +249,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     hora,
     lugar: camada.querySelector<HTMLElement>('.avisos')!,
     aoMudarPintura: aoMudarDesenho,
+    aoPintar: (ajudante) => abrirPainel({ tipo: 'ajudante', ajudante }),
   });
   const desenho = criarDesenho({
     jogo,
@@ -251,6 +260,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     fazer: (acao) => !fazer(acao).some((e) => e.tipo === 'recusou'),
     aoMudar: aoMudarDesenho,
     aoCriarSetor: (id) => abrirPainel({ tipo: 'setor', setor: id }),
+    reorganizar,
   });
 
   /** O aviso de quem está parado sem serviço: fica na tela mesmo de longe, com o botão que resolve. */
@@ -268,8 +278,36 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     avisoDeParado.hidden = !quantos || assunto !== null || resumo.aberto || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa || licoes.ativa;
     if (quantos) escrever(textoDoParado, quantos === 1 ? '1 ajudante sem serviço' : `${quantos} ajudantes sem serviço`);
   }
+  function verGente(): void {
+    abaDaVez = 'gente';
+    abrirPainel({ tipo: 'melhorias' });
+  }
+  /** Mudança grande: diz o que aconteceu, e o Desfazer fica à mão. */
+  function reorganizar(acao: Acao): void {
+    const antes = jogo.estado;
+    const eventos = fazer(acao);
+    if (eventos.some((e) => e.tipo === 'recusou')) return;
+    const { campo, gente } = jogo.estado;
+    if (acao.tipo === 'arrancarPlantas') {
+      const e = eventos.find((v) => v.tipo === 'arrancouPlantas');
+      return responder(e ? `${numero(e.plantas)} plantas saíram, e voltaram ${moedas(e.moedas)}.` : 'Não havia planta ali.');
+    }
+    const parados = (e: typeof antes) => e.gente?.ajudantes.filter((a) => a.funcao === null).length ?? 0;
+    if (acao.tipo === 'pararTodos') return responder(`${numero(parados(jogo.estado) - parados(antes))} pessoas largaram o serviço. Bichos, vendas e fábricas seguem.`);
+    if (acao.tipo === 'repartirPessoas') return responder(`${numero(parados(antes) - parados(jogo.estado))} pessoas voltaram ao serviço.`);
+    if (acao.tipo === 'arrumarSetores') return responder(`De ${antes.campo?.setores.length ?? 0} para ${campo!.setores.length} áreas, com as pessoas repartidas. Não gostou? Desfazer.`);
+    if (acao.tipo === 'apagarSetores') {
+      if (acao.setores) abrirPainel({ tipo: 'areas' });
+      responder(`${acao.setores ? 'Área apagada.' : 'Áreas apagadas.'}${gente ? ' Quem trabalhava nelas continua no mesmo chão.' : ''}`);
+    }
+  }
+
   /** Põe cada parado onde mais faz falta; sem setor precisando, abre o painel dele para escolher. */
   function resolverParados(): void {
+    if (jogo.estado.campo?.setores.some((s) => s.tipo !== 'pasto')) {
+      reorganizar({ tipo: 'repartirPessoas', em: hora() });
+      return mostrarParados();
+    }
     jogo.comecarGesto();
     const postos: string[] = [];
     for (const i of semServico(jogo.estado)) {
@@ -783,6 +821,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
             if (!fazer(acao).some((e) => e.tipo === 'recusou')) responder(recado);
           },
           desenhar: comecarDesenho,
+          reorganizar,
+          modoDoSetor: (id, modo) => {
+            tocarSom('botao');
+            assunto = { tipo: 'setor', setor: id, ...(modo && { modo }) };
+            mostrarPainel();
+          },
           mudarPredio: (predio) => {
             comecarNoMapa();
             colocacao.comecar(predio);
@@ -824,6 +868,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           renomear: (inicial, letras, salvar) => renomeio.abrirTexto(inicial, salvar, letras),
         },
         aoFechar: () => abrirPainel(null),
+        aoVoltar: antesDeste.length ? voltar : undefined,
+        aoVerGente: verGente,
         aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
         aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
         aoComprarQuarto: (quarto) => comprar({ tipo: 'comprarQuarto', em: hora(), quarto }),
@@ -895,6 +941,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       });
     if (!painel) assunto = null;
     const velho = lugarDoPainel.firstElementChild;
+    const tiraVelha = velho?.querySelector<HTMLElement>('.tira');
+    const [qualTira, rolou] = [tiraVelha?.dataset['tira'], tiraVelha?.scrollLeft ?? 0];
     const oMesmo = Boolean(painel) && velho?.getAttribute('aria-label') === painel!.getAttribute('aria-label');
     // Com ajudantes o tempo anda sozinho: painel igual não se refaz, senão o botão foge debaixo do dedo.
     if (!(oMesmo && velho!.innerHTML === painel!.innerHTML)) {
@@ -903,10 +951,22 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         // A lista que rola continua a mesma: trocá-la cortaria o arrasto no meio e voltaria ao começo.
         const abas = painel!.querySelector('.abas');
         if (abas) velho!.querySelector('.abas')?.replaceWith(abas);
+        const nova = painel!.querySelector('.tira');
+        if (nova) velho!.querySelector('.tira')?.replaceWith(nova);
         lista.replaceChildren(...painel!.querySelector('.rolagem')!.childNodes);
       } else {
         if (oMesmo) painel!.style.animation = 'none';
         lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+      }
+    }
+    const tira = lugarDoPainel.querySelector<HTMLElement>('.tira');
+    if (tira && tira !== tiraVelha) {
+      // A fileira fica onde estava; recém-aberta, mostra logo quem está escolhido.
+      if (tira.dataset['tira'] === qualTira) tira.scrollLeft = rolou;
+      const marcada = tira.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (marcada) {
+        const [m, t] = [marcada.getBoundingClientRect(), tira.getBoundingClientRect()];
+        if (m.left < t.left || m.right > t.right) tira.scrollLeft += m.left - t.left - (t.width - m.width) / 2;
       }
     }
     marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
@@ -998,7 +1058,22 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (novo?.tipo === 'melhorias') aprender(['melhorar']);
     if (novo || assunto) tocarSom('botao');
+    // De um painel para outro, guarda o caminho. Entre duas pessoas (ou duas áreas) é troca, e não passo.
+    if (!novo || !assunto) antesDeste = [];
+    else if (novo.tipo !== assunto.tipo) {
+      const ja = antesDeste.findIndex((a) => a.tipo === novo.tipo);
+      if (ja >= 0) antesDeste = antesDeste.slice(0, ja);
+      else antesDeste.push(assunto);
+    }
+    if (novo?.tipo === 'ajudante') ultimaPessoa = novo.ajudante;
     assunto = novo;
+    mostrarPainel();
+    mostrarEscolhas();
+  }
+
+  function voltar(): void {
+    tocarSom('botao');
+    assunto = antesDeste.pop() ?? null;
     mostrarPainel();
     mostrarEscolhas();
   }

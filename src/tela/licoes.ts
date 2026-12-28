@@ -112,12 +112,12 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       passos: [
         pausar,
         { quando: pausado, texto: 'Toque em Áreas.', alvo: em('#organizar-areas') },
-        { quando: assunto('areas'), texto: 'A cor na terra mostra cada área, só enquanto você mexe nelas. Toque em Abrir, ou crie uma nova.', alvo: () => em('#painel [data-campo^="setor-"]')() ?? em('#painel [data-campo="novo-horta"]')() },
+        { quando: assunto('areas'), texto: 'Aqui você arruma tudo de uma vez, ou abre uma área para mexer nela. Toque em Abrir, ou crie uma Horta.', alvo: () => em('#painel [data-campo^="setor-"]')() ?? em('#painel [data-campo="novo-horta"]')() },
         { quando: desenha('setor'), texto: 'Arraste o dedo na terra para marcar a área. Dois dedos andam com o mapa.' },
         { quando: () => desenha('setor')() && Boolean(o.desenhando()?.marcado), texto: 'Marcou tudo? Toque em Pronto.', alvo: em('#pronto-desenho') },
       ],
       feita: () => assunto('setor')(),
-      fim: 'Aqui você troca o que se planta, põe e tira ajudantes, e muda o tamanho em Área.',
+      fim: 'Em cima estão as outras áreas. Aqui você troca a cultura, traz pessoas e muda o tamanho.',
     },
     {
       id: 'ajudantes',
@@ -132,7 +132,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
         { quando: () => assunto('melhorias')() && aba('gente')(), texto: 'Toque em Ver no ajudante que você quer.', alvo: em('#painel [data-ajudante]') },
       ],
       feita: () => assunto('ajudante')(),
-      fim: 'Escolha o serviço dele. Em Pintar, arraste o dedo na terra onde ele vai trabalhar.',
+      fim: 'Em cima estão todos: toque em outro para trocar, sem voltar. Embaixo, escolha o serviço e a área.',
     },
     {
       id: 'estrada',

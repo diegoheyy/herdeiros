@@ -114,6 +114,20 @@ export type Acao =
   | (AcaoSimples<'tirarDaFila'> & { readonly fabrica: IdFabrica; readonly posicao: number })
   | (AcaoSimples<'reservarFabrica'> & { readonly fabrica: IdFabrica; readonly reserva: number | null })
   | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
+  /** `com` entra em `setor`, com o chão e as pessoas. Do mesmo tipo. */
+  | (AcaoSimples<'juntarSetores'> & { readonly setor: number; readonly com: number })
+  /** Sem `setores`, todas. Quem trabalhava nelas continua no mesmo chão. */
+  | (AcaoSimples<'apagarSetores'> & { readonly setores?: readonly number[] })
+  /** Refaz as hortas sem uma por cima da outra, e reparte as pessoas entre elas. */
+  | AcaoSimples<'arrumarSetores'>
+  /** Muda a pessoa de área, com o serviço que ela já fazia. */
+  | (AcaoSimples<'mandarParaSetor'> & { readonly ajudante: number; readonly setor: number })
+  /** Quem trabalha na terra (nesta área, ou em todas) larga o serviço. Bichos, vendas e fábricas seguem. */
+  | (AcaoSimples<'pararTodos'> & { readonly setor?: number })
+  /** Quem está sem serviço vai para as áreas, onde faz mais falta: planta e colhe. */
+  | AcaoSimples<'repartirPessoas'>
+  /** Tira as plantas destes pedaços, com a semente de volta. A terra continua preparada. */
+  | (AcaoSimples<'arrancarPlantas'> & { readonly quartos: readonly ChaveQuarto[] })
   /** Junta ao quintal estes pedaços da terra do jogador, na ordem. Planta sai, com a semente de volta. */
   | (AcaoSimples<'aumentarQuintal'> & { readonly quartos: readonly ChaveQuarto[] })
   /** Volta a ser terra de plantar. Devolve metade. */

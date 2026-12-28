@@ -176,35 +176,17 @@ export const sobraDaEstrada = (bonus: number, semente: number, x: number, y: num
 export const frutasDaArvore = (tipo: Arvore['tipo'], bonus: number): number => Math.round(DADOS_DAS_ARVORES[tipo].frutas * (1 + bonus / 100));
 
 export const AREA_DE_CASA: readonly ChaveQuarto[] = ['0,0:0', '0,0:1', '0,0:2', '0,0:3'];
-const DA_TERRA: readonly Ajudante['funcao'][] = ['limpar', 'plantar', 'colher'];
 
 /** O número que um setor novo ganha. */
 export const proximoId = (setores: readonly Setor[]): number => setores.reduce((m, s) => Math.max(m, s.id), 0) + 1;
 export const corNova = (id: number): number => CORES_DOS_SETORES_NOVOS[(id - 1) % CORES_DOS_SETORES_NOVOS.length]!;
 
 /**
- * O campo nasce quando os pedidos se abrem. As áreas de hoje viram setores, um para cada área
- * diferente, e cada ajudante continua fazendo exatamente o que fazia.
+ * O campo nasce quando os pedidos se abrem, sem área nenhuma: quem cria é o jogador. Até 2026-12-28 nascia uma para
+ * cada pedaço que um ajudante cuidava, uma por cima da outra, e numa fazenda grande isso só atrapalhava.
  */
 export function comCampo(estado: Estado): Estado {
-  if (estado.campo || !estado.negocio) return estado;
-  const setores: Setor[] = [];
-  const porArea = new Map<string, number>();
-  const gente = estado.gente;
-  const ajudantes = gente?.ajudantes.map((a) => {
-    if (!DA_TERRA.includes(a.funcao)) return a;
-    const quartos = a.area.length ? a.area : AREA_DE_CASA;
-    const chave = [...quartos].sort().join(' ');
-    let posicao = porArea.get(chave);
-    if (posicao === undefined) {
-      const id = proximoId(setores);
-      posicao = setores.push({ id, tipo: 'horta', nome: '', cor: corNova(id), quartos, cultura: a.cultura }) - 1;
-      porArea.set(chave, posicao);
-    }
-    if (a.funcao === 'plantar') setores[posicao] = { ...setores[posicao]!, cultura: a.cultura };
-    return { ...a, setor: setores[posicao]!.id };
-  });
-  return { ...estado, campo: { ...CAMPO_NOVO, setores }, ...(gente && { gente: { ...gente, ajudantes: ajudantes! } }) };
+  return estado.campo || !estado.negocio ? estado : { ...estado, campo: CAMPO_NOVO };
 }
 
 export const casasDoTrator = QUADRADOS_DO_TRATOR;

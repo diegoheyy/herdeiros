@@ -47,7 +47,7 @@ describe('etapa 5 na fazenda de verdade', () => {
   it('converte sem mudar o que cada ajudante faz', () => {
     const { estado, em } = inicio();
     const novo = regras.aplicar(estado, { tipo: 'passarTempo', em }).estado;
-    expect(novo.campo!.setores.length).toBeGreaterThan(0);
+    expect(novo.campo!.setores).toEqual([]); // quem cria área é o jogador
     estado.gente!.ajudantes.forEach((a, i) => {
       const b = novo.gente!.ajudantes[i]!;
       expect([b.funcao, b.cultura]).toEqual([a.funcao, a.cultura]);
@@ -74,7 +74,7 @@ describe('etapa 5 na fazenda de verdade', () => {
 
   it('estrada, pomar, trator e carreta, com a mesma conta aberto e fechado', () => {
     const { estado, em } = inicio();
-    let e = regras.aplicar(estado, { tipo: 'passarTempo', em }).estado;
+    let e = regras.aplicar(estado, { tipo: 'arrumarSetores', em }).estado;
     const fazer = (acao: object) => {
       const r = regras.aplicar(e, { em, ...acao } as Acao);
       e = r.estado;

@@ -24,6 +24,10 @@ async function fazendaDele(page: Page): Promise<void> {
   const codigo = await paraCodigo(BRUTO as never);
   await page.evaluate((c) => window.herdeiros.salvamento.importar(c), codigo);
   await abrir(page);
+  // Nenhuma área nasce sozinha.
+  expect((await estado(page)).campo?.setores ?? []).toEqual([]);
+  // As áreas de quem já arrumou as suas.
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'arrumarSetores', em: Date.now() as never }));
 }
 
 async function abaCampo(page: Page): Promise<void> {
@@ -31,10 +35,10 @@ async function abaCampo(page: Page): Promise<void> {
   await page.locator('[role="tab"][data-aba="campo"]').click();
 }
 
-test('a fazenda dele vira setores, avisa quem está parado e resolve num toque', async ({ page }) => {
+test('a fazenda dele, arrumada, avisa quem está parado e resolve num toque', async ({ page }) => {
   await fazendaDele(page);
   const antes = await estado(page);
-  expect(antes.campo!.setores.length).toBeGreaterThan(5);
+  expect(antes.campo!.setores.length).toBeGreaterThan(2);
   await expect(page.locator('#tutorial')).toBeHidden();
   await expect(page.locator('#sem-servico')).toContainText('2 ajudantes sem serviço');
   await foto(page, '1-abriu');
