@@ -237,7 +237,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   camada.querySelector('.avisos')!.append(avisoDeParado);
   function mostrarParados(): void {
     const quantos = jogo.estado.campo ? semServico(jogo.estado).length : 0;
-    avisoDeParado.hidden = !quantos || assunto !== null || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa;
+    avisoDeParado.hidden = !quantos || assunto !== null || resumo.aberto || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa;
     if (quantos) escrever(textoDoParado, quantos === 1 ? '1 ajudante sem serviço' : `${quantos} ajudantes sem serviço`);
   }
   /** Põe cada parado onde mais faz falta; sem setor precisando, abre o painel dele para escolher. */

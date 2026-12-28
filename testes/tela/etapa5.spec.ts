@@ -102,6 +102,8 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   await page.clock.setFixedTime(BRUTO.salvoEm + 1_800_000);
   await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'passarTempo', em: Date.now() as never }));
   expect((await estado(page)).gente!.ajudantes.find((a) => a.funcao === 'trator')!.feito).toBeGreaterThan(e.gente!.ajudantes.find((a) => a.funcao === 'trator')!.feito);
+  const resumo = page.getByRole('button', { name: 'Que bom' });
+  if (await resumo.isVisible()) await resumo.click();
   await doisQuadros(page);
   await foto(page, '5-estrada');
   await page.locator('#melhorar').click();
