@@ -1,6 +1,7 @@
 import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
+  LADO_DO_PREDIO,
   LOTE_DA_SEDE,
   abrirChave,
   chaveDoLote,
@@ -60,13 +61,26 @@ export const casasDaArvore = ({ x, y }: EnderecoQuadrado): readonly EnderecoQuad
 export const arvoreEm = (arvores: readonly Arvore[], q: EnderecoQuadrado): number =>
   arvores.findIndex((a) => q.x >= a.x && q.x <= a.x + 1 && q.y >= a.y && q.y <= a.y + 1);
 
-/** Onde não se planta: bichos, caixas, fábricas, estradas e árvores. */
-export function foraDoUso({ bichos, campo, industria }: Pick<Estado, 'bichos' | 'campo' | 'industria'>): ReadonlySet<string> {
+type ComObras = Pick<Estado, 'bichos' | 'campo' | 'industria' | 'sede'>;
+
+/** Onde não se planta: tudo o que está construído, e o quintal. */
+export function foraDoUso(estado: ComObras): ReadonlySet<string> {
+  const obras = ocupadosPorObra(estado);
+  if (!estado.sede?.quintal.length) return obras;
+  const casas = new Set(obras);
+  for (const quarto of estado.sede.quintal) for (let i = 0; i < LADO_DO_QUARTO ** 2; i++) casas.add(chaveDoQuadrado(quadradoDoQuarto(quarto, i)));
+  return casas;
+}
+
+/** Onde não se constrói: bichos, caixas, fábricas, prédios da casa, estradas e árvores. No quintal pode. */
+export function ocupadosPorObra({ bichos, campo, industria, sede }: ComObras): ReadonlySet<string> {
   const dosBichos = ocupados(bichos);
   const dasFabricas = quadradosDasFabricas(industria);
-  if (!dasFabricas.length && !campo?.estradas.length && !campo?.arvores.length) return dosBichos;
+  const predios = Object.values(sede?.predios ?? {});
+  if (!predios.length && !dasFabricas.length && !campo?.estradas.length && !campo?.arvores.length) return dosBichos;
   const casas = new Set(dosBichos);
   for (const c of dasFabricas) casas.add(chaveDoQuadrado(c));
+  for (const p of predios) for (let i = 0; i < LADO_DO_PREDIO ** 2; i++) casas.add(`${p.x + (i % LADO_DO_PREDIO)},${p.y + Math.floor(i / LADO_DO_PREDIO)}`);
   for (const e of campo?.estradas ?? []) casas.add(e);
   for (const a of campo?.arvores ?? []) for (const c of casasDaArvore(a)) casas.add(chaveDoQuadrado(c));
   return casas;

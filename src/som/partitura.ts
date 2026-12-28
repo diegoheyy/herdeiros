@@ -66,6 +66,9 @@ const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVolto
   pediuNaFabrica: 'semente',
   fabricou: 'presente',
   mudouAMarca: 'compra',
+  aumentouQuintal: 'martelo',
+  tirouQuintal: 'compra',
+  mudouPredio: 'martelo',
   ganhouFama: 'moeda',
 };
 

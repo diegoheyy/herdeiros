@@ -70,6 +70,8 @@ import {
   temOLote,
   temTodosOsQuartos,
 } from './precos';
+import { podeEmPausa } from './pausa';
+import { executarSede, podePredio, podeQuintal, precoDoQuintal, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
@@ -93,6 +95,8 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
+ * | `sede.ts` | quintal maior e prédios da casa que mudam de lugar |
+ * | `pausa.ts` | o que se pode fazer com o tempo parado |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
 export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false, etapa6 = false }) => {
@@ -252,6 +256,11 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'reservarFabrica':
       case 'porMarca':
         return etapa6 ? executarIndustria(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'aumentarQuintal':
+      case 'tirarQuintal':
+      case 'mudarPredio':
+        return etapa5 ? executarSede(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
@@ -457,13 +466,19 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
 
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
-      // Em pausa o relógio não anda e nada acontece. O tempo parado some no ajuste ao continuar: não
+      // Em pausa o relógio não anda, e só se organiza (`pausa.ts`). O tempo parado some no ajuste ao continuar: não
       // conta nem para as horas de jogo fechado, e mexer no relógio do aparelho não rende nada.
       const parou = estado.relogio.pausadoEm;
       if (parou !== undefined) {
         if (acao.tipo === 'continuar') return { estado: { ...estado, relogio: { ultimaHora: acao.em, ajuste: parou - acao.em } }, eventos };
-        if (acao.tipo !== 'passarTempo' && acao.tipo !== 'pausar') eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
-        return { estado, eventos };
+        if (acao.tipo === 'passarTempo' || acao.tipo === 'pausar') return { estado, eventos };
+        if (!podeEmPausa(acao.tipo)) {
+          eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
+          return { estado, eventos };
+        }
+        // Organizar vale na hora; ajudante, bicho e fábrica só começam quando o tempo voltar.
+        const arrumado = executar(etapa5 ? comCampo(estado) : estado, acao, eventos);
+        return { estado: arrumado, eventos };
       }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
@@ -529,6 +544,10 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     fichaDaReceita,
     cadeias: (estado) => (etapa6 && estado.negocio ? cadeias(estado) : []),
     podeFabrica,
+    situacaoDaSede: (estado) => (etapa5 ? situacaoDaSede(estado) : null),
+    precoDoQuintal,
+    podeQuintal,
+    podePredio,
   };
 };
 

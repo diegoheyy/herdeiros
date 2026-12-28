@@ -19,6 +19,8 @@ import {
   type Ponto,
   type PreviaDeBicho,
   type TempoDeJogo,
+  PREDIOS,
+  type IdPredio,
 } from '../contratos';
 import { ALCANCE_DA_ABELHA } from '../dados';
 import type { Efeitos } from './efeitos';
@@ -104,7 +106,10 @@ interface Desenho {
 
 const cantoDe = (q: EnderecoQuadrado, lote: EnderecoLote): Ponto => ({ x: q.x - lote.x * 12, y: q.y - lote.y * 12 });
 
-export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, parados: (estado: Estado) => readonly AvisoDeBicho[], esterqueira: Ponto) {
+const ePredio = (o: string): o is IdPredio => (PREDIOS as readonly string[]).includes(o);
+const desenhoDoPredio = (o: IdPredio): NomeDaFigura => (o === 'paiol' ? 'cenario/paiol1' : o === 'alojamento' ? 'cenario/alojamento' : 'cenario/esterqueira');
+
+export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, parados: (estado: Estado) => readonly AvisoDeBicho[], esterqueira: () => Ponto) {
   const desenhos = new Map<string, Desenho>();
   const chao = new Graphics();
   const fantasma = new Container();
@@ -293,7 +298,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     for (const aviso of avisos) {
       const { o, quadrado } = aviso;
       const texto = dizer(aviso);
-      const em = o === 'esterqueira' ? esterqueira : o === 'colmeia' ? noQuadrado(quadrado) : noLugar(quadrado);
+      const em = o === 'esterqueira' ? esterqueira() : o === 'colmeia' ? noQuadrado(quadrado) : noLugar(quadrado);
       ondeDoBalao.push({ o, quadrado, em, texto, sobe: o === 'curral' || o === 'chiqueiro' ? 170 : 130, largo: texto.length * 17 + 36, alto: 56 });
     }
 
@@ -353,7 +358,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
 
   /** A prévia do que vai ser posto: o chão marcado, o desenho meio apagado e, na abelha, o alcance. */
   function mostrarPrevia(cena: CenaDosBichos): boolean {
-    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite(previa.o === 'colmeia' || previa.o === 'curral' || previa.o === 'chiqueiro' ? 'cenario/colmeia' : 'cenario/moinho')}` : '';
+    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite(previa.o === 'colmeia' || previa.o === 'curral' || previa.o === 'chiqueiro' ? 'cenario/colmeia' : ePredio(previa.o) ? desenhoDoPredio(previa.o) : 'cenario/moinho')}` : '';
     if (chave === previaDesenhada) return false;
     previaDesenhada = chave;
     chao.clear();
@@ -368,7 +373,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       const n = ALCANCE_DA_ABELHA * 2 + 1;
       chao.poly(losango(cena, q.x - ALCANCE_DA_ABELHA, q.y - ALCANCE_DA_ABELHA, n, n)).fill({ color: 0xefc65f, alpha: 0.2 }).stroke({ color: 0xd9981c, width: 6 });
     }
-    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : o === 'chiqueiro' ? 'cenario/abrigoChiqueiro' : (`cenario/${o}` as const);
+    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : o === 'chiqueiro' ? 'cenario/abrigoChiqueiro' : ePredio(o) ? desenhoDoPredio(o) : (`cenario/${o}` as const);
     const peca = figuras.enfeite(nome);
     if (peca) {
       const em = !eLugar ? { x: q.x + lado / 2, y: q.y + lado / 2 } : { x: q.x + ABRIGO.x, y: q.y + ABRIGO.y };

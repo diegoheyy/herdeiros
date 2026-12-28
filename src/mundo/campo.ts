@@ -257,19 +257,21 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   let contadoEm = 0;
   function porMarcas(estado: Estado, cena: CenaDoCampo): boolean {
     const longe = cena.zoom < ZOOM_DE_LONGE;
+    const comNomes = longe || !!vista?.setores;
     const setores = estado.campo?.setores ?? [];
     // A conta de cada setor é cara numa fazenda grande: um de cada vez, para nenhum quadro carregar todas.
-    if (longe && contados !== setores) [contados, paineis] = [setores, setores.map((s) => cena.painel(s.id))];
-    else if (longe && setores.length && cena.t - contadoEm > 250) {
-      contadoEm = cena.t;
+    if (comNomes && contados !== setores) [contados, paineis] = [setores, setores.map((s) => cena.painel(s.id))];
+    else if (comNomes && setores.length && performance.now() - contadoEm > 250) {
+      contadoEm = performance.now(); // a hora do desenho para na pausa
       proximo = (proximo + 1) % setores.length;
       paineis = paineis.with(proximo, cena.painel(setores[proximo]!.id));
     }
     const chave = JSON.stringify([
       cena.ancora,
-      longe ? Math.round(cena.zoom * 100) : 0,
-      longe || vista?.setores ? setores.map((s) => [s.id, s.cor, s.nome, s.cultura, s.quartos]) : 0,
-      longe && figuras.enfeite('colheita/alface') !== null,
+      comNomes ? Math.round(cena.zoom * 100) : 0,
+      comNomes ? setores.map((s) => [s.id, s.cor, s.nome, s.cultura, s.quartos]) : 0,
+      comNomes && figuras.enfeite('colheita/alface') !== null,
+      vista?.setores ?? false,
       vista?.marcas ?? 0,
     ]);
     // O sinal de parado só aparece e some pela transparência: refazer a placa remontaria o mapa inteiro.
@@ -286,14 +288,17 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     marcas.clear();
     sinais.length = 0;
     for (const velho of nomes.removeChildren()) velho.destroy({ children: true });
-    if (longe || vista?.setores) {
+    if (comNomes) {
       setores.forEach((setor) => {
         const cor = COR_DO_SETOR[setor.cor % COR_DO_SETOR.length]!;
-        for (const quarto of setor.quartos) {
-          const z = quadradoDoQuarto(quarto, 0);
-          marcas.poly(losango(cena, z.x, z.y, LADO_DO_QUARTO)).fill({ color: cor, alpha: longe ? 0.55 : 0.34 }).stroke({ color: cor, width: longe ? 10 : 6 });
+        // A terra só ganha cor enquanto se mexe nas áreas. De longe, sem isso, ficam as placas com o nome.
+        if (vista?.setores) {
+          for (const quarto of setor.quartos) {
+            const z = quadradoDoQuarto(quarto, 0);
+            marcas.poly(losango(cena, z.x, z.y, LADO_DO_QUARTO)).fill({ color: cor, alpha: longe ? 0.55 : 0.34 }).stroke({ color: cor, width: longe ? 10 : 6 });
+          }
         }
-        if (longe) porNome(setor, cena);
+        porNome(setor, cena);
       });
     }
     for (const m of vista?.marcas ?? []) marcas.poly(losango(cena, m.quadrado.x, m.quadrado.y, m.lado)).fill({ color: m.cor, alpha: 0.4 }).stroke({ color: m.cor, width: 5 });

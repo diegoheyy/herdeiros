@@ -5,7 +5,7 @@ O jogo se salva sozinho no aparelho (IndexedDB, banco `herdeiros`), cerca de um 
 | Arquivo | O que faz |
 |---|---|
 | `formato.ts` | a capa do progresso, a versão e a cadeia de conversão |
-| `v9.ts` | a versão de hoje: como guardar, como abrir conferindo cada campo, e as conversões da 1 à 8 |
+| `v10.ts` | a versão de hoje: como guardar, como abrir conferindo cada campo, e as conversões da 1 à 9 |
 | `banco.ts` | duas vagas que se revezam, para a anterior sempre existir |
 | `codigo.ts` | progresso em texto, para copiar e colar |
 | `index.ts` | salvar sozinho, exportar e importar |

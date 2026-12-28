@@ -204,7 +204,7 @@ describe('marca', () => {
     m.fazer({ tipo: 'porMarca', nome: '<b>Zé</b>', cor: 7, desenho: 'vaca' });
     const pronta = comFabricas(m.estado, em, 1);
     const pacote = JSON.parse(JSON.stringify(empacotar(pronta, 1, FORMATO_ATUAL))) as ProgressoBruto;
-    expect(pacote.versao).toBe(9);
+    expect(pacote.versao).toBe(10);
     expect(desempacotar(pacote, FORMATO_ATUAL)).toEqual(pronta);
     const cabecalho = pacote.cabecalho as { industria: { fabricas: object[]; fama: number } };
     for (const ruim of [{ fama: -1 }, { marca: { nome: '', cor: 0, desenho: 'sol' } }, { fabricas: [cabecalho.industria.fabricas[0], cabecalho.industria.fabricas[0]] }]) {

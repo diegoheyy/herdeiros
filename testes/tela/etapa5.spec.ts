@@ -56,11 +56,10 @@ test('de longe os setores aparecem e o toque abre o painel com o gargalo', async
   await foto(page, '4-setor');
 });
 
-test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do limite', async ({ page }) => {
+test('a estrada mostra o ganho antes de confirmar', async ({ page }) => {
   await fazendaDele(page);
   await abaCampo(page);
   await page.locator('[data-campo="estrada"]').click();
-  // O traçado por toques é testado abaixo; aqui a estrada grande vem pronta, coluna a coluna.
   // Um quadrado de um lote plantado, trazido para o meio de qualquer tela.
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 1, y: 0 }));
   await doisQuadros(page);
@@ -68,7 +67,11 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#ganho')).toContainText('1 quadrados');
   await page.locator('#cancelar-desenho').click();
+});
 
+test('o trator anda na estrada e os bichos passam do limite', async ({ page }) => {
+  await fazendaDele(page);
+  // A estrada grande vem pronta, coluna a coluna.
   const feito = await page.evaluate(() => {
     const { jogo } = window.herdeiros;
     const em = Date.now() as never;
@@ -176,10 +179,12 @@ test.describe('aparelho que já tinha aberto o jogo', () => {
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Trocar a minha fazenda' }).click()]);
     await page.waitForFunction(() => window.herdeiros?.mundo.lotesDesenhados > 0);
     expect(Object.keys((await estado(page)).lotes).length).toBeGreaterThan(9);
-    // Só a novidade desta versão, que é nova para ela.
-    await expect(page.locator('#novidade')).toContainText('virou setores');
+    // Só o convite das lições, que são novas para ela, e uma de cada vez.
+    await expect(page.locator('#licao')).toContainText('a pausa serve para organizar');
+    await expect(page.locator('#novidade')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
-    await page.locator('#entendi').click();
+    await page.locator('#licao-depois').click();
+    await expect(page.locator('#licao')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
     await expect(page.locator('#recado')).toBeHidden();
     const guardadas = await page.evaluate(() => (localStorage.getItem('herdeiros.novidades') ?? '').split(','));

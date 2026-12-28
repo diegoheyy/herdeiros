@@ -13,7 +13,7 @@ import {
   type MotivoDaRecusa,
 } from '../contratos';
 import { DADOS_DAS_CULTURAS, DADOS_DAS_FABRICAS, NA_FILA, RECEITAS, SUCATA } from '../dados';
-import { chaveDoQuadrado, foraDoUso } from './campo';
+import { chaveDoQuadrado, ocupadosPorObra } from './campo';
 import { reservaCheia } from './gente';
 import { INDUSTRIA_NOVA, faltaSaber, precoDoNivel } from './industria';
 import { produtosDoJogador } from './pedidos';
@@ -28,7 +28,7 @@ export type AcaoDaIndustria = Extract<
 /** Terra do jogador, sem estrada, bicho, árvore nem outra fábrica. Planta pode: ela sai, com a semente de volta. */
 export function podeFabrica(estado: Estado, tipo: IdFabrica, canto: EnderecoQuadrado): boolean {
   const { industria } = estado;
-  const fora = foraDoUso(industria ? { ...estado, industria: { ...industria, fabricas: industria.fabricas.filter((f) => f.tipo !== tipo) } } : estado);
+  const fora = ocupadosPorObra(industria ? { ...estado, industria: { ...industria, fabricas: industria.fabricas.filter((f) => f.tipo !== tipo) } } : estado);
   return casasDaFabrica(canto).every((q) => eDoJogador(estado, q) && !eEstrada(q) && !fora.has(chaveDoQuadrado(q)));
 }
 

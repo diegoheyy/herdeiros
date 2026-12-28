@@ -1,3 +1,4 @@
+import type { IdPredio } from './sede';
 import type { IdLugar } from './bichos';
 import type { IndiceDeFiguras } from './figuras';
 import type { IdFabrica } from './industria';
@@ -73,13 +74,13 @@ export interface VistaDoCampo {
   readonly marcas: readonly { readonly quadrado: EnderecoQuadrado; readonly lado: number; readonly cor: number }[];
   /** Estrada ainda não confirmada. */
   readonly estrada: readonly EnderecoQuadrado[];
-  /** Setores coloridos mesmo de perto. */
+  /** Setores coloridos e com nome, de perto e de longe. Sem isto, de longe só há as placas. */
   readonly setores: boolean;
 }
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
 export interface PreviaDeBicho {
-  readonly o: IdLugar | 'colmeia' | IdFabrica;
+  readonly o: IdLugar | 'colmeia' | IdFabrica | IdPredio;
   readonly quadrado: EnderecoQuadrado;
   readonly serve: boolean;
 }

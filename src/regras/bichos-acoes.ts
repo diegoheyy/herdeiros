@@ -26,7 +26,7 @@ import {
   precoDoLugar,
   quartoServe,
 } from './bichos';
-import { foraDoUso } from './campo';
+import { ocupadosPorObra } from './campo';
 import { somar } from './paiol';
 import { eDoJogador, tamanhoDoCesto } from './precos';
 
@@ -154,7 +154,7 @@ export function executarBicho(
 
 /** Uma caixa de abelha vai num quadrado limpo ou preparado, sem planta e sem nada em cima. */
 export function quadradoServe(estado: Estado, q: EnderecoQuadrado): boolean {
-  if (!eDoJogador(estado, q) || foraDoUso(estado).has(`${q.x},${q.y}`)) return false;
+  if (!eDoJogador(estado, q) || ocupadosPorObra(estado).has(`${q.x},${q.y}`)) return false;
   const quadrado = estado.lotes[chaveDoLote(loteDoQuadrado(q))]!.quadrados[indiceNoLote(q)]!;
   return !quadrado.planta && !quadrado.tralha && quadrado.chao !== 'mato';
 }

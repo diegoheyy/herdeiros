@@ -3,12 +3,13 @@ import type { IdBicho, IdCriacao, IdLugar } from './bichos';
 import type { IdArvore } from './campo';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
-import type { IdFuncao } from './gente';
+import type { ChaveQuarto, IdFuncao } from './gente';
 import type { IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, IdFeito, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
+import type { IdPredio } from './sede';
 import type { TempoDeJogo } from './tempo';
 import type { IdTralha } from './tralha';
 
@@ -94,6 +95,9 @@ export type Evento =
   /** Uma fornada saiu há pouco e foi para o paiol. */
   | { readonly tipo: 'fabricou'; readonly fabrica: IdFabrica; readonly receita: IdFeito; readonly quantidade: number }
   | { readonly tipo: 'mudouAMarca' }
+  | { readonly tipo: 'aumentouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly custo: number }
+  | { readonly tipo: 'tirouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly moedas: number }
+  | { readonly tipo: 'mudouPredio'; readonly predio: IdPredio }
   | { readonly tipo: 'ganhouFama'; readonly quanto: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };

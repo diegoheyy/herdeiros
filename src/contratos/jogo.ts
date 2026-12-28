@@ -121,7 +121,6 @@ export function criarJogo(regras: Pick<Regras, 'aplicar'>, inicio: Estado): Jogo
     },
     desfazer(em) {
       conferir('desfazer', em);
-      if (estado.relogio.pausadoEm !== undefined) return false; // em pausa nada muda
       const volta = anteriores.pop();
       if (!volta) return false;
       const antes = estado;

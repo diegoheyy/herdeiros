@@ -1,5 +1,6 @@
 import {
   LADO_DO_LOTE,
+  LADO_DO_PREDIO,
   LADO_DO_QUARTO,
   LUGAR_DO_BICHO,
   TODAS_AS_CULTURAS,
@@ -241,9 +242,12 @@ export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar,
   const b = estado.bichos;
   const usados = ocupados(b && { ...b, lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) });
   const fabricas = quadradosDasFabricas(estado.industria);
+  const predios = Object.values(estado.sede?.predios ?? {});
+  if (estado.sede?.quintal.includes(quarto)) return false; // o quintal é dos prédios
   for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
     const q = quadradoDoQuarto(quarto, i);
     if (fabricas.some((f) => f.x === q.x && f.y === q.y)) return false;
+    if (predios.some((p) => q.x >= p.x && q.x < p.x + LADO_DO_PREDIO && q.y >= p.y && q.y < p.y + LADO_DO_PREDIO)) return false;
     if (!eDoJogador(q) || usados.has(`${q.x},${q.y}`)) return false;
     const c = estado.campo;
     if (c && (c.estradas.includes(`${q.x},${q.y}`) || c.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1))) return false;

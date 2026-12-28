@@ -48,7 +48,7 @@ export const NOME_DA_MELHORIA: Record<IdMelhoria, string> = {
 };
 
 export const RECUSAS: Record<MotivoDaRecusa, string> = {
-  pausado: 'Jogo pausado',
+  pausado: 'O tempo está parado. Toque em Continuar para plantar, colher e vender.',
   faltaDinheiro: 'Faltam moedas',
   cestoCheio: 'Cesto cheio. Toque em Vender.',
   cestoVazio: 'O cesto está vazio',
@@ -81,7 +81,7 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   nadaNosBichos: 'Ainda não há nada para recolher',
   faltaLote: 'Precisa de mais lotes primeiro',
   semAjudanteLivre: 'Ninguém está livre. Contrate ou tire alguém de outro serviço.',
-  semEstrada: 'O setor precisa encostar na estrada',
+  semEstrada: 'A área precisa encostar na estrada',
   semTratorLivre: 'Não há trator livre. Compre um.',
   semVeiculo: 'Ainda não há esse veículo',
   filaCheia: 'A fila está cheia. Tire algo ou espere.',

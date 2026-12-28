@@ -30,6 +30,8 @@ import {
   FEITOS,
   limparMarca,
   type Industria,
+  PREDIOS,
+  type Sede,
   type EnderecoQuadrado,
   type ChaveLote,
   type ChaveQuarto,
@@ -48,13 +50,15 @@ import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 9 do progresso salvo. Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 10 do progresso salvo. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
 interface CabecalhoV7 {
+  /** Sem ela, a casa está como nasceu (versão 10). */
+  sede?: Sede;
   /** Sem ela, nenhuma fábrica (versão 9). */
   industria?: Industria;
   /** Sem ele, as regras o criam das áreas dos ajudantes (versão 8). */
@@ -100,8 +104,8 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V9: FormatoDeProgresso = {
-  versao: 9,
+export const FORMATO_V10: FormatoDeProgresso = {
+  versao: 10,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -137,11 +141,13 @@ export const FORMATO_V9: FormatoDeProgresso = {
     7: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     // As fábricas nascem quando o jogador põe a primeira.
     8: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // Tudo continua no lugar de nascença.
+    9: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, sede, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -164,6 +170,7 @@ export const FORMATO_V9: FormatoDeProgresso = {
       ...(bichos && { bichos: structuredClone(bichos) }),
       ...(campo && { campo: structuredClone(campo) }),
       ...(industria && { industria: structuredClone(industria) }),
+      ...(sede && { sede: structuredClone(sede) }),
     };
   },
 
@@ -209,6 +216,7 @@ export const FORMATO_V9: FormatoDeProgresso = {
       ...(c['bichos'] !== undefined && { bichos: abrirBichos(c['bichos']) }),
       ...(c['campo'] !== undefined && { campo: abrirCampo(c['campo']) }),
       ...(c['industria'] !== undefined && { industria: abrirIndustria(c['industria']) }),
+      ...(c['sede'] !== undefined && { sede: abrirSede(c['sede']) }),
     };
   },
 };
@@ -501,6 +509,20 @@ function abrirIndustria(salvo: unknown): Industria {
       desenho: umDe(DESENHOS_DA_MARCA, m['desenho'], 'marca'),
     },
     fama: inteiro(i['fama'], 'fama'),
+  };
+}
+
+function abrirSede(salvo: unknown): Sede {
+  const s = objeto(salvo, 'sede');
+  const casa = (v: unknown): number => inteiro(v, 'sede', -Number.MAX_SAFE_INTEGER);
+  return {
+    quintal: lista(s['quintal'], 'sede').map((v) => (typeof v === 'string' && /^-?\d+,-?\d+:[0-3]$/.test(v) ? (v as ChaveQuarto) : falhar('sede'))),
+    predios: Object.fromEntries(
+      Object.entries(objeto(s['predios'], 'sede')).map(([id, v]) => {
+        const { x, y } = objeto(v, 'sede');
+        return [umDe(PREDIOS, id, 'sede'), { x: casa(x), y: casa(y) }];
+      }),
+    ),
   };
 }
 

@@ -1,4 +1,3 @@
-import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { LUGAR_DO_BICHO, PRODUTOS, quadradoDoQuarto, tempoDeJogo, type ChaveQuarto, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
 import type { Assunto } from './compras';
 import { el } from './elementos';
@@ -37,10 +36,10 @@ const CICLO_MS = 1600;
 
 /** Já passou do começo: mais de um lote ou gente trabalhando. */
 export const jaAdiantada = (e: Estado): boolean => Object.keys(e.lotes).length > 1 || Boolean(e.gente?.ajudantes.some((a) => a.funcao !== null));
-/** As da Etapa 5: estas uma fazenda adiantada também vê, que são novas para ela. */
-type DaEtapa5 = 'longe' | 'estrada' | 'trator' | 'motorista' | 'pomar' | 'carreta' | 'curral';
+/** As novidades grandes viraram lições (`licoes.ts`): aqui fica o que cabe num toque só. Estas uma fazenda adiantada também vê, que são novas para ela. */
+type DaEtapa5 = 'motorista';
 
-type DaEtapa6 = 'fabrica' | 'marca' | 'ajudante-fabrica';
+type DaEtapa6 = 'ajudante-fabrica';
 
 export function criarApresentacoes(o: OpcoesDaApresentacao) {
   const guardadas = lembrar('novidades');
@@ -174,22 +173,14 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     const { bichos, negocio, gente } = o.jogo.estado;
     const emUso = (id: Id) => (id.startsWith('bicho-') ? bichos : id === 'contratar' || id === 'funcao' || id === 'area' ? gente : negocio);
     for (const n of NOVIDADES) if (emUso(n.id)) vistas.add(n.id);
+    if (vistas.size) guardar('novidades', [...vistas].join(','));
   }
   const daCasa = () => o.mundo.sedeNaTela('casa');
   const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);
-  const temLote = (e: Estado) => Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA;
   const etapa5: readonly Novidade[] = [
-    { id: 'longe', texto: 'Sua fazenda virou setores! Toque na casa e abra Campo.', serve: (e) => Boolean(e.campo?.setores.length), feita: () => o.assunto() === 'melhorias' || o.assunto() === 'setor', alvo: daCasa },
-    { id: 'estrada', texto: 'Uma estrada faz o setor render mais. Toque na casa, Campo, Desenhar.', serve: (e) => Boolean(e.campo && !e.campo.estradas.length && temLote(e)), feita: (ev) => ev.some((x) => x.tipo === 'abriuEstrada'), alvo: daCasa },
-    { id: 'trator', texto: 'Já dá para ter trator! Toque na casa e abra Campo.', serve: (e) => Boolean(e.campo && !e.campo.tratores.length && campoDe(e)?.temEstrada && campoDe(e)!.precoDoTrator <= e.moedas), feita: (ev) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === 'trator'), alvo: daCasa },
-    { id: 'motorista', texto: 'Trator sem motorista: abra um setor na estrada e toque no + do Trator.', serve: (e) => Boolean(campoDe(e)?.tratoresLivres), feita: () => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao === 'trator')), alvo: daCasa },
-    { id: 'pomar', texto: 'Agora há pomar: laranjeira e bananeira, na aba Campo da casa.', serve: (e) => Boolean(e.campo?.tratores.length && !e.campo.arvores.length), feita: (ev) => ev.some((x) => x.tipo === 'plantouArvore'), alvo: daCasa },
-    { id: 'carreta', texto: 'Uma carreta vende junto com a caminhonete. Veja na aba Campo.', serve: (e) => Boolean(e.campo && e.campo.carreta === null && campoDe(e)?.temEstrada && (campoDe(e)!.precoDaCarreta ?? Infinity) <= e.moedas), feita: (ev) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === 'carreta'), alvo: daCasa },
+    { id: 'motorista', texto: 'Trator sem motorista: abra uma área na estrada e toque no + do Trator.', serve: (e) => Boolean(campoDe(e)?.tratoresLivres), feita: () => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao === 'trator')), alvo: daCasa },
   ];
-  const industria = (e: Estado) => o.regras.situacaoDaIndustria(e);
   const etapa6: readonly Novidade[] = [
-    { id: 'fabrica', texto: 'Já dá para ter fábrica! Toque na casa e abra Fábricas.', serve: (e) => Boolean(e.campo && !e.industria?.fabricas.length && industria(e)?.ofertas.some((f) => !f.falta && f.preco <= e.moedas - o.regras.reservado(e))), feita: (ev) => ev.some((x) => x.tipo === 'posFabrica'), alvo: daCasa },
-    { id: 'marca', texto: 'Dê um nome à sua marca: o que é feito passa a ganhar fama. Na aba Fábricas.', serve: (e) => Boolean(e.industria?.fabricas.some((f) => f.reserva !== null) && !e.industria.marca), feita: (ev) => ev.some((x) => x.tipo === 'mudouAMarca') || o.assunto() === 'marca', alvo: daCasa },
     { id: 'ajudante-fabrica', texto: 'Um ajudante na função Fábrica enche as filas sozinho. Toque num ajudante para trocar.', serve: (e) => Boolean(e.gente?.ajudantes.length && (e.industria?.fabricas.length ?? 0) > 1 && !e.gente.ajudantes.some((a) => a.funcao === 'fabrica')), feita: (ev) => o.assunto() === 'ajudante' || ev.some((x) => x.tipo === 'ajudanteFez' && x.funcao === 'fabrica'), alvo: daCasa },
   ];
   const TODAS = [...NOVIDADES, ...etapa5, ...etapa6];

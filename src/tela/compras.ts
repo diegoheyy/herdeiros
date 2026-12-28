@@ -24,7 +24,7 @@ import {
   NIVEL_DO_SOBRADO,
 } from '../contratos';
 import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
-import { linhasDoCampo, linhasDosLugares, painelDaArvore, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
+import { linhasDoCampo, linhasDoQuintal, linhasDosLugares, painelDaArvore, painelDasAreas, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
@@ -48,6 +48,7 @@ export type Assunto =
   | { readonly tipo: 'paiol' }
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' }
+  | { readonly tipo: 'areas' }
   | { readonly tipo: 'setor'; readonly setor: number }
   | { readonly tipo: 'fabrica'; readonly fabrica: IdFabrica }
   | { readonly tipo: 'marca' }
@@ -120,6 +121,7 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
   if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o);
+  if (assunto.tipo === 'areas') return painelDasAreas(o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
   if (assunto.tipo === 'fabrica') return painelDaFabrica(assunto.fabrica, o);
   if (assunto.tipo === 'marca') return painelDaMarca(o);
@@ -223,7 +225,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
         botaoDePreco(preco, `Comprar ${NOME_DA_MELHORIA[id].toLowerCase()}`, o, () => o.aoComprarMelhoria(id)),
       );
     }),
-    casa: linhasDaFazenda(o),
+    casa: [...linhasDaFazenda(o), ...linhasDoQuintal(o)],
     gente: linhasDaGente(o),
     licencas: linhasDoNivel(o),
     bichos: [...linhasDosBichos(o), ...linhasDosLugares(o)],

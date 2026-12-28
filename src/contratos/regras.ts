@@ -1,3 +1,5 @@
+import type { ChaveQuarto } from './gente';
+import type { IdPredio, SituacaoDaSede } from './sede';
 import type { Acao } from './acoes';
 import type { AvisoDeBicho, IdLugar, SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
@@ -136,6 +138,13 @@ export interface Regras {
   cadeias(estado: Estado): readonly Cadeia[];
   /** Se a fábrica cabe com o canto ali. A própria, ao mudar de lugar, não atrapalha. */
   podeFabrica(estado: Estado, fabrica: IdFabrica, canto: EnderecoQuadrado): boolean;
+
+  /** `null` antes dos pedidos. */
+  situacaoDaSede(estado: Estado): SituacaoDaSede | null;
+  precoDoQuintal(estado: Estado, quantos: number): number;
+  /** `marcados`: os que já se escolheu agora, e que também contam como quintal. */
+  podeQuintal(estado: Estado, quarto: ChaveQuarto, marcados?: readonly ChaveQuarto[]): boolean;
+  podePredio(estado: Estado, predio: IdPredio, canto: EnderecoQuadrado): boolean;
 }
 
 export interface Resultado {

@@ -17,6 +17,7 @@ import type { NiveisDasMelhorias } from './melhorias';
 import type { Negocio } from './negocio';
 import type { Produtos, Quantidades } from './planta';
 import type { QuartosDoJogador } from './quarto';
+import type { Sede } from './sede';
 import type { Relogio } from './tempo';
 import type { Viagem } from './viagem';
 
@@ -64,6 +65,8 @@ export interface Estado {
   readonly campo?: Campo;
   /** Fábricas e marca (Etapa 6). Ausente: nenhuma fábrica. */
   readonly industria?: Industria;
+  /** Quintal maior e prédios da casa fora do lugar de nascença. Ausente: tudo como nasceu. */
+  readonly sede?: Sede;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

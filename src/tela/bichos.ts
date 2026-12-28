@@ -12,6 +12,8 @@ import {
   type Mundo,
   type PreviaDeBicho,
   type Regras,
+  PREDIOS,
+  type IdPredio,
 } from '../contratos';
 import { ALCANCE_DA_ABELHA, COMIDA, CRIACAO, RESERVAS, VENDA_DOS_BICHOS } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
@@ -28,7 +30,11 @@ import { NOME_DA_CULTURA, NOME_DA_FABRICA, duracao, numero } from './textos';
  */
 export type Posto = IdLugar | 'colmeia';
 /** O que se põe no mapa tocando: dos bichos ou uma fábrica. */
-export type Posta = Posto | IdFabrica;
+export type Posta = Posto | IdFabrica | IdPredio;
+export const ePredio = (o: string): o is IdPredio => (PREDIOS as readonly string[]).includes(o);
+export const NOME_DO_PREDIO: Readonly<Record<IdPredio, string>> = { paiol: 'Paiol', alojamento: 'Alojamento', esterqueira: 'Esterqueira' };
+/** O que ocupa 3 x 3 e pode ir por cima da planta. */
+const eDeTres = (o: Posta): o is IdFabrica | IdPredio => eFabrica(o) || ePredio(o);
 
 export const NOME_DO_LUGAR: Readonly<Record<Posto, string>> = { curral: 'Curral', chiqueiro: 'Chiqueiro', colmeia: 'Caixa de abelha' };
 const DESENHO: Readonly<Record<Posto, NomeDoIcone>> = { curral: 'vaca', chiqueiro: 'porco', colmeia: 'abelha' };
@@ -214,17 +220,17 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     comecar(o, colmeia) {
       parar();
       posto = { o, ...(colmeia !== undefined && { colmeia }) };
-      texto.textContent = eFabrica(o) ? `Toque onde quer: ${NOME_DA_FABRICA[o].toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
+      texto.textContent = eDeTres(o) ? `Toque onde quer: ${(ePredio(o) ? NOME_DO_PREDIO[o] : NOME_DA_FABRICA[o]).toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
       confirmar.disabled = true;
       cartao.hidden = false;
       c.aoMudar();
     },
     tocar(quadrado) {
       if (!posto) return;
-      if (eFabrica(posto.o)) {
+      if (eDeTres(posto.o)) {
         // O dedo marca o meio dela.
         const canto = { x: quadrado.x - 1, y: quadrado.y - 1 };
-        const serve = c.regras.podeFabrica(c.jogo.estado, posto.o, canto);
+        const serve = ePredio(posto.o) ? c.regras.podePredio(c.jogo.estado, posto.o, canto) : c.regras.podeFabrica(c.jogo.estado, posto.o, canto);
         escolhido = { o: posto.o, quadrado: canto, serve };
         texto.textContent = serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : 'Aqui não dá: precisa de 3 x 3 de terra sua, sem estrada, bicho nem árvore.';
         confirmar.disabled = !serve;

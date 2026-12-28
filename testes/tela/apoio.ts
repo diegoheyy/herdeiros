@@ -18,6 +18,8 @@ export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | n
     async ({ page, reclamacaoEsperada, comNovidades, comTutorial }, use) => {
       // Idem para as novidades da Etapa 2, que só o teste delas quer ver.
       if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco,contratar,funcao,area,bicho-licenca,bicho-por,bicho-racao,bicho-recolher,bicho-adubo,longe,estrada,trator,motorista,pomar,carreta,curral,fabrica,marca,ajudante-fabrica'));
+      // As lições também: só o teste delas quer ver o convite.
+      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.licoes', 'pausa,areas,ajudantes,estrada,trator,pomar,carreta,fabrica,marca,quintal'));
       // O tutorial tem os seus testes nas regras. Aqui todos já passaram por ele.
       if (!comTutorial) await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
       const erros: string[] = [];
