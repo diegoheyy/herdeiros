@@ -1175,10 +1175,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   function aoTrocarFazenda(nova: boolean): void {
     trocando = true;
-    if (nova) {
-      guardar('dicas', null);
-      guardar('tutorial', null);
-    }
+    // O que este aparelho já tinha visto era de outra fazenda: a que chega é olhada de novo ao abrir.
+    guardar('dicas', null);
+    guardar('novidades', null);
+    if (nova) guardar('tutorial', null);
     location.reload();
   }
 

@@ -154,3 +154,36 @@ test('fazenda nova: a aba Campo só aparece quando há o que mandar, e com nove 
   await page.locator('[role="tab"][data-aba="campo"]').click();
   await foto(page, '8-nova');
 });
+
+test.describe('aparelho que já tinha aberto o jogo', () => {
+  test.use({ comNovidades: true, comTutorial: true });
+
+  test('trazida a fazenda dele pelo código, nada do começo aparece', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setFixedTime(BRUTO.salvoEm + 2000);
+    await abrir(page);
+    await expect(page.locator('#tutorial')).toBeVisible();
+    // Quem já tinha mexido um pouco: passo do tutorial, uma dica e uma novidade guardados.
+    await page.evaluate(() => {
+      localStorage.setItem('herdeiros.tutorial', '4');
+      localStorage.setItem('herdeiros.dicas', 'tocar');
+      localStorage.setItem('herdeiros.novidades', 'preco');
+    });
+    await page.locator('#abrir-menu').click();
+    await page.locator('#trazer-copia').click();
+    await page.getByLabel('Cole o código aqui').fill(await paraCodigo(BRUTO as never));
+    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Trocar a minha fazenda' }).click()]);
+    await page.waitForFunction(() => window.herdeiros?.mundo.lotesDesenhados > 0);
+    expect(Object.keys((await estado(page)).lotes).length).toBeGreaterThan(9);
+    // Só a novidade desta versão, que é nova para ela.
+    await expect(page.locator('#novidade')).toContainText('virou setores');
+    await expect(page.locator('#tutorial')).toBeHidden();
+    await page.locator('#entendi').click();
+    await expect(page.locator('#tutorial')).toBeHidden();
+    await expect(page.locator('#recado')).toBeHidden();
+    const guardadas = await page.evaluate(() => (localStorage.getItem('herdeiros.novidades') ?? '').split(','));
+    expect(guardadas).toEqual(expect.arrayContaining(['quadro', 'licenca', 'semente-nova']));
+    await foto(page, '9-trazida');
+  });
+});

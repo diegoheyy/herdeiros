@@ -168,7 +168,11 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
   ];
 
   // Só o que ela já usa: o que ainda for novidade para a fazenda continua sendo mostrado.
-  if (veterano) for (const n of NOVIDADES) if (n.serve(o.jogo.estado)) vistas.add(n.id);
+  if (veterano) {
+    const { bichos, negocio, gente } = o.jogo.estado;
+    const emUso = (id: Id) => (id.startsWith('bicho-') ? bichos : id === 'contratar' || id === 'funcao' || id === 'area' ? gente : negocio);
+    for (const n of NOVIDADES) if (emUso(n.id)) vistas.add(n.id);
+  }
   const daCasa = () => o.mundo.sedeNaTela('casa');
   const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);
   const temLote = (e: Estado) => Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA;
