@@ -2,7 +2,10 @@ import { AlphaFilter, Application, Batcher, Container, Rectangle, Sprite, type T
 import {
   TODAS_AS_CULTURAS,
   arrumarNoCesto,
+  DETALHES_DA_CASA,
   LADO_DO_LOTE,
+  NIVEL_DO_CAMINHAO,
+  NIVEL_DO_SOBRADO,
   MELHORIAS,
   LOTE_DA_SEDE,
   QUARTOS,
@@ -91,6 +94,8 @@ const POEIRA_MS = 95;
 const SEM_FOLEGO_MS = 45;
 /** Depois de comer, a galinha fica este tempo bicando no comedouro. */
 const COMENDO_MS = 5000;
+/** Com a casa neste nível já se baixa a folha da casa grande, para a primeira obra mostrar o sobrado. */
+const NIVEL_DA_FOLHA = 3;
 /** Largura de tela que cabe a horta do começo e a caminhonete inteira, em unidades do mundo. */
 const CABE_AO_ABRIR = 1150;
 
@@ -129,7 +134,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const chao = new Container({ isRenderGroup: true });
   const sombras = new Container({ isRenderGroup: true });
   const coisas = new Container({ isRenderGroup: true });
-  const efeitos = new Efeitos(figuras, calmo, agora);
+  const efeitos = new Efeitos(figuras, calmo, horaDaVida); // a obra e a poeira param na pausa
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
   const alertas = new Container();
@@ -306,6 +311,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       alojamento: jogo.estado.gente?.alojamento ?? 0,
       esterqueira: Object.keys(criacao?.lugares ?? {}).length > 0,
       folhaNova: !!criacao && figuras.enfeite('cenario/esterqueira') !== null,
+      folhaGrande: casa >= NIVEL_DO_SOBRADO && figuras.enfeite('cenario/sobrado') !== null,
     };
   }
 
@@ -385,8 +391,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const atual = coisas.getChildIndex(caminhonete.rua);
       if (atual !== i + 1) coisas.setChildIndex(caminhonete.rua, atual < i ? i : i + 1);
     }
-    if (!caminhonete.dirigir(onde, agora())) return rastro;
-    if (onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
+    if (!caminhonete.dirigir(onde, horaDaVida(), jogo.estado.casa >= NIVEL_DO_CAMINHAO)) return rastro;
+    if (!emPausa() && onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
       ultimaPoeira = agora();
       const { lugar, virada } = onde;
       efeitos.poeira(naCamada(naSede({ x: lugar.x - virada.x * 0.9, y: lugar.y - virada.y * 0.9 })));
@@ -435,7 +441,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     ruaMudou = dirigir() || ruaMudou;
     if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (viverBichos()) ruaMudou = true;
-    if (efeitos.ativos) sujo = true;
+    if (efeitos.ativos && !emPausa()) sujo = true;
     const antes = seguido;
     seguido = null;
     if (!sujo) {
@@ -474,7 +480,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos;
+    sujo = efeitos.ativos && !emPausa();
   }
 
   let gentes = 0;
@@ -672,6 +678,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
+    if (estado.casa >= NIVEL_DA_FOLHA) figuras.chamarSede();
     if (estado.gente) figuras.chamarGente();
     if (estado.gente !== antes.gente) gentes = 0;
     if (estado.bichos) figuras.chamarBichos();
@@ -728,11 +735,18 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // A foto de antes, para a construção velha encolher.
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
     const fotos = obras.map((e) => {
-      const qual = OBRA[e.tipo];
+      const qual = obraDe(e);
       return qual && e.tipo !== 'abriuOsPedidos' && sede?.sede ? foto(sede.sede.construcao(qual).corpo) : null;
     });
+    const caminhaoNovo = !calmo() && eventos.some((e) => e.tipo === 'melhorouCasa' && e.nivel === NIVEL_DO_CAMINHAO) && !naRua;
+    const caminhonetaVelha = caminhaoNovo ? foto(caminhonete.corpo) : null;
     mostrarSede();
     contar();
+    // O caminhão chega debaixo de fumaça, como as obras.
+    if (caminhonetaVelha) {
+      dirigir();
+      fumacar(efeitos, caminhonete.corpo, caminhonete.corpo, caminhonetaVelha, naCamada(naSede(VAGA)), figuras.miudeza('nuvem'), 280);
+    }
     if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
     // A esterqueira chega junto com o primeiro lugar de bicho.
     if (sede?.sede && !calmo() && !voltou && !Object.keys(antes.bichos?.lugares ?? {}).length && Object.keys(estado.bichos?.lugares ?? {}).length) {
@@ -756,6 +770,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     trocouPedido: 'quadro',
     melhorouAlojamento: 'alojamento',
   };
+
+  /** Do nível 6 em diante a obra é no detalhe que chega, e não na casa. */
+  const obraDe = (e: Evento): Construcao | undefined => (e.tipo === 'melhorouCasa' && e.nivel > NIVEL_DO_CAMINHAO ? `detalhe${(e.nivel - NIVEL_DO_CAMINHAO - 1) % DETALHES_DA_CASA}` : OBRA[e.tipo]);
 
   /** O que é novo no lugar dos bichos sobe do chão quando o desenho for criado. */
   function anotarObra(evento: Evento): void {
@@ -783,11 +800,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     if (evento.tipo === 'trocouPedido') return levantar('quadro');
     if (evento.tipo === 'melhorouAlojamento') return levantar('alojamento');
-    const { corpo, sombra } = sede.construcao(OBRA[evento.tipo]!);
+    const { corpo, sombra } = sede.construcao(obraDe(evento)!);
     const em = { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y };
     if (velha) {
       if (evento.tipo === 'melhorouPaiol') reformar(efeitos, corpo, sombra, velha, em);
-      else fumacar(efeitos, corpo, sombra, velha, em, figuras.miudeza('nuvem'), evento.tipo === 'melhorouCasa' ? 300 : 250);
+      else fumacar(efeitos, corpo, sombra, velha, em, figuras.miudeza('nuvem'), evento.tipo !== 'melhorouCasa' ? 250 : evento.nivel > NIVEL_DO_CAMINHAO ? 150 : evento.nivel >= NIVEL_DO_SOBRADO ? 340 : 300);
     }
     if (evento.tipo === 'arrumouGalinheiro') galinhaSai(0, 2200, FUMACA_MS); // sai depois que a fumaça baixa
   }
@@ -1106,6 +1123,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   medir();
   camera.zoom = Math.min(CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura), camera.largura / CABE_AO_ABRIR);
   app.renderer.on('resize', medir);
+  if (jogo.estado.casa >= NIVEL_DA_FOLHA) figuras.chamarSede();
   if (jogo.estado.gente) figuras.chamarGente();
   if (jogo.estado.bichos) figuras.chamarBichos();
   encherOCesto(); // quem já jogava abre com o que tinha colhido

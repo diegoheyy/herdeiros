@@ -16,7 +16,7 @@ import {
   type IdQuarto,
   type Quadrado,
 } from '../../src/contratos';
-import { CASA_LIBERA, HORAS_ACEITAS_FORA, NIVEIS_DA_MAO, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, SEGUNDOS_DA_VIAGEM, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
+import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, casaLibera, HORAS_ACEITAS_FORA, NIVEIS_DA_MAO, PRECO_DA_CASA, PRECO_DOS_QUARTOS, RENDE_RACAO, SEGUNDOS_DA_VIAGEM, VENDA_DO_OVO, VIZINHA_DA } from '../../src/dados';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
@@ -114,23 +114,52 @@ describe('casa', () => {
     let estado = comTerra({});
     for (const casa of [1, 2, 3] as const) {
       expect(estado.casa).toBe(casa);
-      expect(regras.casaLibera(casa)).toEqual(CASA_LIBERA[casa]);
+      expect(regras.casaLibera(casa)).toEqual(casaLibera(casa));
       for (const cultura of ['alface', 'cenoura', 'milho'] as const) {
         const { eventos } = fazer(estado, { tipo: 'plantar', em, cultura, alvos: [{ x: 0, y: 0 }] });
-        const pode = CASA_LIBERA[casa].culturas.includes(cultura);
+        const pode = casaLibera(casa).culturas.includes(cultura);
         expect(eventos.map((e) => (e.tipo === 'recusou' ? e.motivo : e.tipo))).toEqual([pode ? 'plantou' : 'culturaNaoLiberada']);
       }
       if (casa === 3) break;
       const nivel = casa === 1 ? 2 : 3;
-      expect(regras.proximaCasa(estado)).toEqual({ nivel, preco: PRECO_DA_CASA[nivel] });
-      expect(motivo({ ...estado, moedas: PRECO_DA_CASA[nivel] - 1 }, { tipo: 'melhorarCasa', em })).toEqual(['faltaDinheiro']);
+      expect(regras.proximaCasa(estado)).toEqual({ nivel, preco: PRECO_DA_CASA[nivel]! });
+      expect(motivo({ ...estado, moedas: PRECO_DA_CASA[nivel]! - 1 }, { tipo: 'melhorarCasa', em })).toEqual(['faltaDinheiro']);
       const r = fazer(estado, { tipo: 'melhorarCasa', em });
-      expect(r.eventos).toEqual([{ tipo: 'melhorouCasa', nivel, custo: PRECO_DA_CASA[nivel] }]);
-      expect(r.estado.moedas).toBe(estado.moedas - PRECO_DA_CASA[nivel]);
+      expect(r.eventos).toEqual([{ tipo: 'melhorouCasa', nivel, custo: PRECO_DA_CASA[nivel]! }]);
+      expect(r.estado.moedas).toBe(estado.moedas - PRECO_DA_CASA[nivel]!);
       estado = r.estado;
     }
-    expect(regras.proximaCasa(estado)).toBeNull();
-    expect(motivo(estado, { tipo: 'melhorarCasa', em })).toEqual(['casaNoMaximo']);
+  });
+
+  it('segue crescendo sem limite, cada vez mais cara, e a venda vale um pouco mais', () => {
+    let estado = comTerra({ casa: 3, moedas: 1e12, cesto: { alface: 100 } });
+    let [preco, ganho, valor] = [PRECO_DA_CASA[3]!, Infinity, regras.valorDoCesto(estado)];
+    for (let nivel = 4; nivel <= 40; nivel++) {
+      const proxima = regras.proximaCasa(estado)!;
+      expect(proxima.nivel).toBe(nivel);
+      expect(proxima.preco).toBeGreaterThan(preco);
+      preco = proxima.preco;
+      estado = fazer(estado, { tipo: 'melhorarCasa', em }).estado;
+      const agora = regras.valorDoCesto(estado);
+      if (nivel <= 5) expect(agora).toBe(valor);
+      else {
+        expect(agora).toBeGreaterThanOrEqual(valor);
+        expect(bonusDaCasa(nivel) - bonusDaCasa(nivel - 1)).toBeLessThan(ganho);
+        ganho = bonusDaCasa(nivel) - bonusDaCasa(nivel - 1);
+      }
+      valor = agora;
+    }
+    expect(bonusDaCasa(6)).toBeCloseTo(0.02, 5);
+    expect(bonusDaCasa(1000)).toBeLessThan(0.5);
+    expect(estado.casa).toBe(40);
+  });
+
+  it('o casarão traz o caminhão: cesto maior e viagem mais curta', () => {
+    const antes = comTerra({ casa: 4, moedas: 1e9, cesto: { alface: 1 } });
+    const depois = fazer(antes, { tipo: 'melhorarCasa', em }).estado;
+    expect(regras.tamanhoDoCesto(depois)).toBe(regras.tamanhoDoCesto(antes) + CESTO_DO_CAMINHAO);
+    const saiu = fazer(depois, { tipo: 'vender', em }).estado;
+    expect(regras.viagemVoltaEm(saiu)! - saiu.viagem!.saiuEm).toBe(SEGUNDOS_DO_CAMINHAO * 1000);
   });
 });
 
@@ -162,7 +191,7 @@ describe('galinhas', () => {
         expect(nova.estado.moedas).toBe(estado.moedas - preco);
         estado = nova.estado;
       }
-      expect(estado.galinheiro.galinhas).toHaveLength(CASA_LIBERA[casa].galinhas);
+      expect(estado.galinheiro.galinhas).toHaveLength(casaLibera(casa).galinhas);
       expect(motivo(estado, { tipo: 'comprarGalinha', em })).toEqual(['semVagaNaCasa']);
     }
     expect(motivo({ ...r.estado, casa: 2, moedas: 0, cesto: { alface: 1 } }, { tipo: 'comprarGalinha', em })).toEqual(['faltaDinheiro']);
@@ -359,7 +388,7 @@ describe('vizinha', () => {
     expect(ajudou(pobre({}))).toEqual(['vizinhaAjudou']);
     expect(ajudou(pobre({ ovosGuardados: 1 }))).toEqual([]);
     expect(ajudou(pobre({ galinhas: [{ comeu: { racao: 'alface', quando: comoTempoDeJogo(COMECO) } }] }))).toEqual([]);
-    expect(CASA_LIBERA[1].culturas).toContain(VIZINHA_DA.cultura);
+    expect(casaLibera(1).culturas).toContain(VIZINHA_DA.cultura);
   });
 
   it('com a moeda a caminho não ajuda; se nada está a caminho, ajuda', () => {
@@ -437,7 +466,7 @@ describe('partida qualquer, no começo novo', () => {
       for (const n of [estado.moedas, estado.galinheiro.ovosGuardados, ...Object.values(estado.cesto)]) {
         expect(Number.isInteger(n) && n >= 0).toBe(true);
       }
-      expect(estado.galinheiro.galinhas.length).toBeLessThanOrEqual(CASA_LIBERA[estado.casa].galinhas);
+      expect(estado.galinheiro.galinhas.length).toBeLessThanOrEqual(casaLibera(estado.casa).galinhas);
       if (Object.keys(estado.lotes).length > 1) expect(estado.quartos).toEqual([true, true, true, true]);
       expect(JSON.parse(JSON.stringify(estado))).toEqual(estado);
       expect(desempacotar(JSON.parse(JSON.stringify(empacotar(estado, COMECO, FORMATO_ATUAL))), FORMATO_ATUAL)).toEqual(estado);

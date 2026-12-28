@@ -43,14 +43,16 @@ export interface Figuras {
   readonly pulsoDaFoice: Ponto;
   /** Figura que só enfeita: `null` se a folha dela não baixou. */
   enfeite(nome: NomeDaFigura, pedido?: Partial<PedidoDeQuadro>): PecaComSombra | null;
-  /** A caminhonete no meio do cavalo de pau; `null` enquanto a folha dela não chegou. */
-  giro(volta: number): PecaComSombra | null;
+  /** A caminhonete, ou o caminhão, no meio do cavalo de pau; `null` enquanto a folha não chegou. */
+  giro(volta: number, caminhao?: boolean): PecaComSombra | null;
   /** Cheia ou vazia. */
-  caminhonete(cheia: boolean, pedido: PedidoDeQuadro): PecaComSombra;
+  caminhonete(cheia: boolean, pedido: PedidoDeQuadro, caminhao?: boolean): PecaComSombra;
   /** Alguma figura está em forma lisa, porque a arte não baixou inteira. */
   readonly incompletas: boolean;
   /** As folhas dos ajudantes só baixam quando houver um. */
   chamarGente(): void;
+  /** A casa grande, o caminhão e os detalhes: só quando a casa está perto disso. */
+  chamarSede(): void;
   /** E as dos bichos, quando houver licença de um. */
   chamarBichos(): void;
   destruir(): void;
@@ -86,9 +88,9 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
   /** As folhas de enfeite baixam com o jogo já aberto. */
-  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos') =>
+  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso') =>
     daArte?.folhas.forEach((folha, i) => {
-      if (!folha.depois || (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite') !== de) return;
+      if (!folha.depois || (folha.grupo ?? (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite')) !== de) return;
       void baixarFolha(folha.arquivo).then((imagem) => {
         if (!imagem) return;
         imagens![i] = imagem;
@@ -98,6 +100,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   baixarDepois('enfeite');
   let chamouAGente = false;
   let chamouOsBichos = false;
+  let chamouASede = false;
 
   /** O recorte da folha, guardado para não refazer a cada quadro. */
   const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
@@ -139,21 +142,29 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       const figura = daArte?.figuras[nome];
       return figura && imagens?.[figura.folha] ? figuras.peca(nome, pedido) : null;
     },
-    giro(volta) {
-      const figura = daArte?.figuras['movel/caminhoneteGirando'];
+    giro(volta, caminhao) {
+      const figura = daArte?.figuras[caminhao ? 'movel/caminhaoGirando' : 'movel/caminhoneteGirando'];
       const imagem = figura && fontesDaArte[figura.folha];
       return figura && figura.modo !== 'movel' && imagem ? pronta(quadroDoGiro(figura, volta), daArte!.folhas[figura.folha]!, imagem) : null;
     },
-    caminhonete(cheia, pedido) {
-      const figura = daArte?.figuras['movel/caminhonete'];
+    caminhonete(cheia, pedido, caminhao) {
+      const nome = caminhao && figuras.enfeite('movel/caminhao') ? 'movel/caminhao' : 'movel/caminhonete';
+      const figura = daArte?.figuras[nome];
       const vazia = VAZIA[pedido.sequencia ?? 'parada'];
       const tem = figura?.modo === 'movel' && vazia && figura.sequencias[vazia];
-      return figuras.peca('movel/caminhonete', !cheia && tem ? { ...pedido, sequencia: vazia } : pedido);
+      return figuras.peca(nome, !cheia && tem ? { ...pedido, sequencia: vazia } : pedido);
     },
     incompletas: faltam.length > 0,
     chamarGente() {
-      if (!chamouAGente) baixarDepois('gente');
+      if (!chamouAGente) {
+        baixarDepois('gente');
+        baixarDepois('descanso');
+      }
       chamouAGente = true;
+    },
+    chamarSede() {
+      if (!chamouASede) baixarDepois('sede');
+      chamouASede = true;
     },
     chamarBichos() {
       if (!chamouOsBichos) baixarDepois('bichos');

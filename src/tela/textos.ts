@@ -30,7 +30,10 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho',
   tomate: 'Tomate', batata: 'Batata', feijao: 'Feijão', morango: 'Morango', abobora: 'Abóbora', trigo: 'Trigo', cana: 'Cana' };
 
-export const NOME_DA_CASA = { 1: 'Barraco', 2: 'Casinha', 3: 'Casa com varanda' } as const;
+const CASAS = ['Barraco', 'Casinha', 'Casa com varanda', 'Sobrado', 'Casarão'];
+export const nomeDaCasa = (nivel: number): string => CASAS[nivel - 1] ?? `Casarão · nível ${nivel}`;
+/** O que cada nível a partir do 6 põe em volta do casarão, na ordem, e o artigo para "ganha cor nova". */
+export const DETALHES = [['O', 'varal'], ['A', 'horta de temperos'], ['O', 'cordão de luzes'], ['O', 'forno de barro'], ['O', 'balanço'], ['O', 'chafariz'], ['A', 'fileira de bandeirinhas'], ['A', 'casinha de passarinho'], ['O', 'banco de jardim'], ['A', 'caixa de correio']] as const;
 
 export const NOME_DA_MELHORIA: Record<IdMelhoria, string> = {
   mao: 'Mão maior',

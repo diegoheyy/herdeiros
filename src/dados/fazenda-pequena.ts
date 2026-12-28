@@ -1,4 +1,4 @@
-import type { NivelDaCasa, OQueACasaLibera } from '../contratos';
+import { NIVEL_DO_CAMINHAO, type NivelDaCasa, type OQueACasaLibera } from '../contratos';
 
 /**
  * FAZENDA PEQUENA: os quartos do lote (0, 0) e a casa.
@@ -11,10 +11,31 @@ import type { NivelDaCasa, OQueACasaLibera } from '../contratos';
 export const PRECO_DOS_QUARTOS = [80, 120, 175] as const;
 
 /** Preço para chegar a cada tamanho. */
-export const PRECO_DA_CASA: Readonly<Record<Exclude<NivelDaCasa, 1>, number>> = { 2: 160, 3: 780 };
+export const PRECO_DA_CASA: Readonly<Record<number, number>> = { 2: 160, 3: 780 };
 
-export const CASA_LIBERA: Readonly<Record<NivelDaCasa, OQueACasaLibera>> = {
+/**
+ * Do nível 4 em diante o preço é potência, como o dos lotes:
+ * PRECO x ((nivel - 3 + FOLGA) / (1 + FOLGA)) ^ SUBIDA
+ */
+export const PRECO_DO_SOBRADO = 8000;
+export const SUBIDA_DA_CASA = 1.5;
+export const FOLGA_DA_CASA = 0.95;
+
+/**
+ * Do nível 6 em diante a venda vale mais: MAXIMO x n / (n + MEIO), com n = nível - 5. O primeiro dá 2%, cada um
+ * dá menos que o anterior, e o total nunca passa do máximo.
+ */
+export const BONUS_MAXIMO_DA_CASA = 0.5;
+export const BONUS_PELA_METADE = 24;
+export const bonusDaCasa = (casa: NivelDaCasa): number => {
+  const n = Math.max(0, casa - NIVEL_DO_CAMINHAO);
+  return (BONUS_MAXIMO_DA_CASA * n) / (n + BONUS_PELA_METADE);
+};
+
+export const CASA_LIBERA: Readonly<Record<number, OQueACasaLibera>> = {
   1: { culturas: ['alface'], galinhas: 1 },
   2: { culturas: ['alface', 'cenoura'], galinhas: 4 },
   3: { culturas: ['alface', 'cenoura', 'milho'], galinhas: 8 },
 };
+/** Da casa com varanda em diante, libera o mesmo. */
+export const casaLibera = (casa: NivelDaCasa): OQueACasaLibera => CASA_LIBERA[Math.min(3, casa)]!;

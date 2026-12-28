@@ -31,6 +31,8 @@ import {
   type ChaveQuarto,
   quadradoDoQuarto,
   quadradoDoIndice,
+  NIVEL_DO_CAMINHAO,
+  NIVEL_DO_SOBRADO,
 } from '../src/contratos';
 import { faltaPlantar, reservado, noEstoque, sobraParaVender } from './negocio';
 import { ate, criarOlhar, serve, type Tarefa } from './olhar';
@@ -465,6 +467,13 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   function comprar(): boolean {
     if (opcoes.semCompras) return false;
     const { estado } = jogo;
+    // O sobrado e o casarão (e o caminhão) quem joga quer assim que o dinheiro dá, mesmo sem fazer conta.
+    const casaNova = regras.proximaCasa(estado);
+    if (casaNova && (casaNova.nivel === NIVEL_DO_SOBRADO || casaNova.nivel === NIVEL_DO_CAMINHAO) && casaNova.preco <= livre()) {
+      gastar(perfil.decidir + perfil.comprar);
+      executar({ tipo: 'melhorarCasa', em: agora });
+      return true;
+    }
     if (estado.negocio && perfil.seEmMinutos !== null) {
       const lista = ondeGastar();
       const licenca = lista.find((o) => o.custo <= livre() && o.acao().tipo === 'comprarLicenca');

@@ -1,4 +1,4 @@
-import type { IdFerramenta, IdMelhoria } from '../contratos';
+import { NIVEL_DO_CAMINHAO, type IdFerramenta, type IdMelhoria } from '../contratos';
 
 /**
  * MELHORIAS
@@ -43,6 +43,10 @@ export const LADO_NO_COMECO: Readonly<Partial<Record<IdFerramenta, number>>> = {
 
 /** Quanto a caminhonete demora para vender e voltar. */
 export const SEGUNDOS_DA_VIAGEM = 8;
+/** Com o caminhão (casa 5): volta antes e leva mais, porque o cesto é maior. */
+export const SEGUNDOS_DO_CAMINHAO = 6;
+export const CESTO_DO_CAMINHAO = 30;
+export const segundosDaViagem = (casa: number): number => (casa >= NIVEL_DO_CAMINHAO ? SEGUNDOS_DO_CAMINHAO : SEGUNDOS_DA_VIAGEM);
 
 /** REGADOR: cada nível aumenta em um quadrado o lado do que se molha de uma vez. */
 export const NIVEIS_DO_REGADOR = 4;
