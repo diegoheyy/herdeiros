@@ -15,6 +15,7 @@ import {
 import { ALCANCE_DA_ABELHA, COMIDA, CRIACAO, RESERVAS, VENDA_DOS_BICHOS } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
+import { vendePor } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
 import { NOME_DA_CULTURA, duracao, numero } from './textos';
 
@@ -37,6 +38,7 @@ export function quartoDe({ x, y }: EnderecoQuadrado): { canto: EnderecoQuadrado;
   return { canto: { x: lote.x * LADO_DO_LOTE + i * LADO_DO_QUARTO, y: lote.y * LADO_DO_LOTE + j * LADO_DO_QUARTO }, chave: `${lote.x},${lote.y}:${i + j * 2}` as ChaveQuarto };
 }
 
+const NOME_DO_PRODUTO = { leite: 'Leite', trufa: 'Trufa', mel: 'Mel' } as const;
 const forte = (rotulo: string, foco: string, aoClicar: () => void) => el('button', { type: 'button', class: 'forte', id: foco, 'data-foco': foco, aoClicar }, rotulo);
 
 /** A aba Bichos: o que dá para pôr e o que já está na fazenda. */
@@ -45,20 +47,25 @@ export function linhasDosBichos(o: OpcoesDoPainel): HTMLElement[] {
   const situacao = o.regras.situacaoDosBichos(o.estado, tempoDeJogo(o.estado.relogio, o.hora()));
   if (!b || !situacao) return [];
   const linhas: HTMLElement[] = [];
+  /** A linha de um lugar diz por quanto vende o que sai dele. */
+  const comPreco = (l: HTMLElement, produto: 'leite' | 'trufa' | 'mel'): HTMLElement => {
+    l.querySelector('.ganho')!.append(vendePor(NOME_DO_PRODUTO[produto], o.regras.cotacao(o.estado, produto, tempoDeJogo(o.estado.relogio, o.hora()))));
+    return l;
+  };
   for (const lugar of ['curral', 'chiqueiro'] as const) {
     const bicho = CRIADO[lugar];
     const quarto = b.lugares[lugar];
     const preco = situacao.precoDoLugar[lugar];
     if (quarto) {
       const n = bicho === 'vaca' ? b.vacas.length : b.porcos.length;
-      linhas.push(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))));
+      linhas.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))), CRIACAO[bicho].da));
     } else if (preco !== null) {
-      linhas.push(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))));
+      linhas.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))), CRIACAO[bicho].da));
     }
   }
   b.colmeias.forEach((q, i) => linhas.push(linha('abelha', `Caixa de abelha ${i + 1}`, b.pronto.mel ? `${numero(b.pronto.mel)} de mel esperando` : 'A horta em volta rende mais', forte('Cuidar', `cuidar-colmeia-${i}`, () => o.aoCuidar('colmeia', q)))));
   if (situacao.precoDaColmeia !== null) {
-    linhas.push(linha('abelha', b.colmeias.length ? 'Mais uma caixa de abelha' : 'Caixa de abelha', 'Flores perto dão mel e colhem mais', botaoDePreco(situacao.precoDaColmeia, 'Pôr caixa de abelha', o, () => o.aoPor('colmeia'))));
+    linhas.push(comPreco(linha('abelha', b.colmeias.length ? 'Mais uma caixa de abelha' : 'Caixa de abelha', 'Flores perto dão mel e colhem mais', botaoDePreco(situacao.precoDaColmeia, 'Pôr caixa de abelha', o, () => o.aoPor('colmeia'))), 'mel'));
   }
   return linhas;
 }
@@ -98,6 +105,7 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
       el('p', { class: 'fazendo', id: 'flores' }, o.regras.avisosDosBichos(o.estado).some((a) => a.o === 'colmeia' && a.quadrado.x === quadrado.x && a.quadrado.y === quadrado.y)
         ? `Sem flor por perto: plante morango, abóbora, feijão ou tomate até ${ALCANCE_DA_ABELHA} quadrados.`
         : `Morango, abóbora, feijão e tomate até ${ALCANCE_DA_ABELHA} quadrados rendem um quarto a mais e dão mel.`),
+      vendePor('Mel', o.regras.cotacao(o.estado, 'mel', tempoDeJogo(o.estado.relogio, o.hora()))),
       mudar(i),
     );
   }
@@ -117,6 +125,7 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
   const paiol = o.estado.negocio?.paiol ?? {};
   const outros = bicho === 'porco' ? TODAS_AS_CULTURAS.filter((c) => !COMIDA.porco.includes(c)).reduce((s, c) => s + (paiol[c] ?? 0), 0) : 0;
   const estoque = [...COMIDA[bicho].map((c) => `${NOME_DA_CULTURA[c].toLowerCase()} ${numero(paiol[c] ?? 0)}`), ...(bicho === 'porco' ? [`outras sobras ${numero(outros)}`] : [])].join(' · ');
+  const cotacaoDoProduto = vendePor(NOME_DO_PRODUTO[da], o.regras.cotacao(o.estado, da, tempoDeJogo(o.estado.relogio, o.hora())));
   const come_e_da = el('p', { class: 'fazendo', id: 'come-e-da' }, `Come ${come} de ${comida} e dá 1 ${da} em ${duracao(segundos * 1000)}.`);
   const reserva = b.reserva[bicho];
   const escolha = (valor: number | null, nome: string) =>
@@ -142,10 +151,11 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
     o,
     ...[recolher(da as 'leite' | 'trufa')].filter((x) => x !== null),
     ...(reserva === null
-      ? [...pergunta, come_e_da]
+      ? [...pergunta, come_e_da, cotacaoDoProduto]
       : [
           el('p', { class: 'fazendo' }, falta ? `Falta ${comida} no paiol.` : quanto.join(' · ')),
           come_e_da,
+          cotacaoDoProduto,
           el('p', { class: 'salario', id: 'estoque' }, `No paiol: ${estoque}. Deixe sempre guardado:`),
           el('div', { class: 'escolhas', role: 'group', 'aria-label': 'Ração' }, escolha(null, 'Não comer'), ...RESERVAS.map((r) => escolha(r, r === 0 ? 'Nada' : String(r)))),
         ]),

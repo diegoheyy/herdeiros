@@ -128,12 +128,24 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .ferramenta.chama:not([aria-pressed="true"]) { border-color: var(--traco); background: #fdf0c4; }
 @keyframes chama { to { transform: translateY(-5px); } }
 
-.sementes { grid-area: sementes; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 400px; padding: 5px; animation: chega 0.15s ease-out; }
-.cartao { display: grid; grid-template: "icone nome" auto "icone valor" auto "icone tempo" auto / auto 1fr; align-items: center; justify-items: start; column-gap: 6px; row-gap: 1px; min-width: 0; min-height: 62px; padding: 4px 5px; border: 2px solid #4a342a59; border-radius: 12px; background: none; text-align: left; }
-.cartao .icone { grid-area: icone; width: 32px; height: 32px; }
-.cartao strong { font-size: 15px; }
-.cartao .valor { font-size: 15px; }
-.cartao small { font-size: 13px; font-weight: 600; }
+.sementes { grid-area: sementes; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 400px; padding: 5px; animation: chega 0.15s ease-out; }
+/* O cartão: desenho, nome e as três contas, cada uma com o desenho dela. */
+.cartao { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-width: 0; padding: 3px 0; border: 2px solid #4a342a59; border-radius: 12px; background: none; text-align: center; }
+.cartao > .icone { width: 28px; height: 28px; }
+.cartao strong { font-size: 12px; letter-spacing: -0.03em; white-space: nowrap; }
+.ficha { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 8px; font-size: 12.5px; font-weight: 700; }
+.ficha > span, .vende { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.cartao .ficha { flex-direction: column; align-items: center; flex-wrap: nowrap; }
+.ficha .icone, .vende .icone, .cartao .valor .icone { width: 13px; height: 13px; }
+.venda.sobe { color: #4f6b2a; }
+.venda.desce { color: var(--vermelho); }
+.ganho .vende { white-space: normal; font-size: 13px; }
+.detalhe { grid-column: 1 / -1; margin: 0; padding: 0 2px; font-size: 12.5px; font-weight: 700; line-height: 1.25; text-align: center; }
+.escolhas.culturas .escolha { align-content: start; }
+.escolhas.culturas .ficha { flex-direction: column; align-items: center; }
+.escolhas.culturas .ficha .icone { width: 13px; height: 13px; }
+/* Quantas couberem: a largura da letra muda de aparelho para aparelho, e número não se corta. */
+.tela .escolhas.culturas { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .cartao[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 .valor { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .valor .icone, .cartao .valor .icone { width: 17px; height: 17px; }
@@ -207,9 +219,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .conta .icone { width: 25px; height: 25px; }
   .medida { font-size: calc(15px * var(--encolhe, 1)); }
   .ferramenta .nome { font-size: 12px; letter-spacing: -0.03em; }
-  .cartao { column-gap: 4px; padding: 4px; }
-  .cartao .icone { width: 28px; height: 28px; }
-  .cartao strong, .cartao .valor { font-size: 13.5px; }
 }
 
 /* ---------- celular deitado: um polegar de cada lado ---------- */
@@ -244,8 +253,9 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .ferramenta .icone { width: 42px; height: 42px; }
   .ferramenta .nome { font-size: 14px; }
   .ferramenta .etiqueta { width: 24px; height: 24px; right: 6px; }
-  .cartao { padding: 7px 10px; column-gap: 10px; }
-  .cartao .icone { width: 42px; height: 42px; }
+  .cartao strong, .cartao .ficha { font-size: 14px; }
+  .cartao > .icone { width: 36px; height: 36px; }
+  .detalhe { font-size: 14px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .ferramenta kbd { position: absolute; left: 6px; top: 4px; display: block; font: 700 12px/1 ui-monospace, Consolas, monospace; }
@@ -292,14 +302,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .nivel { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .nivel .icone { width: 24px; height: 24px; }
 .nivel .trilho { flex: 1; height: 10px; }
-/* Muitas culturas: cinco por linha, só desenho, nome e preço. */
-.sementes.muitas { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px; }
-.sementes.muitas .cartao { grid-template: "icone" auto "nome" auto "valor" auto / minmax(0, 1fr); justify-items: center; min-height: 68px; padding: 3px 0; text-align: center; }
-.sementes.muitas .cartao .icone { width: 30px; height: 30px; }
-.sementes.muitas .cartao strong { font-size: 12px; letter-spacing: -0.03em; }
-.sementes.muitas .cartao .valor { font-size: 12.5px; }
-.sementes.muitas .cartao .valor .icone { width: 13px; height: 13px; }
-.sementes.muitas .cartao small { display: none; }
 
 /* Gente (Etapa 3) */
 .escolhas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 3px 0; }
@@ -330,3 +332,36 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .pergunta { margin: 4px 0 2px; font-size: 18px; }
 .respostas { display: grid; gap: 6px; margin: 4px 0; }
 .tela .respostas .resposta { width: 100%; min-height: 46px; }
+
+/* Muitas culturas: cinco por linha. */
+.sementes.muitas { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; }
+/* Pausa: o botão ao lado do menu, a faixa em cima e o mapa um pouco sem cor, sem esconder nada. */
+#pausar { margin-left: auto; }
+#pausar + #abrir-menu { margin-left: 0; }
+.pausado { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; pointer-events: auto; font-size: 16px; }
+.pausado[hidden] { display: none; }
+.tela .pausado button { min-height: 40px; }
+.pausado.chama { animation: chama 0.5s ease-out 2; }
+@keyframes chama { 50% { transform: scale(1.08); } }
+canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
+@media (max-width: 379px) {
+  .redondo { width: 44px; height: 44px; }
+  .topo { gap: 4px; }
+  .tela .conta { gap: 4px; padding: 0 8px 0 5px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Deitado, o botão vai para baixo do menu: ao lado, empurrava os cartões para cima da terra. */
+  #pausar { position: fixed; right: max(var(--folga), env(safe-area-inset-right)); top: calc(max(var(--folga), env(safe-area-inset-top)) + 52px); }
+  #pausar + #abrir-menu { margin-left: auto; }
+}
+
+/* Nome: corta com reticências onde não couber, e o campo fica no alto, longe do teclado. */
+.painel header h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.painel header .lapis { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0 auto 0 6px; padding: 0; border: 0; background: none; }
+.lapis .icone { width: 24px; height: 24px; }
+.ganho strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.renomear-lugar { position: fixed; z-index: 8; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+#renomear { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(360px, 100%); padding: 10px; pointer-events: auto; }
+#renomear label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+#renomear input { grid-column: 1 / -1; min-width: 0; padding: 8px 10px; border: 2.5px solid var(--traco); border-radius: 12px; background: #fff; color: var(--traco); font: 700 17px/1.3 inherit; font-size: 17px; }
+.tela #renomear button { min-height: 44px; }

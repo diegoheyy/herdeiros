@@ -86,3 +86,22 @@ export interface OfertaDeLicenca {
   readonly precoDoBicho?: number;
   readonly preco: number;
 }
+
+/** O preço de um produto hoje, ao lado do de sempre. */
+export interface Cotacao {
+  readonly hoje: number;
+  /** O preço comum, sem a variação do dia. */
+  readonly media: number;
+  /** Se hoje se paga mais ou menos que o comum. Vazio é perto dele. */
+  readonly tendencia: 'sobe' | 'desce' | '';
+}
+
+/** O que se quer saber de uma cultura antes de plantar. Sem terra adubada nem abelha. */
+export interface FichaDaCultura extends Cotacao {
+  readonly custo: number;
+  /** Milissegundos até ficar pronta: sem regar, e regando logo que planta. */
+  readonly tempo: number;
+  readonly tempoRegada: number;
+  /** Por canteiro, ao preço de hoje. */
+  readonly lucro: number;
+}

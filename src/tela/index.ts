@@ -28,9 +28,11 @@ import { type IdMelhoria,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
+import { criarRenomeio } from './nome';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
-import { quantosNoCesto, tempoDaCultura } from './contas';
+import { quantosNoCesto } from './contas';
+import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posto } from './bichos';
 import { criarApresentacoes } from './apresentar';
 import { marcaDoRelogio } from './negocio';
@@ -83,7 +85,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const enchimento = el('i', { class: 'enchimento' });
   const cestoNaTela = el('button', { type: 'button', class: 'conta papel', id: 'cesto', aoClicar: () => guardarCesto() }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)), icone('paiol', 'vai-ao-paiol'));
   const botaoDoMenu = el('button', { type: 'button', class: 'redondo papel', id: 'abrir-menu', 'aria-label': 'Menu', title: 'Menu', aoClicar: () => menu.abrir() }, icone('menu'));
-  const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDoMenu);
+  const botaoDePausa = el('button', { type: 'button', class: 'redondo papel', id: 'pausar', aoClicar: () => alternarPausa() });
+  const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDePausa, botaoDoMenu);
+  /** Em pausa, a faixa fica em cima o tempo todo, com a saída à mão. */
+  const faixaDaPausa = el(
+    'div',
+    { class: 'pausado papel', id: 'pausado', role: 'status' },
+    el('strong', {}, 'Jogo pausado'),
+    el('button', { type: 'button', class: 'forte', id: 'continuar', aoClicar: () => alternarPausa() }, 'Continuar'),
+  );
 
   const recado = el('div', { class: 'recado papel', id: 'recado', role: 'status' });
   recado.hidden = true;
@@ -114,18 +124,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const ferramentas = el('div', { class: 'ferramentas papel', id: 'ferramentas', role: 'toolbar', 'aria-label': 'Ferramentas' }, ...FERRAMENTAS.map((id) => botoes[id]));
 
   const cartoes = TODAS_AS_CULTURAS.map((id) => {
-    const preco = el('span', { class: 'valor' });
+    const dados = el('span', { class: 'ficha' });
     const botao = el(
       'button',
       { type: 'button', class: 'cartao', 'data-cultura': id, aoClicar: () => escolherCultura(id) },
       icone(id),
       el('strong', {}, NOME_DA_CULTURA[id]),
-      preco,
-      el('small', {}, duracao(tempoDaCultura(regras, id))),
+      dados,
     );
-    return { id, botao, preco };
+    return { id, botao, dados };
   });
-  const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, ...cartoes.map((c) => c.botao));
+  const detalhe = el('p', { id: 'detalhe', class: 'detalhe' });
+  const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, detalhe, ...cartoes.map((c) => c.botao));
 
   const regas = criarRegas({ jogo, regras, hora, aoEscolher: escolherRega });
 
@@ -136,6 +146,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: () => vender() }, icone('caminhonete'), nomeDaVenda, ganhoDaVenda, setaDaVenda);
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
+  const renomear = el('div', { class: 'renomear-lugar' });
   const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
   const lugarDoPainel = el('div', { class: 'lugar-do-painel' });
 
@@ -143,8 +154,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     'div',
     { class: 'tela', id: 'tela' },
     barra,
-    el('div', { class: 'avisos' }, recado, versaoNova),
+    el('div', { class: 'avisos' }, faixaDaPausa, recado, versaoNova),
     el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas),
+    renomear,
   );
   // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
   for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
@@ -432,19 +444,24 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (oferta?.bicho) precos.push(oferta.precoDoBicho!);
     botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas - regras.reservado(estado)));
 
-    for (const { id, botao, preco } of cartoes) {
+    for (const { id, botao, dados } of cartoes) {
       const ganhas = estado.sementes[id] ?? 0;
       const custo = regras.precoDaSemente(id);
       // A mais barata usa até o salário guardado.
       const podeUsar = custo <= regras.precoDaSemente('alface') ? estado.moedas : estado.moedas - regras.reservado(estado);
       const falta = ganhas === 0 && custo > podeUsar;
-      const texto = ganhas > 0 ? `${numero(ganhas)} grátis` : numero(custo);
-      if (preco.dataset['texto'] !== texto) {
-        preco.dataset['texto'] = texto;
-        preco.replaceChildren(...(ganhas > 0 ? [texto] : [icone('moeda'), texto]));
+      const ficha = regras.fichaDaCultura(estado, id, agora);
+      // O preço muda com o dia e com a venda: o cartão só se refaz quando algum número muda.
+      const chave = JSON.stringify([ficha, ganhas]);
+      if (dados.dataset['chave'] !== chave) {
+        dados.dataset['chave'] = chave;
+        const desenhada = fichaEmIcones(ficha);
+        if (ganhas > 0) desenhada.firstElementChild!.replaceChildren(`${numero(ganhas)} grátis`);
+        dados.replaceChildren(...desenhada.childNodes);
       }
       botao.classList.toggle('falta', falta);
     }
+    if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     arrumar();
   }
 
@@ -559,6 +576,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       botao.hidden = !liberadas.includes(id); // o que pede casa maior aparece no painel da casa
     }
     sementes.hidden = !sementesAbertas || assunto !== null;
+    if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     regas.mostrar(regasAbertas && ferramenta === 'regador' && assunto === null, comAdubo);
     camada.classList.toggle('comprando', assunto !== null);
     apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
@@ -641,6 +659,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: colmeia! } : { tipo: 'venderLugar', em: hora(), lugar: posto });
           responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
         },
+        aoRenomear: (ajudante) => renomeio.abrir(ajudante),
         aoPintar: (ajudante) => {
           abrirPainel(null);
           sementesAbertas = false;
@@ -725,12 +744,20 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     sementesAbertas = false;
     usar('semente');
     mostrarEscolhas();
+    // A fileira fecha na escolha: a conta completa passa num recado curto.
+    avisar(detalheDe(id));
+  }
+
+  function detalheDe(id: IdCultura): string {
+    const { estado } = jogo;
+    return detalheDaSemente(NOME_DA_CULTURA[id], regras.fichaDaCultura(estado, id, tempoDeJogo(estado.relogio, hora())), (estado.bichos?.adubo ?? 0) > 0);
   }
 
   /** A aba das melhorias em que se mexeu por último. */
   let abaDaVez: Aba = 'ferramentas';
 
   function abrirPainel(novo: Assunto | null): void {
+    renomeio.fechar();
     if (novo) {
       pintura.parar();
       colocacao.parar();
@@ -749,7 +776,34 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     return jogo.executar(acao);
   }
 
+  const renomeio = criarRenomeio({ onde: renomear, jogo, aoSalvar: (ajudante, nome) => void fazer({ tipo: 'renomear', em: hora(), ajudante, nome }) });
+  const emPausa = () => jogo.estado.relogio.pausadoEm !== undefined;
+
+  function mostrarPausa(): void {
+    const parado = emPausa();
+    faixaDaPausa.hidden = !parado;
+    const nome = parado ? 'Continuar' : 'Pausar';
+    if (botaoDePausa.getAttribute('aria-label') === nome) return;
+    botaoDePausa.setAttribute('aria-label', nome);
+    botaoDePausa.title = `${nome} (P)`;
+    botaoDePausa.replaceChildren(icone(parado ? 'continuar' : 'pausa'));
+  }
+
+  function alternarPausa(): void {
+    pintura.parar();
+    colocacao.parar();
+    jogo.executar({ tipo: emPausa() ? 'continuar' : 'pausar', em: hora() });
+  }
+
+  /** Tentou agir em pausa: a faixa pisca, com o botão de continuar. */
+  function lembrarDaPausa(): void {
+    faixaDaPausa.classList.remove('chama');
+    void faixaDaPausa.offsetWidth; // recomeça a animação
+    faixaDaPausa.classList.add('chama');
+  }
+
   function desfazer(): void {
+    if (emPausa()) return lembrarDaPausa();
     jogo.desfazer(hora());
   }
 
@@ -766,7 +820,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (acao.tipo === 'contratar') {
       abrirPainel(null);
-      responder(`${nomeDoAjudante(jogo.estado.gente!.ajudantes.length - 1)} vem chegando pela estrada.`);
+      responder(`${nomeDoAjudante(jogo.estado, jogo.estado.gente!.ajudantes.length - 1)} vem chegando pela estrada.`);
     }
     if (acao.tipo === 'melhorarAlojamento') {
       abrirPainel(null);
@@ -938,7 +992,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         responder('Melhoria comprada!');
         pulsar(evento.melhoria);
       }
-      if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
+      // Em pausa a faixa já diz (e pisca): não precisa de um segundo aviso igual.
+      if (evento.tipo === 'recusou' && evento.motivo !== 'pausado') responder(textoDaRecusa(evento, acao));
       if (evento.tipo === 'pedidoPago') avisar(`Pedido entregue! +${numero(evento.experiencia)} de experiência.`);
       if (evento.tipo === 'subiuDeNivel') avisar(`Nível ${evento.nivel}!`);
     }
@@ -1044,7 +1099,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // ---------------------------------------------------------------- teclado
   function aoApertarTecla(e: KeyboardEvent): void {
     if (e.altKey || e.repeat || menu.aberto) return;
-    if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) return;
+    // Escrevendo o nome, nenhuma tecla é atalho.
+    if (e.target instanceof HTMLElement && e.target.matches('input, textarea, #renomear *')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.shiftKey || e.key.toLowerCase() !== 'z') return;
       e.preventDefault();
@@ -1060,6 +1116,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     } else if (daVez) {
       if (daVez !== ferramenta) aoTocarFerramenta(daVez);
     } else if (e.key === 'v' || e.key === 'V') vender();
+    else if (e.key === 'p' || e.key === 'P') alternarPausa();
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
@@ -1071,6 +1128,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
+  mostrarPausa();
   raiz.addEventListener('pointerdown', aoEncostarNoMapa, true);
   window.addEventListener('keydown', aoApertarTecla);
   window.addEventListener('resize', aoMudarTamanho);
@@ -1087,6 +1145,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }, 500);
   const cancelar = [
     jogo.aoMudar(aoMudar),
+    jogo.aoMudar(({ eventos }) => {
+      mostrarPausa();
+      if (eventos.some((e) => e.tipo === 'recusou' && e.motivo === 'pausado')) lembrarDaPausa();
+    }),
     mundo.aoTocar(aoTocarNoMapa),
     salvamento.aoMudarSituacao((situacao) => {
       if (trocando || situacao === 'emDia' || situacao === 'pendente') return;

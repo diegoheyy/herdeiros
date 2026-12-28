@@ -82,6 +82,7 @@ export type Evento =
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
 
 export type MotivoDaRecusa =
+  | 'pausado'
   | 'faltaDinheiro'
   | 'cestoCheio'
   | 'cestoVazio'
