@@ -63,6 +63,27 @@
   async function pilha(partes, w, dpr, nota) { const cs = await Promise.all(partes.map(p => monta({ w, dpr, fundo: '#eee5cf', ...p }))), topo = nota ? 34 * dpr : 0, c = tela(w * dpr, topo + cs.reduce((s, q) => s + q.height, 0) + (cs.length - 1) * 4 * dpr), x = c.getContext('2d'); x.fillStyle = '#fbf3e2'; x.fillRect(0, 0, c.width, c.height); let y = topo; if (nota) { x.fillStyle = '#4a342a'; x.font = `700 ${15 * dpr}px "Trebuchet MS", sans-serif`; x.fillText(nota, 12 * dpr, 22 * dpr); }
     cs.forEach((q, i) => { x.drawImage(q, 0, y); x.font = `700 ${14 * dpr}px "Trebuchet MS", sans-serif`; const t = partes[i].titulo, m = x.measureText(t).width; x.fillStyle = 'rgba(251,243,226,.92)'; x.beginPath(); x.roundRect(8 * dpr, y + q.height - 32 * dpr, m + 18 * dpr, 24 * dpr, 7 * dpr); x.fill(); x.fillStyle = '#4a342a'; x.fillText(t, 17 * dpr, y + q.height - 15 * dpr); y += q.height + 4 * dpr; }); return c; }
   VISTAS['sede-3-casas'] = () => pilha(NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 290, zoom: .345, centro: [5.0, -6.6] })), 390, 3);
+  // ---------- casa do nível 4 em diante, caminhão e descanso: a folha que o Diego aprova ----------
+  const LUGARES = [[10.4, 11.4], [8.7, 11.5], [2.2, 8], [10.9, 6.4], [2.4, 11.4], [5.7, 5.6], [6.6, 8.6], [11.2, 4.4], [9.4, 8.7], [11.4, 8.9]];
+  const MESA = [4.6, 4.2], SINUCA = [6.2, 3.3];
+  function grande({ casa, nivel = 0, carro = 'caminhao', seq = 'parada', gente = false }) {
+    const S = -12, l = sede(2).filter(i => !/casaVaranda|fumaca|caminhonete/.test(i.nome)), add = (nome, x, y, o = {}) => l.push({ nome, x, y: S + y, v: 0, ...o });
+    add('cenario/' + casa, 2.2, 8); add('cenario/fumaca', 2.2, 8, { z: 99, quadro: 5, py: casa === 'sobrado' ? -83 : -97 }); add(carro === 'caminhao' ? 'movel/caminhao' : 'movel/caminhonete', 7.6, 10, { dir: 'SE', seq });
+    add('cenario/porteiraFrente', 12, 10); add('cenario/paiol1', 2.8, 3); add('cenario/alojamento', 5.7, 1.5);
+    for (let n = 1; n <= nivel; n++) add('cenario/detalhe' + n, ...LUGARES[n - 1], n === 3 ? { z: S + 10.21 } : {});
+    if (gente) { const [mx, my] = MESA, [sx, sy] = SINUCA; add('cenario/mesaCafe', mx, my);
+      for (const [dx, dy, dir, r, q] of [[-.62, 0, 'SE', 1, 0], [0, -.62, 'SO', 2, 3], [.62, 0, 'NO', 3, 0]]) add('movel/descanso' + r, mx + dx, my + dy, { dir, seq: 'cafe', quadro: q });
+      add('cenario/sinuca', sx, sy); add('movel/descanso2', sx - 1.05, sy + .08, { dir: 'SE', seq: 'sinuca', quadro: 0 }); add('movel/descanso1', sx + 1.05, sy - .1, { dir: 'NO', seq: 'parada' });
+      add('movel/descanso3', 3.7, 2.7, { dir: 'SO', seq: 'balanco' }); add('movel/descanso1', 4.7, 2.0, { dir: 'SO', seq: 'balanco', quadro: 2 }); }
+    return l;
+  }
+  VISTAS['aprovar'] = () => pilha([
+    { titulo: 'Nível 4: sobrado', itens: grande({ casa: 'sobrado', carro: 'caminhonete' }), h: 300, zoom: .36, centro: [4.6, -6.8] },
+    { titulo: 'Nível 5: casarão e caminhão cheio', itens: grande({ casa: 'casarao' }), h: 300, zoom: .36, centro: [4.6, -6.8] },
+    { titulo: 'Nível 8, caminhão vazio', itens: grande({ casa: 'casarao', nivel: 3, seq: 'paradaVazia' }), h: 300, zoom: .36, centro: [4.6, -6.8] },
+    { titulo: 'Nível 15: os dez detalhes', itens: grande({ casa: 'casarao', nivel: 10 }), h: 300, zoom: .36, centro: [4.6, -6.8] },
+    { titulo: 'Canto de descanso', itens: grande({ casa: 'casarao', gente: true }), h: 290, zoom: .72, centro: [5.3, -9] },
+  ], 390, 3);
   VISTAS['sede-de-perto'] = () => pilha([...NIVEIS.map((n, i) => ({ titulo: n.nome, itens: sede(i), h: 236, zoom: .55, centro: [1.3, -6] })), { titulo: 'Quintal no começo', itens: sede(0), h: 236, zoom: .55, centro: [8.2, -8.1] }, { titulo: 'Quintal arrumado', itens: sede(2), h: 236, zoom: .55, centro: [8.2, -8.1] }], 390, 3);
   VISTAS['ao-abrir'] = () => monta({ ...CEL, zoom: .55, centro: [4.5, 1.5], itens: sede(0) });
 
