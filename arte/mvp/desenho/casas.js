@@ -90,6 +90,78 @@
       vaso(t, -.74, YV + .24, 0, .95, 'flor'); vaso(t, .7, YV + .24, 0, .95, 'flor'); em(t, ...P(X1 + .06, YV + .05), 0, () => capim(t, 0, 2, .7, '#a3b077', 3)); em(t, ...P(X0 + .02, YV + .16), 0, () => capim(t, 0, 2, .7, '#a3b077', 3)); };
     const pt = [[X0, YR, CUME], [X1 + .2, YR, CUME]].map(([x, y, z]) => P(x + z * g.CENA.SOMBRA[0], y + z * g.CENA.SOMBRA[1]));
     LISTA['cenario/casaVaranda'] = { modo: 'parada', novo: true, soSombraVisivel: true, area: [760, 600, 350, 390], quadros: [{ semente: 77, d: desenha }], s: sombras(g.T.casco([...sCaixa(X0, YB, X1 - X0, YF - YB, HB), ...sCaixa(X0, YB, X1 - X0, YV - YB + .1, HV), ...pt])) };
+    // ================= sobrado (nível 4) e casarão (nível 5): a mesma casa, que ganhou um andar =================
+    function grande(o) {
+      const { X0, X1, YF, YB, YV, XA, CUME, nome, area: ar, semente } = o;
+      const YM = (YF + YB) / 2, H1 = 1.5, L1 = 1.62, HF = 2.95, HB = HF - .12;
+      const fy = naFrente(P, YF), fx = noLado(P, X1), fv = naFrente(P, YV);
+      const chaoDeTabua = (t, x0, y0, x1, y1) => caixa(t, x0, y0, 0, x1 - x0, y1 - y0, PISO, C.madeiraClara, { esq: '#cfc4b4', dir: sombra('#c9bdae'), w: 2.3, wi: 1.4, dentro: () => { for (let y = y0 + .16; y < y1; y += .18) t.linha([P(x0, y, PISO), P(x1, y, PISO)], { w: 1, cor: '#b08a62' }); } });
+      const canteiro = (t, ax, ay, bx, by, n) => { const l = [], q = i => P(ax + (bx - ax) * i / (n - 1), ay + (by - ay) * i / (n - 1), .06); for (let i = 0; i < n; i++) { const [a, b] = q(i); l.push(elipse(a, b, 10, 8 + (i % 2) * 2)); } t.uniao(l, { cor: C.folhaClara, r: 0, w: 2 }); for (let i = 0; i < n; i++) { const [a, b] = q(i); t.forma(elipse(a + (i % 3) * 3 - 3, b - 5 + (i % 2) * 4, 4.6, 4.2), { cor: ['#e39a86', C.branco, C.milho, C.vermelho][i % 4], r: 0, w: 1.2 }); } };
+      const arbusto = (t, x, y, k = 1) => { const [a, b] = P(x, y, 0); t.uniao([elipse(a - 12 * k, b - 12 * k, 14 * k, 13 * k), elipse(a + 12 * k, b - 11 * k, 13 * k, 12 * k), elipse(a, b - 24 * k, 16 * k, 14 * k)], { cor: C.folha, r: 0, w: 2 }); for (const [u, v] of [[-10, -18], [8, -26], [12, -8], [-2, -10]]) t.forma(elipse(a + u * k, b + v * k, 3.4 * k), { cor: '#e39a86', r: 0, w: 1.1 }); };
+      const chamine = t => { const l = .4, y = -.12, x = y + BOCA[0] / 64, z = (32 * (x + y) - BOCA[1]) / ZH + (CUME - 2.66), cz = z - .82; caixa(t, x - .15, y - .15, cz, .3, .3, .72, '#e2c4a4', { w: 2.3 }); caixa(t, x - .2, y - .2, z - .1, l, l, .1, '#cfa58a', { w: 2.3 }); t.forma(circ(x, y, .1, z), { cor: '#6d5a52', r: 0, w: 1.4 }); };
+      const porta = (t, p, pa, pb, z, alta = .95) => { t.forma(ret(p, pa - .08, pb + .08, z, z + alta + .08), { cor: MOLD, r: 1.5, w: 2 }); t.forma(ret(p, pa, pb, z, z + alta), { cor: C.azulForte, r: 1, w: 1.8 }); for (let i = 1; i < 4; i++) { const u = pa + (pb - pa) * i / 4; t.linha([p(u, z + alta - .02), p(u, z + .03)], { w: 1.1 }); } const q = p(pb - .09, z + .46); t.forma(elipse(q[0], q[1], 3.4), { cor: C.milho, r: 0, w: 1.3 }); };
+      const redondo = (t, z) => { const q = fx(YR, z); t.forma(elipse(q[0], q[1], 11, 14, -.2), { cor: sombra(MOLD), r: 0, w: 1.9 }); t.forma(elipse(q[0], q[1], 7, 9.5, -.2), { cor: sombra(C.azul), r: 0, w: 1.5 }); t.linha([[q[0], q[1] - 9], [q[0], q[1] + 9]], { w: 1.3 }); };
+      const desenha = t => {
+        if (o.jardim) { canteiro(t, X0 - .12, YB + .2, X0 - .12, YV - .1, 12); arbusto(t, X0 - .12, YB - .02, 1.15); }
+        // oitão: dois andares na sombra
+        t.forma([fx(YF, 0), fx(YF, HF), fx(YR, CUME - .1), fx(YB, HB), fx(YB, 0)], { cor: sombra(C.parede), r: 1, dentro: () => { area(t, ret(fx, YF + .1, YB - .1, -.1, .3), sombra(C.azul)); t.linha([fx(YF, .3), fx(YB, .3)], { w: 1.4 }); area(t, ret(fx, YF + .1, YB - .1, H1, L1), sombra(MOLD)); t.linha([fx(YF, H1), fx(YB, H1)], { w: 1.4 }); t.linha([fx(YF, L1), fx(YB, L1)], { w: 1.4 }); area(t, [fx(YF, HF), fx(YR, CUME - .1), fx(YB, HB), fx(YB, HB - .16), fx(YR, CUME - .32), fx(YF, HF - .2)], sombra(C.parede, 1.75)); } });
+        for (const y of o.janelasDoLado) { janela(t, fx, y + .24, y - .24, .55, 1.12, true); janela(t, fx, y + .24, y - .24, 1.98, 2.52, true); }
+        redondo(t, CUME - .52);
+        // térreo
+        t.forma(ret(fy, X0, X1, 0, H1), { cor: C.parede, r: 1, dentro: () => { area(t, ret(fy, X0 - .1, X1 + .1, 0, PISO + .27), C.azul); t.linha([fy(X0, PISO + .27), fy(X1, PISO + .27)], { w: 1.4 }); } });
+        porta(t, fy, -.3, .24, PISO); for (const a of o.janelas) { janela(t, fy, a, a + .42, PISO + .42, PISO + .9); jardineira(t, fy, a - .05, a + .47, PISO + .25); }
+        multiplica(t, () => area(t, ret(fy, X0, X1, .92, H1), '#d9d0dc'));
+        // andar de cima
+        t.forma(ret(fy, X0, X1, H1, HF), { cor: C.parede, r: 1, dentro: () => { area(t, ret(fy, X0 - .1, X1 + .1, H1, L1), MOLD); t.linha([fy(X0, L1), fy(X1, L1)], { w: 1.4 }); multiplica(t, () => area(t, ret(fy, X0, X1, HF - .3, HF), '#d9d0dc')); } });
+        porta(t, fy, -.24, .2, L1, .88); for (const a of o.janelas) janela(t, fy, a, a + .42, L1 + .34, L1 + .82);
+        // piso da varanda (e do lado, no casarão)
+        if (XA) { chaoDeTabua(t, X1, YB + .2, XA, YV + .1); }
+        chaoDeTabua(t, X0, YF, X1, YV + .1);
+        multiplica(t, () => area(t, [P(X0, YF, PISO), P(X1, YF, PISO), P(X1, YF + .22, PISO), P(X0 + .22, YF + .22, PISO)], '#d9d0dc'));
+        vaso(t, X0 + .2, .66, PISO, .9, 'folha'); vaso(t, X1 - .3, .66, PISO, .95, 'flor');
+        const E = o.esteios;
+        if (XA) { for (const y of [YB + .26, YM]) poste(t, XA - .06, y, PISO, H1); guarda(t, [XA - .06, YB + .26], [XA - .06, YV], true); }
+        else guarda(t, [X1 - .06, YF + .1], [X1 - .06, YV], true);
+        guarda(t, [E[0], YV], [E[1], YV]); guarda(t, [E[2], YV], [E[3], YV]);
+        for (const x of E) poste(t, x, YV, PISO, H1); if (XA) poste(t, XA - .06, YV, PISO, H1);
+        if (XA) {
+          // alpendre em volta: uma saia de telha na frente e no lado
+          const AZ = 1.52, naFre = (a, s) => P(a, YV + .2 + (YF - YV - .2) * s, AZ + .34 * s), doLado = (b, s) => P(XA + .2 + (X1 - XA - .2) * s, b, AZ + .34 * s);
+          telhas(t, (a, s) => doLado(-a, s), -YF, -(YB + .1), 3, 12);
+          t.forma(ret(noLado(P, XA + .02), YV, YB + .2, H1 - .08, H1 + .04), { cor: sombra(C.madeiraClara), r: 1, w: 1.8 });
+          telhas(t, naFre, X0 - .16, X1, 3, 22);
+          t.forma([naFre(X1, 0), P(XA + .2, YV + .2, AZ), P(X1, YF, AZ + .34)], { cor: C.telha, r: 1, w: 2 });
+          t.linha([P(XA + .2, YV + .2, AZ), P(X1, YF, AZ + .34)], { w: 6 }); t.linha([P(XA + .2, YV + .2, AZ), P(X1, YF, AZ + .34)], { w: 3, cor: C.telhaClara });
+          t.forma(ret(fv, X0 - .02, XA, H1 - .09, H1 + .03), { cor: C.madeiraClara, r: 1, w: 2 });
+        } else {
+          // sacada: a laje da varanda e o guarda-corpo de cima
+          caixa(t, X0, YF, H1, X1 - X0, YV - YF + .06, .12, C.madeiraClara, { esq: MOLD, dir: sombra(MOLD), w: 2.3, wi: 1.4 });
+          const g2 = (a, b, lado) => { const cor = lado ? sombra(MOLD) : MOLD, n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .12), pt = (k, z) => P(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, L1 + z); for (let i = 0; i <= n; i++) { const p = pt(i / n, 0), q = pt(i / n, .4); t.linha([p, q], { w: 4.6, trem: .2 }); t.linha([p, q], { w: 2.2, cor, trem: .2 }); } t.forma([pt(0, .46), pt(1, .46), pt(1, .38), pt(0, .38)], { cor, r: 1, w: 1.8 }); };
+          g2([X0 + .05, YF + .05], [X0 + .05, YV], false); g2([X1 - .05, YF + .05], [X1 - .05, YV], true); g2([X0 + .05, YV], [X1 - .05, YV], false);
+          vaso(t, X0 + .35, YV - .18, L1, .7, 'flor'); vaso(t, X1 - .35, YV - .18, L1, .7, 'flor');
+        }
+        caixa(t, -.5, YV + .1, 0, .94, .2, .09, '#e3d8c4', { w: 2.2, wi: 1.3 });
+        // telhado de cima
+        const xe0 = X0 - .17, xe1 = X1 + .2, YE = YF + .28, ZE = HF - .08, YT = YB - .15, ZT = HB - .1, alto = (a, s) => P(a, YE + (YR - YE) * s, ZE + (CUME - ZE) * s + .06);
+        beira(t, [P(xe1, YT, ZT + .06), alto(xe1, 1)], sombra(C.madeira)); beira(t, [alto(xe1, 1), alto(xe1, 0)], sombra(C.madeiraClara), 10);
+        telhas(t, alto, xe0, xe1, o.fiadas, 22); cumeeira(t, alto, xe0, xe1, 15);
+        if (o.frontao) { // frontão no meio do telhado, com janela redonda
+          const m = .62, x = -.03, y = YF + .06, z0 = HF - .06, zp = z0 + .3, zc = zp + .42, q = naFrente(P, y), fundo = YF - .75;
+          for (const s of [-1, 1]) t.forma([P(x + s * (m + .1), y + .1, zp - .05), P(x, y + .1, zc + .06), P(x, fundo, zc + .06), P(x + s * (m + .1), fundo + .3, zp - .05)], { cor: s < 0 ? C.telhaClara : sombra(C.telha, .8), r: 1, w: 2.2 });
+          t.forma([q(x - m, z0), q(x - m, zp), q(x, zc), q(x + m, zp), q(x + m, z0)], { cor: C.parede, r: 1, w: 2.2 });
+          const c = q(x, z0 + .33); t.forma(elipse(c[0], c[1], 17, 18), { cor: MOLD, r: 0, w: 2 }); t.forma(elipse(c[0], c[1], 11, 12), { cor: VIDRO, r: 0, w: 1.4 }); t.linha([[c[0] - 11, c[1]], [c[0] + 11, c[1]]], { w: 1.6 }); t.linha([[c[0], c[1] - 12], [c[0], c[1] + 12]], { w: 1.6 });
+          for (const s of [-1, 1]) { const l = [q(x + s * (m + .1), zp - .06), q(x, zc + .05)]; t.linha(l, { w: 9 }); t.linha(l, { w: 5, cor: MOLD }); }
+        }
+        chamine(t);
+        vaso(t, -.74, YV + .24, 0, .95, 'flor'); vaso(t, .7, YV + .24, 0, .95, 'flor');
+        if (o.jardim) { canteiro(t, X0 + .1, YV + .24, -1.05, YV + .24, 6); canteiro(t, 1.0, YV + .24, XA - .25, YV + .24, 8); arbusto(t, XA + .02, YV + .06, .9); arbusto(t, X0 - .12, YV + .1, .95); canteiro(t, XA + .1, YV - .4, XA + .1, YB + .5, 8); }
+        else { em(t, ...P(X1 + .06, YV + .05), 0, () => capim(t, 0, 2, .7, '#a3b077', 3)); em(t, ...P(X0 + .02, YV + .16), 0, () => capim(t, 0, 2, .7, '#a3b077', 3)); }
+      };
+      const cume = [[X0, YR, CUME], [X1 + .2, YR, CUME]].map(([x, y, z]) => P(x + z * g.CENA.SOMBRA[0], y + z * g.CENA.SOMBRA[1]));
+      LISTA[nome] = { modo: 'parada', depois: true, grupo: 'sede', novo: true, soSombraVisivel: true, area: ar, quadros: [{ semente, d: desenha }], s: sombras(g.T.casco([...sCaixa(X0, YB, (XA || X1) - X0, YF - YB, HB), ...sCaixa(X0, YB, (XA || X1) - X0, YV - YB + .1, H1), ...cume])) };
+    }
+    grande({ nome: 'cenario/sobrado', semente: 78, X0: -1.75, X1: 2.1, YF: .46, YB: -1.45, YV: .96, CUME: 3.72, fiadas: 7, janelas: [-1.28, .82], janelasDoLado: [-.42], esteios: [-1.67, -.56, .5, 2.0], area: [880, 700, 350, 490] });
+    grande({ nome: 'cenario/casarao', semente: 79, X0: -2.0, X1: 1.85, YF: .42, YB: -1.7, YV: .96, XA: 2.5, CUME: 3.9, fiadas: 8, janelas: [-1.7, -.98, .56, 1.24], janelasDoLado: [.0, -.95], esteios: [-1.92, -.56, .5, 1.8], frontao: true, jardim: true, area: [980, 760, 420, 520] });
   }
 
   // ================= barraco =================

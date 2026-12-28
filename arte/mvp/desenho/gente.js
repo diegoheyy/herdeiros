@@ -16,9 +16,14 @@
   // o.senta: sentado no chão. o.leva: o que tem na mão. o.fecha: olhos fechados. o.sobe: corpo mais alto ou baixo.
   M.mvpAjudante = (f, o) => {
     const r = ROUPAS[o.roupa], g0 = f.g, raiz = new THREE.Group(), corpo = new THREE.Group(); g0.add(raiz); raiz.add(corpo); raiz.rotation.y = GIRO[o.dir]; f.g = corpo;
-    const passo = o.passo ?? null, quica = passo === null ? (o.sobe || 0) : .028 * Math.abs(Math.sin(passo)), quadril = o.senta ? .15 : .34 + quica;
+    const passo = o.passo ?? null, quica = passo === null ? (o.sobe || 0) : .028 * Math.abs(Math.sin(passo)), quadril = o.senta ? .15 : o.banco || o.cadeira ? .36 : .34 + quica;
+    const MAD = '#c8a076';
+    if (o.banco) { f.cil(0, 0, .25, .17, .06, '#dfc29a'); for (const [a, b] of [[.11, .11], [-.11, .11], [.11, -.11], [-.11, -.11]]) f.vara([a * .7, b * .7, .25], [a, b, .02], .024, MAD); }
+    // cadeira de balanço: a cadeira e quem está nela balançam juntos
+    if (o.cadeira) { corpo.rotation.z = o.balanca || 0; for (const b of [-.25, .25]) { f.vara([-.36, b, .1], [-.16, b, .025], .028, MAD); f.vara([-.16, b, .025], [.2, b, .025], .028, MAD); f.vara([.2, b, .025], [.4, b, .1], .028, MAD); f.vara([.17, b, .03], [.17, b, .48], .028, MAD); f.vara([-.17, b, .03], [-.2, b, .86], .032, MAD); f.vara([-.19, b, .5], [.2, b, .48], .026, '#dfc29a'); } f.caixa(-.19, -.25, .27, .4, .5, .05, '#dfc29a'); for (const z of [.56, .7, .84]) f.vara([-.2, -.25, z], [-.2, .25, z], .03, z > .8 ? '#dfc29a' : MAD); }
     for (const s of [-1, 1]) { // pernas e botas
       const y = s * .1, id = s > 0 ? 7 : 8;
+      if (o.banco || o.cadeira) { f.vara([0, y, quadril], [.22, y * 1.2, quadril - .02], .088, r.calca, { cap: 1, id }); f.vara([.22, y * 1.2, quadril - .02], [.25, y * 1.25, .1], .08, r.calca, { cap: 1, id }); f.bola(.29, y * 1.25, .07, .11, .085, .065, BOTA, { id }); continue; }
       if (o.senta) { f.vara([0, y, .15], [.27, y * 1.35, .1], .085, r.calca, { cap: 1, id }); f.bola(.33, y * 1.4, .1, .075, .08, .095, BOTA, { id }); continue; }
       const a = passo === null ? 0 : Math.sin(passo) * s * .15, z = passo === null ? 0 : Math.max(0, Math.cos(passo) * s) * .08;
       f.vara([0, y, quadril], [a, y, z + .1], .088, r.calca, { cap: 1, id }); f.bola(a + .04, y, z + .065, .12, .085, .068, BOTA, { id });
@@ -41,6 +46,8 @@
     maos.forEach((m, i) => { const s = i ? 1 : -1, ombro = [0, s * .2, .35], meio = [(ombro[0] + m[0]) / 2, (ombro[1] + m[1]) / 2 + s * .035, (ombro[2] + m[2]) / 2], id = i ? 10 : 9;
       f.vara(ombro, meio, .072, r.camisa, { cap: 1, id }); f.vara(meio, m, .054, PELE, { cap: 1, id }); f.bola(m[0], m[1], m[2], .064, .064, .064, PELE, { id }); });
     const [d, e] = maos;
+    if (o.leva === 'xicara') { f.cil(d[0] + .06, d[1], d[2] - .03, .055, .09, '#fbf3e0'); f.cil(d[0] + .06, d[1], d[2] + .06, .045, .005, '#86624a'); }
+    if (o.leva === 'taco') f.vara(o.taco[0], o.taco[1], .022, '#987252', { r2: .012 });
     if (o.leva === 'foice') { f.vara([d[0] - .04, d[1], d[2] - .03], [d[0] + .1, d[1], d[2] + .05], .026, C.madeira); const l = []; for (let i = 0; i <= 8; i++) { const u = PI * (1.15 - i / 8 * 1.45); l.push([d[0] + .22 + Math.cos(u) * .15, d[1], d[2] + .08 + Math.sin(u) * .14]); } f.fita(l, .06, '#c3d6da'); }
     if (o.leva === 'saco') { f.bola(e[0] + .02, e[1], e[2] - .06, .09, .085, .1, '#dfc29a'); f.bola(e[0] + .02, e[1], e[2] + .045, .055, .052, .035, '#c8a076'); if (o.solta) for (const [a, b, c] of [[.1, .02, -.1], [.14, -.04, -.19], [.08, .05, -.27]]) f.bola(d[0] + a, d[1] + b, d[2] + c, .024, .024, .024, o.solta, { recebe: false }); }
     if (o.leva === 'cesto') { const c = [(d[0] + e[0]) / 2 + .05, 0, (d[2] + e[2]) / 2 - .02]; f.bola(c[0], 0, c[2] - .05, .14, .2, .1, '#c8a076'); f.bola(c[0], 0, c[2] + .03, .155, .215, .032, '#dfc29a'); for (const [x, y] of [[.03, .08], [-.04, -.07], [.04, -.03]]) f.bola(c[0] + x, y, c[2] + .075, .065, .065, .06, C.folhaClara); }
@@ -61,6 +68,20 @@
     descansando: { msPorQuadro: 1100, q: [{ senta: true, fecha: true, inc: -.12, d: [.17, -.24, .03], e: [.17, .24, .03] }, { senta: true, fecha: true, inc: -.05, d: [.17, -.24, .03], e: [.17, .24, .03] }] },
   };
   const DIRS = ['SE', 'SO', 'NO', 'NE']; const area = [150, 170, 75, 130];
+  // ---------- descanso: café no banco, sinuca e cadeira de balanço ----------
+  const SOME = { banco: true, leva: 'xicara' };
+  const DESCANSO = {
+    // em pé, apoiado no taco, esperando a vez
+    parada: { msPorQuadro: 900, de: { SE: 'SE', SO: 'SE', NO: 'NO', NE: 'NO' }, q: [{ leva: 'taco', d: [.2, -.25, .3], e: [.04, .3, .07], taco: [[.24, -.26, -.3], [.18, -.24, .78]] }, { sobe: -.012, leva: 'taco', d: [.2, -.25, .29], e: [.04, .3, .06], taco: [[.24, -.26, -.3], [.18, -.24, .77]] }] },
+    sinuca: { msPorQuadro: 260, de: { SE: 'SE', SO: 'SE', NO: 'NO', NE: 'NO' }, q: [0, -.09, .14].map(v => ({ inc: .42, leva: 'taco', d: [.12 + v, -.19, .17], e: [.46, -.02, .15], taco: [[-.02 + v, -.23, .18], [.82 + v, .08, .13]] })), ordem: [0, 1, 0, 1, 2, 2, 0, 0, 0] },
+    cafe: { msPorQuadro: 620, q: [{ ...SOME, d: [.22, -.17, .14], e: [.22, .2, .1] }, { ...SOME, inc: -.08, fecha: true, d: [.25, -.07, .46], e: [.22, .2, .1] }], ordem: [0, 0, 0, 1, 1, 0] },
+    balanco: { msPorQuadro: 260, de: { SE: 'SO', SO: 'SO', NO: 'SO', NE: 'SO' }, q: [-.13, -.04, .09, .02].map(b => ({ cadeira: true, balanca: b, fecha: true, inc: -.2, d: [.16, -.24, .14], e: [.16, .24, .14] })) },
+  };
+  ROUPAS.forEach((_, roupa) => {
+    const quadros = [], sequencias = {}, area = [220, 220, 110, 165];
+    for (const [n, { q, ordem, de, ...resto }] of Object.entries(DESCANSO)) { const feitas = {}, dir = {}; for (const d of DIRS) { const olha = de ? de[d] : d; const l = feitas[olha] ||= q.map((o) => quadros.push({ foto: foto({ ...o, roupa, dir: olha }, area) }) - 1); dir[d] = ordem ? ordem.map((i) => l[i]) : l; } sequencias[n] = { ...resto, dir }; }
+    LISTA['movel/descanso' + (roupa + 1)] = { modo: 'movel', depois: true, grupo: 'descanso', novo: true, quadros, sequencias, area, s: sombras(casco([...circ(0, 0, .26), ...circ(.3, -.15, .2)])) };
+  });
   ROUPAS.forEach((_, roupa) => {
     const quadros = [], sequencias = {};
     for (const [n, { q, ordem, ...resto }] of Object.entries(POSES)) { const dir = {}; for (const d of DIRS) { const l = q.map((o) => quadros.push({ foto: foto({ ...o, roupa, dir: d }, area) }) - 1); dir[d] = ordem ? ordem.map((i) => l[i]) : l; } sequencias[n] = { ...resto, dir }; }

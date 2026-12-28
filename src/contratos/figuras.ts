@@ -76,6 +76,8 @@ export interface Folha {
   readonly gente?: true;
   /** Vaca, porco, abelha e o que é deles: só se baixa quando há bicho. */
   readonly bichos?: true;
+  /** A casa grande, o caminhão e os detalhes (`sede`), ou o descanso dos ajudantes: só se baixa quando a fazenda usa. */
+  readonly grupo?: 'sede' | 'descanso';
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -139,7 +141,7 @@ export interface Sequencia {
  * Acrescentar um nome aqui não quebra nada: figura sem a sequência usa `parada`.
  * `paradaVazia` e `andandoVazia` são a caminhonete sem carga; `parada` e `andando`, com ela.
  */
-export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'paradaVazia', 'andandoVazia', 'vender', 'limpar', 'plantar', 'colher', 'galinhas', 'descansando'] as const;
+export const SEQUENCIAS = ['parada', 'andando', 'ciscando', 'comendo', 'comFome', 'paradaVazia', 'andandoVazia', 'vender', 'limpar', 'plantar', 'colher', 'galinhas', 'descansando', 'sinuca', 'cafe', 'balanco'] as const;
 export type NomeDaSequencia = (typeof SEQUENCIAS)[number];
 
 /** Para onde a figura olha NA TELA, em volta do relógio. L é leste, direita; S é para baixo. */
@@ -237,6 +239,13 @@ export const CENARIO_DA_ETAPA_2 = ['quadro', 'paiol1', 'paiol2', 'paiol3'] as co
 
 export const MOVEIS = ['galinha', 'caminhonete'] as const;
 
+/**
+ * A casa do nível 4 em diante e o descanso dos ajudantes, em folhas à parte (`grupo`) que só baixam quando a
+ * fazenda usa. Os `detalheN` têm três cores; `detalhe3` (as luzes) tem o apoio da casa.
+ */
+export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalhe2', 'detalhe3', 'detalhe4', 'detalhe5', 'detalhe6', 'detalhe7', 'detalhe8', 'detalhe9', 'detalhe10', 'mesaCafe', 'sinuca'] as const;
+export const MOVEIS_DA_SEDE_GRANDE = ['caminhao', 'caminhaoGirando', 'descanso1', 'descanso2', 'descanso3'] as const;
+
 /** O que se vê dentro do cesto. */
 export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
@@ -254,7 +263,9 @@ export type NomeDaFigura =
   | 'movel/vaca'
   | 'movel/porco'
   | 'movel/abelha'
-  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando' | `ajudante${1 | 2 | 3}`}`;
+  | `movel/${(typeof MOVEIS)[number] | 'caminhoneteGirando' | `ajudante${1 | 2 | 3}`}`
+  | `cenario/${(typeof CENARIO_DA_SEDE_GRANDE)[number]}`
+  | `movel/${(typeof MOVEIS_DA_SEDE_GRANDE)[number]}`;
 
 /** Tudo que a etapa 1 precisa. É a lista de tarefas da Arte do MVP. */
 export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
