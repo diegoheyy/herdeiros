@@ -243,7 +243,7 @@ export const MOVEIS = ['galinha', 'caminhonete'] as const;
  * A casa do nível 4 em diante e o descanso dos ajudantes, em folhas à parte (`grupo`) que só baixam quando a
  * fazenda usa. Os `detalheN` têm três cores; `detalhe3` (as luzes) tem o apoio da casa.
  */
-export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalhe2', 'detalhe3', 'detalhe4', 'detalhe5', 'detalhe6', 'detalhe7', 'detalhe8', 'detalhe9', 'detalhe10', 'mesaCafe', 'sinuca'] as const;
+export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalhe2', 'detalhe3', 'detalhe4', 'detalhe5', 'detalhe6', 'detalhe7', 'detalhe8', 'detalhe9', 'detalhe10', 'mesaCafe', 'sinuca', 'banquinho', 'cadeiraBalanco'] as const;
 export const MOVEIS_DA_SEDE_GRANDE = ['caminhao', 'caminhaoGirando', 'descanso1', 'descanso2', 'descanso3'] as const;
 
 /** O que se vê dentro do cesto. */

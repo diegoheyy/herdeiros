@@ -21,6 +21,7 @@
     if (o.banco) { f.cil(0, 0, .25, .17, .06, '#dfc29a'); for (const [a, b] of [[.11, .11], [-.11, .11], [.11, -.11], [-.11, -.11]]) f.vara([a * .7, b * .7, .25], [a, b, .02], .024, MAD); }
     // cadeira de balanço: a cadeira e quem está nela balançam juntos
     if (o.cadeira) { corpo.rotation.z = o.balanca || 0; for (const b of [-.25, .25]) { f.vara([-.36, b, .1], [-.16, b, .025], .028, MAD); f.vara([-.16, b, .025], [.2, b, .025], .028, MAD); f.vara([.2, b, .025], [.4, b, .1], .028, MAD); f.vara([.17, b, .03], [.17, b, .48], .028, MAD); f.vara([-.17, b, .03], [-.2, b, .86], .032, MAD); f.vara([-.19, b, .5], [.2, b, .48], .026, '#dfc29a'); } f.caixa(-.19, -.25, .27, .4, .5, .05, '#dfc29a'); for (const z of [.56, .7, .84]) f.vara([-.2, -.25, z], [-.2, .25, z], .03, z > .8 ? '#dfc29a' : MAD); }
+    if (o.vazio) { f.g = g0; return; }
     for (const s of [-1, 1]) { // pernas e botas
       const y = s * .1, id = s > 0 ? 7 : 8;
       if (o.banco || o.cadeira) { f.vara([0, y, quadril], [.22, y * 1.2, quadril - .02], .088, r.calca, { cap: 1, id }); f.vara([.22, y * 1.2, quadril - .02], [.25, y * 1.25, .1], .08, r.calca, { cap: 1, id }); f.bola(.29, y * 1.25, .07, .11, .085, .065, BOTA, { id }); continue; }
@@ -77,6 +78,7 @@
     cafe: { msPorQuadro: 620, q: [{ ...SOME, d: [.22, -.17, .14], e: [.22, .2, .1] }, { ...SOME, inc: -.08, fecha: true, d: [.25, -.07, .46], e: [.22, .2, .1] }], ordem: [0, 0, 0, 1, 1, 0] },
     balanco: { msPorQuadro: 260, de: { SE: 'SO', SO: 'SO', NO: 'SO', NE: 'SO' }, q: [-.13, -.04, .09, .02].map(b => ({ cadeira: true, balanca: b, fecha: true, inc: -.2, d: [.16, -.24, .14], e: [.16, .24, .14] })) },
   };
+  for (const [nome, o] of [['cenario/banquinho', { banco: true, dir: 'SE' }], ['cenario/cadeiraBalanco', { cadeira: true, dir: 'SO' }]]) LISTA[nome] = { modo: 'parada', depois: true, grupo: 'descanso', novo: true, area: [220, 220, 110, 165], quadros: [{ foto: foto({ ...o, roupa: 0, vazio: true }, [220, 220, 110, 165]) }], s: sombras(casco(circ(0, 0, o.cadeira ? .3 : .15))) };
   ROUPAS.forEach((_, roupa) => {
     const quadros = [], sequencias = {}, area = [220, 220, 110, 165];
     for (const [n, { q, ordem, de, ...resto }] of Object.entries(DESCANSO)) { const feitas = {}, dir = {}; for (const d of DIRS) { const olha = de ? de[d] : d; const l = feitas[olha] ||= q.map((o) => quadros.push({ foto: foto({ ...o, roupa, dir: olha }, area) }) - 1); dir[d] = ordem ? ordem.map((i) => l[i]) : l; } sequencias[n] = { ...resto, dir }; }
