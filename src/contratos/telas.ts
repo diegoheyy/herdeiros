@@ -99,7 +99,7 @@ export interface Toque {
   /** O ajudante debaixo do dedo, se houver um. */
   readonly ajudante: number | null;
   /** O lugar de bicho ou a caixa debaixo do dedo; no lugar, `quadrado` é o canto do quarto. */
-  readonly bicho: { readonly o: IdLugar | 'colmeia'; readonly quadrado: EnderecoQuadrado } | null;
+  readonly bicho: { readonly o: IdLugar | 'colmeia' | 'esterqueira'; readonly quadrado: EnderecoQuadrado } | null;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';

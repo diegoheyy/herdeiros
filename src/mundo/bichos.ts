@@ -1,4 +1,4 @@
-import { Container, Graphics, type Sprite } from 'pixi.js';
+import { Container, Graphics, Text, type Sprite } from 'pixi.js';
 import {
   LADO_DO_QUARTO,
   direcaoDoPasso,
@@ -6,6 +6,7 @@ import {
   paraMundo,
   quadradoDoQuarto,
   sortear,
+  type AvisoDeBicho,
   type Bicho,
   type EnderecoLote,
   type EnderecoQuadrado,
@@ -31,7 +32,14 @@ import { erguer } from './obras';
  * seu canto, para nunca passar por cima de outro nem da cerca. A caixa de abelha ocupa um quadrado. O que há e
  * quem está com fome vem do estado; aqui é só o desenho. As folhas só baixam quando há bicho.
  */
-type Onde = IdLugar | 'colmeia';
+type Onde = IdLugar | 'colmeia' | 'esterqueira';
+
+/** O que o balão escreve quando algo está parado. */
+function dizer({ o, motivo }: AvisoDeBicho): string {
+  if (motivo === 'escolher') return 'Escolha a comida';
+  if (motivo === 'falta') return o === 'curral' ? 'Falta milho ou trigo' : 'Falta comida no paiol';
+  return motivo === 'flor' ? 'Sem flor por perto' : 'Escolha o adubo';
+}
 
 const LUGARES = [
   { lugar: 'curral', bicho: 'vaca', lista: 'vacas', abrigo: 'cenario/abrigoCurral', figura: 'movel/vaca', produto: 'leite' },
@@ -95,7 +103,7 @@ interface Desenho {
 
 const cantoDe = (q: EnderecoQuadrado, lote: EnderecoLote): Ponto => ({ x: q.x - lote.x * 12, y: q.y - lote.y * 12 });
 
-export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean) {
+export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, parados: (estado: Estado) => readonly AvisoDeBicho[], esterqueira: Ponto) {
   const desenhos = new Map<string, Desenho>();
   const chao = new Graphics();
   const fantasma = new Container();
@@ -104,7 +112,11 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
   let previaDesenhada = '';
   /** O que foi comprado agora e ainda não apareceu: sobe do chão. */
   const obras = new Set<string>();
-  let ondeDoBalao: { o: Onde; quadrado: EnderecoQuadrado; em: Ponto }[] = [];
+  /** `texto`: o motivo de estar parado; sem ele, o balão é o do produto esperando. `largo` e `alto` são o que se toca. */
+  let ondeDoBalao: { o: Onde; quadrado: EnderecoQuadrado; em: Ponto; texto?: string; sobe: number; largo: number; alto: number }[] = [];
+  /** Os avisos só se refazem quando a fazenda muda. */
+  let visto: Estado | null = null;
+  let avisos: readonly AvisoDeBicho[] = [];
 
   const tirar = (chave: string): boolean => {
     const d = desenhos.get(chave);
@@ -261,48 +273,73 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     return mudou;
   }
 
-  /** O que está pronto para recolher aparece num balão por cima do lugar. */
+  /** O que está pronto para recolher, ou o motivo de estar parado, num balão por cima do lugar. */
   function avisar(estado: Estado, cena: CenaDosBichos): boolean {
     const b = estado.bichos!;
+    if (visto !== estado) [visto, avisos] = [estado, parados(estado)];
     ondeDoBalao = [];
+    const tamanho = Math.min(2.2, Math.max(1, 0.55 / cena.zoom));
+    const noLugar = (q: EnderecoQuadrado) => paraMundo({ x: q.x + ABRIGO.x, y: q.y + ABRIGO.y });
+    const noQuadrado = (q: EnderecoQuadrado) => paraMundo({ x: q.x + 0.5, y: q.y + 0.5 });
+    const doProduto = (o: Onde, quadrado: EnderecoQuadrado, em: Ponto, sobe: number) => ondeDoBalao.push({ o, quadrado, em, sobe, largo: 90, alto: 90 });
     for (const { lugar, produto } of LUGARES) {
       const quarto = b.lugares[lugar];
       if (!quarto || !b.pronto[produto]) continue;
       const q = quadradoDoQuarto(quarto, 0);
-      ondeDoBalao.push({ o: lugar, quadrado: q, em: paraMundo({ x: q.x + ABRIGO.x, y: q.y + ABRIGO.y }) });
+      doProduto(lugar, q, noLugar(q), 150);
     }
-    if (b.pronto.mel && b.colmeias[0]) {
-      const q = b.colmeias[0];
-      ondeDoBalao.push({ o: 'colmeia', quadrado: q, em: paraMundo({ x: q.x + 0.5, y: q.y + 0.5 }) });
+    if (b.pronto.mel && b.colmeias[0]) doProduto('colmeia', b.colmeias[0], noQuadrado(b.colmeias[0]), 110);
+    for (const aviso of avisos) {
+      const { o, quadrado } = aviso;
+      const texto = dizer(aviso);
+      const em = o === 'esterqueira' ? esterqueira : o === 'colmeia' ? noQuadrado(quadrado) : noLugar(quadrado);
+      ondeDoBalao.push({ o, quadrado, em, texto, sobe: o === 'curral' || o === 'chiqueiro' ? 170 : 130, largo: texto.length * 17 + 36, alto: 56 });
     }
-    const tamanho = Math.min(2.2, Math.max(1, 0.55 / cena.zoom));
+
     let mudou = false;
     for (const sobra of baloes.children.slice(ondeDoBalao.length)) {
       sobra.destroy({ children: true });
       mudou = true;
     }
-    const fundo = figuras.miudeza('vazio');
-    ondeDoBalao.forEach(({ o, em }, i) => {
+    ondeDoBalao.forEach(({ o, em, texto, sobe, largo, alto }, i) => {
       const produto = o === 'colmeia' ? 'mel' : o === 'curral' ? 'leite' : 'trufa';
-      const peca = figuras.enfeite(`colheita/${produto}`);
-      if (!peca) return;
+      const peca = texto ? null : figuras.enfeite(`colheita/${produto}`);
+      // Sem o desenho ainda (ele baixa depois), o balão guarda o lugar na fila, escondido.
+      const chave = texto ?? produto;
       let balao = baloes.children[i] as Container | undefined;
-      if (!balao) {
-        balao = baloes.addChild(new Container());
-        balao.addChild(new Graphics().circle(0, -16, 40).fill({ color: 0xfbf5e8 }).stroke({ color: 0x4a342a, width: 4 }));
-        balao.addChild(sprite(fundo, { x: 0, y: 0 }));
+      if (balao && balao.label !== chave) {
+        balao.destroy({ children: true });
+        balao = undefined;
       }
-      const desenho = balao.children[1] as Sprite;
-      if (desenho.texture !== peca.textura) {
-        vestir(desenho, peca, 1.5);
-        desenho.position.y = -9;
+      if (!balao) {
+        balao = new Container({ label: chave });
+        baloes.addChildAt(balao, i);
+        const fundo = balao.addChild(new Graphics());
+        if (texto) {
+          const letras = balao.addChild(new Text({ text: texto, style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 32, fontWeight: '700', fill: '#4a342a' } }));
+          letras.anchor.set(0.5);
+          fundo.roundRect(-letras.width / 2 - 18, -alto / 2, letras.width + 36, alto, 24).fill({ color: 0xfbe3a4 }).stroke({ color: 0x4a342a, width: 4 });
+        } else {
+          fundo.circle(0, -16, 40).fill({ color: 0xfbf5e8 }).stroke({ color: 0x4a342a, width: 4 });
+          balao.addChild(sprite(figuras.miudeza('vazio'), { x: 0, y: 0 }));
+        }
         mudou = true;
       }
+      if (peca) {
+        const desenho = balao.children[1] as Sprite;
+        if (desenho.texture !== peca.textura) {
+          vestir(desenho, peca, 1.5);
+          desenho.position.y = -9;
+          mudou = true;
+        }
+      }
       const p = cena.naCamada(em);
-      const [x, y] = [p.x, p.y - (o === 'colmeia' ? 110 : 150)];
+      const [x, y] = [p.x, p.y - sobe];
       if (balao.x !== x || balao.y !== y || balao.scale.x !== tamanho) mudou = true;
       balao.position.set(x, y);
       balao.scale.set(tamanho);
+      balao.visible = Boolean(texto || peca);
+      ondeDoBalao[i]!.largo = largo;
     });
     return mudou;
   }
@@ -369,13 +406,16 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       obras.add(`${bicho === 'vaca' ? 'curral' : 'chiqueiro'}:${numero}`);
     },
     /** O que está debaixo do dedo: o balão, o quarto de um lugar ou uma caixa. */
-    quemEsta(estado: Estado, noChao: Ponto, toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): { o: Onde; quadrado: EnderecoQuadrado } | null {
+    quemEsta(estado: Estado, noChao: Ponto, toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): { o: Onde; quadrado: EnderecoQuadrado; balao?: true } | null {
       const b = estado.bichos;
       if (!b) return null;
-      for (const { o, quadrado, em } of ondeDoBalao) {
+      const tamanho = Math.min(2.2, Math.max(1, 0.55 / zoom));
+      for (const { o, quadrado, em, texto, sobe, largo, alto } of ondeDoBalao) {
         const p = naTela(em);
-        const sobe = (o === 'colmeia' ? 110 : 150) + 16 * Math.max(1, 0.55 / zoom);
-        if (Math.hypot(toque.x - p.x, toque.y - (p.y - sobe * zoom)) < Math.max(26, 50 * zoom)) return { o, quadrado };
+        // O balão do produto é desenhado um pouco acima do ponto dele.
+        const meio = p.y - (sobe + (texto ? 0 : 16 * tamanho)) * zoom;
+        const [meia, metade] = [Math.max(26, (largo / 2) * tamanho * zoom), Math.max(22, (alto / 2) * tamanho * zoom)];
+        if (Math.abs(toque.x - p.x) <= meia && Math.abs(toque.y - meio) <= metade) return { o, quadrado, balao: true };
       }
       const q = { x: Math.floor(noChao.x), y: Math.floor(noChao.y) };
       for (const { lugar } of LUGARES) {
@@ -389,12 +429,13 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     },
     /** A figura principal, para o contorno. */
     figura(o: Onde, quadrado: EnderecoQuadrado): Sprite | null {
+      if (o === 'esterqueira') return null;
       const d = desenhos.get(o === 'colmeia' ? `colmeia:${quadrado.x},${quadrado.y}` : o);
       return d && !d.casa.destroyed ? d.principal : null;
     },
     /** Os lugares com coisa esperando, para o contorno que chama. */
     chamando(): Sprite[] {
-      return ondeDoBalao.flatMap(({ o, quadrado }) => this.figura(o, quadrado) ?? []);
+      return ondeDoBalao.flatMap(({ o, quadrado }) => (o === 'esterqueira' ? [] : (this.figura(o, quadrado) ?? [])));
     },
   };
 }
