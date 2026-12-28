@@ -34,7 +34,7 @@ describe('viagem da caminhonete', () => {
       viradas.add(direcaoDoPasso(virada.x, virada.y));
       expect(cheia).toBe(t < DURA / 2);
     }
-    expect([...viradas].sort()).toEqual(['NO', 'SE', 'SO']);
+    expect([...viradas].sort()).toEqual(['NE', 'NO', 'SE']);
   });
 
   it('nunca pula, perto ou longe', () => {

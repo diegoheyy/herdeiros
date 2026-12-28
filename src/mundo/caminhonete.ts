@@ -13,6 +13,9 @@ const MARCA = { forte: 0.6, ficaMs: 1500, apagaMs: 1500 } as const;
 /** Depois de quanto tempo do começo da manobra não sobra nada dela. */
 export const RASTRO_MS = CAVALO_DE_PAU_MS + MARCA.ficaMs + MARCA.apagaMs;
 
+/** Onde ela foi desenhada por último, para os tratores desviarem. */
+export let CAMINHONETE: OndeVai = NA_VAGA;
+
 /**
  * A caminhonete, numa camada só dela e fora de qualquer lote: ela anda pela estrada muito além da sede, e continua
  * andando com a casa fora da tela. Lugares em quadrados da sede.
@@ -46,7 +49,9 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
   let selo: Container | null = null;
   let marcada: Marca | null = null;
   let tranco = 0;
-  const dirigir = ({ lugar, virada, sequencia, cheia, volta }: OndeVai, ms: number, caminhao = false): boolean => {
+  const dirigir = (onde: OndeVai, ms: number, caminhao = false): boolean => {
+    CAMINHONETE = onde;
+    const { lugar, virada, sequencia, cheia, volta } = onde;
     const peca = (volta !== undefined && figuras.giro(volta, caminhao)) || figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) }, caminhao);
     const p: Ponto = paraMundo(lugar);
     const agora = [p.x, p.y, peca.textura.uid, ...peca.sobre.map((r) => r.textura.uid)].join();

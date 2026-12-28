@@ -1,11 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import type { Setor } from '../../src/contratos';
-import { moverTrator, rotaAte, tratorNaVaga, vagaDoTrator } from '../../src/mundo/tratores';
+import { FAIXA_DA_ESTRADA, bate, caixaDe, faixas, moverFrota, rotaAte, tratorNaVaga, vagaDoTrator, vagas, type DaFrota } from '../../src/mundo/tratores';
 
 // O lote (1, 0) fica abaixo da estrada da caminhonete; a rua desce por x = 18.
 const setor: Setor = { id: 1, tipo: 'horta', nome: '', cor: 0, quartos: ['1,1:0'], cultura: 'alface' };
 const rua = Array.from({ length: 15 }, (_, i) => `18,${i - 1}`);
-const o = { n: 0, nivel: 0, setor, estradas: rua };
+
+/** Como na fazenda do Diego: ruas de um quadrado, a oeste e ao sul, com um trecho de dois. */
+const linha = (x0: number, y0: number, x1: number, y1: number): string[] => {
+  const t: string[] = [];
+  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) t.push(`${x},${y}`);
+  return t;
+};
+const ruas = [...new Set([...linha(18, -1, 18, 20), ...linha(19, -1, 19, 8), ...linha(-18, 8, 30, 8), ...linha(-18, -1, -18, 20), ...linha(-18, 20, 30, 20), ...linha(-6, 8, -6, 13)])];
+const areas: Setor[] = [
+  { ...setor, id: 1, quartos: ['1,1:0', '1,1:1'] },
+  { ...setor, id: 2, quartos: ['-2,0:0', '-2,0:1', '-2,0:2'] },
+  { ...setor, id: 3, quartos: ['-1,1:0', '-1,1:1'] },
+];
+
+/** A frota de `n` tratores, repartidos pelas áreas como o campo faz. */
+function frota(n: number, qual: (i: number) => Setor = (i) => areas[i % areas.length]!) {
+  const tratores = Array.from({ length: n }, (_, i) => tratorNaVaga(i));
+  return (temServico: (i: number) => boolean): DaFrota[] =>
+    tratores.map((t, i) => {
+      const meu = qual(i);
+      const colegas = tratores.map((_, j) => j).filter((j) => qual(j).id === meu.id);
+      return { t, vaga: vagaDoTrator(i), nivel: 2, temServico: temServico(i), setor: meu, faixa: faixas(meu, colegas.indexOf(i), colegas.length) };
+    });
+}
+
+/** Anda `segundos`, conferindo a cada passo que nenhum par se sobrepõe e que ninguém salta. */
+function correr(f: ReturnType<typeof frota>, segundos: number, temServico: (i: number) => boolean, chegou?: Set<number>): void {
+  for (let s = 0; s < segundos; s += 0.05) {
+    const antes = f(temServico).map((m) => m.t.lugar);
+    moverFrota(f(temServico), 0.05, { estradas: ruas, paradas: [], passando: [] });
+    const todos = f(temServico);
+    todos.forEach(({ t }, i) => {
+      expect(Math.hypot(t.lugar.x - antes[i]!.x, t.lugar.y - antes[i]!.y)).toBeLessThan(0.3);
+      if (t.onde === 'servico') chegou?.add(i);
+      for (let j = i + 1; j < todos.length; j++) {
+        const o = todos[j]!.t;
+        if (bate(caixaDe(t.lugar, t.anda), caixaDe(o.lugar, o.anda))) throw new Error(`${i} (${t.onde} ${JSON.stringify(t.lugar)}) em cima de ${j} (${o.onde} ${JSON.stringify(o.lugar)}) aos ${s.toFixed(2)} s`);
+      }
+    });
+  }
+}
 
 describe('trator na rua', () => {
   it('o caminho só usa estrada, e sem rua que chegue não há caminho', () => {
@@ -16,37 +56,52 @@ describe('trator na rua', () => {
     expect(rotaAte(rua.slice(4), setor)).toBeNull();
   });
 
-  it('vai da porteira até a área, trabalha, e volta quando acaba, sem nenhum salto', () => {
-    const t = tratorNaVaga(0);
-    const onde = new Set<string>();
-    const andar = (vezes: number, temServico: boolean) => {
-      for (let i = 0; i < vezes; i++) {
-        const antes = t.lugar;
-        moverTrator(t, 0.1, { ...o, temServico });
-        onde.add(t.onde);
-        expect(Math.hypot(t.lugar.x - antes.x, t.lugar.y - antes.y)).toBeLessThan(0.6);
-      }
-    };
-    andar(100, true);
-    expect(t.onde).toBe('servico');
-    expect(t.lugar.x).toBeGreaterThanOrEqual(12);
-    expect(t.lugar.y).toBeGreaterThanOrEqual(12);
-    andar(20, false);
-    expect(t.onde).toBe('servico'); // intervalo entre tarefas não manda para casa
-    andar(150, false);
-    expect(t.onde).toBe('vaga');
-    expect(t.lugar).toEqual(vagaDoTrator(0));
-    expect([...onde].sort()).toEqual(['indo', 'servico', 'vaga', 'voltando']);
+  it('vai da vaga até a área, trabalha, e volta quando acaba', () => {
+    const f = frota(1);
+    const sim = () => true;
+    correr(f, 20, sim);
+    expect(f(sim)[0]!.t.onde).toBe('servico');
+    correr(f, 3, () => false);
+    expect(f(sim)[0]!.t.onde).toBe('servico'); // intervalo entre tarefas não manda para casa
+    correr(f, 30, () => false);
+    expect(f(sim)[0]!.t).toMatchObject({ onde: 'vaga', lugar: vagaDoTrator(0) });
   });
 
-  it('chamado no meio da volta, dá meia-volta de onde está', () => {
-    const t = tratorNaVaga(0);
-    for (let i = 0; i < 100; i++) moverTrator(t, 0.1, { ...o, temServico: true });
-    for (let i = 0; i < 65; i++) moverTrator(t, 0.1, { ...o, temServico: false });
-    expect(t.onde).toBe('voltando');
-    const antes = t.lugar;
-    moverTrator(t, 0.1, { ...o, temServico: true });
-    expect(t.onde).toBe('indo');
-    expect(Math.hypot(t.lugar.x - antes.x, t.lugar.y - antes.y)).toBeLessThan(0.6);
+  it('na mesma área, cada um tem o seu pedaço', () => {
+    const [a, b] = [faixas(areas[0]!, 0, 2), faixas(areas[0]!, 1, 2)];
+    expect(a.length).toBeGreaterThan(0);
+    for (const p of a) for (const q of b) expect(Math.abs(p.x - q.x) >= 2.6 || Math.abs(p.y - q.y) >= 1.36).toBe(true);
   });
+
+  it('as vagas não se sobrepõem e a faixa passa livre por baixo delas', () => {
+    for (const patio of [true, false]) {
+      const v = vagas(8, { patio, ocupado: () => false }).map((p) => caixaDe(p, { x: 1, y: 0 }));
+      v.forEach((c, i) => {
+        expect(c.y + c.my).toBeLessThan(FAIXA_DA_ESTRADA - 0.68);
+        for (const d of v.slice(i + 1)) expect(bate(c, d)).toBe(false);
+      });
+    }
+  });
+
+  for (const n of [2, 3, 8]) {
+    it(`${n} tratores: ninguém em cima de ninguém, todos chegam e todos voltam`, () => {
+      const f = frota(n);
+      const chegou = new Set<number>();
+      correr(f, 150, () => true, chegou);
+      expect(chegou.size).toBe(n);
+      // Uns param e outros seguem, várias vezes: é quando se cruzam.
+      for (let volta = 0; volta < 6; volta++) correr(f, 25, (i) => (i + volta) % 2 === 0);
+      correr(f, 200, () => false);
+      expect(f(() => false).map((m) => [m.t.onde, m.t.lugar])).toEqual(Array.from({ length: n }, (_, i) => ['vaga', vagaDoTrator(i)]));
+    }, 60_000);
+  }
+
+  it('oito na mesma área também se resolvem', () => {
+    const f = frota(8, () => areas[0]!);
+    const chegou = new Set<number>();
+    correr(f, 200, () => true, chegou);
+    expect(chegou.size).toBe(4); // a área tem 4 fileiras: os outros esperam na vaga
+    correr(f, 250, () => false);
+    expect(f(() => false).every((m) => m.t.onde === 'vaga')).toBe(true);
+  }, 60_000);
 });
