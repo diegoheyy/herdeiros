@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { LOTE_DA_SEDE } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, comProgresso, doisQuadros, expect, test } from './apoio';
+import { abrir, comProgresso, doisQuadros, expect, naFazenda, naLoja, test } from './apoio';
 
 // A casa que cresce: passos curtos, nos quatro tamanhos, com o relógio do jogo parado.
 const FOTOS = process.env['FOTOS'];
@@ -24,8 +24,7 @@ test('do sobrado em diante o painel diz o que vem, e a obra acontece', async ({ 
   await page.clock.setFixedTime(Date.now());
   await naSede(page);
 
-  await page.locator('#melhorar').click();
-  await page.getByRole('tab', { name: /^Casa/ }).click();
+  await naLoja(page, 'casa');
   const painel = page.locator('#painel');
   await expect(painel).toContainText('4º pedido');
   await foto(page, 'painel-sobrado');
@@ -33,8 +32,7 @@ test('do sobrado em diante o painel diz o que vem, e a obra acontece', async ({ 
   await expect.poll(() => casa(page)).toBe(4);
   await expect(painel).toBeHidden(); // fecha para a obra aparecer
   await foto(page, 'obra-sobrado');
-  await page.locator('#melhorar').click();
-  await page.getByRole('tab', { name: /^Casa/ }).click();
+  await naLoja(page, 'casa');
   await expect(painel).toContainText('caminhão');
 });
 
@@ -56,9 +54,8 @@ test('no painel do ajudante os nomes das funções cabem no botão', async ({ pa
   const antes = Date.now() - 3_600_000;
   const ajudante = { funcao: null, cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: antes, cursor: 0, feito: 0, contratadoEm: antes };
   await comProgresso(page, { casa: 3, moedas: 5000, quartos: [true, true, true, true], gente: { ajudantes: [ajudante], alojamento: 0 } });
-  await page.locator('#melhorar').click();
-  await page.getByRole('tab', { name: /^Gente/ }).click();
-  await page.locator('#painel').getByRole('button', { name: 'Ver', exact: true }).first().click();
+  await naFazenda(page, 'gente');
+  await page.locator('[data-ajudante="0"]').click();
   await expect(page.locator('[data-escolha="galinhas"]')).toBeVisible();
   const sobra = await page.locator('[data-escolha]').evaluateAll((botoes) => botoes.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
   expect(sobra).toEqual([]);

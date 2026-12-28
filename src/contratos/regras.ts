@@ -145,9 +145,6 @@ export interface Regras {
 
   /** `null` antes dos pedidos. */
   situacaoDaSede(estado: Estado): SituacaoDaSede | null;
-  precoDoQuintal(estado: Estado, quantos: number): number;
-  /** Sempre falso: o quintal não se compra mais. */
-  podeQuintal(estado: Estado, quarto: ChaveQuarto, marcados?: readonly ChaveQuarto[]): boolean;
   podePredio(estado: Estado, predio: IdPredio, canto: EnderecoQuadrado): boolean;
 }
 

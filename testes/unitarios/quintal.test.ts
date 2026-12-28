@@ -62,15 +62,6 @@ describe('quintal de toda fazenda', () => {
     expect(regras.ruasSoltas(e)).toEqual([]);
   });
 
-  it('a compra de pedaço acabou', () => {
-    const e = fazenda();
-    expect(regras.podeQuintal(e, '-1,-1:1')).toBe(false);
-    for (const tipo of ['aumentarQuintal', 'tirarQuintal'] as const) {
-      expect(recusas(e, { tipo, em, quartos: ['-1,-1:1'] })).toHaveLength(1);
-      expect(faz(e, { tipo, em, quartos: ['-1,-1:1'] }).moedas).toBe(e.moedas);
-    }
-  });
-
   it('o paiol muda de lugar de graça, guarda a vaga dele e volta; o que está dentro não muda', () => {
     const e = fazenda();
     const canto = { x: -5, y: -11 };

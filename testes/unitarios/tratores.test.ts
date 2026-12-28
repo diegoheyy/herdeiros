@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Setor } from '../../src/contratos';
+import { dePe } from '../../src/mundo/arrumacao';
 import { FAIXA_DA_ESTRADA, bate, caixaDe, faixas, moverFrota, rotaAte, tratorNaVaga, vagaDoTrator, vagas, type DaFrota } from '../../src/mundo/tratores';
 
 // O lote (1, 0) fica abaixo da estrada da caminhonete; a rua desce por x = 18.
@@ -74,13 +75,24 @@ describe('trator na rua', () => {
   });
 
   it('as vagas não se sobrepõem e a faixa passa livre por baixo delas', () => {
-    for (const patio of [true, false]) {
-      const v = vagas(8, { patio, ocupado: () => false }).map((p) => caixaDe(p, { x: 1, y: 0 }));
+    // Com o pátio livre, e com ele tomado pelo que uma fazenda antiga tinha ali.
+    for (const tomado of [false, true]) {
+      const lugares = vagas(8, (c) => tomado && c.x < 18);
+      expect(lugares.some((p) => p.x < 18)).toBe(!tomado);
+      const v = lugares.map((p) => caixaDe(p, { x: 1, y: 0 }));
       v.forEach((c, i) => {
         expect(c.y + c.my).toBeLessThan(FAIXA_DA_ESTRADA - 0.68);
         for (const d of v.slice(i + 1)) expect(bate(c, d)).toBe(false);
       });
     }
+  });
+
+  it('rua que chega pelo lado do quintal também leva à área, dando a volta nas construções', () => {
+    const area: Pick<Setor, 'quartos'> = { quartos: ['2,-1:0'] };
+    const rota = rotaAte(Array.from({ length: 6 }, (_, k) => `${18 + k},-7`), area)!;
+    expect(rota).not.toBeNull();
+    const doQuintal = rota.map((p) => `${Math.floor(p.x)},${Math.floor(p.y) + 12}`);
+    expect(doQuintal.filter((q) => dePe().has(q))).toEqual([]);
   });
 
   for (const n of [2, 3, 8]) {

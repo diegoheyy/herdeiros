@@ -2,6 +2,7 @@ import {
   LADO_DA_FABRICA,
   LADO_DO_LOTE,
   LADO_DO_PREDIO,
+  LADO_DO_QUINTAL,
   LADO_DO_QUARTO,
   LOTE_DA_SEDE,
   noQuintalDaCasa,
@@ -110,6 +111,12 @@ export const doQuintal = ({ x, y }: EnderecoQuadrado): readonly [coluna: number,
 
 /** Onde a cerca do quintal se abre: no ramo da horta. As ruas do jogador se abrem sozinhas. */
 export const passaPeloRamo = (q: EnderecoQuadrado): boolean => noRamo(...doQuintal(q));
+
+/** Ao lado da porteira, a cerca não fecha as linhas por onde saem o trator (8) e a carreta (11). */
+export function saidaDoPatio(q: EnderecoQuadrado): boolean {
+  const [coluna, linha] = doQuintal(q);
+  return coluna === LADO_DO_QUINTAL && (linha === 8 || linha === 11);
+}
 
 /** O que uma fazenda antiga tem em cima do quintal, em quadrados dele. */
 export function ocupadosDoQuintal({ bichos, campo, industria, sede }: Pick<Estado, 'bichos' | 'campo' | 'industria' | 'sede'>): ReadonlySet<string> {
@@ -227,4 +234,15 @@ export function arrumar(ocupados: ReadonlySet<string>): Arrumacao {
 export let aqui: Arrumacao = PRACA;
 export function arrumarPara(estado: Estado): void {
   aqui = arrumar(ocupadosDoQuintal(estado));
+}
+
+/** Os quadrados do quintal com uma construção em cima, para os tratores darem a volta. */
+let contados: { de: Arrumacao; quadrados: ReadonlySet<string> } | null = null;
+export function dePe(): ReadonlySet<string> {
+  if (contados?.de !== aqui) {
+    const { casa, quadro, galinheiro, paiol, esterqueira, casinhas, mesa, sinuca } = aqui;
+    const chaos = [area(casa, CHAO.casa), area(quadro, CHAO.quadro), area(galinheiro, CHAO.galinheiro), area(paiol, CHAO.paiol), area(esterqueira, CHAO.esterqueira), area(mesa, CHAO.mesa), area(sinuca, CHAO.sinuca), ...casinhas.map((c) => area(c, CHAO.casinha))];
+    contados = { de: aqui, quadrados: new Set(chaos.flatMap(quadradosDe).map(([x, y]) => `${x},${y}`)) };
+  }
+  return contados.quadrados;
 }

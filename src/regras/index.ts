@@ -73,7 +73,8 @@ import {
   temTodosOsQuartos,
 } from './precos';
 import { podeEmPausa } from './pausa';
-import { executarSede, podePredio, podeQuintal, precoDoQuintal, situacaoDaSede } from './sede';
+import { comTotais, type Producao } from './totais';
+import { executarSede, podePredio, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { executarSetores, previaDaLimpeza } from './setores';
@@ -99,6 +100,7 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
  * | `sede.ts` | prédios da casa que mudam de lugar |
+ * | `totais.ts` | o que já se produziu e vendeu |
  * | `pausa.ts` | o que se pode fazer com o tempo parado |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
@@ -269,8 +271,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'arrancarPlantas':
         return etapa5 ? executarSetores(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
-      case 'aumentarQuintal':
-      case 'tirarQuintal':
       case 'mudarPredio':
         return etapa5 ? executarSede(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
@@ -474,6 +474,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         viagem: null,
         lotes: { [chaveDoLote(primeiro)]: primeiro },
         sede: { quintal: [], predios: {} },
+        totais: { desde: em, produzido: {}, vendido: {}, recebido: 0 },
       };
     },
 
@@ -495,11 +496,13 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
+      const producao: Producao = {};
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
-      const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
+      const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos, producao) : noHorario;
+      const doGesto = eventos.length;
       const comMoeda = comCarretaDeVolta(comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos), agora, duracaoDaViagem(estado), eventos);
       const depois = comFabricasTrabalhando(comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos), agora, eventos);
-      const fim = comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos);
+      const fim = comTotais(comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos), producao, eventos, doGesto);
       // Pausa depois de tudo o que já venceu até agora.
       return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
@@ -560,8 +563,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     cadeias: (estado) => (etapa6 && estado.negocio ? cadeias(estado) : []),
     podeFabrica,
     situacaoDaSede: (estado) => (etapa5 ? situacaoDaSede(estado) : null),
-    precoDoQuintal,
-    podeQuintal,
     podePredio,
   };
 };

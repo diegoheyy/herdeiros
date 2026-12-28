@@ -1,4 +1,5 @@
-import { LADO_DO_LOTE, LADO_DO_QUARTO, LOTE_DA_SEDE, eEstrada, loteDoQuadrado, quadradoDoQuarto, type ChaveQuarto, type Ponto, type Setor } from '../contratos';
+import { LADO_DO_LOTE, LADO_DO_QUARTO, LOTE_DA_SEDE, eEstrada, loteDoQuadrado, noQuintalDaCasa, quadradoDoQuarto, type ChaveQuarto, type Ponto, type Setor } from '../contratos';
+import { dePe, doQuintal } from './arrumacao';
 
 /**
  * POR ONDE OS TRATORES ANDAM: do pátio pela rua até a área, faixa por faixa enquanto há serviço, e de volta quando
@@ -28,14 +29,14 @@ export const bate = (a: Caixa, b: Caixa): boolean => Math.abs(a.x - b.x) < a.mx 
 
 const PARA_LA: Ponto = { x: 1, y: 0 };
 
-/** As vagas, na ordem: duas no pátio (se ele é do quintal) e as outras na beira da estrada adiante. */
-export function vagas(quantas: number, o: { readonly patio: boolean; ocupado(c: Caixa): boolean }): Ponto[] {
-  const todas = [...(o.patio ? [naSede(13.4, 6.55), naSede(16.1, 6.55)] : []), ...Array.from({ length: quantas + 30 }, (_, k) => naSede(19.4 + 2.8 * k, 6.55))];
-  const livres = todas.filter((p) => !o.ocupado(caixaDe(p, PARA_LA))).slice(0, quantas);
+/** As vagas, na ordem: duas no pátio de máquinas e as outras na beira da estrada adiante. */
+export function vagas(quantas: number, ocupado: (c: Caixa) => boolean): Ponto[] {
+  const todas = [naSede(13.4, 6.55), naSede(16.1, 6.55), ...Array.from({ length: quantas + 30 }, (_, k) => naSede(19.4 + 2.8 * k, 6.55))];
+  const livres = todas.filter((p) => !ocupado(caixaDe(p, PARA_LA))).slice(0, quantas);
   for (let k = 0; livres.length < quantas; k++) livres.push(naSede(19.4 + 2.8 * (quantas + 30 + k), 6.55));
   return livres;
 }
-export const vagaDoTrator = (n: number): Ponto => vagas(n + 1, { patio: true, ocupado: () => false })[n]!;
+export const vagaDoTrator = (n: number): Ponto => vagas(n + 1, () => false)[n]!;
 
 /** Quadrados por segundo na rua, e no serviço (cada nível do trator anda mais). */
 const NA_RUA = 4.5;
@@ -47,15 +48,15 @@ const CONFERE_S = 0.25;
 
 const chave = (x: number, y: number): string => `${x},${y}`;
 
-/** Quanto custa passar por ali; `null` não passa. A rua vale 1, o terreno da casa é o último recurso. */
+/** Quanto custa passar por ali; `null` não passa. A rua vale 1; o quintal, e mais ainda o que está de pé nele, é o último recurso. */
 function custo(x: number, y: number, ruas: ReadonlySet<string>, ate: number): number | null {
   if (ruas.has(chave(x, y))) return 1;
   if (eEstrada({ x, y })) return x <= ate ? 1 : null;
-  const { x: lx, y: ly } = loteDoQuadrado({ x, y });
-  if (lx !== LOTE_DA_SEDE.x || ly !== LOTE_DA_SEDE.y) return null;
-  const [c, l] = [x - lx * LADO_DO_LOTE, y - ly * LADO_DO_LOTE];
+  if (!noQuintalDaCasa({ x, y })) return null;
+  const [c, l] = doQuintal({ x, y });
   if (l === 9 || l === 10) return 1;
-  return c <= 4 && l >= 5 && l <= 8 ? null : 6; // a casa
+  if (c <= 4 && l >= 5 && l <= 8) return null; // a casa
+  return dePe().has(`${c},${l}`) ? 30 : 6;
 }
 
 interface Caminhos {

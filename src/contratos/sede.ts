@@ -9,9 +9,9 @@ import { LADO_DO_QUARTO } from './quarto';
  * antes de comprar esses lotes. É chão da casa, como o lote dela: ali não se planta nem se constrói, e cada coisa da
  * casa tem o seu canto (`src/mundo/arrumacao.ts`). O que já estava ali quando o quintal chegou continua funcionando.
  *
- * Até a versão 10 do progresso o quintal se comprava em pedaços. A compra acabou (`aumentarQuintal` e
- * `tirarQuintal` são recusadas), e quem tinha pedaço fora do padrão ficou com ele. Os prédios da casa que podem
- * mudar de lugar ocupam 3 x 3 e vão para qualquer terra livre do jogador, de graça.
+ * Até a versão 10 do progresso o quintal se comprava em pedaços. A compra acabou, e quem tinha
+ * pedaço fora do padrão ficou com ele. Os prédios da casa que podem mudar de lugar ocupam 3 x 3 e vão para qualquer
+ * terra livre do jogador, de graça.
  *
  * ```ts
  * jogo.executar({ tipo: 'mudarPredio', em, predio: 'paiol', canto: { x: -5, y: -11 } });
@@ -44,8 +44,6 @@ export interface Sede {
 }
 
 export interface SituacaoDaSede {
-  /** Os pedaços além do quintal que toda fazenda tem. */
-  readonly quintal: readonly ChaveQuarto[];
   /** Os prédios que já existem, e se cada um saiu do lugar de nascença. */
   readonly predios: readonly { readonly id: IdPredio; readonly fora: boolean }[];
 }

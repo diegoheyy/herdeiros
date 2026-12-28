@@ -11,4 +11,3 @@ export * from './tempo';
 export * from './bichos';
 export * from './campo';
 export * from './industria';
-export * from './sede';

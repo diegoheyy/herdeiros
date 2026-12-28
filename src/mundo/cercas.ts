@@ -18,13 +18,15 @@ export interface Terreno {
   quintal?(quadrado: EnderecoQuadrado): boolean;
   /** Se por ali se entra no quintal: rua do jogador, ou o ramo que vai até a horta. */
   passagem?(quadrado: EnderecoQuadrado): boolean;
+  /** Onde o pátio de máquinas dá para fora, dos dois lados da porteira: trator e carreta passam por ali. */
+  saida?(quadrado: EnderecoQuadrado): boolean;
 }
 
 export function cercaNaBorda(terreno: Terreno, lado: Lado, x: number, y: number): Cerca | null {
   const a = { x, y };
   const b = lado === 'X' ? { x, y: y - 1 } : { x: x - 1, y };
   // Nenhuma cerca atravessa a estrada, nem a porteira.
-  if (lado === 'Y' && (eEstrada(a) || eEstrada(b))) return null;
+  if (lado === 'Y' && (eEstrada(a) || eEstrada(b) || terreno.saida?.(a))) return null;
   const meu = terreno.meu(a);
   if (meu !== terreno.meu(b)) return 'nova';
   if (meu) {

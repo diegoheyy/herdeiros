@@ -6,6 +6,7 @@ import {
   direcaoDoPasso,
   eEstrada,
   loteDoQuadrado,
+  noQuintalDaCasa,
   paraMundo,
   quadradoDoQuarto,
   type Ajudante,
@@ -28,6 +29,7 @@ import { erguer } from './obras';
 import { CAMINHONETE } from './caminhonete';
 import { caixaDe, faixas, moverFrota, tapaCaminho, tratorNaArea, tratorNaVaga, vagas, type Caixa, type DaFrota, type Trator } from './tratores';
 import { VAGA } from './viagem';
+import { doQuintal, ocupadosDoQuintal } from './arrumacao';
 import type { Efeitos } from './efeitos';
 
 /**
@@ -37,6 +39,8 @@ import type { Efeitos } from './efeitos';
 
 /** Mais longe que isto é a vista da fazenda: setores em cor, com nome. */
 export const ZOOM_DE_LONGE = 0.24;
+/** Mais longe que isto os nomes se cobririam: fica só o desenho do que a área planta. */
+const ZOOM_SEM_NOME = 0.13;
 export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0x2f9a90, 0xc25683, 0x86705c] as const;
 /** Um lugar contado a partir do lote da casa, que é onde a estrada de sempre começa. */
 const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_DO_LOTE, y: y + LOTE_DA_SEDE.y * LADO_DO_LOTE });
@@ -44,22 +48,24 @@ const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_
 export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 11.45);
 const LONGE_DA_CARRETA = 45;
 const [MEIA_CARRETA, LARGO_DA_CARRETA] = [2.45, 0.72];
-/** O quarto do pátio de máquinas: só se usa se for do quintal. */
-const QUARTO_DO_PATIO: ChaveQuarto = '1,-1:2';
+
+/** Os quadrados debaixo de um veículo. */
+function cobre(c: Caixa): EnderecoQuadrado[] {
+  const lista: EnderecoQuadrado[] = [];
+  for (let x = Math.floor(c.x - c.mx); x < c.x + c.mx; x++) for (let y = Math.floor(c.y - c.my); y < c.y + c.my; y++) lista.push({ x, y });
+  return lista;
+}
 
 /** Tem plantação ou árvore (ou, com `rua`, uma rua) debaixo? */
 function ocupado(estado: Estado, c: Caixa, rua = true): boolean {
   const ruas = new Set(rua ? estado.campo?.estradas : []);
   const dasAreas = new Set<ChaveQuarto>(estado.campo?.setores.flatMap((s) => s.quartos));
-  for (let x = Math.floor(c.x - c.mx); x < c.x + c.mx; x++) {
-    for (let y = Math.floor(c.y - c.my); y < c.y + c.my; y++) {
-      const l = loteDoQuadrado({ x, y });
-      const quarto = `${l.x},${l.y}:${(x - l.x * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 1) + (y - l.y * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 2)}` as ChaveQuarto;
-      if (ruas.has(`${x},${y}`) || dasAreas.has(quarto)) return true;
-      if (estado.campo?.arvores.some((a) => x >= a.x && x < a.x + 2 && y >= a.y && y < a.y + 2)) return true;
-    }
-  }
-  return false;
+  return cobre(c).some(({ x, y }) => {
+    const l = loteDoQuadrado({ x, y });
+    const quarto = `${l.x},${l.y}:${(x - l.x * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 1) + (y - l.y * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 2)}` as ChaveQuarto;
+    if (ruas.has(`${x},${y}`) || dasAreas.has(quarto)) return true;
+    return estado.campo?.arvores.some((a) => x >= a.x && x < a.x + 2 && y >= a.y && y < a.y + 2) ?? false;
+  });
 }
 
 /** A caminhonete, como o trânsito a vê. */
@@ -136,11 +142,11 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   /** As vagas dos tratores: também só quando a fazenda muda. */
   let dasVagas: { de: readonly unknown[]; lugares: readonly Ponto[] } | null = null;
   function lugaresDosTratores(estado: Estado, quantos: number): readonly Ponto[] {
-    const patio = estado.sede?.quintal.includes(QUARTO_DO_PATIO) ?? false;
-    const de = [estado.campo?.estradas, estado.campo?.setores, estado.campo?.arvores, quantos, patio];
+    const de = [estado.campo?.estradas, estado.campo?.setores, estado.campo?.arvores, estado.bichos?.lugares, estado.bichos?.mais, estado.industria?.fabricas, estado.sede, quantos];
     if (dasVagas?.de.every((x, i) => x === de[i])) return dasVagas.lugares;
-    // No pátio só uma rua atrapalha; na beira da estrada, plantação também.
-    const lugares = vagas(quantos, { patio, ocupado: (c) => (c.x < naSede(18, 0).x ? (estado.campo?.estradas.some((e) => e === `${Math.floor(c.x)},${Math.floor(c.y)}`) ?? false) : ocupado(estado, c)) });
+    // No pátio só atrapalha o que uma fazenda antiga já tinha em cima dele; na beira da estrada, plantação também.
+    const doPatio = ocupadosDoQuintal(estado);
+    const lugares = vagas(quantos, (c) => (noQuintalDaCasa({ x: Math.floor(c.x), y: Math.floor(c.y) }) ? cobre(c).some((q) => doPatio.has(doQuintal(q).join())) : ocupado(estado, c)));
     dasVagas = { de, lugares };
     return lugares;
   }
@@ -457,15 +463,17 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     const nome = setor.nome || `${setor.tipo === 'horta' ? 'Horta' : setor.tipo === 'pomar' ? 'Pomar' : 'Pasto'} ${setor.id}`;
     const letras = new Text({ text: nome, style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '700', fill: '#4a342a' } });
     letras.anchor.set(0, 0.5);
+    const semNome = cena.zoom < ZOOM_SEM_NOME;
     const icone = figuras.enfeite(`colheita/${setor.tipo === 'pomar' ? 'laranja' : setor.tipo === 'pasto' ? 'leite' : setor.cultura}` as NomeDaFigura);
-    const largo = letras.width + (icone ? 56 : 0) + 28;
+    const largo = semNome && icone ? 64 : letras.width + (icone ? 56 : 0) + 28;
     placa.addChild(new Graphics()).roundRect(-largo / 2, -28, largo, 56, 22).fill({ color: 0xfbf5e8 }).stroke({ color: COR_DO_SETOR[setor.cor % COR_DO_SETOR.length]!, width: 7 });
     if (icone) {
-      const s = placa.addChild(sprite(icone, { x: -largo / 2 + 40, y: 0 }));
+      const s = placa.addChild(sprite(icone, { x: semNome ? 0 : -largo / 2 + 40, y: 0 }));
       s.scale.set(icone.escala * 1.3);
     }
     letras.position.set(-largo / 2 + (icone ? 70 : 14), 0);
-    placa.addChild(letras);
+    if (semNome && icone) letras.destroy();
+    else placa.addChild(letras);
     {
       const aviso = placa.addChild(new Container());
       sinais.push(aviso);
@@ -476,7 +484,8 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     }
     const p = cena.naCamada(paraMundo(em));
     placa.position.set(p.x, p.y);
-    placa.scale.set(Math.min(3, Math.max(1, 0.5 / cena.zoom)));
+    // Do tamanho de se ler até a fazenda caber no celular; mais longe, encolhe junto com ela.
+    placa.scale.set(Math.min(11, Math.max(1, 0.5 / cena.zoom)));
   }
 
   return {

@@ -1,4 +1,4 @@
-import { tempoDeJogo, type CriarTela, type Evento, type IdFerramenta, type Ponto } from '../contratos';
+import { tempoDeJogo, type CoisaDaSede, type CriarTela, type Evento, type IdFerramenta, type Ponto } from '../contratos';
 import { jaAdiantada } from './apresentar';
 import { el } from './elementos';
 import { icone } from './icones';
@@ -33,8 +33,12 @@ export function criarTutorial(o: OpcoesDoTutorial) {
   const texto = el('p', {});
   const conta = el('small', {});
   const proximo = el('button', { type: 'button', class: 'forte', id: 'proximo', aoClicar: () => irPara(n + 1) }, 'Próximo');
+  /** A coisa do passo está fora da tela: quem leva o mapa até lá é o jogador, com este botão. */
+  const mostrarLugar = el('button', { type: 'button', class: 'forte', id: 'ir-ate-la', aoClicar: () => { if (longe) o.mundo.irAteCoisa(longe); } }, 'Ir até lá');
+  mostrarLugar.hidden = true;
+  let longe: CoisaDaSede | null = null;
   const pular = el('button', { type: 'button', class: 'pular', id: 'pular', aoClicar: () => acabar() }, 'Pular');
-  const cartao = el('div', { class: 'tutorial papel', id: 'tutorial', role: 'status' }, conta, texto, el('div', {}, pular, proximo));
+  const cartao = el('div', { class: 'tutorial papel', id: 'tutorial', role: 'status' }, conta, texto, el('div', {}, pular, mostrarLugar, proximo));
   const mao = el('div', { class: 'maozinha', id: 'maozinha', 'aria-hidden': 'true' }, icone('livre'));
   const rastro = document.createElementNS(SVG, 'svg');
   rastro.setAttribute('class', 'rastro');
@@ -103,6 +107,9 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     const { gesto } = atual;
     marcar(gesto.tipo === 'arrastar' ? o.botoes[gesto.ferramenta] : gesto.tipo === 'vender' ? o.vender : null);
     const escrito = gesto.tipo === 'esperar' ? `${atual.texto}: ${duracao(Math.max(1000, gesto.ate - agora()))}` : atual.texto;
+    // Com a confirmação aberta não falta ir a lugar nenhum.
+    longe = gesto.tipo === 'tocar' && !o.camada.querySelector('#arrumar-galinheiro') && !aVista(o.mundo.sedeNaTela(gesto.coisa)) ? gesto.coisa : null;
+    if (mostrarLugar.hidden !== !longe) mostrarLugar.hidden = !longe;
     const chave = `${n} ${escrito}`;
     if (chave !== mostrado) {
       mostrado = chave;
@@ -112,6 +119,9 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     }
     return atual;
   }
+
+  /** Dá para tocar ali: dentro da tela, e não debaixo das barras de cima e de baixo. */
+  const aVista = ({ x, y }: Ponto) => x > 24 && x < o.raiz.clientWidth - 24 && y > 70 && y < o.raiz.clientHeight - 90;
 
   const meioDe = (alvo: HTMLElement) => {
     const [a, b] = [alvo.getBoundingClientRect(), o.raiz.getBoundingClientRect()];
@@ -154,7 +164,7 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     let aperto = parado ? 0 : Math.max(0, Math.sin(k * Math.PI * 2));
     // Com a confirmação aberta, o que falta é o botão dela.
     const confirmar = o.camada.querySelector<HTMLElement>('#arrumar-galinheiro');
-    if (gesto.tipo === 'tocar') em = confirmar ? meioDe(confirmar) : o.mundo.sedeNaTela(gesto.coisa);
+    if (gesto.tipo === 'tocar') em = confirmar ? meioDe(confirmar) : longe ? meioDe(mostrarLugar) : o.mundo.sedeNaTela(gesto.coisa);
     else if (gesto.tipo === 'vender') em = meioDe(o.vender);
     else if (gesto.tipo === 'arrastar') {
       if (o.ferramenta() !== gesto.ferramenta) em = meioDe(o.botoes[gesto.ferramenta]);

@@ -44,13 +44,14 @@ import {
   type NiveisDasMelhorias,
   type Quadrado,
   type QuartosDoJogador,
+  type Totais,
   type Viagem,
 } from '../contratos';
 import { DADOS_DAS_CULTURAS, SUCATA, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 11 do progresso salvo. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 11 do progresso salvo. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Também na 11 nasceu `totais`, que começa a contar vazio. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
@@ -149,7 +150,7 @@ export const FORMATO_V11: FormatoDeProgresso = {
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, sede, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, sede, totais, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -173,6 +174,7 @@ export const FORMATO_V11: FormatoDeProgresso = {
       ...(campo && { campo: structuredClone(campo) }),
       ...(industria && { industria: structuredClone(industria) }),
       ...(sede && { sede: structuredClone(sede) }),
+      ...(totais && { totais: structuredClone(totais) }),
     };
   },
 
@@ -219,6 +221,7 @@ export const FORMATO_V11: FormatoDeProgresso = {
       ...(c['campo'] !== undefined && { campo: abrirCampo(c['campo']) }),
       ...(c['industria'] !== undefined && { industria: abrirIndustria(c['industria']) }),
       ...(c['sede'] !== undefined && { sede: abrirSede(c['sede']) }),
+      ...(c['totais'] !== undefined && { totais: abrirTotais(c['totais']) }),
     };
   },
 };
@@ -260,6 +263,7 @@ interface AjudanteV10 {
  * - os pedaços comprados são devolvidos pelo preço que custaram, e os de fora do padrão continuam sendo quintal;
  * - no chão novo da casa, a planta é paga pelo valor da colheita, a tralha vira sucata e o mato some;
  * - as áreas de trabalho perdem esses quartos; área que fica vazia acaba, e quem estava nela fica sem serviço;
+ * - os totais começam a contar daqui, vazios;
  * - curral, fábrica, árvore, caixa, rua e prédio mudado não se mexem.
  */
 function comQuintalDeGraca({ cabecalho, lotes }: ProgressoBruto): Pick<ProgressoBruto, 'cabecalho' | 'lotes'> {
@@ -306,6 +310,7 @@ function comQuintalDeGraca({ cabecalho, lotes }: ProgressoBruto): Pick<Progresso
       ...(campo && { campo: { ...campo, setores } }),
       ...(gente && { gente: { ...gente, ajudantes } }),
       sede: { predios: {}, ...antes.sede, quintal: comprados.filter(fica) },
+      totais: { desde: antes.relogio.ultimaHora, produzido: {}, vendido: {}, recebido: 0 },
     },
     lotes: livres,
   };
@@ -592,6 +597,16 @@ function abrirSede(salvo: unknown): Sede {
         return [umDe(PREDIOS, id, 'sede'), { x: casa(x), y: casa(y) }];
       }),
     ),
+  };
+}
+
+function abrirTotais(salvo: unknown): Totais {
+  const s = objeto(salvo, 'totais');
+  return {
+    desde: numero(s['desde'], 'totais'),
+    produzido: abrirQuantidades(PRODUTOS, s['produzido'], 'totais'),
+    vendido: abrirQuantidades(PRODUTOS, s['vendido'], 'totais'),
+    recebido: inteiro(s['recebido'], 'totais'),
   };
 }
 

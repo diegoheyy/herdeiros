@@ -128,10 +128,6 @@ export type Acao =
   | AcaoSimples<'repartirPessoas'>
   /** Tira as plantas destes pedaços, com a semente de volta. A terra continua preparada. */
   | (AcaoSimples<'arrancarPlantas'> & { readonly quartos: readonly ChaveQuarto[] })
-  /** Sempre recusada: o quintal agora vem de graça (`sede.ts`). */
-  | (AcaoSimples<'aumentarQuintal'> & { readonly quartos: readonly ChaveQuarto[] })
-  /** Sempre recusada. */
-  | (AcaoSimples<'tirarQuintal'> & { readonly quartos: readonly ChaveQuarto[] })
   /** De graça. `canto` nulo: volta para o lugar de nascença. */
   | (AcaoSimples<'mudarPredio'> & { readonly predio: IdPredio; readonly canto: EnderecoQuadrado | null })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */

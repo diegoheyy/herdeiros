@@ -66,7 +66,7 @@ export async function naLoja(page: Page, assunto: string): Promise<void> {
 }
 
 /** "Minha fazenda" numa das abas; com uma só, ela já abre nela. */
-export async function naFazenda(page: Page, parte: 'gente' | 'areas' | 'pedidos' | 'cuidar'): Promise<void> {
+export async function naFazenda(page: Page, parte: 'gente' | 'areas' | 'pedidos' | 'cuidar' | 'totais'): Promise<void> {
   if (await page.locator('#painel').isVisible()) await page.locator('#painel .fechar').click();
   await page.locator('#fazenda').click();
   const aba = page.locator(`#painel [data-parte="${parte}"]`);

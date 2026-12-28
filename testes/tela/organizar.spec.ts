@@ -133,15 +133,15 @@ test('a rua diz quanto cada área ganhou, o trecho solto avisa, e o trator parad
   await doisQuadros(page);
   await foto(page, 't2-ganho');
 
-  // Comprado, espera na porteira; o toque nele leva às áreas.
+  // Comprado, espera no pátio; o toque nele leva às áreas.
   await page.evaluate(() => {
     const { jogo, mundo } = window.herdeiros;
     jogo.executar({ tipo: 'comprarTrator', em: Date.now() as never });
-    mundo.irAteQuadrado({ x: 19, y: -2 });
+    mundo.irAteQuadrado({ x: 13, y: -6 });
   });
   await page.waitForTimeout(1000);
   await foto(page, 't3-porteira');
-  const p = await ondeEsta(page, 19, -2);
+  const p = await ondeEsta(page, 13, -6);
   await page.mouse.click(p.x, p.y - 15);
   await expect(page.locator('#painel')).toContainText('Nova área');
   await expect(page.locator('#recado')).toContainText('Falta motorista');

@@ -91,7 +91,7 @@ test('nos outros painéis e nas sementes nada fica fora de alcance', async ({ pa
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await cheia(page);
   for (const coisa of ['quadro', 'paiol'] as const) {
-    await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 0, y: -1 }));
+    await page.evaluate((c) => window.herdeiros.mundo.irAteCoisa(c), coisa);
     await doisQuadros(page);
     await expect(async () => {
       const em = await page.evaluate((c) => window.herdeiros.mundo.sedeNaTela(c), coisa);

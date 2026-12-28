@@ -1057,7 +1057,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let abaDaVez: Aba | null = null;
   let parteDaVez: Parte = 'gente';
 
-  const daFazenda = (a: Assunto | null) => a?.tipo === 'gente' || a?.tipo === 'areas' || a?.tipo === 'pedidos' || a?.tipo === 'cuidar';
+  const daFazenda = (a: Assunto | null) => a?.tipo === 'gente' || a?.tipo === 'areas' || a?.tipo === 'pedidos' || a?.tipo === 'cuidar' || a?.tipo === 'totais';
 
   function abrirLoja(aba: Aba | null): void {
     abaDaVez = aba;

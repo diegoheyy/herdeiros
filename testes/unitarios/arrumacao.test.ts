@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { noQuintalDaCasa, type Estado, type Ponto } from '../../src/contratos';
-import { MELHORIAS_POR_CASINHA, PRACA, arrumar, chaoDaSede, noPatio, ocupadosDoQuintal, passaPeloRamo, quantasCasinhas, type Arrumacao } from '../../src/mundo/arrumacao';
+import { MELHORIAS_POR_CASINHA, PRACA, arrumar, chaoDaSede, noPatio, ocupadosDoQuintal, passaPeloRamo, quantasCasinhas, saidaDoPatio, type Arrumacao } from '../../src/mundo/arrumacao';
 import { cercaNaBorda, type Terreno } from '../../src/mundo/cercas';
 
 const quadrado = ({ x, y }: Ponto) => `${Math.floor(x)},${Math.floor(y)}`;
@@ -70,14 +70,14 @@ describe('arrumação do quintal', () => {
 
 describe('cerca do quintal', () => {
   const ruas = new Set(['18,-8']);
-  const tudoMeu: Terreno = { meu: () => true, aVenda: () => false, quintal: noQuintalDaCasa, passagem: (q) => passaPeloRamo(q) || ruas.has(`${q.x},${q.y}`) };
+  const tudoMeu: Terreno = { meu: () => true, aVenda: () => false, quintal: noQuintalDaCasa, saida: saidaDoPatio, passagem: (q) => passaPeloRamo(q) || ruas.has(`${q.x},${q.y}`) };
 
-  it('fecha a volta toda, menos na estrada, no ramo da horta e onde chega uma rua', () => {
+  it('fecha a volta toda, menos na estrada, na saída do pátio, no ramo da horta e onde chega uma rua', () => {
     for (let k = 0; k < 18; k++) {
       expect(cercaNaBorda(tudoMeu, 'X', k, -18)).toBe('nova');
       expect(cercaNaBorda(tudoMeu, 'X', k, 0)).toBe(k === 4 || k === 5 ? null : 'nova');
       expect(cercaNaBorda(tudoMeu, 'Y', 0, k - 18)).toBe('nova');
-      expect(cercaNaBorda(tudoMeu, 'Y', 18, k - 18)).toBe([-3, -2, -8].includes(k - 18) ? null : 'nova');
+      expect(cercaNaBorda(tudoMeu, 'Y', 18, k - 18)).toBe([-4, -3, -2, -1, -8].includes(k - 18) ? null : 'nova');
     }
     expect(cercaNaBorda(tudoMeu, 'X', 5, -12)).toBeNull(); // dentro do quintal não há cerca
     expect(cercaNaBorda(tudoMeu, 'X', 30, 0)).toBeNull();

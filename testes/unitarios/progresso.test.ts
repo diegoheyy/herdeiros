@@ -34,8 +34,9 @@ describe('progresso salvo', () => {
   it('fazenda da versão 1 vira 3 sem perder nada: lote inteiro, casa maior e galinheiro por arrumar', () => {
     const antigo = ler(V1);
     expect(antigo.versao).toBe(1);
-    const { quartos, casa, galinheiro, viagem, sede, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
-    expect({ quartos, casa, galinheiro, viagem, sede }).toEqual({
+    const { quartos, casa, galinheiro, viagem, sede, totais, ...resto } = desempacotar(antigo, FORMATO_ATUAL);
+    expect({ quartos, casa, galinheiro, viagem, sede, totais }).toEqual({
+      totais: { desde: resto.relogio.ultimaHora, produzido: {}, vendido: {}, recebido: 0 },
       quartos: [true, true, true, true],
       casa: 3,
       galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },

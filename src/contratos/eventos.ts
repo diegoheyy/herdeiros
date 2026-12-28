@@ -3,7 +3,7 @@ import type { IdBicho, IdCriacao, IdLugar } from './bichos';
 import type { IdArvore } from './campo';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
-import type { ChaveQuarto, IdFuncao } from './gente';
+import type { IdFuncao } from './gente';
 import type { IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
@@ -97,8 +97,6 @@ export type Evento =
   | { readonly tipo: 'mudouAMarca' }
   | { readonly tipo: 'arrumouSetores'; readonly antes: number }
   | { readonly tipo: 'arrancouPlantas'; readonly plantas: number; readonly moedas: number }
-  | { readonly tipo: 'aumentouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly custo: number }
-  | { readonly tipo: 'tirouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly moedas: number }
   | { readonly tipo: 'mudouPredio'; readonly predio: IdPredio }
   | { readonly tipo: 'ganhouFama'; readonly quanto: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */

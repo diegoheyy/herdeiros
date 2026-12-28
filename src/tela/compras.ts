@@ -29,6 +29,7 @@ import { painelDoBicho, type Posto } from './bichos';
 import { painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { painelDaFabrica, painelDaMarca, painelDaProducao, type AcoesDaIndustria } from './industria';
+import { painelDosTotais } from './totais';
 import { comAbasDaFazenda, painelDaGente, painelDaLoja, painelDaProducaoDaFazenda, type Aba, type EscolhaDeGente, type Parte } from './menus';
 import { painelDoPaiol, painelDosPedidos } from './negocio';
 import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, faltaParaComprar, moedas, numero } from './textos';
@@ -45,6 +46,8 @@ export type Assunto =
   | ({ readonly tipo: 'gente' } & EscolhaDeGente)
   /** A aba "Produção" de "Minha fazenda". */
   | { readonly tipo: 'cuidar' }
+  /** A aba "Totais": o que já se produziu e vendeu. */
+  | { readonly tipo: 'totais' }
   | { readonly tipo: 'predios' }
   | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
   | { readonly tipo: 'quarto'; readonly quarto: IdQuarto }
@@ -128,6 +131,10 @@ export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement |
   }
   if (assunto.tipo === 'gente') return painelDaGente(assunto, o);
   if (assunto.tipo === 'cuidar') return painelDaProducaoDaFazenda(o);
+  if (assunto.tipo === 'totais') {
+    const totais = painelDosTotais(o);
+    return totais && comAbasDaFazenda(totais, 'totais', o);
+  }
   if (assunto.tipo === 'predios') return painelDosPredios(o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
   if (assunto.tipo === 'fabrica') return painelDaFabrica(assunto.fabrica, o);

@@ -177,7 +177,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       oferece: (e) => Boolean(e.industria?.fabricas.some((f) => f.reserva !== null) && !e.industria.marca),
       passos: [
         { quando: () => true, texto: 'Toque em Minha fazenda.', alvo: em('#fazenda') },
-        { quando: () => ['gente', 'areas', 'pedidos'].includes(o.assunto()?.tipo ?? ''), texto: 'Toque em Produção.', alvo: em('#painel [data-parte="cuidar"]') },
+        { quando: () => ['gente', 'areas', 'pedidos', 'totais'].includes(o.assunto()?.tipo ?? ''), texto: 'Toque em Produção.', alvo: em('#painel [data-parte="cuidar"]') },
         { quando: assunto('cuidar'), texto: 'Toque no botão da sua marca.', alvo: em('#painel [data-industria="marca"]') },
       ],
       feita: () => assunto('marca')(),

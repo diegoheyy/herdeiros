@@ -204,11 +204,11 @@ test('abelha sem flor e adubo parado também têm balão', async ({ page }) => {
   await fecharPainel(page);
 
   // A esterqueira fica na sede. O balão abre o Regador já com a escolha do adubo.
-  await irPara(page, { x: 0.42, y: -1.42 }); // a esterqueira no meio da tela
+  await irPara(page, { x: 0.917, y: -1.883 }); // a esterqueira no meio da tela
   await page.waitForTimeout(500);
   await foto(page, 'balao-adubo');
   await expect(async () => {
-    await tocarNoBalao(page, { x: 10, y: -11 }, { x: 32, y: 10 }, 130);
+    await tocarNoBalao(page, { x: 16, y: -17 }, { x: 38, y: 13 }, 130);
     await expect(page.locator('#regar-adubo')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 });

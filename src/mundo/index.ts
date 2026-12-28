@@ -14,10 +14,12 @@ import {
   PREDIOS,
   QUINTAL_PADRAO,
   QUARTOS,
+  abrirChave,
   chaveDoLote,
   indiceNoLote,
   loteDoQuadrado,
   loteGuardado,
+  lotesDoJogador,
   mesmoLugar,
   noQuintalDaCasa,
   paraMundo,
@@ -52,8 +54,9 @@ import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
 import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
-import { CameraDoMapa, ZOOM_MINIMO, cantoDoLote, lotesVisiveis } from './camera';
-import { aqui, arrumarPara, passaPeloRamo, quantasCasinhas, GUARDA_DA_CASINHA } from './arrumacao';
+import { CameraDoMapa, cantoDoLote, linhaVisivel, loteAparece, lotesVisiveis } from './camera';
+import { montarMatoDeLonge } from './mato-de-longe';
+import { aqui, arrumarPara, passaPeloRamo, saidaDoPatio, quantasCasinhas, GUARDA_DA_CASINHA } from './arrumacao';
 import { comTom, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
@@ -88,6 +91,8 @@ const LONGE_DA_ANCORA = 24;
 const ZOOM_DO_VENTO = 0.35;
 /** Daqui para perto se veem os anéis, o contorno que chama e o balanço dos avisos. O celular em pé abre em 0,34. */
 const ZOOM_DE_PERTO = 0.3;
+/** Mais longe que isto se vê a fazenda inteira: o mato que não é dele nem está à venda vira um desenho só, que se repete. */
+const ZOOM_DA_FAZENDA = 0.17;
 /** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
 /** Sozinhas, as nuvens redesenham o mapa de tanto em tanto, e param quando ninguém mexe há um tempo: é bateria. */
@@ -203,6 +208,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const industria = montarIndustria(figuras, efeitos, calmo, caminhonete.rua, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
   alertas.addChild(industria.baloes);
   const desenhados = new Map<ChaveLote, LoteNoMapa>();
+  const mato = montarMatoDeLonge(app.renderer, (lote) => new LoteNoMapa({ figuras, regras, semente: jogo.estado.semente }, regras.lote(jogo.estado, lote), arredoresDe(lote), tempo()));
+  mato.camada.tint = TOM;
+  app.stage.addChildAt(mato.camada, 0);
+  tela.addEventListener('webglcontextrestored', () => {
+    mato.esquecer();
+    sujo = true;
+  });
   let ancora: EnderecoLote = { x: 0, y: 0 };
   let selecao: Selecao = { ferramenta: 'livre', cultura: 'alface' };
   let sujo = true;
@@ -225,6 +237,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       meu: (q) => noQuintalDaCasa(q) || regras.eDoJogador(jogo.estado, q),
       aVenda,
       quintal: noQuintalDaCasa,
+      saida: saidaDoPatio,
       passagem: (q) => passaPeloRamo(q) || ruas(jogo.estado).has(`${q.x},${q.y}`),
     };
     return {
@@ -254,7 +267,24 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     desenhados.delete(item.chave);
   }
 
+  /** De quantos lotes dele, e de que tela, é a conta do mais longe. */
+  let enquadrado = '';
+  /** Os lotes que se desenham inteiros de qualquer distância: os dele, os que tocam o quintal e os que estão à venda. */
+  let deSempre: readonly EnderecoLote[] = [];
+  function enquadrar(): void {
+    const { estado } = jogo;
+    const dele: readonly EnderecoLote[] = lotesDoJogador(estado);
+    const chave = [dele.length, estado.quartos, camera.largura, camera.altura].join();
+    if (chave === enquadrado) return;
+    enquadrado = chave;
+    const daCasa: EnderecoLote[] = [LOTE_DA_SEDE, ...QUINTAL_PADRAO.map((q) => ({ x: abrirChave(q).x, y: abrirChave(q).y }))];
+    camera.enquadrar([LOTE_DA_SEDE, ...dele]);
+    const volta = [...dele, ...daCasa].flatMap(({ x, y }) => [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }]);
+    deSempre = [...new Map([...dele, ...daCasa, ...volta.filter(aVenda)].map((l) => [chaveDoLote(l), { x: l.x, y: l.y }])).values()];
+  }
+
   function arrumarLotes(): void {
+    enquadrar();
     const { zoom, centro } = camera;
     const meio = loteDoQuadrado(camera.noChao({ x: camera.largura / 2, y: camera.altura / 2 }));
     if (Math.max(Math.abs(meio.x - ancora.x), Math.abs(meio.y - ancora.y)) > LONGE_DA_ANCORA) {
@@ -264,7 +294,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       if (alvo.visible) marcarAlvo(null);
     }
 
-    const visiveis = lotesVisiveis(centro, camera.largura / zoom, camera.altura / zoom, ALTURA_DAS_COISAS);
+    const naTela = [centro, camera.largura / zoom, camera.altura / zoom, ALTURA_DAS_COISAS] as const;
+    const deLonge = zoom < ZOOM_DA_FAZENDA;
+    const visiveis = deLonge ? deSempre.filter((l) => loteAparece(l, ...naTela)) : lotesVisiveis(...naTela);
+    if (deLonge) {
+      const inteiros = new Set(visiveis.map(chaveDoLote));
+      mato.mostrar(camera, linhaVisivel(LOTE_DA_SEDE.y, ...naTela).filter((l) => !inteiros.has(chaveDoLote(l))));
+    } else mato.mostrar(null);
     // Quem desenha o quintal todo é o lote da casa, mesmo com só a beira dele na tela.
     if (visiveis.some((v) => LOTES_DO_QUINTAL.has(chaveDoLote(v))) && !visiveis.some((v) => mesmoLugar(v, LOTE_DA_SEDE))) visiveis.push(LOTE_DA_SEDE);
     const ficam = new Set(visiveis.map(chaveDoLote));
@@ -1212,9 +1248,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function avisarToque(naTela: Ponto, coisa: CoisaDaSede | null): void {
     const quadrado = inteiro(camera.noChao(naTela));
-    const ajudante = gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
+    // Com a fazenda inteira na tela, gente e bicho são menores que o dedo: o toque é na área ou no lote.
+    const aFazenda = camera.zoom < ZOOM_DA_FAZENDA;
+    if (aFazenda) coisa = null;
+    const ajudante = aFazenda ? null : gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
     // O balão é desenhado por cima de tudo: ele ganha da casa e da caminhonete que estiverem atrás.
-    const achado = ajudante === null ? bichoEm(naTela) : null;
+    const achado = ajudante === null && !aFazenda ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
     const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
     const trator = ajudante === null && !bicho && !fabrica && campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom);
@@ -1397,12 +1436,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     },
     verDeLonge() {
       pararOMapa();
-      const quartos = jogo.estado.campo?.setores.flatMap((s) => s.quartos) ?? [];
-      if (quartos.length) {
-        const meios = quartos.map((q) => paraMundo({ x: quadradoDoQuarto(q, 0).x + 3, y: quadradoDoQuarto(q, 0).y + 3 }));
-        camera.centro = { x: meios.reduce((s, p) => s + p.x, 0) / meios.length, y: meios.reduce((s, p) => s + p.y, 0) / meios.length };
-      }
-      camera.zoom = ZOOM_MINIMO * 1.05;
+      enquadrar();
+      camera.centro = camera.fazenda.centro;
+      camera.zoom = camera.fazenda.zoom;
       cuidados = 0;
       sujo = true;
     },

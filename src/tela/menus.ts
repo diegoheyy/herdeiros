@@ -32,12 +32,13 @@ export type Aba = (typeof ASSUNTOS)[number][0];
 /** Até este tanto de linhas, a Loja mostra tudo junto: quem está começando não precisa escolher assunto. */
 const CABE_JUNTO = 6;
 
-export type Parte = 'gente' | 'areas' | 'pedidos' | 'cuidar';
+export type Parte = 'gente' | 'areas' | 'pedidos' | 'cuidar' | 'totais';
 const PARTES: readonly (readonly [Parte, string])[] = [
   ['gente', 'Gente'],
   ['areas', 'Áreas'],
   ['pedidos', 'Pedidos'],
   ['cuidar', 'Produção'],
+  ['totais', 'Totais'],
 ];
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -86,6 +87,7 @@ export function temParte(e: Estado, parte: Parte): boolean {
   if (parte === 'gente') return Boolean(e.gente?.ajudantes.length);
   if (parte === 'areas') return Boolean(e.campo) && mandaNoCampo(e);
   if (parte === 'pedidos') return Boolean(e.negocio);
+  if (parte === 'totais') return Object.keys(e.totais?.produzido ?? {}).length > 0;
   return Boolean(e.industria?.fabricas.length || e.bichos?.colmeias.length || Object.keys(e.bichos?.lugares ?? {}).length);
 }
 

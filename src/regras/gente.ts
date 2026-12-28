@@ -64,6 +64,7 @@ import { comExperiencia } from './niveis';
 import { cabeNoPaiol, semOsItens, somar } from './paiol';
 import { comPedidoNovo } from './pedidos';
 import { tamanhoDoCesto } from './precos';
+import { produziu, type Producao } from './totais';
 
 /**
  * OS AJUDANTES NO TEMPO
@@ -177,12 +178,13 @@ interface Vivo {
   feito: number;
 }
 
-export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[]): Estado {
+/** `producao` recebe o que se colheu, recolheu e fabricou neste tempo, tenha virado evento ou não. */
+export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[], producao: Producao = {}): Estado {
   const { bichos } = estado;
   const gente = estado.gente ?? SEM_GENTE;
   const haBicho = bichos !== undefined && proximoDosBichos(bichos) <= agora;
   if (!haBicho && proximaFornada(estado.industria) > agora && !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
-  const conta = new Conta(estado, gente);
+  const conta = new Conta(estado, gente, producao);
   const novo = conta.ate(agora, eventos);
   if (conta.semSalarioDesde !== null) eventos.push({ tipo: 'faltouSalario', desde: comoTempoDeJogo(conta.semSalarioDesde) });
   return novo;
@@ -223,7 +225,7 @@ class Conta {
   /** Quem planta também respeita a reserva: não muda enquanto a conta anda. */
   private readonly reserva: number;
 
-  constructor(private readonly estado: Estado, private readonly gente: Gente) {
+  constructor(private readonly estado: Estado, private readonly gente: Gente, private readonly producao: Producao) {
     this.reserva = reservaCheia(estado);
     this.moedas = estado.moedas;
     this.cesto = { ...estado.cesto };
@@ -322,6 +324,7 @@ class Conta {
   private fabricar(t: number): void {
     if (!this.industria?.fabricas.length || !this.negocio) return;
     const depois = trabalharNasFabricas(this.industria, this.negocio.paiol as Record<string, number>, this.cabeNoPaiol, t, (fabrica, receita, quantidade) => {
+      produziu(this.producao, receita, quantidade);
       if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade });
     });
     if (depois === this.industria) return;
@@ -679,6 +682,7 @@ class Conta {
   }
 
   private guardar(produto: IdProduto, n: number): void {
+    produziu(this.producao, produto, n);
     if (this.negocio) {
       const paiol = this.negocio.paiol as Record<string, number>;
       paiol[produto] = (paiol[produto] ?? 0) + n;
@@ -844,14 +848,7 @@ class Conta {
     if (colhe > 0) {
       galinhas = galinhas.map((g) => (situacaoDaGalinha(g, agora) === 'comOvo' ? COM_FOME : g));
       ovosGuardados = noNinho - colhe;
-      if (this.negocio) {
-        const paiol = this.negocio.paiol as Record<string, number>;
-        paiol['ovo'] = (paiol['ovo'] ?? 0) + colhe;
-        this.guardado += colhe;
-      } else {
-        this.cesto['ovo'] = (this.cesto['ovo'] ?? 0) + colhe;
-        this.cestoCheio += colhe;
-      }
+      this.guardar('ovo', colhe);
       fez += colhe;
     }
     let comidas = 0;

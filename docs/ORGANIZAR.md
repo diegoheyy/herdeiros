@@ -13,7 +13,7 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 
 - Toda fazenda tem de graça um quintal de 18 x 18: o lote da casa e mais cinco quartos dos lotes (0, -2), (1, -1) e (1, -2), mesmo sem ter comprado esses lotes. É chão da casa: não se planta nem se constrói nele (`noQuintalDaCasa`, em `src/contratos/sede.ts`).
 - Quem compra um desses três lotes paga só o resto: metade, metade e três quartos do preço.
-- A compra de pedaço acabou: `podeQuintal` é sempre falso, `aumentarQuintal` e `tirarQuintal` são recusadas. `sede.quintal` guarda só os pedaços fora do padrão de quem já tinha comprado.
+- A compra de pedaço acabou. `sede.quintal` guarda só os pedaços fora do padrão de quem já tinha comprado.
 - Arrumação "a praça no meio", escolha do Diego em 2026-12-28 entre quatro: fonte no centro e, em volta, casinhas, descanso, galinhas e paiol. Os lugares estão em `src/mundo/arrumacao.ts`.
 - O que cresce tem lugar guardado, com canteiro ou árvore até chegar: uma casinha a cada 3 melhorias do alojamento (até 6, e o número continua contando), e a fonte no nível 11 da casa.
 - Colunas 12 a 17, linhas 6 a 8 e 11: pátio de máquinas, só chão. Linhas 9 e 10: estrada. A porteira fica na coluna 18.
