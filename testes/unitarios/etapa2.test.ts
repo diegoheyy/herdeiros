@@ -62,6 +62,14 @@ describe('pedidos', () => {
     }
   });
 
+  it('ganham o quarto no quadro com o sobrado, e a fazenda com casa além do casarão abre de novo', () => {
+    const r = regras.aplicar({ ...aberta(), moedas: 1_000_000 }, { tipo: 'melhorarCasa', em: COMECO });
+    expect(r.estado.casa).toBe(4);
+    expect(r.estado.negocio!.quadro).toHaveLength(4);
+    const longe: Estado = { ...r.estado, casa: 12 };
+    expect(desempacotar(JSON.parse(JSON.stringify(empacotar(longe, COMECO, FORMATO_ATUAL))), FORMATO_ATUAL).casa).toBe(12);
+  });
+
   it('saem na caminhonete, pagam na volta e não pagam duas vezes', () => {
     const e = paraEntregar(aberta());
     const { pedido } = e.negocio!.quadro[0]!;

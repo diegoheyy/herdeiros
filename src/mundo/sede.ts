@@ -29,8 +29,8 @@ const CASAS = ['cenario/barraco', 'cenario/casinha', 'cenario/casaVaranda'] as c
 const FUMACA_A_MAIS = { sobrado: 83, casarao: 97 } as const;
 /** Onde fica cada detalhe do nível 6 em diante, na ordem. O terceiro são as luzes do alpendre, no apoio da casa. */
 export const LUGARES_DOS_DETALHES: readonly Ponto[] = [
-  { x: 10.4, y: 11.4 }, { x: 8.7, y: 11.5 }, CASA, { x: 10.9, y: 6.4 }, { x: 2.4, y: 11.4 },
-  { x: 5.7, y: 5.6 }, { x: 6.6, y: 8.6 }, { x: 11.2, y: 4.4 }, { x: 9.4, y: 8.7 }, { x: 11.4, y: 8.9 },
+  { x: 4.6, y: 11.5 }, { x: 8.7, y: 11.5 }, CASA, { x: 10.9, y: 6.4 }, { x: 2.4, y: 11.4 },
+  { x: 10.4, y: 11.4 }, { x: 6.6, y: 8.6 }, { x: 11.2, y: 4.4 }, { x: 9.4, y: 8.7 }, { x: 11.4, y: 8.9 },
 ];
 /** A cor do detalhe `i` com a casa neste nível: `null` enquanto não chegou. */
 export function corDoDetalhe(casa: NivelDaCasa, i: number): 0 | 1 | 2 | null {
