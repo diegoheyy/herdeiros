@@ -7,9 +7,11 @@ import {
   comLote,
   comoTempoDeJogo,
   eEstrada,
+  QUINTAL_PADRAO,
   loteDoQuadrado,
   loteGuardado,
   mesmoLugar,
+  noQuintalDaCasa,
   quartoDoQuadrado,
   sortear,
   tempoDeJogo,
@@ -96,7 +98,7 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
- * | `sede.ts` | quintal maior e prédios da casa que mudam de lugar |
+ * | `sede.ts` | prédios da casa que mudam de lugar |
  * | `pausa.ts` | o que se pode fazer com o tempo parado |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
@@ -360,7 +362,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       }
 
       case 'pintarArea':
-        return comAjudante(estado, acao, ({ setor: _, ...a }) => ({ ...a, area: [...new Set(acao.area)] }));
+        return comAjudante(estado, acao, ({ setor: _, ...a }) => ({ ...a, area: [...new Set(acao.area)].filter((q) => !QUINTAL_PADRAO.includes(q)) }));
 
       case 'melhorarAjudante': {
         const custo = precoDaVelocidade(estado, acao.ajudante);
@@ -471,6 +473,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
         viagem: null,
         lotes: { [chaveDoLote(primeiro)]: primeiro },
+        sede: { quintal: [], predios: {} },
       };
     },
 
@@ -648,7 +651,8 @@ function trabalhar(
 
   for (const alvo of acao.alvos) {
     const quadrado = rascunho.ler(alvo);
-    if (!quadrado) continue;
+    // No quintal da casa não se trabalha, mas a fruta da árvore que já estava lá se colhe.
+    if (!quadrado && !(noQuintalDaCasa(alvo) && arvores && arvoreEm(arvores, alvo) >= 0)) continue;
     emTerraDoJogador = true;
     if (fora.has(`${alvo.x},${alvo.y}`)) {
       const n = acao.tipo === 'colher' && arvores ? arvoreEm(arvores, alvo) : -1;
@@ -664,19 +668,21 @@ function trabalhar(
       eventos.push({ tipo: 'colheuFruta', arvore: arvore.tipo, onde: { x: arvore.x, y: arvore.y }, quantidade });
       continue;
     }
+    if (!quadrado) continue;
     const motivo = noQuadrado(rascunho, quadrado, alvo, acao, faseDaPlanta, agora, cabe, bolsa, eventos, ligada.bonus.get(quartoDe(alvo)) ?? 0);
     recusa ??= motivo;
   }
 
   // Mão grande na beirada pega um pedaço do vizinho: só reclama se NADA do que tocou é do jogador.
-  // Na sede não há o que comprar, então também não reclama.
+  // No quintal da casa não há o que comprar, então também não reclama.
   // Na estrada também não: ela não é de ninguém.
-  if (!emTerraDoJogador && acao.alvos.some((a) => !eEstrada(a) && !mesmoLugar(loteDoQuadrado(a), LOTE_DA_SEDE))) {
+  if (!emTerraDoJogador && acao.alvos.some((a) => !eEstrada(a) && !noQuintalDaCasa(a))) {
     recusa = acao.alvos.some((a) => quartoDoQuadrado(a) !== null) ? 'quartoDeOutro' : 'loteDeOutro';
   }
   if (recusa) eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: recusa });
   const trabalhado = rascunho.pronto();
-  const pronto = arvores === estado.campo?.arvores ? trabalhado : { ...trabalhado, campo: { ...estado.campo!, arvores: arvores! } };
+  // Só fruta não muda quadrado nenhum, e o rascunho devolveria o cesto de antes.
+  const pronto = arvores === estado.campo?.arvores ? trabalhado : { ...trabalhado, cesto: rascunho.cesto, campo: { ...estado.campo!, arvores: arvores! } };
   const { bichos } = pronto;
   if (!bichos || (bolsa.adubo === bichos.adubo && !bolsa.mel)) return pronto;
   return { ...pronto, bichos: comMel({ ...bichos, adubo: bolsa.adubo }, bolsa.mel) };

@@ -2,12 +2,12 @@ import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
   LADO_DO_PREDIO,
-  LOTE_DA_SEDE,
   abrirChave,
   chaveDoLote,
   eEstrada,
   indiceNoLote,
   loteDoQuadrado,
+  noQuintalDaCasa,
   quadradoDoQuarto,
   type Ajudante,
   type Arvore,
@@ -63,7 +63,7 @@ export const arvoreEm = (arvores: readonly Arvore[], q: EnderecoQuadrado): numbe
 
 type ComObras = Pick<Estado, 'bichos' | 'campo' | 'industria' | 'sede'>;
 
-/** Onde não se planta: tudo o que está construído, e o quintal. */
+/** Onde não se planta: tudo o que está construído, e os pedaços a mais do quintal (o da casa nem é terra do jogador). */
 export function foraDoUso(estado: ComObras): ReadonlySet<string> {
   const obras = ocupadosPorObra(estado);
   if (!estado.sede?.quintal.length) return obras;
@@ -72,7 +72,7 @@ export function foraDoUso(estado: ComObras): ReadonlySet<string> {
   return casas;
 }
 
-/** Onde não se constrói: bichos, caixas, fábricas, prédios da casa, estradas e árvores. No quintal pode. */
+/** Onde não se constrói: bichos, caixas, fábricas, prédios da casa, estradas e árvores. Nos pedaços a mais do quintal pode. */
 export function ocupadosPorObra({ bichos, campo, industria, sede }: ComObras): ReadonlySet<string> {
   const dosBichos = ocupados(bichos);
   const dasFabricas = quadradosDasFabricas(industria);
@@ -93,11 +93,8 @@ const VIZINHOS = [
   [0, -1],
 ] as const;
 
-/** A estrada sem fim e o chão da sede: dali sai a estrada do jogador. */
-const eDaSede = (q: EnderecoQuadrado): boolean => {
-  const lote = loteDoQuadrado(q);
-  return eEstrada(q) || (lote.x === LOTE_DA_SEDE.x && lote.y === LOTE_DA_SEDE.y);
-};
+/** A estrada sem fim e o quintal da casa: dali sai a estrada do jogador. */
+const eDaSede = (q: EnderecoQuadrado): boolean => eEstrada(q) || noQuintalDaCasa(q);
 
 export interface Ligacao {
   /** Cada quadrado de estrada ligado à sede, com o tanto de passos até lá. */

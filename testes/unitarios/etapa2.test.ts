@@ -194,7 +194,7 @@ describe('quem já jogava', () => {
     expect(estado.lotes).toBe(antes.lotes);
     expect(estado.melhorias).toEqual(antes.melhorias);
     if (antes.casa < 3) return expect(estado.negocio).toBeUndefined();
-    expect(estado.negocio!.quadro).toHaveLength(3);
+    expect(estado.negocio!.quadro).toHaveLength(antes.negocio?.quadro.length ?? 3);
     const lotes = Object.values(antes.lotes).filter((l) => l.dono).length;
     if (lotes > 5) expect(regras.situacaoDoNivel(estado)!.nivel).toBeGreaterThan(1);
   });

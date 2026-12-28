@@ -5,6 +5,7 @@ import {
   abrirChave,
   comoTempoDeJogo,
   eEstrada,
+  QUINTAL_PADRAO,
   indiceNoLote,
   limparNome,
   quadradoDoQuarto,
@@ -108,10 +109,10 @@ export function previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado
   };
 }
 
-/** Um quarto onde dá para ter setor: de um lote do jogador (e comprado, no lote da casa). */
+/** Um quarto onde dá para ter setor: de um lote do jogador (e comprado, no primeiro lote), fora do quintal da casa. */
 export const quartoDoJogador = (estado: Estado, quarto: ChaveQuarto): boolean => {
   const { x, y, q } = abrirChave(quarto);
-  return !!estado.lotes[`${x},${y}`]?.dono && (x !== 0 || y !== 0 || !!estado.quartos[q]);
+  return !!estado.lotes[`${x},${y}`]?.dono && !QUINTAL_PADRAO.includes(quarto) && (x !== 0 || y !== 0 || !!estado.quartos[q]);
 };
 
 /** Muda o serviço: larga o que fazia e recomeça na hora. */

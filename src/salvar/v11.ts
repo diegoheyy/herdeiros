@@ -46,11 +46,11 @@ import {
   type QuartosDoJogador,
   type Viagem,
 } from '../contratos';
-import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
+import { DADOS_DAS_CULTURAS, SUCATA, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 10 do progresso salvo. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 11 do progresso salvo. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
@@ -104,8 +104,8 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V10: FormatoDeProgresso = {
-  versao: 10,
+export const FORMATO_V11: FormatoDeProgresso = {
+  versao: 11,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -143,6 +143,8 @@ export const FORMATO_V10: FormatoDeProgresso = {
     8: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     // Tudo continua no lugar de nascença.
     9: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // O quintal vem de graça: volta o que se pagou por ele, e o chão novo da casa fica livre.
+    10: comQuintalDeGraca,
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
@@ -240,6 +242,73 @@ function abrirAEstrada(lotes: ProgressoBruto['lotes']): { livres: ProgressoBruto
     }),
   );
   return { livres, devolvido };
+}
+
+/** O quintal da versão 11. Fica escrito aqui: conversão publicada não muda, mesmo que o jogo mude. */
+const QUINTAL_DA_V11: readonly string[] = ['1,-1:0', '1,-1:2', '0,-2:2', '0,-2:3', '1,-2:2'];
+
+interface AjudanteV10 {
+  funcao: string | null;
+  area: string[];
+  setor?: number;
+  tarefa: { onde: string } | null;
+  cursor: number;
+}
+
+/**
+ * Da versão 10 para a 11:
+ * - os pedaços comprados são devolvidos pelo preço que custaram, e os de fora do padrão continuam sendo quintal;
+ * - no chão novo da casa, a planta é paga pelo valor da colheita, a tralha vira sucata e o mato some;
+ * - as áreas de trabalho perdem esses quartos; área que fica vazia acaba, e quem estava nela fica sem serviço;
+ * - curral, fábrica, árvore, caixa, rua e prédio mudado não se mexem.
+ */
+function comQuintalDeGraca({ cabecalho, lotes }: ProgressoBruto): Pick<ProgressoBruto, 'cabecalho' | 'lotes'> {
+  const antes = cabecalho as CabecalhoV7;
+  const comprados: readonly string[] = antes.sede?.quintal ?? [];
+  let moedas = antes.moedas;
+  for (let n = 1; n <= comprados.length; n++) moedas += Math.round((1500 * n ** 1.5) / 10) * 10;
+
+  const livres = Object.fromEntries(
+    Object.entries(lotes).map(([chave, salvo]) => {
+      const lote = salvo as LoteV2;
+      const quartos = QUINTAL_DA_V11.filter((q) => q.startsWith(`${chave}:`)).map((q) => Number(q.slice(-1)));
+      if (!quartos.length || !Array.isArray(lote?.mapa) || !Array.isArray(lote.tipos)) return [chave, salvo];
+      const mapa = lote.mapa.map((tipo, i) => {
+        if (!quartos.includes((i % 12 < 6 ? 0 : 1) + (i < 72 ? 0 : 2))) return tipo;
+        const { planta, tralha } = lote.tipos[tipo] ?? {};
+        if (lote.dono && planta) moedas += DADOS_DAS_CULTURAS[umDe(TODAS_AS_CULTURAS, planta.cultura, chave)].venda;
+        if (lote.dono && tralha) moedas += SUCATA[umDe(TRALHAS, tralha, chave)];
+        return lote.tipos.length;
+      });
+      return [chave, { ...lote, tipos: [...lote.tipos, { chao: 'limpo' }], mapa }];
+    }),
+  );
+
+  const fica = (q: string) => !QUINTAL_DA_V11.includes(q);
+  const campo = antes.campo as unknown as { setores: { id: number; quartos: string[] }[] } | undefined;
+  const setores = campo?.setores.map((s) => ({ ...s, quartos: s.quartos.filter(fica) })).filter((s) => s.quartos.length);
+  const gente = antes.gente as unknown as { ajudantes: AjudanteV10[] } | undefined;
+  const ajudantes = gente?.ajudantes.map((a) => {
+    const naArea = a.area.filter(fica);
+    const noQuintal = a.tarefa !== null && !fica(a.tarefa.onde);
+    if (naArea.length === a.area.length && !noQuintal) return a;
+    if (a.area.length && !naArea.length) {
+      const { setor: _, ...resto } = a;
+      return { ...resto, funcao: null, area: [], tarefa: null, cursor: 0 };
+    }
+    return { ...a, area: naArea, tarefa: noQuintal ? null : a.tarefa, cursor: 0 };
+  });
+
+  return {
+    cabecalho: {
+      ...antes,
+      moedas,
+      ...(campo && { campo: { ...campo, setores } }),
+      ...(gente && { gente: { ...gente, ajudantes } }),
+      sede: { predios: {}, ...antes.sede, quintal: comprados.filter(fica) },
+    },
+    lotes: livres,
+  };
 }
 
 function guardarQuadrado({ chao, tralha, planta, adubo }: Quadrado): QuadradoV2 {

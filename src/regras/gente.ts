@@ -4,6 +4,7 @@ import {
   abrirChave,
   comoTempoDeJogo,
   eEstrada,
+  QUINTAL_PADRAO,
   quadradoDoIndice,
   type Ajudante,
   type Arvore,
@@ -448,6 +449,7 @@ class Conta {
   }
 
   private pedaco(chave: ChaveQuarto): Pedaco | null {
+    if (QUINTAL_PADRAO.includes(chave)) return null; // no quintal da casa ninguém trabalha
     const { x, y, q } = abrirChave(chave);
     const grade = this.grade(x, y);
     return grade && { chave, grade, indices: INDICES[q]!, q };
