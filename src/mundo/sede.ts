@@ -1,5 +1,5 @@
 import { Container, Text, type Sprite } from 'pixi.js';
-import { direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
+import { DETALHES_DA_CASA, NIVEL_DO_CAMINHAO, NIVEL_DO_SOBRADO, direcaoDoPasso, paraMundo, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
 import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
@@ -24,7 +24,19 @@ const DO_ALOJAMENTO = 0.7;
 /** O paiol troca de tamanho a cada tantas melhorias. */
 export const tamanhoDoPaiol = (nivel: number): 1 | 2 | 3 => (nivel < 10 ? 1 : nivel < 30 ? 2 : 3);
 
-const CASAS: Readonly<Record<NivelDaCasa, NomeDaFigura>> = { 1: 'cenario/barraco', 2: 'cenario/casinha', 3: 'cenario/casaVaranda' };
+const CASAS = ['cenario/barraco', 'cenario/casinha', 'cenario/casaVaranda'] as const satisfies readonly NomeDaFigura[];
+/** A chaminé das casas de dois andares é mais alta: quanto a fumaça sobe, em unidades do mundo. */
+const FUMACA_A_MAIS = { sobrado: 83, casarao: 97 } as const;
+/** Onde fica cada detalhe do nível 6 em diante, na ordem. O terceiro são as luzes do alpendre, no apoio da casa. */
+export const LUGARES_DOS_DETALHES: readonly Ponto[] = [
+  { x: 10.4, y: 11.4 }, { x: 8.7, y: 11.5 }, CASA, { x: 10.9, y: 6.4 }, { x: 2.4, y: 11.4 },
+  { x: 5.7, y: 5.6 }, { x: 6.6, y: 8.6 }, { x: 11.2, y: 4.4 }, { x: 9.4, y: 8.7 }, { x: 11.4, y: 8.9 },
+];
+/** A cor do detalhe `i` com a casa neste nível: `null` enquanto não chegou. */
+export function corDoDetalhe(casa: NivelDaCasa, i: number): 0 | 1 | 2 | null {
+  const depois = casa - NIVEL_DO_CAMINHAO - 1 - i;
+  return depois < 0 ? null : ((Math.floor(depois / DETALHES_DA_CASA) % 3) as 0 | 1 | 2);
+}
 
 /** O que a fazenda diz sobre a sede agora. */
 export interface VidaNaSede {
@@ -41,11 +53,13 @@ export interface VidaNaSede {
   readonly esterqueira?: boolean;
   /** As folhas dos bichos já chegaram. */
   readonly folhaNova?: boolean;
+  /** A folha da casa grande já chegou. */
+  readonly folhaGrande?: boolean;
   /** Tamanho do paiol; `null` antes de os pedidos abrirem (e aí também não há quadro). */
   readonly paiol: 1 | 2 | 3 | null;
 }
 
-export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento' | 'esterqueira';
+export type Construcao = 'casa' | 'galinheiro' | 'paiol' | 'quadro' | 'alojamento' | 'esterqueira' | `detalhe${number}`;
 
 export interface SedeNoMapa {
   /** Troca casa, galinheiro, ninho e comedouro pelo que a fazenda diz. Devolve se mudou alguma coisa. */
@@ -97,6 +111,9 @@ export function montarSede(
   const quadro = lugar(QUADRO);
   const alojamento = lugar(ALOJAMENTO);
   const esterqueira = lugar(ESTERQUEIRA);
+  const detalhes = LUGARES_DOS_DETALHES.map(lugar);
+  // As luzes ficam na frente do casarão, e não atrás dele.
+  detalhes[2]!.corpo.zIndex = CASA.x + CASA.y + 0.02;
   const construcoes = { casa, galinheiro, paiol, quadro, alojamento, esterqueira };
   /** Um prédio só: o número diz quantas vezes cresceu. */
   const quantosAlojamentos = new Text({ text: '', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 8, join: 'round' } } });
@@ -186,7 +203,14 @@ export function montarSede(
       if (agora === chave) return false;
       chave = agora;
       vida = nova;
-      casa(figuras.peca(CASAS[nova.casa]));
+      const alta = nova.casa < NIVEL_DO_SOBRADO || !nova.folhaGrande ? null : nova.casa === NIVEL_DO_SOBRADO ? 'sobrado' : 'casarao';
+      casa((alta && figuras.enfeite(`cenario/${alta}`)) || figuras.peca(CASAS[Math.min(3, nova.casa) - 1]!));
+      fumaca.position.y = paraMundo(CASA).y - (alta ? FUMACA_A_MAIS[alta] : 0);
+      detalhes.forEach((detalhe, i) => {
+        const cor = nova.folhaGrande ? corDoDetalhe(nova.casa, i) : null;
+        const peca = cor === null ? null : figuras.enfeite(`cenario/detalhe${i + 1}` as NomeDaFigura, { variacao: cor / 3 + 0.01 });
+        detalhe(peca ?? { ...nada, sombra: null, sobre: [] });
+      });
       galinheiro(figuras.peca(nova.arrumado ? 'cenario/galinheiro' : 'cenario/galinheiroVelho'));
       ninho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
       comedouro(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
@@ -210,7 +234,7 @@ export function montarSede(
       return true;
     },
     mexer,
-    construcao: (qual) => construcoes[qual],
+    construcao: (qual) => (qual.startsWith('detalhe') ? detalhes[Number(qual.slice(7))]! : construcoes[qual as keyof typeof construcoes]),
     ninho: ninho.corpo,
     medir(ovos, pedido) {
       let mudou = encher(figuras, anelDoPedido, pedido);

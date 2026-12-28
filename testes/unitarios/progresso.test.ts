@@ -71,7 +71,7 @@ describe('progresso salvo', () => {
       { quartos: [true, true, true] },
       { quartos: [1, 0, 0, 0] },
       { casa: 0 },
-      { casa: 4 },
+      { casa: 0 }, { casa: 3.5 },
       { casa: undefined },
       { sementes: { ovo: 1 } },
       { galinheiro: undefined },

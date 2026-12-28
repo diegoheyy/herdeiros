@@ -21,7 +21,8 @@ export const MINUTOS_DE_RESERVA = 2;
 /** Da porteira até começar. */
 export const SEGUNDOS_DE_CHEGADA = 12;
 
-export const VAGAS_DA_CASA: Readonly<Record<NivelDaCasa, number>> = { 1: 0, 2: 1, 3: 3 };
+export const VAGAS_DA_CASA: Readonly<Record<number, number>> = { 1: 0, 2: 1, 3: 3, 4: 5 };
+export const vagasDaCasa = (casa: NivelDaCasa): number => VAGAS_DA_CASA[Math.min(4, casa)]!;
 export const VAGAS_POR_ALOJAMENTO = 2;
 
 /** Preço do próximo = PRECO x (1 + SUBIDA) ^ (quantos já tem). */

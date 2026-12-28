@@ -19,12 +19,12 @@ import {
   SEGUNDOS_ATE_OS_PRIMEIROS,
   TAMANHO_DO_PEDIDO,
   UNIDADES_QUE_DAO_XP,
-  VAGAS_NO_QUADRO,
+  vagasNoQuadro,
   XP_DO_PEDIDO,
   XP_JA_CONQUISTADA,
   XP_POR_UNIDADE_DO_PEDIDO,
 } from '../dados';
-import { precoComum } from './mercado';
+import { comBonus, precoComum } from './mercado';
 import { culturasLiberadas } from './niveis';
 import { cabeNoPaiol, estoque } from './paiol';
 
@@ -80,12 +80,20 @@ export function negocioNovo(estado: Estado, agora: TempoDeJogo): Negocio {
     quadro: [],
     vendas: {},
   };
-  const quadro = Array.from({ length: VAGAS_NO_QUADRO }, (_, numero) => ({
+  const quadro = Array.from({ length: vagasNoQuadro(estado.casa) }, (_, numero) => ({
     numero,
-    chegaEm: comoTempoDeJogo(agora + SEGUNDOS_ATE_OS_PRIMEIROS[numero]! * 1000),
+    chegaEm: comoTempoDeJogo(agora + (SEGUNDOS_ATE_OS_PRIMEIROS[numero] ?? SEGUNDOS_ATE_OS_PRIMEIROS.at(-1)!) * 1000),
     pedido: gerarPedido(estado, base, numero),
   }));
   return { ...base, quadro };
+}
+
+/** O quadro com mais uma vaga, que chega em `segundos`. */
+export function comVagaNova(estado: Estado, agora: TempoDeJogo, segundos: number): Negocio {
+  const negocio = estado.negocio!;
+  const numero = Math.max(...negocio.quadro.map((v) => v.numero)) + 1;
+  const nova: VagaDoQuadro = { numero, chegaEm: comoTempoDeJogo(agora + segundos * 1000), pedido: gerarPedido(estado, negocio, numero) };
+  return { ...negocio, quadro: [...negocio.quadro, nova] };
 }
 
 /** O quadro com outro pedido nesta vaga, que chega em `segundos`. */
@@ -111,5 +119,5 @@ export function faltaPara(estado: Estado, itens: Produtos): Produtos {
 }
 
 export function pedidosNoQuadro(estado: Estado, agora: TempoDeJogo): readonly PedidoNoQuadro[] {
-  return (estado.negocio?.quadro ?? []).map((v) => ({ ...v, jaChegou: agora >= v.chegaEm, falta: faltaPara(estado, v.pedido.itens) }));
+  return (estado.negocio?.quadro ?? []).map((v) => ({ ...v, pedido: { ...v.pedido, moedas: comBonus(estado, v.pedido.moedas) }, jaChegou: agora >= v.chegaEm, falta: faltaPara(estado, v.pedido.itens) }));
 }

@@ -1,6 +1,5 @@
 import { type IdMelhoria,
   FERRAMENTAS,
-  PRODUTOS,
   TODAS_AS_CULTURAS,
   LOTE_DA_SEDE,
   MELHORIAS,
@@ -420,7 +419,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const valor = noCesto === 0 ? 0 : negocio ? regras.valorDaVenda(estado, agora) : regras.valorDoCesto(estado);
     escrever(ganhoDaVenda, noCesto === 0 ? '' : `+${numero(valor)}`);
     // A seta diz se hoje se paga mais ou menos que o comum.
-    const comum = negocio ? PRODUTOS.reduce((s, p) => s + regras.precoDeVenda(p) * (estado.cesto[p] ?? 0), 0) : 0;
+    const comum = negocio ? regras.valorDoCesto(estado) : 0;
     const seta = !negocio || noCesto === 0 ? '' : valor > comum * 1.03 ? 'sobe' : valor < comum * 0.97 ? 'desce' : '';
     if (setaDaVenda.dataset['seta'] !== seta) {
       setaDaVenda.dataset['seta'] = seta;

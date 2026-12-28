@@ -1,5 +1,5 @@
 import { CAVALO_DE_PAU_MS, type Jogo } from '../contratos';
-import { SEGUNDOS_DA_VIAGEM } from '../dados/melhorias';
+import { segundosDaViagem } from '../dados/melhorias';
 import { criarPartitura } from './partitura';
 import { preferenciaDoSom } from './preferencia';
 import { RECEITAS, mesa, passarinho, vento, type NomeDoSom } from './receitas';
@@ -111,7 +111,7 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
       if (acao.tipo === 'desfazer') return tocar('desfazer');
       if (eventos.some((e) => e.tipo === 'caminhoneteSaiu')) {
         clearTimeout(chegada);
-        chegada = setTimeout(() => jogo.estado.viagem && tocar('chegada'), SEGUNDOS_DA_VIAGEM * 1000 - CAVALO_DE_PAU_MS);
+        chegada = setTimeout(() => jogo.estado.viagem && tocar('chegada'), segundosDaViagem(jogo.estado.casa) * 1000 - CAVALO_DE_PAU_MS);
       }
       if (eventos.length === 0) return;
       for (const nota of partitura(eventos, performance.now())) tocar(nota.som, nota.passo, nota.depois);

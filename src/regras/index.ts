@@ -28,14 +28,15 @@ import {
   type TempoDeJogo,
 } from '../contratos';
 import {
-  CASA_LIBERA,
+  casaLibera,
+  vagasNoQuadro,
   DADOS_DAS_CULTURAS,
   MOEDAS_NO_COMECO,
   COLHEITAS_ADUBADAS,
   MOEDAS_POR_XP,
   RENDE_RACAO,
   SEGUNDOS_ATE_NOVO_PEDIDO,
-  SEGUNDOS_DA_VIAGEM,
+  segundosDaViagem,
   SEGUNDOS_DE_CHEGADA,
   VENDE_ACIMA_DE,
   SUCATA,
@@ -46,10 +47,10 @@ import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, ocupados
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
-import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
+import { comBonus, precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
-import { comPedidoNovo, faltaPara, negocioNovo, pedidosNoQuadro } from './pedidos';
+import { comPedidoNovo, comVagaNova, faltaPara, negocioNovo, pedidosNoQuadro } from './pedidos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import {
   alcance,
@@ -86,7 +87,7 @@ import { comCaminhoneteDeVolta, voltaEm } from './viagem';
 export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false }) => {
   const oferta = (estado: Estado) => ofertaDeLicenca(estado, etapa4);
   const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
-  const duracaoDaViagem = SEGUNDOS_DA_VIAGEM * 1000;
+  const duracaoDaViagem = ({ casa }: Estado): number => segundosDaViagem(casa) * 1000;
   const lote: Regras['lote'] = (estado, endereco) =>
     loteGuardado(estado, endereco) ?? gerarLote(estado.semente, endereco);
 
@@ -164,7 +165,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const vaga = etapa2 ? estado.negocio?.quadro[acao.vaga] : undefined;
         if (!vaga || agora < vaga.chegaEm) return recusar('pedidoIndisponivel');
         if (estado.viagem) return recusar('caminhoneteFora');
-        const { itens, moedas, experiencia } = vaga.pedido;
+        const { itens, experiencia } = vaga.pedido;
+        const moedas = comBonus(estado, vaga.pedido.moedas);
         if (somar(faltaPara(estado, itens)) > 0) return recusar('faltaProduto');
         eventos.push({ tipo: 'entregouPedido', vaga: acao.vaga }, { tipo: 'caminhoneteSaiu', itens, moedas });
         const sem = semOsItens(estado, itens);
@@ -252,7 +254,9 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { nivel, preco: custo } = proxima;
         if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'melhorouCasa', nivel, custo });
-        return { ...estado, moedas: estado.moedas - custo, casa: nivel };
+        const maior = { ...estado, moedas: estado.moedas - custo, casa: nivel };
+        // O sobrado traz mais um pedido ao quadro.
+        return maior.negocio && maior.negocio.quadro.length < vagasNoQuadro(nivel) ? { ...maior, negocio: comVagaNova(maior, tempoDeJogo(estado.relogio, acao.em), SEGUNDOS_ATE_NOVO_PEDIDO.entregue) } : maior;
       }
 
       case 'contratar': {
@@ -368,7 +372,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       }
 
       default: {
-        const liberadas = etapa2 ? culturasLiberadas(estado) : CASA_LIBERA[estado.casa].culturas;
+        const liberadas = etapa2 ? culturasLiberadas(estado) : casaLibera(estado.casa).culturas;
         const depois = trabalhar(estado, acao, crescimento.faseDaPlanta, liberadas, eventos);
         if (!etapa2 || !depois.negocio || acao.tipo !== 'colher') return depois;
         const colhidas = eventos.reduce((n, e) => n + (e.tipo === 'colheu' ? e.quantidade : 0), 0);
@@ -409,7 +413,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
       const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
-      const comMoeda = comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem, eventos);
+      const comMoeda = comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos);
       const depois = comBichosComendo(comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
       return { estado: comAjudaDaVizinha(depois, eventos), eventos };
     },
@@ -438,14 +442,14 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       const quarto = `${lote.x},${lote.y}:${(x < 6 ? 0 : 1) + (y < 6 ? 0 : 2)}` as `${number},${number}:${0 | 1 | 2 | 3}`;
       return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
     },
-    viagemVoltaEm: ({ viagem }) => viagem && voltaEm(viagem, duracaoDaViagem),
+    viagemVoltaEm: (estado) => estado.viagem && voltaEm(estado.viagem, duracaoDaViagem(estado)),
     precoDoLote,
     precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),
     alcance: (estado, ferramenta) => alcance(estado, ferramenta),
     tamanhoDoCesto,
     eDoJogador,
     precoDoQuarto,
-    casaLibera: (nivel) => CASA_LIBERA[nivel],
+    casaLibera,
     proximaCasa,
     precoDaGalinha,
     situacaoDaGalinha,
@@ -651,6 +655,7 @@ function semSaida(estado: Estado): boolean {
   );
 }
 
-function valorDoCesto({ cesto }: Estado): number {
-  return PRODUTOS.reduce((soma, p) => soma + precoComum(p) * (cesto[p] ?? 0), 0);
+function valorDoCesto(estado: Estado): number {
+  const { cesto } = estado;
+  return comBonus(estado, PRODUTOS.reduce((soma, p) => soma + precoComum(p) * (cesto[p] ?? 0), 0));
 }

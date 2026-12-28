@@ -39,18 +39,18 @@ import {
   SALARIO,
   SEGUNDOS_DA_TAREFA,
   SEGUNDOS_ATE_NOVO_PEDIDO,
-  SEGUNDOS_DA_VIAGEM,
+  segundosDaViagem,
   SEGUNDOS_DE_ESPERA,
   SUBIDA_DA_VELOCIDADE,
   SUBIDA_DO_AJUDANTE,
   SUBIDA_DO_ALOJAMENTO,
   SUCATA,
-  VAGAS_DA_CASA,
+  vagasDaCasa,
   VAGAS_POR_ALOJAMENTO,
 } from '../dados';
 import { alimentarBichos, comMel, curtir, ocupados, produzir, proximoDosBichos, rendimento } from './bichos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
-import { precoComum, valorDaVenda, vendasDepois } from './mercado';
+import { comBonus, precoComum, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia } from './niveis';
 import { cabeNoPaiol, semOsItens, somar } from './paiol';
 import { comPedidoNovo } from './pedidos';
@@ -67,7 +67,6 @@ const DURA = SEGUNDOS_DA_TAREFA * 1000;
 const PAGA = SALARIO;
 const CULTURAS = DADOS_DAS_CULTURAS;
 const ESPERA = SEGUNDOS_DE_ESPERA * 1000;
-const VIAGEM = SEGUNDOS_DA_VIAGEM * 1000;
 /** Só o que terminou há pouco vira evento: o resto ninguém viu acontecer. */
 const RECENTE = 3000;
 const NO_QUARTO = LADO_DO_QUARTO * LADO_DO_QUARTO;
@@ -94,7 +93,7 @@ export const podeSemear = (moedas: number, custo: number, reserva: number): bool
 export const SEMENTE_MAIS_BARATA = Math.min(...Object.values(CULTURAS_DOS_DADOS).map((c) => c.semente));
 
 export function vagasDeAjudante({ casa, gente }: Estado): number {
-  return VAGAS_DA_CASA[casa] + (gente?.alojamento ?? 0) * VAGAS_POR_ALOJAMENTO;
+  return vagasDaCasa(casa) + (gente?.alojamento ?? 0) * VAGAS_POR_ALOJAMENTO;
 }
 
 export function situacaoDaGente(estado: Estado): SituacaoDaGente {
@@ -248,7 +247,7 @@ class Conta {
       const t = vivo.terminaEm;
       if (t > agora) break;
       this.bichosAte(t);
-      if (this.viagem && this.viagem.saiuEm + VIAGEM <= t) this.chegarCaminhonete(eventos);
+      if (this.viagem && this.viagem.saiuEm + segundosDaViagem(this.estado.casa) * 1000 <= t) this.chegarCaminhonete(eventos);
       const fez = this.terminar(i, vivo, t, agora, eventos);
       if (fez) this.alimentar(t);
       this.comecar(vivo, t);
@@ -623,7 +622,8 @@ class Conta {
     const agora = comoTempoDeJogo(t);
     const vaga = this.pedidoCoberto(t);
     if (vaga >= 0) {
-      const { itens, moedas, experiencia } = this.negocio!.quadro[vaga]!.pedido;
+      const { itens, experiencia, moedas: pagos } = this.negocio!.quadro[vaga]!.pedido;
+      const moedas = comBonus(this.estado, pagos);
       const sem = semOsItens(this.vista(), itens);
       this.negocio = sem.negocio!;
       this.negocio = comPedidoNovo(this.vista(), vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue);
@@ -642,7 +642,7 @@ class Conta {
       this.guardado = somar(this.negocio.paiol);
       this.viagem = { saiuEm: agora, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) };
     } else {
-      moedas = Object.entries(itens).reduce((s, [p, n]) => s + precoComum(p as IdProduto) * n, 0);
+      moedas = comBonus(this.estado, Object.entries(itens).reduce((s, [p, n]) => s + precoComum(p as IdProduto) * n, 0));
       this.cesto = {};
       this.cestoCheio = 0;
       this.viagem = { saiuEm: agora, itens, moedas };

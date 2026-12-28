@@ -1,4 +1,4 @@
-import type { IdCultura } from '../contratos';
+import { NIVEL_DO_SOBRADO, type IdCultura } from '../contratos';
 
 /**
  * PEDIDOS, PAIOL, PREÇO, NÍVEIS E LICENÇAS (Etapa 2)
@@ -7,6 +7,8 @@ import type { IdCultura } from '../contratos';
  */
 
 export const VAGAS_NO_QUADRO = 3;
+/** Do sobrado em diante o quadro tem mais um. */
+export const vagasNoQuadro = (casa: number): number => VAGAS_NO_QUADRO + (casa >= NIVEL_DO_SOBRADO ? 1 : 0);
 /** O pedido paga isto vezes a venda comum. */
 export const PREMIO_DO_PEDIDO = 1.6;
 export const SEGUNDOS_ATE_NOVO_PEDIDO = { entregue: 30, trocado: 120 } as const;

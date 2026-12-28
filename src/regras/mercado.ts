@@ -16,6 +16,7 @@ import {
   UNIDADES_ATE_O_MINIMO,
   VENDA_DO_OVO,
   VENDA_DOS_BICHOS,
+  bonusDaCasa,
 } from '../dados';
 import { produtosDoJogador } from './pedidos';
 
@@ -70,8 +71,11 @@ export function valorDaVenda(estado: Estado, itens: Produtos, agora: TempoDeJogo
     const parte = (area(antes + n) - area(antes)) * (produto === procurado ? PRECO_NA_PROCURA : 1);
     soma += precoComum(produto) * parte;
   }
-  return Math.round(soma);
+  return comBonus(estado, soma);
 }
+
+/** O que a casa grande soma a cada venda. */
+export const comBonus = ({ casa }: Estado, moedas: number): number => Math.round(moedas * (1 + bonusDaCasa(casa)));
 
 export function vendasDepois(
   vendas: Readonly<Partial<Record<IdProduto, VendaRecente>>>,

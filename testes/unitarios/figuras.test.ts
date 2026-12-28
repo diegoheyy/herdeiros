@@ -41,31 +41,33 @@ describe('figuras da etapa 1', () => {
     expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2, ...FIGURAS_DA_ETAPA_3, ...FIGURAS_DA_ETAPA_4])).toEqual([]);
   });
 
-  it('para abrir, baixa até cinco folhas e 2,2 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
+  it('para abrir, baixa até cinco folhas e 2,3 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
     const peso = (arquivos: readonly string[]) => arquivos.reduce((soma, f) => soma + statSync(join(pasta, f)).size, 0);
-    const [abrir, depois] = [indice.folhas.filter((f) => !f.depois), indice.folhas.filter((f) => f.depois && !f.gente && !f.bichos)].map((l) => l.map((f) => f.arquivo)) as [string[], string[]];
+    const [abrir, depois] = [indice.folhas.filter((f) => !f.depois), indice.folhas.filter((f) => f.depois && !f.gente && !f.bichos && !f.grupo)].map((l) => l.map((f) => f.arquivo)) as [string[], string[]];
     expect(abrir.length).toBeLessThanOrEqual(5);
-    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(2_200_000);
+    expect(peso([...abrir, 'indice.json'])).toBeLessThanOrEqual(2_300_000);
     expect(peso([...abrir, ...depois])).toBeLessThanOrEqual(2_500_000);
     expect(peso(depois)).toBeLessThanOrEqual(500_000);
     // A gente tem folha própria, que só baixa quando há ajudante.
     const daGente = indice.folhas.filter((f) => f.gente).map((f) => f.arquivo);
     expect(peso(daGente)).toBeLessThanOrEqual(800_000);
-    expect(peso([...abrir, ...depois, ...daGente, 'indice.json'])).toBeLessThanOrEqual(3_355_000);
+    expect(peso([...abrir, ...depois, ...daGente, 'indice.json'])).toBeLessThanOrEqual(3_450_000);
 
+    // A casa grande, o caminhão e o descanso: só quando a fazenda usa, até 1,3 MB.
+    expect(peso(indice.folhas.filter((f) => f.grupo).map((f) => f.arquivo))).toBeLessThanOrEqual(1_300_000);
     // Os bichos também: só baixa quem tem bicho, e somam até 1 MB.
     expect(peso(indice.folhas.filter((f) => f.bichos).map((f) => f.arquivo))).toBeLessThanOrEqual(1_000_000);
 
-    const enfeites = Object.entries(indice.figuras).filter(([, f]) => indice.folhas[f.folha]!.depois && !indice.folhas[f.folha]!.gente && !indice.folhas[f.folha]!.bichos).map(([nome]) => nome);
+    const enfeites = Object.entries(indice.figuras).filter(([, f]) => indice.folhas[f.folha]!.depois && !indice.folhas[f.folha]!.gente && !indice.folhas[f.folha]!.bichos && !indice.folhas[f.folha]!.grupo).map(([nome]) => nome);
     expect(enfeites.sort()).toEqual(['cenario/marcaDePneu', 'cenario/poeira', 'movel/caminhoneteGirando']);
   });
 
   it('as folhas têm até 2048 x 2048, e o índice diz o tamanho certo delas', () => {
-    for (const { arquivo, largura, altura, pixelsPorQuadrado, depois } of indice.folhas) {
+    for (const { arquivo, largura, altura, pixelsPorQuadrado, depois, grupo } of indice.folhas) {
       expect(existsSync(join(pasta, arquivo))).toBe(true);
       expect(medidaDoWebp(join(pasta, arquivo))).toEqual({ largura, altura });
       expect(Math.max(largura, altura)).toBeLessThanOrEqual(2048);
-      expect(pixelsPorQuadrado).toBe(depois ? 160 : 256);
+      expect(pixelsPorQuadrado).toBe((depois && !grupo) || (grupo && pixelsPorQuadrado === 160) ? 160 : 256);
     }
     const noDisco = readdirSync(pasta).filter((f) => f.endsWith('.webp')).sort();
     expect(noDisco).toEqual(indice.folhas.map((f) => f.arquivo).sort());

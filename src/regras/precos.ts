@@ -16,9 +16,11 @@ import {
   type IdMelhoria,
   type IdQuarto,
   type NivelDaCasa,
+  NIVEL_DO_CAMINHAO,
+  NIVEL_DO_SOBRADO,
 } from '../contratos';
 import {
-  CASA_LIBERA,
+  CESTO_DO_CAMINHAO,
   CESTO_NO_COMECO,
   CESTO_POR_NIVEL,
   FOLGA_DO_COMECO,
@@ -26,7 +28,11 @@ import {
   NIVEIS_DA_MAO,
   NIVEIS_DO_CESTO,
   NIVEIS_DO_REGADOR,
+  FOLGA_DA_CASA,
   PRECO_DA_CASA,
+  PRECO_DO_SOBRADO,
+  SUBIDA_DA_CASA,
+  casaLibera,
   PRECO_DA_GALINHA,
   PRECO_DA_MELHORIA,
   PRECO_DOS_QUARTOS,
@@ -63,16 +69,17 @@ export function precoDoQuarto(estado: Estado, quarto: IdQuarto): number | null {
 }
 
 export function proximaCasa({ casa }: Estado): { nivel: NivelDaCasa; preco: number } | null {
-  if (casa === 3) return null;
-  const nivel = casa === 1 ? 2 : 3;
-  return { nivel, preco: PRECO_DA_CASA[nivel] };
+  const nivel = casa + 1;
+  if (nivel < NIVEL_DO_SOBRADO) return { nivel, preco: PRECO_DA_CASA[nivel]! };
+  const parte = (nivel - 3 + FOLGA_DA_CASA) / (1 + FOLGA_DA_CASA);
+  return { nivel, preco: redondo(PRECO_DO_SOBRADO * parte ** SUBIDA_DA_CASA) };
 }
 
 export function precoDaGalinha({ casa, galinheiro, negocio }: Estado): number | null {
   const tem = galinheiro.galinhas.length;
-  if (!galinheiro.arrumado || tem >= CASA_LIBERA[casa].galinhas + (negocio ? VAGAS_A_MAIS_DE_GALINHA : 0)) return null;
+  if (!galinheiro.arrumado || tem >= casaLibera(casa).galinhas + (negocio ? VAGAS_A_MAIS_DE_GALINHA : 0)) return null;
   // A primeira veio de graça.
-  const daCasa = Math.min(tem, CASA_LIBERA[casa].galinhas) - 1;
+  const daCasa = Math.min(tem, casaLibera(casa).galinhas) - 1;
   const aMais = tem - 1 - daCasa;
   return Math.round(PRECO_DA_GALINHA * (1 + SUBIDA_DA_GALINHA) ** daCasa * (1 + SUBIDA_DA_GALINHA_A_MAIS) ** aMais);
 }
@@ -103,5 +110,5 @@ export function alcance(estado: Estado, ferramenta: IdFerramenta): number {
 }
 
 export function tamanhoDoCesto(estado: Estado): number {
-  return CESTO_NO_COMECO + CESTO_POR_NIVEL * estado.melhorias.cesto;
+  return CESTO_NO_COMECO + CESTO_POR_NIVEL * estado.melhorias.cesto + (estado.casa >= NIVEL_DO_CAMINHAO ? CESTO_DO_CAMINHAO : 0);
 }

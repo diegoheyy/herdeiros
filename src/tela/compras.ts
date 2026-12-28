@@ -18,14 +18,18 @@ import {
   type IdMelhoria,
   type IdQuarto,
   type Regras,
+  DETALHES_DA_CASA,
+  NIVEL_DO_CAMINHAO,
+  NIVEL_DO_SOBRADO,
 } from '../contratos';
+import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
 import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
-import { NOME_DA_CASA, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
+import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
 
 /**
  * COMPRAS
@@ -138,15 +142,32 @@ function painelDoQuarto(quarto: IdQuarto, o: OpcoesDoPainel): HTMLElement | null
   );
 }
 
+/** O que o próximo nível da casa dá, em uma linha. */
+function oQueACasaDa(o: OpcoesDoPainel, nivel: number): string {
+  if (nivel < NIVEL_DO_SOBRADO) {
+    const antes = o.regras.casaLibera(o.estado.casa);
+    const depois = o.regras.casaLibera(nivel);
+    const novas = depois.culturas.filter((c) => !antes.culturas.includes(c)).map((c) => NOME_DA_CULTURA[c].toLowerCase());
+    return `Libera ${novas.join(' e ')} e até ${depois.galinhas} galinhas`;
+  }
+  if (nivel === NIVEL_DO_SOBRADO) {
+    const vagas = vagasDaCasa(nivel) - vagasDaCasa(nivel - 1);
+    return `Mais ${vagas} vagas de ajudante e um 4º pedido no quadro`;
+  }
+  if (nivel === NIVEL_DO_CAMINHAO) return `Vem o caminhão: o cesto leva mais ${CESTO_DO_CAMINHAO} e ele volta em ${SEGUNDOS_DO_CAMINHAO} s`;
+  const n = nivel - NIVEL_DO_CAMINHAO - 1;
+  const [artigo, nome] = DETALHES[n % DETALHES_DA_CASA]!;
+  const detalhe = n < DETALHES_DA_CASA ? `${artigo} ${nome}` : `${artigo} ${nome} ganha cor nova`;
+  const parte = (casa: number) => `${(100 * bonusDaCasa(casa)).toFixed(1).replace('.', ',').replace(',0', '')}%`;
+  return `${detalhe[0]!.toUpperCase()}${detalhe.slice(1)} · a venda passa a valer +${parte(nivel)}`;
+}
+
 /** A casa e as galinhas, na frente das melhorias: são o que mais muda a fazenda. */
 function linhasDaFazenda(o: OpcoesDoPainel): HTMLElement[] {
   const linhas: HTMLElement[] = [];
   const casa = o.regras.proximaCasa(o.estado);
   if (casa) {
-    const antes = o.regras.casaLibera(o.estado.casa);
-    const depois = o.regras.casaLibera(casa.nivel);
-    const novas = depois.culturas.filter((c) => !antes.culturas.includes(c)).map((c) => NOME_DA_CULTURA[c].toLowerCase());
-    linhas.push(linha('casa', NOME_DA_CASA[casa.nivel], `Libera ${novas.join(' e ')} e até ${depois.galinhas} galinhas`, botaoDePreco(casa.preco, 'Aumentar a casa', o, o.aoMelhorarCasa)));
+    linhas.push(linha('casa', nomeDaCasa(casa.nivel), oQueACasaDa(o, casa.nivel), botaoDePreco(casa.preco, 'Aumentar a casa', o, o.aoMelhorarCasa)));
   }
   const galinha = o.regras.precoDaGalinha(o.estado);
   if (galinha !== null) {

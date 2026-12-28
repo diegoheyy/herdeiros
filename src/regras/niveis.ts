@@ -1,5 +1,5 @@
 import { BICHOS, type Estado, type Evento, type IdCultura, type Negocio, type OfertaDeLicenca, type SituacaoDoNivel } from '../contratos';
-import { CASA_LIBERA, LICENCA_DO_BICHO, ORDEM_DAS_LICENCAS, PRECO_DAS_LICENCAS, XP_DOS_NIVEIS } from '../dados';
+import { casaLibera, LICENCA_DO_BICHO, ORDEM_DAS_LICENCAS, PRECO_DAS_LICENCAS, XP_DOS_NIVEIS } from '../dados';
 
 /** Nível é conta em cima da experiência; licença pendente é nível menos licenças compradas. */
 export function nivelDe(experiencia: number): number {
@@ -14,7 +14,7 @@ export function situacaoDoNivel({ negocio }: Estado): SituacaoDoNivel | null {
 }
 
 export function culturasLiberadas({ casa, negocio }: Estado): readonly IdCultura[] {
-  const daCasa = CASA_LIBERA[casa].culturas;
+  const daCasa = casaLibera(casa).culturas;
   return negocio?.licencas.length ? [...daCasa, ...negocio.licencas] : daCasa;
 }
 

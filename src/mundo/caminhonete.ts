@@ -20,7 +20,7 @@ export interface CaminhoneteNoMapa {
   readonly rua: Container;
   readonly corpo: Sprite;
   /** Põe a caminhonete onde `ondeVai` disser. Devolve se mudou alguma coisa. */
-  dirigir(onde: OndeVai, ms: number): boolean;
+  dirigir(onde: OndeVai, ms: number, caminhao?: boolean): boolean;
   /** Marca de pneu, poeira e o tranco da parada, `ha` ms depois de começar o cavalo de pau; `null` limpa. */
   rastro(ha: number | null): boolean;
 }
@@ -41,8 +41,8 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
   if (mourao) rua.addChild(sprite(mourao, paraMundo(PORTEIRA)));
   let desenhada = '';
   let tranco = 0;
-  const dirigir = ({ lugar, virada, sequencia, cheia, volta }: OndeVai, ms: number): boolean => {
-    const peca = (volta !== undefined && figuras.giro(volta)) || figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) });
+  const dirigir = ({ lugar, virada, sequencia, cheia, volta }: OndeVai, ms: number, caminhao = false): boolean => {
+    const peca = (volta !== undefined && figuras.giro(volta, caminhao)) || figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) }, caminhao);
     const p: Ponto = paraMundo(lugar);
     const agora = [p.x, p.y, peca.textura.uid, ...peca.sobre.map((r) => r.textura.uid)].join();
     if (agora === desenhada) return false;
