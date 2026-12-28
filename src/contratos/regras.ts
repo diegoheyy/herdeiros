@@ -1,6 +1,7 @@
 import type { Acao } from './acoes';
 import type { AvisoDeBicho, IdLugar, SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
+import type { PainelDoSetor, PreviaDaEstrada, SituacaoDoCampo } from './campo';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
 import type { SituacaoDaGente } from './gente';
@@ -62,6 +63,8 @@ export interface Regras {
   valorDoCesto(estado: Estado): number;
   /** Quando a caminhonete volta com a moeda. `null` se ela está na porteira. */
   viagemVoltaEm(estado: Estado): TempoDeJogo | null;
+  /** O mesmo para a carreta. */
+  carretaVoltaEm(estado: Estado): TempoDeJogo | null;
   /**
    * `null` quando não dá para comprar: já é do jogador, não encosta em nenhum lote dele, ou o lote
    * (0, 0) ainda não está inteiro.
@@ -116,6 +119,13 @@ export interface Regras {
   valorDaVenda(estado: Estado, agora: TempoDeJogo, itens?: Produtos): number;
   situacaoDoNivel(estado: Estado): SituacaoDoNivel | null;
   ofertaDeLicenca(estado: Estado): OfertaDeLicenca | null;
+
+  /** `null` sem a Etapa 5 ou antes dos pedidos. */
+  situacaoDoCampo(estado: Estado): SituacaoDoCampo | null;
+  painelDoSetor(estado: Estado, setor: number, agora: TempoDeJogo): PainelDoSetor | null;
+  /** O que a estrada desenhada faria, antes de confirmar. */
+  previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada;
+  podeArvore(estado: Estado, canto: EnderecoQuadrado): boolean;
 }
 
 export interface Resultado {
@@ -131,4 +141,6 @@ export type CriarRegras = (opcoes: {
   readonly etapa3?: boolean;
   /** Bichos e adubo. */
   readonly etapa4?: boolean;
+  /** Setores, estradas, pomar e veículos. */
+  readonly etapa5?: boolean;
 }) => Regras;

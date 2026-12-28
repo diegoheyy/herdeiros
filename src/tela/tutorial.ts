@@ -1,4 +1,5 @@
 import { tempoDeJogo, type CriarTela, type Evento, type IdFerramenta, type Ponto } from '../contratos';
+import { jaAdiantada } from './apresentar';
 import { el } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
@@ -196,6 +197,8 @@ export function criarTutorial(o: OpcoesDoTutorial) {
       const guardado = lembrar('tutorial');
       if (guardado === 'feito') return;
       const { estado } = o.jogo;
+      // Fazenda trazida para um aparelho que já tinha começado o tutorial: ele não volta por cima dela.
+      if (jaAdiantada(estado)) return guardar('tutorial', 'feito');
       const nova = !estado.quartos[1] && !estado.quartos[2] && estado.casa === 1 && !estado.galinheiro.arrumado && Object.keys(estado.lotes).length === 1 && estado.lotes['0,0']!.quadrados.every((q) => q.chao === 'mato');
       if (guardado !== null) comecar(Number(guardado) || 0, false);
       else if (nova) comecar(0, false);

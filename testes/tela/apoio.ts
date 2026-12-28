@@ -10,15 +10,16 @@ declare global {
 }
 
 /** Todo teste falha se a página reclamar de alguma coisa no console. */
-export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | null; comNovidades: boolean }>({
+export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | null; comNovidades: boolean; comTutorial: boolean }>({
   reclamacaoEsperada: [null, { option: true }],
   comNovidades: [false, { option: true }],
+  comTutorial: [false, { option: true }],
   semErros: [
-    async ({ page, reclamacaoEsperada, comNovidades }, use) => {
+    async ({ page, reclamacaoEsperada, comNovidades, comTutorial }, use) => {
       // Idem para as novidades da Etapa 2, que só o teste delas quer ver.
-      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco,contratar,funcao,area,bicho-licenca,bicho-por,bicho-racao,bicho-recolher,bicho-adubo'));
+      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco,contratar,funcao,area,bicho-licenca,bicho-por,bicho-racao,bicho-recolher,bicho-adubo,longe,estrada,trator,motorista,pomar,carreta,curral'));
       // O tutorial tem os seus testes nas regras. Aqui todos já passaram por ele.
-      await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
+      if (!comTutorial) await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
       const erros: string[] = [];
       page.on('pageerror', (erro) => erros.push(erro.message));
       page.on('console', (m) => {

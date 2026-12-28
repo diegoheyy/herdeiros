@@ -16,7 +16,7 @@
   // o.senta: sentado no chão. o.leva: o que tem na mão. o.fecha: olhos fechados. o.sobe: corpo mais alto ou baixo.
   M.mvpAjudante = (f, o) => {
     const r = ROUPAS[o.roupa], g0 = f.g, raiz = new THREE.Group(), corpo = new THREE.Group(); g0.add(raiz); raiz.add(corpo); raiz.rotation.y = GIRO[o.dir]; f.g = corpo;
-    const passo = o.passo ?? null, quica = passo === null ? (o.sobe || 0) : .028 * Math.abs(Math.sin(passo)), quadril = o.senta ? .15 : o.banco || o.cadeira ? .36 : .34 + quica;
+    const passo = o.passo ?? null, quica = passo === null ? (o.sobe || 0) : .028 * Math.abs(Math.sin(passo)), quadril = o.senta ? .15 : o.banco || o.cadeira || o.dirige ? .36 : .34 + quica;
     const MAD = '#c8a076';
     if (o.banco) { f.cil(0, 0, .25, .17, .06, '#dfc29a'); for (const [a, b] of [[.11, .11], [-.11, .11], [.11, -.11], [-.11, -.11]]) f.vara([a * .7, b * .7, .25], [a, b, .02], .024, MAD); }
     // cadeira de balanço: a cadeira e quem está nela balançam juntos
@@ -24,7 +24,7 @@
     if (o.vazio) { f.g = g0; return; }
     for (const s of [-1, 1]) { // pernas e botas
       const y = s * .1, id = s > 0 ? 7 : 8;
-      if (o.banco || o.cadeira) { f.vara([0, y, quadril], [.22, y * 1.2, quadril - .02], .088, r.calca, { cap: 1, id }); f.vara([.22, y * 1.2, quadril - .02], [.25, y * 1.25, .1], .08, r.calca, { cap: 1, id }); f.bola(.29, y * 1.25, .07, .11, .085, .065, BOTA, { id }); continue; }
+      if (o.banco || o.cadeira || o.dirige) { f.vara([0, y, quadril], [.22, y * 1.2, quadril - .02], .088, r.calca, { cap: 1, id }); f.vara([.22, y * 1.2, quadril - .02], [.25, y * 1.25, .1], .08, r.calca, { cap: 1, id }); f.bola(.29, y * 1.25, .07, .11, .085, .065, BOTA, { id }); continue; }
       if (o.senta) { f.vara([0, y, .15], [.27, y * 1.35, .1], .085, r.calca, { cap: 1, id }); f.bola(.33, y * 1.4, .1, .075, .08, .095, BOTA, { id }); continue; }
       const a = passo === null ? 0 : Math.sin(passo) * s * .15, z = passo === null ? 0 : Math.max(0, Math.cos(passo) * s) * .08;
       f.vara([0, y, quadril], [a, y, z + .1], .088, r.calca, { cap: 1, id }); f.bola(a + .04, y, z + .065, .12, .085, .068, BOTA, { id });

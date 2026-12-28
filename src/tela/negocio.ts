@@ -2,6 +2,7 @@ import {
   PRODUTOS,
   TODAS_AS_CULTURAS,
   tempoDeJogo,
+  type IdCultura,
   type IdProduto,
   type Produtos,
 } from '../contratos';
@@ -9,15 +10,15 @@ import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
 import { fichaEmIcones, vendePor } from './ficha';
-import { NOME_DA_CULTURA, numero } from './textos';
+import { NOME_DA_CULTURA, NOME_DA_FRUTA, numero } from './textos';
 
 /**
  * PEDIDOS, PAIOL, NÍVEL E LICENÇAS
  *
  * Os painéis da Etapa 2: tocar no quadro, no paiol ou na casa. Tudo o que é conta vem das regras.
  */
-const NOME_DO_QUE_NAO_E_PLANTA = { ovo: 'Ovo', leite: 'Leite', trufa: 'Trufa', mel: 'Mel' } as const;
-export const nomeDoProduto = (p: IdProduto): string => (p === 'ovo' || p === 'leite' || p === 'trufa' || p === 'mel' ? NOME_DO_QUE_NAO_E_PLANTA[p] : NOME_DA_CULTURA[p]);
+const NOME_DO_QUE_NAO_E_PLANTA = { ovo: 'Ovo', leite: 'Leite', trufa: 'Trufa', mel: 'Mel', ...NOME_DA_FRUTA } as const;
+export const nomeDoProduto = (p: IdProduto): string => (p in NOME_DO_QUE_NAO_E_PLANTA ? NOME_DO_QUE_NAO_E_PLANTA[p as keyof typeof NOME_DO_QUE_NAO_E_PLANTA] : NOME_DA_CULTURA[p as IdCultura]);
 const iconeDoProduto = (p: IdProduto) => icone(p === 'ovo' ? 'galinha' : p);
 const lista = (q: Produtos) => PRODUTOS.flatMap((p) => ((q[p] ?? 0) > 0 ? [[p, q[p]!] as const] : []));
 

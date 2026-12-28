@@ -1,4 +1,5 @@
 import {
+  ARVORES,
   PRODUTOS,
   comoTempoDeJogo,
   lotesDoJogador,
@@ -39,6 +40,7 @@ export function produtosDoJogador(estado: Estado): IdProduto[] {
     ...(b?.vacas.length ? (['leite'] as const) : []),
     ...(b?.porcos.length ? (['trufa'] as const) : []),
     ...(b?.colmeias.length ? (['mel'] as const) : []),
+    ...ARVORES.filter((t) => estado.campo?.arvores.some((a) => a.tipo === t)),
   ];
 }
 

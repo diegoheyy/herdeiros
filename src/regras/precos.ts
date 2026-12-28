@@ -36,6 +36,7 @@ import {
   PRECO_DA_GALINHA,
   PRECO_DA_MELHORIA,
   PRECO_DOS_QUARTOS,
+  POTENCIA,
   PRECO_DO_SEGUNDO_LOTE,
   SUBIDA_DA_GALINHA,
   SUBIDA_DA_GALINHA_A_MAIS,
@@ -75,9 +76,15 @@ export function proximaCasa({ casa }: Estado): { nivel: NivelDaCasa; preco: numb
   return { nivel, preco: redondo(PRECO_DO_SOBRADO * parte ** SUBIDA_DA_CASA) };
 }
 
-export function precoDaGalinha({ casa, galinheiro, negocio }: Estado): number | null {
+export function precoDaGalinha({ casa, galinheiro, negocio, campo }: Estado): number | null {
   const tem = galinheiro.galinhas.length;
-  if (!galinheiro.arrumado || tem >= casaLibera(casa).galinhas + (negocio ? VAGAS_A_MAIS_DE_GALINHA : 0)) return null;
+  const cabem = casaLibera(casa).galinhas + (negocio ? VAGAS_A_MAIS_DE_GALINHA : 0);
+  if (!galinheiro.arrumado || (tem >= cabem && !campo)) return null;
+  // Acima do que cabia (Etapa 5): por potência sobre o último preço.
+  if (tem > cabem) {
+    const ultimo = PRECO_DA_GALINHA * (1 + SUBIDA_DA_GALINHA) ** (casaLibera(casa).galinhas - 1) * (1 + SUBIDA_DA_GALINHA_A_MAIS) ** (cabem - casaLibera(casa).galinhas);
+    return Math.round(ultimo * (tem / cabem) ** POTENCIA.lugar);
+  }
   // A primeira veio de graça.
   const daCasa = Math.min(tem, casaLibera(casa).galinhas) - 1;
   const aMais = tem - 1 - daCasa;

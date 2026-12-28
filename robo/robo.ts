@@ -34,6 +34,8 @@ import {
   NIVEL_DO_CAMINHAO,
   NIVEL_DO_SOBRADO,
 } from '../src/contratos';
+import { lotesDoJogador } from '../src/contratos';
+import { LOTES_PARA_A_ESTRADA } from '../src/dados';
 import { faltaPlantar, reservado, noEstoque, sobraParaVender } from './negocio';
 import { ate, criarOlhar, serve, type Tarefa } from './olhar';
 import type { Perfil } from './perfis';
@@ -65,10 +67,14 @@ export interface OpcoesDaPartida {
   readonly comGente?: boolean;
   /** Licenças de bicho, caixas, curral, chiqueiro e adubo (Etapa 4). */
   readonly comBichos?: boolean;
+  /** Etapa 5: abre a estrada e compra o trator assim que o dinheiro dá. */
+  readonly comCampo?: boolean;
 }
 
 /** Tempos em segundos desde que o jogo abriu; `null` se não aconteceu. */
 export interface Partida {
+  /** Quando abriu a estrada e comprou o trator, em segundos. */
+  readonly campo: { readonly estrada?: number; readonly trator?: number };
   readonly estado: Estado;
   readonly segundos: number;
   readonly primeiraLimpeza: number | null;
@@ -174,6 +180,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   let pedidos = 0;
   const ajudantes: number[] = [];
   const doBicho: Partial<Record<'colmeia' | 'curral' | 'chiqueiro' | 'adubo', number>> = {};
+  const doCampo: { estrada?: number; trator?: number } = {};
   /** O quarto que o robô deixou de plantar para pôr o lugar de um bicho. */
   let esvaziando: ChaveQuarto | null = null;
   let fora: ReadonlySet<string> = new Set();
@@ -771,6 +778,28 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     return melhor;
   }
 
+  /** A primeira estrada (uma coluna do lote da casa) e o primeiro trator. */
+  function cuidarDoCampo(): boolean {
+    const { campo, gente } = jogo.estado;
+    if (!campo) return false;
+    if (!campo.estradas.length) {
+      const alvos = Array.from({ length: 12 }, (_, y) => ({ x: 6, y }));
+      const previa = regras.previaDaEstrada(jogo.estado, alvos);
+      if (lotesDoJogador(jogo.estado).length < LOTES_PARA_A_ESTRADA || !previa.quadrados.length || previa.custo > livre()) return false;
+      gastar(perfil.decidir + perfil.comprar);
+      executar({ tipo: 'abrirEstrada', em: agora, alvos });
+      if (!jogo.estado.campo!.estradas.length) return false;
+      doCampo.estrada = segundos();
+      return true;
+    }
+    const s = regras.situacaoDoCampo(jogo.estado)!;
+    if (campo.tratores.length || !s.temEstrada || s.precoDoTrator > livre() || !gente) return false;
+    gastar(perfil.decidir + perfil.comprar);
+    executar({ tipo: 'comprarTrator', em: agora });
+    doCampo.trator = segundos();
+    return true;
+  }
+
   /** Uma decisão. Devolve `false` se não havia nada para fazer. */
   function trabalhar(): boolean {
     // A tela mostra a moeda assim que a caminhonete volta: o robô tem de saber dela antes de decidir.
@@ -839,6 +868,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     }
     if (opcoes.comGente && darServico()) return true;
     if (opcoes.comBichos && cuidarDosBichos()) return true;
+    if (opcoes.comCampo && cuidarDoCampo()) return true;
     if (cuidarDasGalinhas()) return true;
     // O que sobrou no paiol só se vende voltando ao cesto.
     if (estado.negocio && naPorteira && !cheio) {
@@ -930,6 +960,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     escolhasNaLoja,
     ajudantes,
     bichos: doBicho,
+    campo: doCampo,
   };
 }
 

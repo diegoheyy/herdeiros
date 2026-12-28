@@ -1,5 +1,6 @@
 import type { TipoDeAcao } from './acoes';
 import type { IdBicho, IdCriacao, IdLugar } from './bichos';
+import type { IdArvore } from './campo';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
 import type { IdFuncao } from './gente';
@@ -31,9 +32,9 @@ export type Evento =
   | { readonly tipo: 'regou'; readonly alvo: EnderecoQuadrado }
   | { readonly tipo: 'colheu'; readonly alvo: EnderecoQuadrado; readonly cultura: IdCultura; readonly quantidade: number }
   /** `moedas` é o que vai entrar na volta. */
-  | { readonly tipo: 'caminhoneteSaiu'; readonly itens: Produtos; readonly moedas: number }
+  | { readonly tipo: 'caminhoneteSaiu'; readonly itens: Produtos; readonly moedas: number; readonly carreta?: true }
   /** A moeda entrou. Pode vir junto com qualquer ação, antes dos eventos dela. */
-  | { readonly tipo: 'caminhoneteVoltou'; readonly itens: Produtos; readonly moedas: number }
+  | { readonly tipo: 'caminhoneteVoltou'; readonly itens: Produtos; readonly moedas: number; readonly carreta?: true }
   | { readonly tipo: 'comprouLote'; readonly lote: EnderecoLote; readonly custo: number }
   | { readonly tipo: 'comprouMelhoria'; readonly melhoria: IdMelhoria; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'comprouQuarto'; readonly quarto: IdQuarto; readonly custo: number }
@@ -78,6 +79,13 @@ export type Evento =
   | { readonly tipo: 'bichoDeu'; readonly bicho: IdCriacao; readonly numero: number }
   | { readonly tipo: 'recolheuDosBichos'; readonly itens: Produtos; readonly em: TempoDeJogo }
   | { readonly tipo: 'adubou'; readonly alvo: EnderecoQuadrado }
+  | { readonly tipo: 'abriuEstrada'; readonly quadrados: readonly EnderecoQuadrado[]; readonly custo: number }
+  | { readonly tipo: 'tirouEstrada'; readonly quadrados: readonly EnderecoQuadrado[]; readonly moedas: number }
+  | { readonly tipo: 'plantouArvore'; readonly arvore: IdArvore; readonly onde: EnderecoQuadrado; readonly custo: number }
+  | { readonly tipo: 'arrancouArvore'; readonly onde: EnderecoQuadrado; readonly moedas: number }
+  | { readonly tipo: 'colheuFruta'; readonly arvore: IdArvore; readonly onde: EnderecoQuadrado; readonly quantidade: number }
+  | { readonly tipo: 'comprouVeiculo'; readonly veiculo: 'trator' | 'carreta'; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'melhorouLugar'; readonly lugar: IdLugar | 'esterqueira'; readonly nivel: number; readonly custo: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
 
@@ -123,6 +131,12 @@ export type MotivoDaRecusa =
   | 'lugarOcupado'
   | 'semVagaDeBicho'
   | 'semAdubo'
-  | 'nadaNosBichos';
+  | 'nadaNosBichos'
+  | 'semAjudanteLivre'
+  | 'semTratorLivre'
+  | 'semEstrada'
+  | 'semVeiculo'
+  /** A estrada abre quando a fazenda cresce. */
+  | 'faltaLote';
 
 export type TipoDeEvento = Evento['tipo'];

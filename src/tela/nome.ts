@@ -14,6 +14,30 @@ export function criarRenomeio(o: { onde: HTMLElement; jogo: Jogo; aoSalvar: (aju
 
   return {
     fechar,
+    /** O nome de um setor. */
+    abrirTexto(inicial: string, salvar: (texto: string) => void): void {
+      const campo = el('input', { type: 'text', id: 'nome-novo', maxlength: LETRAS_DO_NOME, autocomplete: 'off', enterkeyhint: 'done' });
+      campo.value = inicial;
+      const formulario = el(
+        'form',
+        { class: 'papel', id: 'renomear', 'aria-label': 'Trocar o nome' },
+        el('label', { for: 'nome-novo' }, 'Novo nome', el('button', { type: 'button', class: 'trocar', id: 'nome-cancelar', aoClicar: fechar }, 'Cancelar')),
+        campo,
+        el('button', { type: 'submit', class: 'forte', id: 'nome-salvar' }, 'Salvar'),
+      );
+      formulario.addEventListener('submit', (e) => {
+        e.preventDefault();
+        salvar(campo.value);
+        fechar();
+      });
+      formulario.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') fechar();
+        e.stopPropagation();
+      });
+      o.onde.replaceChildren(formulario);
+      campo.focus();
+      campo.select();
+    },
     abrir(ajudante: number): void {
       const { estado } = o.jogo;
       const campo = el('input', { type: 'text', id: 'nome-novo', maxlength: LETRAS_DO_NOME, autocomplete: 'off', enterkeyhint: 'done' });

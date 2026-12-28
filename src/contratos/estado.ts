@@ -1,4 +1,5 @@
 import type { Bichos } from './bichos';
+import type { Campo } from './campo';
 import type { Lote, Quadrado } from './lote';
 import type { NivelDaCasa } from './casa';
 import type { Galinheiro } from './galinha';
@@ -58,6 +59,8 @@ export interface Estado {
   readonly gente?: Gente;
   /** Vaca, porco, abelha e adubo (Etapa 4). Ausente: nenhuma licença de bicho. */
   readonly bichos?: Bichos;
+  /** Setores, estradas, pomar e veículos (Etapa 5). */
+  readonly campo?: Campo;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

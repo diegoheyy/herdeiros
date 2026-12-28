@@ -76,8 +76,8 @@ export interface Folha {
   readonly gente?: true;
   /** Vaca, porco, abelha e o que é deles: só se baixa quando há bicho. */
   readonly bichos?: true;
-  /** A casa grande, o caminhão e os detalhes (`sede`), ou o descanso dos ajudantes: só se baixa quando a fazenda usa. */
-  readonly grupo?: 'sede' | 'descanso';
+  /** A casa grande, o caminhão e os detalhes (`sede`), ou o descanso dos ajudantes: só se baixa quando a fazenda usa. `campo` é o que é da Etapa 5. */
+  readonly grupo?: 'sede' | 'descanso' | 'campo';
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -247,12 +247,22 @@ export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalh
 export const MOVEIS_DA_SEDE_GRANDE = ['caminhao', 'caminhaoGirando', 'descanso1', 'descanso2', 'descanso3'] as const;
 
 /** O que se vê dentro do cesto. */
-export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
+export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 const CENARIO_DOS_BICHOS = ['abrigoCurral', 'abrigoChiqueiro', 'lama', 'cocho', 'cochoCheio', 'colmeia', 'esterqueira', 'alojamento'] as const;
 
+const CENARIO_DO_CAMPO = [
+  'laranja0', 'laranja1', 'laranja2', 'laranja3', 'banana0', 'banana1', 'banana2', 'banana3',
+  'abrigoCurralGrande', 'abrigoChiqueiroGrande', 'esterqueiraGrande',
+] as const;
+
 export type NomeDaFigura =
+  | 'movel/trator'
+  | 'movel/carreta'
+  /** A estrada do jogador: 16 quadros, o número é a soma de para onde continua (1 = +x, 2 = +y, 4 = -x, 8 = -y). */
+  | 'terra/trilha'
+  | `cenario/${(typeof CENARIO_DO_CAMPO)[number]}`
   | `terra/${TerraDesenhada | 'adubado'}`
   | `planta/${IdCultura}/${FaseDaPlanta}`
   | `tralha/${IdTralha}`
@@ -305,6 +315,16 @@ export const FIGURAS_DA_ETAPA_4: readonly NomeDaFigura[] = [
   'colheita/leite',
   'colheita/trufa',
   'colheita/mel',
+];
+
+/** Setores e estradas (Etapa 5), em folhas à parte (grupo `campo`). */
+export const FIGURAS_DA_ETAPA_5: readonly NomeDaFigura[] = [
+  'movel/trator',
+  'movel/carreta',
+  'terra/trilha',
+  ...CENARIO_DO_CAMPO.map((c) => `cenario/${c}` as const),
+  'colheita/laranja',
+  'colheita/banana',
 ];
 
 export interface PecaNoCesto {

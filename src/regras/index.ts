@@ -28,10 +28,12 @@ import {
   type QuartosDoJogador,
   type Regras,
   type TempoDeJogo,
+  type Viagem,
 } from '../contratos';
 import {
   casaLibera,
   vagasNoQuadro,
+  DADOS_DAS_ARVORES,
   DADOS_DAS_CULTURAS,
   MOEDAS_NO_COMECO,
   COLHEITAS_ADUBADAS,
@@ -45,7 +47,7 @@ import {
   VIZINHA_DA,
   XP_A_CADA_COLHEITAS,
 } from '../dados';
-import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, ocupados, quartoServe, rendimento, situacaoDosBichos } from './bichos';
+import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, quartoServe, rendimento, situacaoDosBichos } from './bichos';
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
@@ -69,7 +71,9 @@ import {
 } from './precos';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
-import { comCaminhoneteDeVolta, voltaEm } from './viagem';
+import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
+import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, sobraDaEstrada } from './campo';
+import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
 
 /**
  * REGRAS E ECONOMIA. O contrato está em `src/contratos/regras.ts` e os números em `src/dados/`.
@@ -87,7 +91,7 @@ import { comCaminhoneteDeVolta, voltaEm } from './viagem';
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false }) => {
+export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false }) => {
   const oferta = (estado: Estado) => ofertaDeLicenca(estado, etapa4);
   const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
   const duracaoDaViagem = ({ casa }: Estado): number => segundosDaViagem(casa) * 1000;
@@ -107,7 +111,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         return estado;
 
       case 'vender': {
-        if (estado.viagem) return recusar('caminhoneteFora');
+        const naCarreta = !!estado.viagem;
+        if (naCarreta && !carretaLivre(estado)) return recusar('caminhoneteFora');
         const agora = tempoDeJogo(estado.relogio, acao.em);
         // Só o cesto vai para a caminhonete: o que está no paiol foi guardado para não vender.
         const negocio = etapa2 ? estado.negocio : undefined;
@@ -117,23 +122,22 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const saiuEm = tempoDeJogo(estado.relogio, acao.em);
         if (!negocio) {
           const moedas = valorDoCesto(estado);
-          eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
-          return { ...estado, cesto: {}, viagem: { saiuEm, itens, moedas } };
+          eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas, ...(naCarreta && { carreta: true }) });
+          return comViagem({ ...estado, cesto: {} }, { saiuEm, itens, moedas }, naCarreta);
         }
         const moedas = valorDaVenda(estado, itens, agora);
-        eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas });
+        eventos.push({ tipo: 'caminhoneteSaiu', itens, moedas, ...(naCarreta && { carreta: true }) });
         const cesto = Object.fromEntries(
           Object.entries(estado.cesto).flatMap(([p, n]) => {
             const fica = n - (itens[p as IdProduto] ?? 0);
             return fica > 0 ? [[p, fica]] : [];
           }),
         );
-        return {
-          ...estado,
-          cesto,
-          negocio: { ...negocio, vendas: vendasDepois(negocio.vendas, itens, agora) },
-          viagem: { saiuEm, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) },
-        };
+        return comViagem(
+          { ...estado, cesto, negocio: { ...negocio, vendas: vendasDepois(negocio.vendas, itens, agora) } },
+          { saiuEm, itens, moedas, experiencia: Math.floor(moedas / MOEDAS_POR_XP) },
+          naCarreta,
+        );
       }
 
       case 'guardar': {
@@ -169,17 +173,14 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const agora = tempoDeJogo(estado.relogio, acao.em);
         const vaga = etapa2 ? estado.negocio?.quadro[acao.vaga] : undefined;
         if (!vaga || agora < vaga.chegaEm) return recusar('pedidoIndisponivel');
-        if (estado.viagem) return recusar('caminhoneteFora');
+        const naCarreta = !!estado.viagem;
+        if (naCarreta && !carretaLivre(estado)) return recusar('caminhoneteFora');
         const { itens, experiencia } = vaga.pedido;
         const moedas = comBonus(estado, vaga.pedido.moedas);
         if (somar(faltaPara(estado, itens)) > 0) return recusar('faltaProduto');
-        eventos.push({ tipo: 'entregouPedido', vaga: acao.vaga }, { tipo: 'caminhoneteSaiu', itens, moedas });
+        eventos.push({ tipo: 'entregouPedido', vaga: acao.vaga }, { tipo: 'caminhoneteSaiu', itens, moedas, ...(naCarreta && { carreta: true }) });
         const sem = semOsItens(estado, itens);
-        return {
-          ...sem,
-          negocio: comPedidoNovo(sem, acao.vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue),
-          viagem: { saiuEm: agora, itens, moedas, experiencia, pedido: true },
-        };
+        return comViagem({ ...sem, negocio: comPedidoNovo(sem, acao.vaga, agora, SEGUNDOS_ATE_NOVO_PEDIDO.entregue) }, { saiuEm: agora, itens, moedas, experiencia, pedido: true }, naCarreta);
       }
 
       case 'trocarPedido': {
@@ -221,6 +222,23 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'recolherDosBichos':
       case 'deixarAdubar':
         return etapa4 ? executarBicho(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'criarSetor':
+      case 'mudarSetor':
+      case 'ajudanteNoSetor':
+      case 'escolherNoSetor':
+      case 'abrirEstrada':
+      case 'tirarEstrada':
+      case 'plantarArvore':
+      case 'arrancarArvore':
+      case 'comprarTrator':
+      case 'melhorarTrator':
+      case 'comprarCarreta':
+      case 'melhorarCarreta':
+      case 'melhorarLugar':
+      case 'porOutroLugar':
+      case 'melhorarEsterqueira':
+        return etapa5 ? executarCampo(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
@@ -301,6 +319,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'darFuncao': {
         const { funcao, cultura, vendeAcimaDe } = acao;
         if (cultura && !culturasLiberadas(estado).includes(cultura)) return recusar('culturaNaoLiberada');
+        if (funcao === 'trator' && estado.gente?.ajudantes[acao.ajudante]?.funcao !== 'trator' && tratoresLivres(estado) <= 0) return recusar('semTratorLivre');
         return comAjudante(estado, acao, (a) =>
           a.funcao === funcao && (!cultura || a.cultura === cultura) && (vendeAcimaDe === undefined || a.vendeAcimaDe === vendeAcimaDe)
             ? a
@@ -309,7 +328,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       }
 
       case 'pintarArea':
-        return comAjudante(estado, acao, (a) => ({ ...a, area: [...new Set(acao.area)] }));
+        return comAjudante(estado, acao, ({ setor: _, ...a }) => ({ ...a, area: [...new Set(acao.area)] }));
 
       case 'melhorarAjudante': {
         const custo = precoDaVelocidade(estado, acao.ajudante);
@@ -437,9 +456,9 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
       const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
-      const comMoeda = comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos);
-      const depois = comBichosComendo(comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
-      const fim = comAjudaDaVizinha(depois, eventos);
+      const comMoeda = comCarretaDeVolta(comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos), agora, duracaoDaViagem(estado), eventos);
+      const depois = comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
+      const fim = comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos);
       // Pausa depois de tudo o que já venceu até agora.
       return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
@@ -471,6 +490,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
     },
     viagemVoltaEm: (estado) => estado.viagem && voltaEm(estado.viagem, duracaoDaViagem(estado)),
+    carretaVoltaEm: (estado) => (estado.campo?.viagemDaCarreta ? voltaEm(estado.campo.viagemDaCarreta, duracaoDaCarreta(duracaoDaViagem(estado), estado.campo.carreta!)) : null),
     precoDoLote,
     precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),
     alcance: (estado, ferramenta) => alcance(estado, ferramenta),
@@ -487,6 +507,10 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDaGente: (estado) => (etapa3 ? situacaoDaGente(estado) : null),
     precoDaVelocidade,
     reservado,
+    situacaoDoCampo: (estado) => (etapa5 ? situacaoDoCampo(estado) : null),
+    painelDoSetor: (estado, setor, agora) => painelDoSetor(estado, setor, agora, (cultura, plantadaEm, regadaEm) => crescimento.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(plantadaEm), regadaEm: regadaEm === null ? null : comoTempoDeJogo(regadaEm) })),
+    previaDaEstrada,
+    podeArvore,
   };
 };
 
@@ -531,12 +555,16 @@ function comAjudante(
   return { ...estado, gente: { ...gente, ajudantes } };
 }
 
+/** A viagem vai na caminhonete ou na carreta. */
+const comViagem = (estado: Estado, viagem: Viagem, naCarreta: boolean): Estado =>
+  naCarreta ? { ...estado, campo: { ...estado.campo!, viagemDaCarreta: viagem } } : { ...estado, viagem };
+
 const comGalinheiro = (estado: Estado, mudou: Partial<Galinheiro>): Estado => ({
   ...estado,
   galinheiro: { ...estado.galinheiro, ...mudou },
 });
 
-type AcaoNosQuadrados = Extract<Acao, { alvos: unknown }>;
+type AcaoNosQuadrados = Exclude<Extract<Acao, { alvos: unknown }>, { tipo: 'abrirEstrada' | 'tirarEstrada' }>;
 
 /** Limpar, preparar, plantar, regar e colher: um quadrado de cada vez, pulando os que não servem. */
 function trabalhar(
@@ -553,7 +581,9 @@ function trabalhar(
   const agora = tempoDeJogo(estado.relogio, acao.em);
   const rascunho = new Rascunho(estado);
   const cabe = tamanhoDoCesto(estado);
-  const fora = ocupados(estado.bichos);
+  const fora = foraDoUso(estado);
+  const ligada = ligacao(estado.campo?.estradas);
+  let arvores = estado.campo?.arvores;
   const bolsa: Bolsa = { adubo: estado.bichos?.adubo ?? 0, mel: 0, colmeias: estado.bichos?.colmeias };
   let recusa: MotivoDaRecusa | null = null;
   let emTerraDoJogador = false;
@@ -562,8 +592,21 @@ function trabalhar(
     const quadrado = rascunho.ler(alvo);
     if (!quadrado) continue;
     emTerraDoJogador = true;
-    if (fora.has(`${alvo.x},${alvo.y}`)) continue;
-    const motivo = noQuadrado(rascunho, quadrado, alvo, acao, faseDaPlanta, agora, cabe, bolsa, eventos);
+    if (fora.has(`${alvo.x},${alvo.y}`)) {
+      const n = acao.tipo === 'colher' && arvores ? arvoreEm(arvores, alvo) : -1;
+      const arvore = n < 0 ? undefined : arvores![n]!;
+      if (!arvore || arvore.prontaEm > agora) continue;
+      const quantidade = frutasDaArvore(arvore.tipo, ligada.bonus.get(quartoDe(alvo)) ?? 0);
+      if (somar(rascunho.cesto) + quantidade > cabe) {
+        recusa ??= 'cestoCheio';
+        continue;
+      }
+      rascunho.cesto[arvore.tipo] = (rascunho.cesto[arvore.tipo] ?? 0) + quantidade;
+      arvores = arvores!.with(n, { ...arvore, prontaEm: comoTempoDeJogo(agora + DADOS_DAS_ARVORES[arvore.tipo].cada * 1000) });
+      eventos.push({ tipo: 'colheuFruta', arvore: arvore.tipo, onde: { x: arvore.x, y: arvore.y }, quantidade });
+      continue;
+    }
+    const motivo = noQuadrado(rascunho, quadrado, alvo, acao, faseDaPlanta, agora, cabe, bolsa, eventos, ligada.bonus.get(quartoDe(alvo)) ?? 0);
     recusa ??= motivo;
   }
 
@@ -574,7 +617,8 @@ function trabalhar(
     recusa = acao.alvos.some((a) => quartoDoQuadrado(a) !== null) ? 'quartoDeOutro' : 'loteDeOutro';
   }
   if (recusa) eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: recusa });
-  const pronto = rascunho.pronto();
+  const trabalhado = rascunho.pronto();
+  const pronto = arvores === estado.campo?.arvores ? trabalhado : { ...trabalhado, campo: { ...estado.campo!, arvores: arvores! } };
   const { bichos } = pronto;
   if (!bichos || (bolsa.adubo === bichos.adubo && !bolsa.mel)) return pronto;
   return { ...pronto, bichos: comMel({ ...bichos, adubo: bolsa.adubo }, bolsa.mel) };
@@ -598,6 +642,7 @@ function noQuadrado(
   cabeNoCesto: number,
   bolsa: Bolsa,
   eventos: Evento[],
+  bonus: number,
 ): MotivoDaRecusa | null {
   const { chao, tralha, planta, adubo } = quadrado;
   const terra = adubo ? { adubo } : null;
@@ -639,7 +684,8 @@ function noQuadrado(
 
     case 'colher': {
       if (!planta || faseDaPlanta(planta, agora) < 3) return null;
-      const { quantidade, mel } = rendimento(bolsa.colmeias, planta, !!adubo, alvo.x, alvo.y);
+      const { quantidade: colhida, mel } = rendimento(bolsa.colmeias, planta, !!adubo, alvo.x, alvo.y);
+      const quantidade = colhida + (sobraDaEstrada(bonus, planta.plantadaEm, alvo.x, alvo.y) ? (adubo ? 2 : 1) : 0);
       // Ou cabe tudo ou fica na terra: nada se perde.
       if (somar(rascunho.cesto) + quantidade > cabeNoCesto) return 'cestoCheio';
       const { cultura } = planta;

@@ -1,3 +1,4 @@
+import { CRIACAO } from '../dados';
 import { reservaCheia } from './gente';
 import {
   LADO_DO_QUARTO,
@@ -17,14 +18,15 @@ import {
 } from '../contratos';
 import {
   bichosDe,
+  capacidadeDoLugar,
   devolveAColmeia,
   devolveOLugar,
-  ocupados,
   precoDaColmeia,
   precoDoBicho,
   precoDoLugar,
   quartoServe,
 } from './bichos';
+import { foraDoUso } from './campo';
 import { somar } from './paiol';
 import { eDoJogador, tamanhoDoCesto } from './precos';
 
@@ -79,7 +81,7 @@ export function executarBicho(
       const { quadrado, colmeia } = acao;
       const atual = colmeia === undefined ? null : b.colmeias[colmeia];
       if (colmeia !== undefined && !atual) return estado;
-      const custo = atual ? 0 : precoDaColmeia(b);
+      const custo = atual ? 0 : precoDaColmeia(b, !!estado.campo);
       if (custo === null) return recusar('semVagaDeBicho');
       if (!quadradoServe(estado, quadrado)) return recusar('lugarOcupado');
       if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
@@ -91,6 +93,17 @@ export function executarBicho(
     case 'venderLugar': {
       const { lugar } = acao;
       if (!b.lugares[lugar]) return estado;
+      // Com outro do mesmo tipo, um deles toma o lugar e os bichos ficam.
+      const reserva = b.mais?.findIndex((m) => m.lugar === lugar) ?? -1;
+      if (reserva >= 0) {
+        const { quarto, nivel } = b.mais![reserva]!;
+        const moedas = Math.floor(CRIACAO[lugar === 'curral' ? 'vaca' : 'porco'].precoDoLugar / 2);
+        const mais = b.mais!.filter((_, i) => i !== reserva);
+        const novo = { ...b, lugares: { ...b.lugares, [lugar]: quarto }, niveis: { ...b.niveis, [lugar]: nivel }, mais };
+        const lista = lugar === 'curral' ? 'vacas' : 'porcos';
+        eventos.push({ tipo: 'vendeuLugar', lugar, moedas });
+        return { ...estado, moedas: estado.moedas + moedas, bichos: { ...novo, [lista]: novo[lista].slice(0, capacidadeDoLugar(novo, lugar)) } };
+      }
       const moedas = devolveOLugar(b, lugar);
       const { [lugar]: _, ...lugares } = b.lugares;
       const qual = lugar === 'curral' ? 'vaca' : 'porco';
@@ -141,7 +154,7 @@ export function executarBicho(
 
 /** Uma caixa de abelha vai num quadrado limpo ou preparado, sem planta e sem nada em cima. */
 export function quadradoServe(estado: Estado, q: EnderecoQuadrado): boolean {
-  if (!eDoJogador(estado, q) || ocupados(estado.bichos).has(`${q.x},${q.y}`)) return false;
+  if (!eDoJogador(estado, q) || foraDoUso(estado).has(`${q.x},${q.y}`)) return false;
   const quadrado = estado.lotes[chaveDoLote(loteDoQuadrado(q))]!.quadrados[indiceNoLote(q)]!;
   return !quadrado.planta && !quadrado.tralha && quadrado.chao !== 'mato';
 }

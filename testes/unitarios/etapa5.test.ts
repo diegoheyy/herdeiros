@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { chaveDoLote, lotesDoJogador, type Acao, type ChaveQuarto, type EnderecoQuadrado, type Estado } from '../../src/contratos';
+import { gerarLote } from '../../src/mundo/gerador';
+import { criarRegras } from '../../src/regras';
+import { ligacao } from '../../src/regras/campo';
+import { somar } from '../../src/regras/paiol';
+import { FORMATO_ATUAL } from '../../src/salvar';
+import { desempacotar, empacotar, type ProgressoBruto } from '../../src/salvar/formato';
+import { congelar } from './apoio';
+
+const hoje = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true });
+const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true });
+const bruto = JSON.parse(readFileSync('testes/progressos/etapa-4.json', 'utf8')) as ProgressoBruto;
+const fazenda = () => congelar(desempacotar(bruto, FORMATO_ATUAL));
+const inicio = () => {
+  const e = fazenda();
+  return { estado: e, em: e.relogio.ultimaHora - e.relogio.ajuste };
+};
+
+/** Moedas mais o que está guardado, a caminho e no cesto, pelo preço comum. */
+function riqueza(e: Estado): number {
+  const valor = (itens: Partial<Record<string, number>> = {}) => Object.entries(itens).reduce((s, [p, n]) => s + regras.precoDeVenda(p as never) * n!, 0);
+  return e.moedas + valor(e.cesto) + valor(e.negocio?.paiol) + (e.viagem?.moedas ?? 0) + (e.campo?.viagemDaCarreta?.moedas ?? 0);
+}
+
+function passar(r: typeof regras, estado: Estado, de: number, segundos: number, passo = 10): Estado {
+  let e = estado;
+  for (let s = passo; s <= segundos; s += passo) e = r.aplicar(e, { tipo: 'passarTempo', em: de + s * 1000 }).estado;
+  return e;
+}
+
+/** Uma estrada que desce pelas colunas do meio de cada lote do jogador. */
+function tracado(e: Estado): EnderecoQuadrado[] {
+  const alvos: EnderecoQuadrado[] = [];
+  const lotes = lotesDoJogador(e);
+  const minX = Math.min(...lotes.map((l) => l.x));
+  const maxX = Math.max(...lotes.map((l) => l.x));
+  const minY = Math.min(...lotes.map((l) => l.y));
+  const maxY = Math.max(...lotes.map((l) => l.y));
+  for (let x = minX * 12; x < (maxX + 1) * 12; x++) alvos.push({ x, y: 0 });
+  for (let lx = minX; lx <= maxX; lx++) for (let y = minY * 12; y < (maxY + 1) * 12; y++) alvos.push({ x: lx * 12 + 6, y });
+  return alvos;
+}
+
+describe('etapa 5 na fazenda de verdade', () => {
+  it('converte sem mudar o que cada ajudante faz', () => {
+    const { estado, em } = inicio();
+    const novo = regras.aplicar(estado, { tipo: 'passarTempo', em }).estado;
+    expect(novo.campo!.setores.length).toBeGreaterThan(0);
+    estado.gente!.ajudantes.forEach((a, i) => {
+      const b = novo.gente!.ajudantes[i]!;
+      expect([b.funcao, b.cultura]).toEqual([a.funcao, a.cultura]);
+      expect(b.area.length ? b.area : ['0,0:0', '0,0:1', '0,0:2', '0,0:3']).toEqual(a.area.length ? a.area : ['0,0:0', '0,0:1', '0,0:2', '0,0:3']);
+    });
+    const salvo = empacotar(novo, 1, FORMATO_ATUAL);
+    expect(salvo.versao).toBe(8);
+    expect(desempacotar(JSON.parse(JSON.stringify(salvo)), FORMATO_ATUAL)).toEqual(novo);
+  });
+
+  it('uma hora sem tocar rende pelo menos o mesmo que hoje', () => {
+    const { estado, em } = inicio();
+    const antes = passar(hoje, estado, em, 3600);
+    const depois = passar(regras, estado, em, 3600);
+    expect(riqueza(depois)).toBeGreaterThanOrEqual(riqueza(antes));
+  });
+
+  it('volta de 12 horas continua rápida', () => {
+    const { estado, em } = inicio();
+    const t = performance.now();
+    regras.aplicar(estado, { tipo: 'passarTempo', em: em + 12 * 3600_000 });
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
+
+  it('estrada, pomar, trator e carreta, com a mesma conta aberto e fechado', () => {
+    const { estado, em } = inicio();
+    let e = regras.aplicar(estado, { tipo: 'passarTempo', em }).estado;
+    const fazer = (acao: object) => {
+      const r = regras.aplicar(e, { em, ...acao } as Acao);
+      e = r.estado;
+      return r.eventos;
+    };
+    fazer({ tipo: 'abrirEstrada', alvos: tracado(e) });
+    expect(e.campo!.estradas.length).toBeGreaterThan(50);
+    expect(ligacao(e.campo!.estradas).bonus.size).toBeGreaterThan(20);
+    fazer({ tipo: 'comprarTrator' });
+    fazer({ tipo: 'comprarCarreta' });
+    expect(e.campo!.tratores).toEqual([0]);
+    expect(e.campo!.carreta).toBe(0);
+
+    // O motorista sai da colheita do primeiro setor e pega o trator.
+    const setor = e.campo!.setores.find((s) => e.gente!.ajudantes.some((a) => a.setor === s.id && a.funcao === 'colher'))!;
+    fazer({ tipo: 'ajudanteNoSetor', setor: setor.id, funcao: 'colher', muda: -1 });
+    fazer({ tipo: 'ajudanteNoSetor', setor: setor.id, funcao: 'trator', muda: 1 });
+    expect(e.gente!.ajudantes.some((a) => a.funcao === 'trator')).toBe(true);
+
+    // Pomar num quarto, com uma laranjeira.
+    const lote = lotesDoJogador(e).find((l) => l.x !== 0 || l.y !== 0)!;
+    const quarto = `${chaveDoLote(lote)}:0` as ChaveQuarto;
+    fazer({ tipo: 'criarSetor', setor: 'pomar', quartos: [quarto] });
+    const canto = { x: lote.x * 12 + 1, y: lote.y * 12 + 1 };
+    e = { ...e, lotes: { ...e.lotes, [chaveDoLote(lote)]: { ...e.lotes[chaveDoLote(lote)]!, quadrados: e.lotes[chaveDoLote(lote)]!.quadrados.map((q) => ({ ...q, planta: null })) } } };
+    fazer({ tipo: 'plantarArvore', arvore: 'laranja', quadrado: canto });
+    expect(e.campo!.arvores).toHaveLength(1);
+    fazer({ tipo: 'escolherNoSetor', setor: e.campo!.setores.at(-1)!.id });
+
+    const aoVivo = passar(regras, e, em, 3600);
+    const deUmaVez = regras.aplicar(e, { tipo: 'passarTempo', em: em + 3600_000 }).estado;
+    expect(deUmaVez.moedas).toBe(aoVivo.moedas);
+    expect(somar(deUmaVez.negocio!.paiol)).toBe(somar(aoVivo.negocio!.paiol));
+    expect(deUmaVez.campo).toEqual(aoVivo.campo);
+    expect(deUmaVez.lotes).toEqual(aoVivo.lotes);
+    expect(empacotar(desempacotar(JSON.parse(JSON.stringify(empacotar(aoVivo, 1, FORMATO_ATUAL))), FORMATO_ATUAL), 1, FORMATO_ATUAL)).toEqual(empacotar(aoVivo, 1, FORMATO_ATUAL));
+  });
+});
