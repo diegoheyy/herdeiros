@@ -15,7 +15,7 @@ const foto = async (page: Page, nome: string) => {
 const bichos = (page: Page) => page.evaluate(() => window.herdeiros.jogo.estado.bichos!);
 
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000); // é a fazenda grande: no GitHub, sem placa de vídeo, cada passo demora
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(BRUTO.salvoEm + 2000);
   await abrir(page);
@@ -42,8 +42,8 @@ async function tocarNoPedaco(page: Page, q: EnderecoQuadrado): Promise<void> {
   await page.mouse.click(p.x, p.y);
 }
 
-test('outro curral: escolhe o lugar, aparece no mapa, abre com um toque, muda de lugar e se vende', async ({ page }) => {
-  const [um, dois] = await livres(page);
+test('outro curral: escolhe o lugar, só paga ao confirmar, e o painel dele abre', async ({ page }) => {
+  const [um] = await livres(page);
   await naLoja(page, 'bichos');
   await page.getByRole('button', { name: /^Outro curral/ }).click();
   await expect(page.locator('#colocando')).toBeVisible();
@@ -60,7 +60,21 @@ test('outro curral: escolhe o lugar, aparece no mapa, abre com um toque, muda de
   await expect(page.locator('#painel')).toContainText('Mais uma vaca');
   await page.locator('#painel .fechar').click();
   await foto(page, 'c1-curral-2');
+});
 
+/** Já com o segundo curral comprado, sem passar pelos menus. */
+async function comOutro(page: Page, um: EnderecoQuadrado): Promise<void> {
+  await page.evaluate((q) => {
+    const lote = { x: Math.floor(q.x / 12), y: Math.floor(q.y / 12) };
+    const quarto = `${lote.x},${lote.y}:${(q.x - lote.x * 12) / 6 + (q.y - lote.y * 12) / 3}`;
+    window.herdeiros.jogo.executar({ tipo: 'porOutroLugar', em: Date.now() as never, lugar: 'curral', quarto: quarto as never });
+  }, um);
+  expect((await bichos(page)).mais).toHaveLength(1);
+}
+
+test('o outro curral abre com um toque e muda de lugar', async ({ page }) => {
+  const [um, dois] = await livres(page);
+  await comOutro(page, um!);
   // Com leite esperando, o toque em qualquer dos currais recolhe.
   expect((await bichos(page)).pronto.leite).toBeGreaterThan(0);
   await tocarNoPedaco(page, um!);
@@ -75,8 +89,11 @@ test('outro curral: escolhe o lugar, aparece no mapa, abre com um toque, muda de
   const [lote, q] = quarto.split(':') as [string, string];
   const [lx, ly] = lote.split(',').map(Number) as [number, number];
   expect({ x: lx * 12 + (Number(q) % 2) * 6, y: ly * 12 + Math.floor(Number(q) / 2) * 6 }).toEqual(dois);
+});
 
-  // E na lista de "Minha fazenda" ele também está.
+test('o outro curral está na lista de "Minha fazenda", e dali se vende', async ({ page }) => {
+  const [um] = await livres(page);
+  await comOutro(page, um!);
   await naFazenda(page, 'cuidar');
   await page.locator('#cuidar-curral-2').click();
   await page.locator('#vender-lugar').click();
