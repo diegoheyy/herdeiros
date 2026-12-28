@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { eEstrada, quadradoDoIndice } from '../../src/contratos';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
-import { FORMATO_V9 } from '../../src/salvar/v8';
+import { FORMATO_V9 } from '../../src/salvar/v9';
 
 const regras = criarRegras({ gerarLote });
 

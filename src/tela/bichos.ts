@@ -6,6 +6,7 @@ import {
   type ChaveQuarto,
   type EnderecoQuadrado,
   type IdCriacao,
+  type IdFabrica,
   type IdLugar,
   type Jogo,
   type Mundo,
@@ -17,14 +18,17 @@ import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { vendePor } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
-import { NOME_DA_CULTURA, duracao, numero } from './textos';
+import { eFabrica } from './industria';
+import { NOME_DA_CULTURA, NOME_DA_FABRICA, duracao, numero } from './textos';
 
 /**
  * BICHOS (Etapa 4)
  *
  * A aba Bichos das melhorias, o painel de cada lugar, a escolha de onde pôr e, no Regador, água ou adubo.
  */
-export type Posto = PreviaDeBicho['o'];
+export type Posto = IdLugar | 'colmeia';
+/** O que se põe no mapa tocando: dos bichos ou uma fábrica. */
+export type Posta = Posto | IdFabrica;
 
 export const NOME_DO_LUGAR: Readonly<Record<Posto, string>> = { curral: 'Curral', chiqueiro: 'Chiqueiro', colmeia: 'Caixa de abelha' };
 const DESENHO: Readonly<Record<Posto, NomeDoIcone>> = { curral: 'vaca', chiqueiro: 'porco', colmeia: 'abelha' };
@@ -170,20 +174,20 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
 export interface Colocacao {
   readonly cartao: HTMLElement;
   readonly ativa: boolean;
-  comecar(o: Posto, colmeia?: number): void;
+  comecar(o: Posta, colmeia?: number): void;
   /** O toque no mapa, enquanto se escolhe. */
   tocar(quadrado: EnderecoQuadrado): void;
   parar(): void;
 }
 
 /** Escolher o lugar: um toque mostra a prévia, "Pôr aqui" confirma. */
-export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; hora: () => number; aoPor(o: Posto, quadrado: EnderecoQuadrado, colmeia?: number): void; aoMudar(): void }): Colocacao {
+export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; hora: () => number; aoPor(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void; aoMudar(): void }): Colocacao {
   const texto = el('p', {});
   const confirmar = el('button', { type: 'button', class: 'forte', id: 'por-aqui', aoClicar: () => por() }, 'Pôr aqui');
   const cancelar = el('button', { type: 'button', class: 'pular', id: 'cancelar-lugar', aoClicar: () => parar() }, 'Cancelar');
   const cartao = el('div', { class: 'tutorial novidade papel', id: 'colocando', role: 'status' }, texto, el('div', {}, cancelar, confirmar));
   cartao.hidden = true;
-  let posto: { o: Posto; colmeia?: number } | null = null;
+  let posto: { o: Posta; colmeia?: number } | null = null;
   let escolhido: PreviaDeBicho | null = null;
 
   function parar(): void {
@@ -210,13 +214,23 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     comecar(o, colmeia) {
       parar();
       posto = { o, ...(colmeia !== undefined && { colmeia }) };
-      texto.textContent = `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
+      texto.textContent = eFabrica(o) ? `Toque onde quer: ${NOME_DA_FABRICA[o].toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
       confirmar.disabled = true;
       cartao.hidden = false;
       c.aoMudar();
     },
     tocar(quadrado) {
       if (!posto) return;
+      if (eFabrica(posto.o)) {
+        // O dedo marca o meio dela.
+        const canto = { x: quadrado.x - 1, y: quadrado.y - 1 };
+        const serve = c.regras.podeFabrica(c.jogo.estado, posto.o, canto);
+        escolhido = { o: posto.o, quadrado: canto, serve };
+        texto.textContent = serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : 'Aqui não dá: precisa de 3 x 3 de terra sua, sem estrada, bicho nem árvore.';
+        confirmar.disabled = !serve;
+        c.mundo.previa(escolhido);
+        return;
+      }
       const em = posto.o === 'colmeia' ? quadrado : quartoDe(quadrado).canto;
       escolhido = { o: posto.o, quadrado: em, serve: c.regras.serveParaBicho(c.jogo.estado, posto.o, quadrado, posto.colmeia) };
       texto.textContent = escolhido.serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : posto.o === 'colmeia' ? 'Aqui não dá: precisa de um quadrado limpo, sem planta.' : 'Aqui não dá: precisa de um pedaço inteiro seu, sem planta.';

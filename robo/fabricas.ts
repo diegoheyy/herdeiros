@@ -45,7 +45,7 @@ function terra(cultura: IdCultura, fabricas: readonly IdFabrica[], nivel: number
   const base: Estado = {
     ...base0, quartos: [true, true, true, true], casa: 4, moedas: 5_000_000,
     galinheiro: { arrumado: true, galinhas: Array.from({ length: 20 }, () => ({ comeu: null })), ovosGuardados: 0 },
-    lotes: { '0,0': preparado(base0.lotes['0,0']), '1,0': preparado(gerarLote(1, { x: 1, y: 0 })), '0,1': preparado(gerarLote(1, { x: 0, y: 1 })) },
+    lotes: { '0,0': preparado(base0.lotes['0,0']!), '1,0': preparado(gerarLote(1, { x: 1, y: 0 })), '0,1': preparado(gerarLote(1, { x: 0, y: 1 })) },
   };
   let e = fazerTudo(base, COMECO, [{ tipo: 'passarTempo' }]);
   e = { ...e, negocio: { ...e.negocio!, nivelDoPaiol: 20, licencas: ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana', 'cafe'] } };

@@ -1,6 +1,9 @@
 import { AlphaFilter, Application, Batcher, Container, Rectangle, Sprite, type Texture } from 'pixi.js';
 import {
   TODAS_AS_CULTURAS,
+  PRODUTOS,
+  type IdCultura,
+  type NomeDaFigura,
   arrumarNoCesto,
   DETALHES_DA_CASA,
   LADO_DO_LOTE,
@@ -57,6 +60,7 @@ import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from '
 import { montarContornos } from './contorno';
 import { montarBichos } from './bichos';
 import { ZOOM_DE_LONGE, montarCampo } from './campo';
+import { montarIndustria } from './industria';
 import { desdeQueVi, encher } from './relogios';
 import { qualidadeDoAparelho } from './qualidade';
 
@@ -177,6 +181,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   app.stage.addChildAt(campo.estradas, 1); // no chão, por cima da terra
   porCima.addChildAt(campo.marcas, 0);
   porCima.addChild(campo.nomes);
+  const industria = montarIndustria(figuras, efeitos, calmo, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
+  alertas.addChild(industria.baloes);
   const camadasDoMapa = [campo.estradas, chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
   /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
   let areaDoPainel: number | null = null;
@@ -362,7 +368,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function partir(carga: Produtos): void {
     desfeita = null;
     // Carga mista: um de cada cultura por vez, até encher.
-    const frutas = [0, 1, 2, 3].flatMap((i) => TODAS_AS_CULTURAS.filter((c) => (carga[c] ?? 0) > i).map((c) => figuras.peca(`planta/${c}/3`)));
+    const frutas = [0, 1, 2, 3].flatMap((i) => PRODUTOS.filter((c) => (carga[c] ?? 0) > i).flatMap((c) => ((TODAS_AS_CULTURAS as readonly string[]).includes(c) ? figuras.enfeite(`planta/${c as IdCultura}/3`) : figuras.enfeite(`colheita/${c}` as NomeDaFigura)) ?? []));
     const p = naCamada(naSede(VAGA));
     efeitos.carregou({ x: p.x - 42, y: p.y - 52 }, frutas.slice(0, 8));
   }
@@ -447,6 +453,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (viverBichos()) ruaMudou = true;
     if (viverCampo()) ruaMudou = true;
+    if (viverIndustria()) ruaMudou = true;
     if (efeitos.ativos && !emPausa()) sujo = true;
     const antes = seguido;
     seguido = null;
@@ -541,6 +548,32 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     );
   }
 
+  let fabricado = 0;
+  let comCafe = false;
+  let usouAsFabricas = false;
+  const usaAsFabricas = (e: Estado) => !!e.industria || !!e.negocio?.licencas.includes('cafe');
+  function viverIndustria(): boolean {
+    const t = agora();
+    // Desfeita a primeira, o desenho ainda precisa sair.
+    usouAsFabricas ||= usaAsFabricas(jogo.estado);
+    if (!usouAsFabricas || t - fabricado < passoDaGente()) return false;
+    fabricado = t;
+    figuras.chamarFabricas();
+    // A folha chegou: o café que a cana guardava o lugar aparece.
+    if (!comCafe && figuras.enfeite('planta/cafe/0')) {
+      comCafe = true;
+      if (Object.values(jogo.estado.lotes).some((l) => l.quadrados.some((q) => q.planta?.cultura === 'cafe'))) for (const item of [...desenhados.values()]) tirar(item);
+      sujo = true;
+    }
+    caminhonete.marcar(jogo.estado.industria?.marca ?? null);
+    return industria.mover(jogo.estado, {
+      t: horaDaVida(),
+      zoom: camera.zoom,
+      lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
+      naCamada: (p) => naCamada(p),
+    });
+  }
+
   let cuidados = 0;
   /** A fazenda usa algum desenho do campo, ou está para usar. */
   const usaOCampo = (e: Estado) =>
@@ -585,6 +618,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (coisa) return figuraDa(coisa);
     const lugar = bichoEm(ponto);
     if (lugar) return criacao.figura(lugar.o, lugar.quadrado);
+    const fabrica = fabricaEm(ponto);
+    if (fabrica) return industria.figura(fabrica.fabrica);
     for (const item of desenhados.values()) {
       for (const { figura } of item.precos) {
         const p = figura.toGlobal({ x: 0, y: 0 });
@@ -595,6 +630,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   }
 
   const bichoEm = (ponto: Ponto) => criacao.quemEsta(jogo.estado, camera.noChao(ponto), ponto, (p) => camera.naTela(p), camera.zoom);
+
+  const fabricaEm = (ponto: Ponto) => (camera.zoom < ZOOM_DE_LONGE ? null : industria.quemEsta(camera.noChao(ponto), ponto, (p) => camera.naTela(p), camera.zoom));
 
   function apontar(figura: Sprite | null): void {
     if (largou !== null) clearTimeout(largou);
@@ -619,7 +656,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (!estado.viagem && regras.pedidos(estado, t).some((p) => p.jaChegou && Object.keys(p.falta).length === 0)) lista.push(figuraDa('quadro'));
     if (MELHORIAS.some((m) => tem(regras.precoDaMelhoria(estado, m))) || tem(regras.proximaCasa(estado)?.preco)) lista.push(figuraDa('casa'));
     for (const item of desenhados.values()) for (const { figura, preco } of item.precos) if (tem(preco)) lista.push(figura);
-    return [...lista.filter((s) => s !== null), ...criacao.chamando()];
+    return [...lista.filter((s) => s !== null), ...criacao.chamando(), ...industria.chamando()];
   }
 
   function contornar(): void {
@@ -713,6 +750,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (estado.gente !== antes.gente) gentes = 0;
     if (estado.campo !== antes.campo) {
       cuidados = 0;
+      sujo = true;
+    }
+    if (estado.industria !== antes.industria) {
+      fabricado = 0;
       sujo = true;
     }
     if (estado.bichos) figuras.chamarBichos();
@@ -810,6 +851,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   /** O que é novo no lugar dos bichos sobe do chão quando o desenho for criado. */
   function anotarObra(evento: Evento): void {
+    if (evento.tipo === 'posFabrica') industria.construir(evento.fabrica);
     if (evento.tipo === 'comprouBicho') criacao.bichoNovo(evento.bicho, evento.numero);
     if (evento.tipo !== 'pos') return;
     criacao.construir(evento.lugar === 'colmeia' ? `colmeia:${evento.onde.x},${evento.onde.y}` : evento.lugar);
@@ -1025,7 +1067,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         }
         // Galinha, ninho e casa se tocam com qualquer coisa na mão: ali não há o que arar.
         const coisa = coisaNa(ponto);
-        if (coisa || bichoEm(ponto)) return avisarToque(ponto, coisa);
+        if (coisa || bichoEm(ponto) || fabricaEm(ponto)) return avisarToque(ponto, coisa);
         const p = camera.noChao(ponto);
         trabalho = { ponto: p, ultimo: null, parou: false };
         jogo.comecarGesto(); // a varrida inteira se desfaz de uma vez
@@ -1077,12 +1119,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // O balão é desenhado por cima de tudo: ele ganha da casa e da caminhonete que estiverem atrás.
     const achado = ajudante === null ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
+    const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
     let setor: number | null = null;
     if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
       const quarto = chaveDoQuarto(quadrado);
       setor = jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
     }
-    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho ? coisa : null, ajudante, bicho };
+    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 
@@ -1211,6 +1254,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       areaDoPainel = ajudante;
       gentes = 0;
     },
+    irAteQuadrado(quadrado) {
+      deslize.parar();
+      // De longe demais não se vê a fábrica: aproxima o bastante. O painel cobre a metade de baixo: ela fica no alto.
+      camera.zoom = Math.max(camera.zoom, ZOOM_DE_PERTO);
+      const p = centroDo(quadrado);
+      const emPe = camera.altura > camera.largura;
+      camera.centro = emPe ? { x: p.x, y: p.y + (camera.altura * 0.17) / camera.zoom } : p;
+      sujo = true;
+    },
     irAteAjudante(i) {
       deslize.parar();
       camera.centro = paraMundo(gente.onde(i));
@@ -1249,6 +1301,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sujo = true;
     },
     previa(nova) {
+      if (nova && nova.o !== 'colmeia' && nova.o !== 'curral' && nova.o !== 'chiqueiro') figuras.chamarFabricas();
       criacao.previa(nova);
       criados = 0;
     },

@@ -106,7 +106,7 @@ interface Meta {
 }
 
 /** Aonde vai e o que faz. `null`: fica onde está. */
-function meta(a: Ajudante, i: number, tempo: number): Meta {
+function meta(a: Ajudante, i: number, tempo: number, fabricas: readonly Ponto[]): Meta {
   const olha = { x: 0, y: 1 };
   const chegada = (tempo - a.contratadoEm) / (SEGUNDOS_DE_CHEGADA * 1000);
   if (chegada < 1) {
@@ -125,10 +125,14 @@ function meta(a: Ajudante, i: number, tempo: number): Meta {
   }
   if (tarefa.onde === 'galinheiro') return { para: naSede({ x: GALINHEIRO.x - 0.6, y: GALINHEIRO.y + 2.4 }), fazendo: 'galinhas', olha: { x: 0, y: -1 } };
   if (tarefa.onde === 'porteira') return { para: naSede({ x: VAGA.x - 1.2, y: VAGA.y - 0.7 }), fazendo: 'vender', olha: { x: 1, y: 0 } };
+  if (tarefa.onde === 'fabrica') {
+    const f = fabricas[(i + a.feito) % Math.max(1, fabricas.length)];
+    return { para: f ? { x: f.x + 1.2 + (i % 3) * 0.5, y: f.y + 3.3 } : espera(i), fazendo: 'vender', olha: { x: 0, y: -1 } };
+  }
   const parte = Math.min(0.999, Math.max(0, 1 - (a.terminaEm - tempo) / (SEGUNDOS_DA_TAREFA * 1000)));
   const casa = tarefa.casas[Math.floor(parte * tarefa.casas.length)] ?? 0;
   const q = quadradoDoQuarto(tarefa.onde, casa);
-  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao === 'trator' ? 'parada' : a.funcao, olha: { x: -1, y: 0 } };
+  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao === 'trator' || a.funcao === 'fabrica' ? 'parada' : a.funcao, olha: { x: -1, y: 0 } };
 }
 
 export function montarGente(figuras: Figuras, calmo: () => boolean) {
@@ -222,7 +226,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
       const ocupados = new Set(bonecos.flatMap((b, i) => (folga[i] && b.lugar !== undefined ? [b.lugar] : [])));
       const sentados = new Set<number>();
       lista.forEach((a, i) => {
-        let { para, fazendo, olha } = meta(a, i, cena.tempo);
+        let { para, fazendo, olha } = meta(a, i, cena.tempo, estado.industria?.fabricas ?? []);
         const chegando = fazendo === 'andando';
         const boneco = (bonecos[i] ??= { x: para.x, y: para.y, visto: cena.t, desenho: null });
         if (!folga[i]) boneco.lugar = undefined;

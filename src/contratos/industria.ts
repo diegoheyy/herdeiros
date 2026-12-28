@@ -56,6 +56,19 @@ export const CORES_DA_MARCA = 8;
 export const DESENHOS_DA_MARCA = ['folha', 'sol', 'galinha', 'vaca', 'flor', 'trevo', 'estrela', 'coracao'] as const;
 export type IdDesenhoDaMarca = (typeof DESENHOS_DA_MARCA)[number];
 export const LETRAS_DA_MARCA = 16;
+/** O desenho de cada um, como caminho de SVG em 24 x 24: serve ao mapa e à tela. */
+export const TRACO_DA_MARCA: Readonly<Record<IdDesenhoDaMarca, string>> = {
+  folha: 'M4 21C2 10 9 3 21 3C21 14 15 21 7 18.5L4 21Z',
+  sol: 'M7.0 12.0a5 5 0 1 0 10.0 0a5 5 0 1 0 -10.0 0ZM19.0 13.1L23.0 12.8L23.0 11.2L19.0 10.9ZM16.2 17.7L19.2 20.3L20.3 19.2L17.7 16.2ZM10.9 19.0L11.2 23.0L12.8 23.0L13.1 19.0ZM6.3 16.2L3.7 19.2L4.8 20.3L7.8 17.7ZM5.0 10.9L1.0 11.2L1.0 12.8L5.0 13.1ZM7.8 6.3L4.8 3.7L3.7 4.8L6.3 7.8ZM13.1 5.0L12.8 1.0L11.2 1.0L10.9 5.0ZM17.7 7.8L20.3 4.8L19.2 3.7L16.2 6.3Z',
+  galinha: 'M3 9C6 9 7 12 9.500 12C12 12 12 9 12.500 6.500C13 4 14.500 2.500 16.500 2.500C18 2.500 19 3.400 19.300 4.800L22 6.500L19.300 7.800C19.800 14 16.500 18.500 11 18.500C6 18.500 3 15 3 9ZM9 18H10.800V22H9ZM12.600 18H14.400V22H12.600Z',
+  vaca: 'M5.500 6.500L1.500 4.500C1 8 2.500 9.800 5 10V13C5 14.500 5.700 15.800 6.700 16.800C6.300 20 8.800 22 12 22C15.200 22 17.700 20 17.300 16.800C18.300 15.800 19 14.500 19 13V10C21.500 9.800 23 8 22.500 4.500L18.500 6.500C16.800 4.800 14.600 4 12 4C9.400 4 7.200 4.800 5.500 6.500Z',
+  flor: 'M8.2 5.8a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0ZM14.1 10.1a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0ZM11.8 17.0a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0ZM4.6 17.0a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0ZM2.3 10.1a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0ZM10.4 12.0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z',
+  trevo: 'M7.4 6.6a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0ZM2.2 13.2a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0ZM12.6 13.2a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0ZM11 12H13L14.200 22H9.800Z',
+  estrela: 'M12.0 2.1L14.7 8.9L22.0 9.4L16.4 14.0L18.2 21.1L12.0 17.2L5.8 21.1L7.6 14.0L2.0 9.4L9.3 8.9Z',
+  coracao: 'M12 21C5 16 2 12.500 2 8.500C2 5.400 4.400 3 7.300 3C9.200 3 11 4 12 5.700C13 4 14.800 3 16.700 3C19.600 3 22 5.400 22 8.500C22 12.500 19 16 12 21Z',
+};
+/** Fundo do rótulo. O desenho por cima é sempre creme. */
+export const COR_DA_MARCA = ['#c4483a', '#3f73ad', '#5f8f35', '#c98a1f', '#7d5599', '#24857c', '#b04a74', '#6e5a48'] as const;
 
 export interface Marca {
   /** Texto do jogador: mostrar sempre como texto puro. */

@@ -16,12 +16,14 @@ import { type IdMelhoria,
   vizinhosDoLote,
   type Acao,
   type CoisaDaSede,
+  type IdProduto,
   type IdRacao,
   type CriarTela,
   type EnderecoLote,
   type EnderecoQuadrado,
   type Evento,
   type IdCultura,
+  type IdFabrica,
   type IdFerramenta,
   type Mudanca,
   type TempoDeJogo,
@@ -34,15 +36,16 @@ import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compr
 import { quantosNoCesto } from './contas';
 import { criarDesenho, nomeDoSetor, ondeAjudar, semServico } from './campo';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
-import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posto } from './bichos';
+import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posta, type Posto } from './bichos';
+import { eFabrica } from './industria';
 import { criarApresentacoes, jaAdiantada } from './apresentar';
-import { marcaDoRelogio } from './negocio';
+import { marcaDoRelogio, nomeDoProduto } from './negocio';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { criarMenu } from './menu';
-import { NOME_DA_CULTURA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltaParaComprar, moedas, numero } from './textos';
+import { NOME_DA_CULTURA, NOME_DA_FABRICA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltaParaComprar, moedas, numero } from './textos';
 import { criarTutorial } from './tutorial';
 import { vigiarVersao } from './versao';
 import './tela.css';
@@ -263,7 +266,31 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   camada.querySelector('.avisos')!.prepend(colocacao.cartao);
 
   let depoisDaObra: ReturnType<typeof setTimeout> | undefined;
-  function porNoMapa(o: Posto, quadrado: EnderecoQuadrado, colmeia?: number): void {
+  function porFabrica(fabrica: IdFabrica, canto: EnderecoQuadrado): void {
+    const mudou = Boolean(jogo.estado.industria?.fabricas.some((f) => f.tipo === fabrica));
+    if (fazer({ tipo: 'porFabrica', em: hora(), fabrica, canto }).some((e) => e.tipo === 'recusou')) return;
+    responder(mudou ? 'Mudado de lugar.' : `${NOME_DA_FABRICA[fabrica]}: está no lugar.`);
+    // Terminada a obra, o painel já pergunta o que ela pode usar: ela começa parada.
+    if (mudou) return;
+    clearTimeout(depoisDaObra);
+    depoisDaObra = setTimeout(() => {
+      if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.industria?.fabricas.some((f) => f.tipo === fabrica)) abrirPainel({ tipo: 'fabrica', fabrica });
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : OBRA_DO_LUGAR_MS);
+  }
+
+  /** Aonde se produz o que falta: o setor que planta aquilo, o lugar do bicho ou a aba Campo. */
+  function irAoCampo(produto: IdProduto): void {
+    const { campo, bichos } = jogo.estado;
+    if (produto === 'leite' && bichos?.lugares.curral) return cuidar('curral');
+    const setor = campo?.setores.find((s) => s.tipo === 'horta' && s.cultura === produto);
+    if (setor) return abrirPainel({ tipo: 'setor', setor: setor.id });
+    abaDaVez = 'campo';
+    abrirPainel({ tipo: 'melhorias' });
+    avisar(`Nenhum setor planta ${nomeDoProduto(produto).toLowerCase()}. Abra um setor e troque a cultura.`);
+  }
+
+  function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void {
+    if (eFabrica(o)) return porFabrica(o, quadrado);
     const atual = jogo.estado.bichos;
     const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
     const eventos = fazer(
@@ -534,7 +561,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   /** Medir custa: só quando algum número mudou de comprimento, ou a tela mudou de tamanho. */
   let comprimento = '';
   function arrumar(): void {
-    const novo = [numero(jogo.estado.moedas), valorDoCestoNaTela.textContent, ganhoDaVenda.textContent, nomeDaVenda.textContent].map((t) => t.length).join();
+    const novo = [numero(jogo.estado.moedas), valorDoCestoNaTela.textContent, ganhoDaVenda.textContent, nomeDaVenda.textContent, setaDaVenda.dataset['seta'] ? '1' : ''].map((t) => t.length).join();
     if (novo === comprimento) return;
     comprimento = novo;
     caber(barra);
@@ -676,6 +703,35 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
             mundo.verDeLonge();
           },
         },
+        industria: {
+          fazer: (acao) => {
+            tocarSom('botao');
+            return !fazer(acao).some((e) => e.tipo === 'recusou');
+          },
+          comprar: (acao, recado) => {
+            if (!fazer(acao).some((e) => e.tipo === 'recusou')) responder(recado);
+          },
+          por: (fabrica) => {
+            abrirPainel(null);
+            sementesAbertas = false;
+            if (ferramenta !== 'livre') usar('livre');
+            mostrarEscolhas();
+            colocacao.comecar(fabrica);
+          },
+          vender: (fabrica) => {
+            abrirPainel(null);
+            fazer({ tipo: 'venderFabrica', em: hora(), fabrica });
+            responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
+          },
+          abrir: (fabrica) => abrirFabrica(fabrica),
+          ver: (qual) => abrirPainel({ tipo: qual }),
+          aba: () => {
+            abaDaVez = 'fabricas';
+            abrirPainel({ tipo: 'melhorias' });
+          },
+          irAoCampo,
+          renomear: (inicial, letras, salvar) => renomeio.abrirTexto(inicial, salvar, letras),
+        },
         aoFechar: () => abrirPainel(null),
         aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
         aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
@@ -784,6 +840,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (ferramenta !== 'regador') aoTocarFerramenta('regador');
     regasAbertas = true;
     mostrarEscolhas();
+  }
+
+  /** Abre o painel e leva o mapa até ela: quem abriu pela lista vê de qual se fala. */
+  function abrirFabrica(fabrica: IdFabrica): void {
+    const f = jogo.estado.industria?.fabricas.find((x) => x.tipo === fabrica);
+    if (f) mundo.irAteQuadrado({ x: f.x + 1, y: f.y + 1 });
+    abrirPainel({ tipo: 'fabrica', fabrica });
   }
 
   /** O lugar de um bicho: o quadrado é o canto do quarto dele. */
@@ -956,7 +1019,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor, fabrica }: Toque): void {
     if (pintura.ativa || desenho.ativo) return;
     if (setor != null && !colocacao.ativa) return abrirPainel({ tipo: 'setor', setor });
     if (colocacao.ativa) return colocacao.tocar(quadrado);
@@ -968,6 +1031,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       return tem ? recolherDosBichos() : cuidar(bicho.o, bicho.quadrado);
     }
     if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
+    if (fabrica) return abrirPainel({ tipo: 'fabrica', fabrica });
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (jogo.estado.campo?.arvores.some((a) => quadrado.x >= a.x && quadrado.x < a.x + 2 && quadrado.y >= a.y && quadrado.y < a.y + 2)) return abrirPainel({ tipo: 'arvore', quadrado });
@@ -1102,7 +1166,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarDesfazer();
     tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
-    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos;
+    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria;
     if (obra) mostrarEscolhas();
     if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
