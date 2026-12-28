@@ -93,7 +93,9 @@ test('o trator anda na estrada e os bichos passam do limite', async ({ page }) =
     // Vaca além do limite antigo: enche o curral até a regra recusar.
     for (let i = 0; i < 20 && !jogo.executar({ tipo: 'comprarBicho', em, bicho: 'vaca' }).some((x) => x.tipo === 'recusou'); i++);
     const situacao = window.herdeiros.regras.situacaoDoCampo(jogo.estado)!;
-    for (const s of jogo.estado.campo!.setores) {
+    // Cultura rápida primeiro: na cana, meia hora passa sem nada para o trator fazer.
+    const rapida = (c: string) => Number(['alface', 'tomate', 'feijao', 'batata'].includes(c));
+    for (const s of [...jogo.estado.campo!.setores].sort((a, b) => rapida(b.cultura) - rapida(a.cultura))) {
       if (jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 }).some((e) => e.tipo === 'recusou')) {
         jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'colher', muda: -1 });
         jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 });
