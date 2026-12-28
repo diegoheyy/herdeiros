@@ -5,7 +5,7 @@ import { FORMATO_ATUAL } from '../../src/salvar';
 import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 import { desempacotar, empacotar, type ProgressoBruto } from '../../src/salvar/formato';
 import { COMECO, fazendaJogada } from './apoio';
-import { FORMATO_V6_DE_MENTIRA } from './versao-de-mentira';
+import { FORMATO_V7_DE_MENTIRA } from './versao-de-mentira';
 
 const ler = (arquivo: string) => JSON.parse(readFileSync(arquivo, 'utf8')) as ProgressoBruto;
 const V1 = 'testes/progressos/v1-exemplo.json';
@@ -45,19 +45,19 @@ describe('progresso salvo', () => {
     expect(cabecalho).toEqual(antigo.cabecalho);
     // Regravado, cada lote sai igualzinho ao que estava no aparelho.
     const regravado = empacotar({ ...resto, quartos, casa, galinheiro, viagem }, COMECO, FORMATO_ATUAL);
-    expect(regravado.versao).toBe(5);
+    expect(regravado.versao).toBe(6);
     expect(regravado.lotes).toEqual(antigo.lotes);
     expect(Object.keys(lotes)).toEqual(Object.keys(antigo.lotes));
   });
 
-  it('progresso da versão 1 passa pela 5 e abre numa versão 6 de mentira', () => {
+  it('progresso da versão 1 abre numa versão 7 de mentira', () => {
     const antigo = ler(V1);
     const naHoje = desempacotar(antigo, FORMATO_ATUAL);
-    const naV5 = desempacotar(antigo, FORMATO_V6_DE_MENTIRA);
-    expect(naV5).toEqual(naHoje);
-    const regravado = empacotar(naV5, COMECO, FORMATO_V6_DE_MENTIRA);
-    expect(regravado).toMatchObject({ versao: 6, cabecalho: { cofre: { moedas: naHoje.moedas } } });
-    expect(desempacotar(regravado, FORMATO_V6_DE_MENTIRA)).toEqual(naHoje);
+    const naV7 = desempacotar(antigo, FORMATO_V7_DE_MENTIRA);
+    expect(naV7).toEqual(naHoje);
+    const regravado = empacotar(naV7, COMECO, FORMATO_V7_DE_MENTIRA);
+    expect(regravado).toMatchObject({ versao: 7, cabecalho: { cofre: { moedas: naHoje.moedas } } });
+    expect(desempacotar(regravado, FORMATO_V7_DE_MENTIRA)).toEqual(naHoje);
   });
 
   it('confere quartos, casa, galinheiro e viagem da versão 2', () => {

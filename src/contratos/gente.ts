@@ -54,6 +54,8 @@ export interface Ajudante {
   readonly contratadoEm: TempoDeJogo;
   /** Quem planta também aduba, se o jogador deixar (Etapa 4). */
   readonly aduba?: boolean;
+  /** Só quando o jogador troca; sem ele vale o de nascença (`nomes.ts`). */
+  readonly nome?: string;
 }
 
 export interface Gente {
@@ -70,10 +72,6 @@ export interface SituacaoDaGente {
   /** `null` antes da casa com varanda. */
   readonly precoDoAlojamento: number | null;
 }
-
-/** Provisórios: o nome é escolha do dono do jogo. */
-export const NOMES_DOS_AJUDANTES = ['Zé', 'Bia', 'Tonho', 'Nena', 'Chico', 'Rosa', 'Duda', 'Lico'] as const;
-export const nomeDoAjudante = (i: number): string => NOMES_DOS_AJUDANTES[i] ?? `Ajudante ${i + 1}`;
 
 /** Parou porque não há moeda para o salário (e não por falta do que fazer). */
 export const paradoSemMoeda = ({ funcao, tarefa }: Ajudante, moedas: number, salario: number): boolean => funcao !== null && tarefa === null && moedas < salario;

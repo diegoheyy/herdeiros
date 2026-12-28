@@ -95,6 +95,8 @@ const DESENHOS = {
   moeda:
     '<circle cx="24" cy="24" r="19" fill="#efc65f"/><path d="M37 11A19 19 0 0 1 24 43A24 24 0 0 0 37 11Z" fill="#d9a548" stroke="none"/><circle cx="24" cy="24" r="19"/>' +
     '<circle cx="24" cy="24" r="12.500" stroke-width="1.800"/><path d="M24 31L24 22" stroke-width="2.200"/><path d="M24 25Q17 25 17 18Q24 18 24 25Z" fill="#fbf5e8" stroke-width="1.800"/><path d="M24 23Q24 16 31 17Q31 23 24 23Z" fill="#fbf5e8" stroke-width="1.800"/>',
+  relogio:
+    '<circle cx="24" cy="24" r="19" fill="#fbf5e8"/><path d="M24 12L24 25L33 30" fill="none"/>',
   caminhonete:
     '<path d="M25 20L28 9L39 9L43 20Z" fill="#c3d6da"/><path d="M2 20L46 20L46 34L2 34Z" fill="#9bb9c2"/><path d="M2 28L46 28L46 34L2 34Z" fill="#7c9fab" stroke="none"/><path d="M2 20L46 20L46 34L2 34Z"/><path d="M25 20L25 34"/>' +
     '<path d="M4 20Q5 13 10 15Q14 10 18 15Q23 14 22 20Z" fill="#92a968"/>' +
@@ -122,6 +124,9 @@ const DESENHOS = {
     '<ellipse cx="16" cy="15" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="30" cy="14" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="24" cy="30" rx="18" ry="13" fill="#efc65f"/><path d="M20 18Q16 30 20 42M30 18Q27 30 30 42" stroke-width="4"/><path d="M36 27L36 28" stroke-width="4"/>',
   adubo:
     '<path d="M13 14Q24 18 35 14L40 40Q24 47 8 40Z" fill="#987252"/><path d="M15 7L24 11L33 7L35 14Q24 18 13 14Z" fill="#c8a076"/><path d="M24 37L24 26M24 30Q16 30 16 23Q24 22 24 30M24 29Q24 21 32 22Q32 29 24 29" fill="#b8c981"/>',
+  lapis: '<path d="M9 39L12 28L31 9L39 17L20 36Z" fill="#efc65f"/><path d="M9 39L12 28L20 36Z" fill="#f3e5c9"/>',
+  pausa: '<path d="M13 10L20 10L20 38L13 38Z" fill="#fbf5e8"/><path d="M28 10L35 10L35 38L28 38Z" fill="#fbf5e8"/>',
+  continuar: '<path d="M15 9L38 24L15 39Z" fill="#b8c981"/>',
   menu: '<g stroke-width="4.400"><path d="M10 14L38 14"/><path d="M10 24L38 24"/><path d="M10 34L38 34"/></g>',
   fechar: '<g stroke-width="5"><path d="M13 13L35 35"/><path d="M35 13L13 35"/></g>',
   voltar: '<path d="M29 10L15 24L29 38" stroke-width="5"/>',

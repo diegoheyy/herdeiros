@@ -125,6 +125,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const agora = () => performance.now();
   const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
   const calmo = () => menosMovimento.matches;
+  const emPausa = () => jogo.estado.relogio.pausadoEm !== undefined;
+  /** O relógio do enfeite (vento, galinhas, nuvens, bichos, ajudantes): em pausa ele para junto com o jogo. */
+  let paradoEm: number | null = null;
+  const horaDaVida = () => (emPausa() ? (paradoEm ??= agora()) : ((paradoEm = null), agora()));
 
   // ---------- camadas ----------
   const chao = new Container({ isRenderGroup: true });
@@ -459,7 +463,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     relogios.visible = camera.zoom >= ZOOM_DE_PERTO;
     // Com "reduzir movimento" nada passa; em aparelho sem fôlego, cedem a vez ao jogo.
-    comNuvem = nuvens.mover(t, camera, !calmo() && !nivel.qualidade.noUltimo, naCamada);
+    app.canvas.classList.toggle('sem-cor', emPausa());
+    comNuvem = nuvens.mover(horaDaVida(), camera, !calmo() && !nivel.qualidade.noUltimo, naCamada);
     const viagem = viagemNoEstado(jogo.estado);
     const andou = viagem && tempo() < viagem.saiu + viagem.dura ? (tempo() - viagem.saiu) / viagem.dura : null;
     encher(figuras, anelDaCaminhonete, andou);
@@ -485,12 +490,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (t - gentes < GENTE_MS) return false;
     gentes = t;
     return gente.mover(jogo.estado, {
-      t,
+      t: horaDaVida(),
       tempo: tempo(),
       pintando: pintura?.ajudante ?? null,
       vendo: [areaDoPainel, areaApontada],
       zoom: camera.zoom,
-      nome: nomeDoAjudante,
+      nome: (i) => nomeDoAjudante(jogo.estado, i),
       lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
       naCamada: (p) => naCamada(paraMundo(p)),
       aVista: (p) => {
@@ -517,7 +522,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     return (
       criacao.mover(jogo.estado, {
-        t,
+        t: horaDaVida(),
         tempo: tempo(),
         zoom: camera.zoom,
         lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
@@ -645,7 +650,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       proximaVida = enfeitou + Math.max(VIDA_MS, (t - enfeitou) / PARTE_DO_ENFEITE);
       enfeitou = 0;
     }
-    if (t < proximaVida || calmo()) return;
+    if (t < proximaVida || calmo() || emPausa()) return;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
     sede?.mexer(t);
     // Todos os avisos balançam juntos, e o brilho acende um instante a cada dois segundos. De longe o

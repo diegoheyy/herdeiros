@@ -2,6 +2,7 @@ import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, ty
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
+import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
 import { NOME_DA_CULTURA, duracao, numero } from './textos';
 
@@ -50,7 +51,7 @@ export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
   const linhas = ajudantes.map((a, i) =>
     linha(
       a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
-      nomeDoAjudante(i),
+      nomeDoAjudante(o.estado, i),
       oQueFaz(a, o.estado, o.regras),
       el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
     ),
@@ -91,11 +92,18 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     partes.push(linha('adubo', 'Adubar junto', 'Usa o adubo da esterqueira ao regar', el('button', { type: 'button', class: aduba ? 'forte' : 'trocar', id: 'adubar-junto', 'data-foco': 'adubar', 'aria-pressed': String(aduba), aoClicar: () => o.aoDeixarAdubar(i, !aduba) }, aduba ? 'Ligado' : 'Ligar')));
   }
   if (a.funcao === 'plantar') {
+    const agora = tempoDeJogo(o.estado.relogio, o.hora());
+    const fichaDe = (c: IdCultura) => o.regras.fichaDaCultura(o.estado, c, agora);
     partes.push(
+      el('p', { class: 'detalhe' }, detalheDaSemente(NOME_DA_CULTURA[a.cultura], fichaDe(a.cultura), (o.estado.bichos?.adubo ?? 0) > 0)),
       el(
         'div',
-        { class: 'escolhas', role: 'group', 'aria-label': 'O que plantar' },
-        ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c))),
+        { class: 'escolhas culturas', role: 'group', 'aria-label': 'O que plantar' },
+        ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => {
+          const botao = escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c));
+          botao.append(fichaEmIcones(fichaDe(c)));
+          return botao;
+        }),
       ),
     );
   }
@@ -122,7 +130,12 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       ? linha('melhorar', 'Mais depressa', 'Já está no máximo', el('span', { class: 'completo' }, 'Pronto'))
       : linha('melhorar', a.nivel ? `Mais depressa · nível ${a.nivel}` : 'Mais depressa', 'Faz um quadrado a mais de cada vez', botaoDePreco(preco, 'Melhorar a pressa', o, () => o.aoAcelerar(i))),
   );
-  return moldura(nomeDoAjudante(i), o, ...partes);
+  const painel = moldura(nomeDoAjudante(o.estado, i), o, ...partes);
+  // O lápis fica ao lado do nome.
+  painel.querySelector('h2')!.after(
+    el('button', { type: 'button', class: 'lapis', id: 'trocar-nome', 'data-foco': 'nome', 'aria-label': 'Trocar o nome', title: 'Trocar o nome', aoClicar: () => o.aoRenomear(i) }, icone('lapis')),
+  );
+  return painel;
 }
 
 export interface OpcoesDaGenteNaTela {
@@ -175,7 +188,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     },
     comecar(i: number): void {
       quem = i;
-      texto.textContent = `Arraste o dedo pela terra onde ${nomeDoAjudante(i)} vai trabalhar.`;
+      texto.textContent = `Arraste o dedo pela terra onde ${nomeDoAjudante(o.jogo.estado, i)} vai trabalhar.`;
       cartao.hidden = false;
       o.mundo.pintar({ ajudante: i, aoPassar });
       o.aoMudarPintura();
@@ -209,7 +222,7 @@ export function resumoDaVolta(antes: Estado, depois: Estado, eventos: readonly E
       : [];
   const fez = (depois.gente?.ajudantes ?? []).flatMap((a, i) => {
     const n = a.feito - (antes.gente?.ajudantes[i]?.feito ?? a.feito);
-    return n > 0 && a.funcao ? [`${nomeDoAjudante(i)} ${FEZ[a.funcao](n)}`] : [];
+    return n > 0 && a.funcao ? [`${nomeDoAjudante(depois, i)} ${FEZ[a.funcao](n)}`] : [];
   });
   return [...parou, ...fez];
 }

@@ -1,4 +1,6 @@
 import {
+  limparNome,
+  nomeOriginal,
   LOTE_DA_SEDE,
   PRODUTOS,
   chaveDoLote,
@@ -47,6 +49,7 @@ import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, ocupados
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
+import { cotacao, fichaDaCultura } from './ficha';
 import { comBonus, precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -98,6 +101,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     };
 
     switch (acao.tipo) {
+      case 'pausar': // a pausa é do relógio: quem cuida é o `aplicar`
+      case 'continuar':
       case 'passarTempo':
         return estado;
 
@@ -259,6 +264,17 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         return maior.negocio && maior.negocio.quadro.length < vagasNoQuadro(nivel) ? { ...maior, negocio: comVagaNova(maior, tempoDeJogo(estado.relogio, acao.em), SEGUNDOS_ATE_NOVO_PEDIDO.entregue) } : maior;
       }
 
+      case 'renomear': {
+        const gente = estado.gente;
+        const atual = gente?.ajudantes[acao.ajudante];
+        if (!gente || !atual) return estado;
+        const limpo = limparNome(acao.nome);
+        const nome = limpo === nomeOriginal(estado.semente, acao.ajudante) ? '' : limpo;
+        if (nome === (atual.nome ?? '')) return estado;
+        const { nome: _velho, ...resto } = atual;
+        return { ...estado, gente: { ...gente, ajudantes: gente.ajudantes.map((a, i) => (i === acao.ajudante ? (nome ? { ...resto, nome } : resto) : a)) } };
+      }
+
       case 'contratar': {
         const situacao = etapa3 ? situacaoDaGente(estado) : null;
         const custo = situacao?.precoDoAjudante ?? null;
@@ -409,19 +425,31 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
 
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
+      // Em pausa o relógio não anda e nada acontece. O tempo parado some no ajuste ao continuar: não
+      // conta nem para as horas de jogo fechado, e mexer no relógio do aparelho não rende nada.
+      const parou = estado.relogio.pausadoEm;
+      if (parou !== undefined) {
+        if (acao.tipo === 'continuar') return { estado: { ...estado, relogio: { ultimaHora: acao.em, ajuste: parou - acao.em } }, eventos };
+        if (acao.tipo !== 'passarTempo' && acao.tipo !== 'pausar') eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
+        return { estado, eventos };
+      }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
       const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
       const comMoeda = comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos);
       const depois = comBichosComendo(comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
-      return { estado: comAjudaDaVizinha(depois, eventos), eventos };
+      const fim = comAjudaDaVizinha(depois, eventos);
+      // Pausa depois de tudo o que já venceu até agora.
+      return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
 
     lote,
     ...crescimento,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
     precoDeVenda: precoComum,
+    cotacao,
+    fichaDaCultura: (estado, cultura, agora) => fichaDaCultura(estado, cultura, agora, crescimento.prontaEm),
     valorDoCesto,
     culturasLiberadas,
     situacaoDoPaiol,

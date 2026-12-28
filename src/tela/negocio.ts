@@ -8,6 +8,7 @@ import {
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
+import { fichaEmIcones, vendePor } from './ficha';
 import { NOME_DA_CULTURA, numero } from './textos';
 
 /**
@@ -97,13 +98,20 @@ export function linhasDoNivel(o: OpcoesDoPainel): HTMLElement[] {
   if (!nivel || !oferta) return [];
   const parte = nivel.proximo === null ? 1 : Math.min(1, (nivel.experiencia - nivel.desde) / (nivel.proximo - nivel.desde));
   const barra = el('div', { class: 'nivel' }, icone('estrela'), el('strong', {}, `Nível ${nivel.nivel}`), el('span', { class: 'trilho' }, el('i', { class: 'enchimento', style: `width:${Math.round(parte * 100)}%` })));
-  const ofertas = oferta.culturas.map((c) =>
-    linha(c, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, oferta.culturas.length > 1 ? 'Escolha uma das duas' : 'A última', botaoDePreco(oferta.preco, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, o, () => o.aoComprarLicenca(c))),
-  );
+  const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  const ofertas = oferta.culturas.map((c) => {
+    const l = linha(c, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, oferta.culturas.length > 1 ? 'Escolha uma das duas' : 'A última', botaoDePreco(oferta.preco, `Licença de ${NOME_DA_CULTURA[c].toLowerCase()}`, o, () => o.aoComprarLicenca(c)));
+    // Antes de comprar: o que a semente vai custar, quanto demora e por quanto vende.
+    l.querySelector('.ganho')!.append(fichaEmIcones(o.regras.fichaDaCultura(o.estado, c, agora)));
+    return l;
+  });
   if (oferta.bicho) {
     const bicho = oferta.bicho;
     const nome = bicho === 'abelha' ? 'abelhas' : bicho;
-    ofertas.push(linha(bicho, `Licença de ${nome}`, bicho === 'abelha' ? 'A horta rende mais e dá mel' : bicho === 'vaca' ? 'Dá leite e adubo' : 'Come o que sobra: trufa e adubo', botaoDePreco(oferta.precoDoBicho!, `Licença de ${nome}`, o, () => o.aoComprarLicencaDeBicho(bicho))));
+    const l = (linha(bicho, `Licença de ${nome}`, bicho === 'abelha' ? 'A horta rende mais e dá mel' : bicho === 'vaca' ? 'Dá leite e adubo' : 'Come o que sobra: trufa e adubo', botaoDePreco(oferta.precoDoBicho!, `Licença de ${nome}`, o, () => o.aoComprarLicencaDeBicho(bicho))));
+    const produto = bicho === 'abelha' ? 'mel' : bicho === 'vaca' ? 'leite' : 'trufa';
+    l.querySelector('.ganho')!.append(vendePor(nomeDoProduto(produto), o.regras.cotacao(o.estado, produto, agora)));
+    ofertas.push(l);
   }
   if (ofertas.length === 0 && o.regras.culturasLiberadas(o.estado).length < TODAS_AS_CULTURAS.length && nivel.proximo !== null) {
     ofertas.push(el('p', { class: 'nada' }, `No nível ${nivel.nivel + 1} você escolhe uma cultura nova.`));

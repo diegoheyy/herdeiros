@@ -84,6 +84,7 @@ export interface OpcoesDoPainel {
   aoVerAjudante(ajudante: number): void;
   aoDarFuncao(ajudante: number, funcao: IdFuncao, cultura?: IdCultura): void;
   aoPintar(ajudante: number): void;
+  aoRenomear(ajudante: number): void;
   aoLimitar(ajudante: number, vendeAcimaDe: number): void;
   aoAcelerar(ajudante: number): void;
   aoDeixarAdubar(ajudante: number, aduba: boolean): void;

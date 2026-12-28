@@ -81,7 +81,12 @@ export type Acao =
   | AcaoNosQuadrados<'adubar'>
   | (AcaoSimples<'deixarAdubar'> & { readonly ajudante: number; readonly aduba: boolean })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
-  | AcaoSimples<'passarTempo'>;
+  | AcaoSimples<'passarTempo'>
+  /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */
+  | AcaoSimples<'pausar'>
+  | AcaoSimples<'continuar'>
+  /** Nome vazio volta ao de nascença. */
+  | (AcaoSimples<'renomear'> & { readonly ajudante: number; readonly nome: string });
 
 export type TipoDeAcao = Acao['tipo'];
 
