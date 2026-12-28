@@ -1,6 +1,7 @@
 import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
+  quadradoDoQuarto,
   TODAS_AS_CULTURAS,
   tempoDeJogo,
   type ChaveQuarto,
@@ -75,6 +76,11 @@ export function linhasDosBichos(o: OpcoesDoPainel): LinhasSeparadas {
     if (quarto) {
       const n = bicho === 'vaca' ? b.vacas.length : b.porcos.length;
       cuidar.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))), CRIACAO[bicho].da));
+      // Os outros ficam na lista também, para achar no mapa, mudar de lugar ou vender.
+      (b.mais ?? []).filter((m) => m.lugar === lugar).forEach((m, i) => {
+        const nome = `${NOME_DO_LUGAR[lugar]} ${i + 2}`;
+        cuidar.push(linha(DESENHO[lugar], nome, `Os ${bicho === 'vaca' ? 'animais' : 'porcos'} se dividem entre os lugares`, forte('Ver', `cuidar-${lugar}-${i + 2}`, () => o.aoCuidar(lugar, quadradoDoQuarto(m.quarto, 0)))));
+      });
     } else if (preco !== null) {
       comprar.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))), CRIACAO[bicho].da));
     }
@@ -103,12 +109,12 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
 
   const recolher = (produto: 'leite' | 'trufa' | 'mel') =>
     b.pronto[produto] ? linha(produto, `${numero(b.pronto[produto])} de ${produto}`, `Vale ${numero(b.pronto[produto] * VENDA_DOS_BICHOS[produto])} moedas`, forte('Recolher', 'recolher', o.aoRecolher)) : null;
-  const mudar = (colmeia?: number) =>
+  const mudar = (qual?: number) =>
     el(
       'div',
       { class: 'dupla' },
-      el('button', { type: 'button', class: 'trocar', id: 'mudar-lugar', 'data-foco': 'mudar', aoClicar: () => o.aoPor(posto, colmeia) }, 'Mudar de lugar'),
-      el('button', { type: 'button', class: 'trocar', id: 'vender-lugar', 'data-foco': 'vender-lugar', aoClicar: () => o.aoVenderLugar(posto, colmeia) }, 'Vender pela metade'),
+      el('button', { type: 'button', class: 'trocar', id: 'mudar-lugar', 'data-foco': 'mudar', aoClicar: () => o.aoPor(posto, qual) }, 'Mudar de lugar'),
+      el('button', { type: 'button', class: 'trocar', id: 'vender-lugar', 'data-foco': 'vender-lugar', aoClicar: () => o.aoVenderLugar(posto, qual) }, 'Vender pela metade'),
     );
 
   if (posto === 'colmeia') {
@@ -127,6 +133,9 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
   }
 
   if (!b.lugares[posto]) return null;
+  /** Qual dos outros é este, em `bichos.mais`; -1 é o primeiro. */
+  const outro = (b.mais ?? []).findIndex((m) => m.lugar === posto && quadradoDoQuarto(m.quarto, 0).x === quadrado.x && quadradoDoQuarto(m.quarto, 0).y === quadrado.y);
+  const nome = outro < 0 ? NOME_DO_LUGAR[posto] : `${NOME_DO_LUGAR[posto]} ${b.mais!.slice(0, outro + 1).filter((m) => m.lugar === posto).length + 1}`;
   const bicho = CRIADO[posto];
   const { come, da, segundos } = CRIACAO[bicho];
   const lista = bicho === 'vaca' ? b.vacas : b.porcos;
@@ -163,7 +172,7 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
     ),
   ];
   return moldura(
-    NOME_DO_LUGAR[posto],
+    nome,
     o,
     ...[recolher(da as 'leite' | 'trufa')].filter((x) => x !== null),
     ...(reserva === null
@@ -179,27 +188,27 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
       ? linha(DESENHO[posto], `Mais ${NOMES[bicho][0]}`, 'O lugar está cheio', el('span', { class: 'completo' }, 'Pronto'))
       : linha(DESENHO[posto], bicho === 'vaca' ? 'Mais uma vaca' : 'Mais um porco', `Mora no ${NOME_DO_LUGAR[posto].toLowerCase()}`, botaoDePreco(preco, `Comprar ${NOMES[bicho][0]}`, o, () => o.aoComprarBicho(bicho))),
     el('p', { class: 'salario' }, situacao.adubo || situacao.esterco ? `Adubo pronto: ${numero(situacao.adubo)}${situacao.esterco ? ` · curtindo: ${numero(situacao.esterco)}` : ''}. Use no Regador.` : 'O esterco vai para a esterqueira e vira adubo.'),
-    mudar(),
+    mudar(outro < 0 ? undefined : outro),
   );
 }
 
 export interface Colocacao {
   readonly cartao: HTMLElement;
   readonly ativa: boolean;
-  comecar(o: Posta, colmeia?: number): void;
+  comecar(o: Posta, qual?: number | 'outro'): void;
   /** O toque no mapa, enquanto se escolhe. */
   tocar(quadrado: EnderecoQuadrado): void;
   parar(): void;
 }
 
 /** Escolher o lugar: um toque mostra a prévia, "Pôr aqui" confirma. */
-export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; hora: () => number; aoPor(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void; aoMudar(): void }): Colocacao {
+export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; hora: () => number; aoPor(o: Posta, quadrado: EnderecoQuadrado, qual?: number | 'outro'): void; aoMudar(): void }): Colocacao {
   const texto = el('p', {});
   const confirmar = el('button', { type: 'button', class: 'forte', id: 'por-aqui', aoClicar: () => por() }, 'Pôr aqui');
   const cancelar = el('button', { type: 'button', class: 'pular', id: 'cancelar-lugar', aoClicar: () => parar() }, 'Cancelar');
   const cartao = el('div', { class: 'tutorial novidade papel', id: 'colocando', role: 'status' }, texto, el('div', {}, cancelar, confirmar));
   cartao.hidden = true;
-  let posto: { o: Posta; colmeia?: number } | null = null;
+  let posto: { o: Posta; qual?: number | 'outro' } | null = null;
   let escolhido: PreviaDeBicho | null = null;
 
   function parar(): void {
@@ -212,10 +221,10 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
 
   function por(): void {
     if (!posto || !escolhido?.serve) return;
-    const { o, colmeia } = posto;
+    const { o, qual } = posto;
     const { quadrado } = escolhido;
     parar();
-    c.aoPor(o, quadrado, colmeia);
+    c.aoPor(o, quadrado, qual);
   }
 
   return {
@@ -223,10 +232,10 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     get ativa() {
       return posto !== null;
     },
-    comecar(o, colmeia) {
+    comecar(o, qual) {
       parar();
-      posto = { o, ...(colmeia !== undefined && { colmeia }) };
-      texto.textContent = eDeTres(o) ? `Toque onde quer: ${(ePredio(o) ? NOME_DO_PREDIO[o] : NOME_DA_FABRICA[o]).toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}: um pedaço seu, sem planta.`}`;
+      posto = { o, ...(qual !== undefined && { qual }) };
+      texto.textContent = eDeTres(o) ? `Toque onde quer: ${(ePredio(o) ? NOME_DO_PREDIO[o] : NOME_DA_FABRICA[o]).toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}. Ocupa 6 x 6; planta sai, com a semente de volta.`}`;
       confirmar.disabled = true;
       cartao.hidden = false;
       c.aoMudar();
@@ -244,8 +253,8 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
         return;
       }
       const em = posto.o === 'colmeia' ? quadrado : quartoDe(quadrado).canto;
-      escolhido = { o: posto.o, quadrado: em, serve: c.regras.serveParaBicho(c.jogo.estado, posto.o, quadrado, posto.colmeia) };
-      texto.textContent = escolhido.serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : posto.o === 'colmeia' ? 'Aqui não dá: precisa de um quadrado limpo, sem planta.' : 'Aqui não dá: precisa de um pedaço inteiro seu, sem planta.';
+      escolhido = { o: posto.o, quadrado: em, serve: c.regras.serveParaBicho(c.jogo.estado, posto.o, quadrado, posto.qual) };
+      texto.textContent = escolhido.serve ? 'Aqui serve. Confirme ou toque em outro lugar.' : posto.o === 'colmeia' ? 'Aqui não dá: precisa de um quadrado limpo, sem planta.' : 'Aqui não dá: precisa de um pedaço inteiro seu, sem estrada, árvore nem outra construção.';
       confirmar.disabled = !escolhido.serve;
       c.mundo.previa(escolhido);
     },

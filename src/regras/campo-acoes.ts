@@ -46,6 +46,7 @@ import { reservaCheia } from './gente';
 import { culturasLiberadas } from './niveis';
 import { eDoJogador } from './precos';
 import { Rascunho } from './rascunho';
+import { limparChao } from './sede';
 
 export type AcaoDoCampo = Extract<
   Acao,
@@ -56,7 +57,7 @@ export type AcaoDoCampo = Extract<
   }
 >;
 
-const porPotencia = (base: number, n: number, potencia: number) => Math.round((base * (n + 1) ** potencia) / 10) * 10;
+export const porPotencia = (base: number, n: number, potencia: number) => Math.round((base * (n + 1) ** potencia) / 10) * 10;
 const DA_TERRA: readonly IdFuncao[] = ['limpar', 'plantar', 'colher', 'trator'];
 
 const outros = (estado: Estado, lugar: IdLugar) => (estado.bichos?.mais ?? []).filter((m) => m.lugar === lugar);
@@ -327,13 +328,12 @@ export function executarCampo(estado: Estado, acao: AcaoDoCampo, eventos: Evento
       const { lugar, quarto } = acao;
       const custo = situacaoDoCampo(estado)!.precoDeOutroLugar[lugar];
       if (!b || custo === null) return recusar('licencaNaoOferecida');
-      if (b.lugares[lugar] === quarto || !quartoServe(estado, quarto, lugar, (q) => eDoJogador(estado, q))) return recusar('lugarOcupado');
+      if (!quartoServe(estado, quarto, lugar, (q) => eDoJogador(estado, q), 'outro')) return recusar('lugarOcupado');
       if (!paga(custo)) return recusar('faltaDinheiro');
       const casas = Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => quadradoDoQuarto(quarto, i));
-      const rascunho = new Rascunho(estado);
-      for (const c of casas) rascunho.gravar(c, { chao: 'limpo', tralha: null, planta: null });
+      const { lotes, moedas } = limparChao(estado, casas);
       eventos.push({ tipo: 'pos', lugar, onde: casas[0]!, custo, mudou: false });
-      return { ...estado, moedas: estado.moedas - custo, lotes: rascunho.pronto().lotes, bichos: { ...b, mais: [...(b.mais ?? []), { lugar, quarto, nivel: 0 }] } };
+      return { ...estado, moedas: estado.moedas - custo + moedas, lotes, bichos: { ...b, mais: [...(b.mais ?? []), { lugar, quarto, nivel: 0 }] } };
     }
 
     case 'melhorarEsterqueira': {

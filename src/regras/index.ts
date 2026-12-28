@@ -523,15 +523,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     ofertaDeLicenca: oferta,
     situacaoDosBichos: (estado, agora) => (etapa4 ? situacaoDosBichos(estado, agora) : null),
     avisosDosBichos: (estado) => (etapa4 ? avisosDosBichos(estado) : []),
-    serveParaBicho(estado, o, quadrado, colmeia) {
+    serveParaBicho(estado, o, quadrado, qual) {
       if (o === 'colmeia') {
-        const atual = colmeia === undefined ? undefined : estado.bichos?.colmeias[colmeia];
+        const atual = typeof qual === 'number' ? estado.bichos?.colmeias[qual] : undefined;
         return (atual?.x === quadrado.x && atual.y === quadrado.y) || quadradoServe(estado, quadrado);
       }
       const lote = loteDoQuadrado(quadrado);
       const [x, y] = [quadrado.x - lote.x * 12, quadrado.y - lote.y * 12];
       const quarto = `${lote.x},${lote.y}:${(x < 6 ? 0 : 1) + (y < 6 ? 0 : 2)}` as `${number},${number}:${0 | 1 | 2 | 3}`;
-      return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
+      return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q), qual);
     },
     viagemVoltaEm: (estado) => estado.viagem && voltaEm(estado.viagem, duracaoDaViagem(estado)),
     carretaVoltaEm: (estado) => (estado.campo?.viagemDaCarreta ? voltaEm(estado.campo.viagemDaCarreta, duracaoDaCarreta(duracaoDaViagem(estado), estado.campo.carreta!)) : null),

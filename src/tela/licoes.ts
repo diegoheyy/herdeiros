@@ -218,7 +218,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       id: 'carreta',
       nome: 'Usar a carreta',
       icone: 'caminhonete',
-      convite: 'A carreta vende ao mesmo tempo que a caminhonete.',
+      convite: 'A carreta divide as vendas com a caminhonete.',
       cabe: (e) => Boolean(campoDe(e)?.temEstrada),
       oferece: (e) => Boolean(e.campo && e.campo.carreta === null && campoDe(e)?.temEstrada && (campoDe(e)!.precoDaCarreta ?? Infinity) <= livre(e)),
       passos: [
@@ -227,7 +227,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
         { quando: noAssunto('maquinas'), texto: 'Toque no preço da Carreta.', alvo: em('#painel [data-foco="Comprar carreta"]') },
       ],
       feita: comprou('carreta'),
-      fim: 'Com a caminhonete na estrada, toque em Vender de novo: a carreta leva.',
+      fim: 'Ela vem pela estrada, carrega e vai embora. Com a caminhonete fora, toque em Vender: a carreta leva.',
     },
   ];
 

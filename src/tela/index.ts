@@ -412,18 +412,21 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     avisar(`Nenhuma área planta ${nomeDoProduto(produto).toLowerCase()}. Abra uma área e troque a cultura.`);
   }
 
-  function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void {
+  function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, qual?: number | 'outro'): void {
     if (eFabrica(o)) return porFabrica(o, quadrado);
     if (ePredio(o)) {
       if (!fazer({ tipo: 'mudarPredio', em: hora(), predio: o, canto: quadrado }).some((e) => e.tipo === 'recusou')) responder(`${NOME_DO_PREDIO[o]} no lugar novo.`);
       return;
     }
     const atual = jogo.estado.bichos;
-    const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
+    const mudou = typeof qual === 'number' || (o !== 'colmeia' && qual === undefined && Boolean(atual?.lugares[o]));
+    const quarto = quartoDe(quadrado).chave;
     const eventos = fazer(
       o === 'colmeia'
-        ? { tipo: 'porColmeia', em: hora(), quadrado, ...(colmeia !== undefined && { colmeia }) }
-        : { tipo: 'porLugar', em: hora(), lugar: o, quarto: quartoDe(quadrado).chave },
+        ? { tipo: 'porColmeia', em: hora(), quadrado, ...(typeof qual === 'number' && { colmeia: qual }) }
+        : qual === 'outro'
+          ? { tipo: 'porOutroLugar', em: hora(), lugar: o, quarto }
+          : { tipo: 'porLugar', em: hora(), lugar: o, quarto, ...(qual !== undefined && { outro: qual }) },
     );
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     responder(mudou ? 'Mudado de lugar.' : o === 'colmeia' ? 'A caixa de abelha está no lugar.' : `${NOME_DO_LUGAR[o]} pronto.`);
@@ -431,7 +434,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (!mudou && o !== 'colmeia') {
       clearTimeout(depoisDaObra);
       depoisDaObra = setTimeout(() => {
-        if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.bichos?.lugares[o]) cuidar(o);
+        if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.bichos?.lugares[o]) cuidar(o, qual === 'outro' ? quadradoDoQuarto(quarto, 0) : undefined);
       }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : OBRA_DO_LUGAR_MS);
     }
   }
@@ -668,7 +671,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   /** Com a sede fora da tela não se vê a caminhonete sair: o botão conta. Com ela à vista, basta olhar. */
   function mostrarCaminhonete(): void {
     const vazio = quantosParaVender() === 0;
-    const { naEstrada, aVista } = mundo.caminhonete;
+    const { aVista, ...caminhonete } = mundo.caminhonete;
+    const naEstrada = caminhonete.naEstrada && !carretaNoLugarDela();
     const conta = vazio && naEstrada && !aVista;
     botaoVender.classList.toggle('sumido', vazio && !conta);
     // Com o cesto cheio e ela fora, o botão também diz por que não vende.
@@ -922,16 +926,16 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         },
         aoRecolher: () => recolherDosBichos(),
         aoCuidar: (posto, quadrado) => cuidar(posto, quadrado),
-        aoPor: (posto, colmeia) => {
+        aoPor: (posto, qual) => {
           abrirPainel(null);
           sementesAbertas = false;
           if (ferramenta !== 'livre') usar('livre');
           mostrarEscolhas();
-          colocacao.comecar(posto, colmeia);
+          colocacao.comecar(posto, qual);
         },
-        aoVenderLugar: (posto, colmeia) => {
+        aoVenderLugar: (posto, qual) => {
           abrirPainel(null);
-          fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: colmeia! } : { tipo: 'venderLugar', em: hora(), lugar: posto });
+          fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: qual! } : { tipo: 'venderLugar', em: hora(), lugar: posto, ...(qual !== undefined && { outro: qual }) });
           responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
         },
         aoRenomear: (ajudante) => renomeio.abrir(ajudante),
@@ -1212,8 +1216,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
+  /** A caminhonete está em viagem, e a carreta pode vir buscar. */
+  function carretaNoLugarDela(): boolean {
+    const { viagem, campo } = jogo.estado;
+    return viagem !== null && !!campo && campo.carreta !== null && !campo.viagemDaCarreta && !!regras.situacaoDoCampo(jogo.estado)?.temEstrada;
+  }
+
   function vender(): void {
-    if (mundo.caminhonete.naEstrada) {
+    if (mundo.caminhonete.naEstrada && !carretaNoLugarDela()) {
       const volta = regras.viagemVoltaEm(jogo.estado);
       const falta = volta === null ? 0 : volta - tempoDeJogo(jogo.estado.relogio, hora());
       return avisar(falta > 0 ? `A caminhonete foi vender e volta em ${duracao(falta)}.` : 'A caminhonete foi vender e já volta.');
@@ -1293,8 +1303,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       if (!fechouAgora) avisar(mandaNoCampo(jogo.estado) ? 'Esta terra não está em nenhuma área. Toque em Áreas para criar uma.' : RECUSAS.pausado);
       return;
     }
-    // Tocou fora só para fechar o painel: não mexer na horta sem querer.
-    if (!fechouAgora) proximoPasso(quadrado, lote);
+    // Tocou fora só para fechar o painel: não precisa de recado.
+    if (!fechouAgora) dizerOQueE(quadrado, lote);
   }
 
   function tocarNaSede(coisa: CoisaDaSede): void {
@@ -1346,18 +1356,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
-  function proximoPasso(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
-    const em = hora();
-    const alvos = [alvo];
+  /** A mão não trabalha na terra: ela diz o que é aquilo e, se há o que fazer, com que ferramenta. */
+  function dizerOQueE(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
     const { chao, tralha, planta } = quadradoNoLote(regras.lote(jogo.estado, lote), alvo);
-    if (chao === 'mato' || tralha) fazer({ tipo: 'limpar', em, alvos });
-    else if (chao === 'limpo') fazer({ tipo: 'preparar', em, alvos });
-    else if (!planta) fazer({ tipo: 'plantar', em, alvos, cultura });
-    else {
-      const agora = tempoDeJogo(jogo.estado.relogio, em);
-      if (regras.faseDaPlanta(planta, agora) === 3) fazer({ tipo: 'colher', em, alvos });
-      else avisar(`${NOME_DA_CULTURA[planta.cultura]}: pronta em ${duracao(regras.prontaEm(planta) - agora)}`);
-    }
+    if (chao === 'mato' || tralha) return avisar('Para limpar, pegue a Foice.');
+    if (chao === 'limpo') return avisar('Terra limpa. Para preparar, pegue a Enxada.');
+    if (!planta) return avisar('Terra pronta. Para plantar, pegue a Semente.');
+    const agora = tempoDeJogo(jogo.estado.relogio, hora());
+    const nome = NOME_DA_CULTURA[planta.cultura];
+    avisar(regras.faseDaPlanta(planta, agora) === 3 ? `${nome} no ponto. Para colher, pegue o Cesto.` : `${nome}: pronta em ${duracao(regras.prontaEm(planta) - agora)}`);
   }
 
   // ---------------------------------------------------------------- o que o jogo conta

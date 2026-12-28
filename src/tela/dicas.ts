@@ -54,7 +54,7 @@ export const DICAS: readonly Dica[] = [
   { id: 'doisDedos', texto: 'Para andar pelo mapa, use dois dedos', soAviso: true, serve: (m) => m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
   { id: 'botaoDireito', texto: 'Para andar pelo mapa, arraste com o botão direito', soAviso: true, serve: (m) => !m.comDedo && m.ferramenta !== 'livre' && m.jaLimpou >= 8 },
   { id: 'foice', texto: 'Com a foice, arraste e limpe vários', alvo: 'foice', serve: (m) => m.temMato && m.jaLimpou >= 1 && m.ferramenta === 'livre' },
-  { id: 'tocar', texto: 'Toque no mato para limpar', serve: (m) => m.temMato && m.jaLimpou === 0 },
+  { id: 'tocar', texto: 'Pegue a foice e arraste no mato', alvo: 'foice', serve: (m) => m.temMato && m.jaLimpou === 0 && m.ferramenta !== 'foice' },
 ];
 
 export function escolherDica(m: Momento, feitas: ReadonlySet<string>): Dica | null {

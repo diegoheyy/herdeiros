@@ -106,9 +106,10 @@ export interface OpcoesDoPainel {
   aoAcelerar(ajudante: number): void;
   aoDeixarAdubar(ajudante: number, aduba: boolean): void;
   aoComprarLicencaDeBicho(bicho: IdBicho): void;
-  aoPor(posto: Posto, colmeia?: number): void;
+  /** `qual`: a caixa, ou a posição do curral a mais, que muda de lugar; 'outro': um a mais. */
+  aoPor(posto: Posto, qual?: number | 'outro'): void;
   aoCuidar(posto: Posto, quadrado?: EnderecoQuadrado): void;
-  aoVenderLugar(posto: Posto, colmeia?: number): void;
+  aoVenderLugar(posto: Posto, qual?: number): void;
   aoReservar(bicho: IdCriacao, reserva: number | null): void;
   aoComprarBicho(bicho: IdCriacao): void;
   aoRecolher(): void;

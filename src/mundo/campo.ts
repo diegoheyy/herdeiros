@@ -44,9 +44,13 @@ const ZOOM_SEM_NOME = 0.13;
 export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0x2f9a90, 0xc25683, 0x86705c] as const;
 /** Um lugar contado a partir do lote da casa, que é onde a estrada de sempre começa. */
 const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_DO_LOTE, y: y + LOTE_DA_SEDE.y * LADO_DO_LOTE });
-/** Onde a carreta espera: abaixo da estrada, fora do caminho da caminhonete e dos tratores. */
+/** Onde a carreta carrega: abaixo da estrada, fora do caminho da caminhonete e dos tratores. Ela não estaciona: vem pela estrada, carrega e vai. */
 export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 11.45);
 const LONGE_DA_CARRETA = 45;
+/** Perto do fim da estrada ela aparece e some aos poucos, nestes últimos quadrados. */
+const NEBLINA = 5;
+/** Recém-comprada, vem se mostrar no portão. */
+const VISITA_MS = 7000;
 const [MEIA_CARRETA, LARGO_DA_CARRETA] = [2.45, 0.72];
 
 /** Os quadrados debaixo de um veículo. */
@@ -98,7 +102,7 @@ export interface CenaDoCampo {
   /** Ruas que não chegam na casa, e um ponto de cada trecho para o aviso. */
   readonly soltas: readonly string[];
   readonly trechosSoltos: readonly Ponto[];
-  /** Quando a carreta volta; `null` parada. */
+  /** Quando a viagem da carreta acaba; `null` fora de viagem. */
   readonly carretaVolta: TempoDeJogo | null;
 }
 
@@ -134,6 +138,8 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   let listaDaPrevia: readonly EnderecoQuadrado[] | undefined;
   /** As árvores que já apareceram: a nova sobe do chão. */
   let conhecidas: Set<string> | null = null;
+  let tinhaCarreta: boolean | null = null;
+  let visita: number | null = null;
   let trocas = 0;
   /** Um por motorista. O jogo abre com cada um onde estaria; depois disso, todos andam. */
   const tratores = new Map<number, Trator>();
@@ -329,17 +335,22 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
       avisosDosTratores = [];
       // A carreta primeiro: os tratores precisam saber onde ela está.
       const carros = caminhonete();
-      let daCarreta: { em: Ponto; sequencia: 'andando' | 'andandoVazia' | 'paradaVazia'; volta: boolean } | null = null;
+      let daCarreta: { em: Ponto; sequencia: 'andando' | 'andandoVazia'; chegando: boolean; nitida: number } | null = null;
+      if (tinhaCarreta === false && campo.carreta !== null) visita = cena.t;
+      tinhaCarreta = campo.carreta !== null;
       if (campo.carreta !== null) {
         const viagem = campo.viagemDaCarreta;
-        const k = viagem && cena.carretaVolta !== null && !calmo() ? Math.min(1, Math.max(0, (cena.tempo - viagem.saiuEm) / (cena.carretaVolta - viagem.saiuEm))) : null;
+        const k = viagem && cena.carretaVolta !== null && !calmo() ? Math.min(1, Math.max(0, (cena.tempo - viagem.saiuEm) / (cena.carretaVolta - viagem.saiuEm))) : visita !== null && cena.t - visita < VISITA_MS && !calmo() ? Math.max(0, (cena.t - visita) / VISITA_MS) : null;
         const caixa = (p: Ponto) => caixaDe(p, { x: 1, y: 0 }, MEIA_CARRETA, LARGO_DA_CARRETA);
-        const vaga = vagaDaCarreta(estado, campo.setores.filter((s) => dirigem.some(([a]) => a.setor === s.id)));
-        const volta = k !== null && k > 0.5;
-        // Arranca e chega devagar.
-        const em = { x: vaga.x + (k === null ? 0 : Math.sin(Math.PI * k) ** 2 * LONGE_DA_CARRETA), y: vaga.y };
-        daCarreta = { em, sequencia: k === null ? 'paradaVazia' : volta ? 'andandoVazia' : 'andando', volta };
-        (k === null ? carros.paradas : carros.passando).push(caixa(em));
+        if (k !== null) {
+          const vaga = vagaDaCarreta(estado, campo.setores.filter((s) => dirigem.some(([a]) => a.setor === s.id)));
+          const chegando = k < 0.5;
+          // Vem vazia, para no portão, carrega e vai: devagar perto dele.
+          const longe = Math.cos(Math.PI * k) ** 2 * LONGE_DA_CARRETA;
+          const em = { x: vaga.x + longe, y: vaga.y };
+          daCarreta = { em, sequencia: chegando || !viagem ? 'andandoVazia' : 'andando', chegando, nitida: Math.min(1, (LONGE_DA_CARRETA - longe) / NEBLINA) };
+          carros.passando.push(caixa(em));
+        }
       }
 
       // Um trator por motorista e, sem ninguém, até alguns parados na vaga.
@@ -382,8 +393,10 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
 
       if (daCarreta) {
         vivos.add('carreta');
-        const { em, sequencia, volta } = daCarreta;
-        mudou = noLote(veiculos, 'carreta', cena, em, 'movel/carreta', { ms: cena.t, sequencia, direcao: volta ? 'NO' : 'SE' }, 1).mudou || mudou;
+        const { em, sequencia, chegando, nitida } = daCarreta;
+        mudou = noLote(veiculos, 'carreta', cena, em, 'movel/carreta', { ms: cena.t, sequencia, direcao: chegando ? 'NO' : 'SE' }, 1).mudou || mudou;
+        const d = veiculos.get('carreta');
+        if (d) d.casa.alpha = d.sombra.alpha = nitida;
       }
     }
     for (const chave of [...veiculos.keys()]) if (!vivos.has(chave)) mudou = tirar(veiculos, chave) || mudou;

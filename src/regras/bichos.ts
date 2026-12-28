@@ -198,7 +198,7 @@ const precoDaCaixa = (n: number): number =>
 export const precoDaColmeia = (b: Bichos, semFim = false): number | null =>
   b.licencas.includes('abelha') && (semFim || b.colmeias.length < MAX_DE_COLMEIAS) ? precoDaCaixa(b.colmeias.length) : null;
 
-const precoDaCabeca = (qual: IdCriacao, n: number): number =>
+export const precoDaCabeca = (qual: IdCriacao, n: number): number =>
   n <= BICHOS_POR_LUGAR - 1
     ? preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, n - 1)
     : Math.round(preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, BICHOS_POR_LUGAR - 2) * (n / (BICHOS_POR_LUGAR - 1)) ** POTENCIA.extra);
@@ -234,13 +234,23 @@ export function situacaoDosBichos({ bichos, campo }: Estado, agora: TempoDeJogo)
   };
 }
 
-/** Um quarto de um lote do jogador onde caiba um lugar de bicho: dele, sem planta, sem outro lugar ou caixa. */
-export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar, eDoJogador: (q: EnderecoQuadrado) => boolean): boolean {
+/**
+ * Um quarto de um lote do jogador onde caiba um lugar de bicho: dele, sem outro lugar, caixa, rua, árvore ou prédio.
+ * Planta sai, com a semente de volta. O que vai mudar de lugar não atrapalha a si mesmo: o primeiro, ou, com `qual`,
+ * o que está nessa posição de `bichos.mais`; 'outro' é um a mais, e aí todos contam.
+ */
+export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar, eDoJogador: (q: EnderecoQuadrado) => boolean, qual?: number | 'outro'): boolean {
   const { x, y } = abrirChave(quarto);
   const lote = estado.lotes[`${x},${y}`];
   if (!lote) return false;
   const b = estado.bichos;
-  const usados = ocupados(b && { ...b, lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) });
+  const usados = ocupados(
+    b && {
+      ...b,
+      ...(qual === undefined && { lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) }),
+      ...(typeof qual === 'number' && { mais: (b.mais ?? []).filter((_, i) => i !== qual) }),
+    },
+  );
   const fabricas = quadradosDasFabricas(estado.industria);
   const predios = Object.values(estado.sede?.predios ?? {});
   if (estado.sede?.quintal.includes(quarto)) return false; // o quintal é dos prédios
@@ -251,8 +261,6 @@ export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar,
     if (!eDoJogador(q) || usados.has(`${q.x},${q.y}`)) return false;
     const c = estado.campo;
     if (c && (c.estradas.includes(`${q.x},${q.y}`) || c.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1))) return false;
-    const dentro = (((q.y % 12) + 12) % 12) * 12 + (((q.x % 12) + 12) % 12);
-    if (lote.quadrados[dentro]!.planta) return false;
   }
   return true;
 }

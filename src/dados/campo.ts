@@ -32,4 +32,4 @@ export const VAGAS_POR_NIVEL_DO_LUGAR = 4;
 export const PRECO_DO_NIVEL_DO_LUGAR = 1500;
 export const PRECO_DA_ESTERQUEIRA = 1200;
 /** Desenho: no máximo tantos bichos por lugar; o resto vira número. */
-export const BICHOS_DESENHADOS = 12;
+export const BICHOS_DESENHADOS = 6;

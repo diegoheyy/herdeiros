@@ -962,8 +962,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (evento.tipo === 'mudouPredio') predios.construir(evento.predio);
     if (evento.tipo === 'comprouBicho') criacao.bichoNovo(evento.bicho, evento.numero);
     if (evento.tipo !== 'pos') return;
-    criacao.construir(evento.lugar === 'colmeia' ? `colmeia:${evento.onde.x},${evento.onde.y}` : evento.lugar);
-    if (evento.lugar !== 'colmeia' && !evento.mudou) criacao.bichoNovo(evento.lugar === 'curral' ? 'vaca' : 'porco', 0);
+    const quarto = chaveDoQuarto(evento.onde);
+    const primeiro = evento.lugar !== 'colmeia' && jogo.estado.bichos?.lugares[evento.lugar] === quarto;
+    criacao.construir(evento.lugar === 'colmeia' ? `colmeia:${evento.onde.x},${evento.onde.y}` : primeiro ? evento.lugar : `${evento.lugar}@${quarto}`);
+    if (primeiro && !evento.mudou) criacao.bichoNovo(evento.lugar === 'curral' ? 'vaca' : 'porco', 0);
   }
 
   const predioFora = (qual: Construcao) => (qual.startsWith('casinha') ? predios.figura('alojamento') : qual === 'paiol' || qual === 'esterqueira' ? predios.figura(qual) : null);
@@ -1322,7 +1324,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   /** Com a luva na tela, a seta do mouse atrapalha. */
   function mostrarCursor(): void {
-    tela.style.cursor = selecao.ferramenta !== 'livre' || gesto.dedos > 0 ? 'none' : 'grab';
+    tela.style.cursor = selecao.ferramenta !== 'livre' ? 'none' : gesto.dedos > 0 ? 'grabbing' : 'grab';
   }
 
   // Encostar em qualquer lugar, mesmo num botão, para o mapa na hora.

@@ -143,7 +143,7 @@ test('o vão entre duas ferramentas não chega ao mapa', async ({ page }) => {
   expect(vazou).toEqual([]);
 });
 
-test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mundo', async ({ page, hasTouch }) => {
+test('com a mão, o toque não mexe na terra, só diz o que é e com que ferramenta; a ferramenta vai para o mundo', async ({ page, hasTouch }) => {
   await abrirInteira(page);
   await page.evaluate(() => {
     const usadas: unknown[] = [];
@@ -153,17 +153,22 @@ test('com a mão livre, o toque faz o próximo passo; a ferramenta vai para o mu
     mundo.usar = (s) => (usadas.push(s), usar(s));
   });
   const { x, y } = await quadradoLivre(page, { x: 0, y: 0 });
-  await expect(page.locator('#recado')).toHaveText('Toque no mato para limpar');
-  await tocarNoMapa(page, hasTouch, x, y);
-  // A dica some quando se faz, e a próxima só vem se servir.
-  await expect(page.locator('#recado')).not.toHaveText('Toque no mato para limpar');
-  await tocarNoMapa(page, hasTouch, x, y);
-  // Se o quadrado sorteado tinha tralha, a sucata já rendeu alguma coisa.
-  const comPlantar = await page.evaluate(() => window.herdeiros.jogo.estado.moedas - window.herdeiros.regras.precoDaSemente('alface'));
-  await tocarNoMapa(page, hasTouch, x, y);
-  await expect(page.locator('#moedas b')).toHaveText(String(comPlantar));
-  await tocarNoMapa(page, hasTouch, x, y);
-  await expect(page.locator('#recado')).toHaveText(/^Alface: pronta em 1\d s$/);
+  await expect(page.locator('#recado')).toHaveText('Pegue a foice e arraste no mato');
+  const terra = () => page.evaluate((q) => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados[q.y * 12 + q.x]!, { x, y });
+  /** Toca e confere que nada mudou, nem na terra nem nas moedas. */
+  const soDiz = async (texto: string | RegExp) => {
+    const antes = [await terra(), (await estado(page)).moedas];
+    await tocarNoMapa(page, hasTouch, x, y);
+    await expect(page.locator('#recado')).toHaveText(texto);
+    expect([await terra(), (await estado(page)).moedas]).toEqual(antes);
+  };
+  await soDiz('Para limpar, pegue a Foice.');
+  await executar(page, { tipo: 'limpar', alvos: [{ x, y }] });
+  await soDiz('Terra limpa. Para preparar, pegue a Enxada.');
+  await executar(page, { tipo: 'preparar', alvos: [{ x, y }] });
+  await soDiz('Terra pronta. Para plantar, pegue a Semente.');
+  await executar(page, { tipo: 'plantar', alvos: [{ x, y }], cultura: 'alface' });
+  await soDiz(/^Alface: pronta em 1\d s$/);
 
   await page.locator('[data-ferramenta=semente]').click();
   await page.locator('[data-cultura=milho]').click();
@@ -403,7 +408,7 @@ test('começar de novo pergunta duas vezes, e o segundo toque no mesmo lugar nã
   const nova = await estado(page);
   expect(nova.semente).not.toBe(semente);
   expect(nova.lotes['0,0']!.quadrados.every((q) => q.chao === 'mato')).toBe(true);
-  await expect(page.locator('#recado')).toHaveText('Toque no mato para limpar'); // as dicas voltam
+  await expect(page.locator('#recado')).toHaveText('Pegue a foice e arraste no mato'); // as dicas voltam
 });
 
 test('no computador, tudo pelo teclado', async ({ page, isMobile }) => {

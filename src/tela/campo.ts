@@ -10,7 +10,6 @@ import {
   type GargaloDoSetor,
   type IdCultura,
   type IdFuncao,
-  type IdLugar,
   type IdPredio,
   type Jogo,
   type Mundo,
@@ -29,14 +28,13 @@ import { numero } from './textos';
 
 /**
  * O CAMPO NA TELA (Etapa 5): a aba "Campo", o painel do setor, o do pomar e o jeito de desenhar no mapa
- * (setor, estrada, árvore e curral novo).
+ * (setor, estrada e árvore).
  */
 export type PedidoDeDesenho =
   | { readonly o: 'setor'; readonly tipo: TipoDeSetor; readonly id?: number }
   | { readonly o: 'estrada' }
   | { readonly o: 'limpar' }
-  | { readonly o: 'arvore'; readonly arvore: 'laranja' | 'banana' }
-  | { readonly o: 'lugar'; readonly lugar: IdLugar };
+  | { readonly o: 'arvore'; readonly arvore: 'laranja' | 'banana' };
 
 export interface AcoesDoCampo {
   fazer(acao: Acao): boolean;
@@ -190,7 +188,7 @@ export function linhasDasMaquinas(o: OpcoesDoPainel): HTMLElement[] {
     linhas.push(linha('trator', `Trator ${trator + 1} · nível ${nivel + 1}`, 'Melhorar: anda mais rápido', botaoDePreco(s.precoDoNivelDoTrator[trator]!, `Melhorar trator ${trator + 1}`, o, () => o.campo.comprar({ tipo: 'melhorarTrator', em: o.hora(), trator }, 'O trator ficou melhor.'))));
   });
   if (s.precoDaCarreta !== null) {
-    linhas.push(linha('caminhonete', 'Carreta', 'Vende ao mesmo tempo que a caminhonete, pela estrada', botaoDePreco(s.precoDaCarreta, 'Comprar carreta', o, () => o.campo.comprar({ tipo: 'comprarCarreta', em: o.hora() }, 'A carreta chegou! Ela espera na estrada.'))));
+    linhas.push(linha('caminhonete', 'Carreta', 'Vem pela estrada e divide as vendas com a caminhonete', botaoDePreco(s.precoDaCarreta, 'Comprar carreta', o, () => o.campo.comprar({ tipo: 'comprarCarreta', em: o.hora() }, 'A carreta chegou! Ela espera na estrada.'))));
   } else if (s.precoDoNivelDaCarreta !== null) {
     linhas.push(linha('caminhonete', `Carreta · nível ${campo.carreta! + 1}`, 'Melhorar: volta mais cedo', botaoDePreco(s.precoDoNivelDaCarreta, 'Melhorar carreta', o, () => o.campo.comprar({ tipo: 'melhorarCarreta', em: o.hora() }, 'A carreta ficou melhor.'))));
   }
@@ -231,7 +229,7 @@ export function linhasDosLugares(o: OpcoesDoPainel): HTMLElement[] {
       linhas.push(linha(lugar === 'curral' ? 'leite' : 'trufa', `${nome} ${n + 2} · nível ${m.nivel + 1}`, '+4 vagas', botaoDePreco(custo, `Aumentar ${nome.toLowerCase()} ${n + 2}`, o, () => o.campo.comprar({ tipo: 'melhorarLugar', em: o.hora(), lugar, outro: m.outro }, `${nome} maior: cabem mais 4.`))));
     });
     const preco = s.precoDeOutroLugar[lugar]!;
-    linhas.push(linha(lugar === 'curral' ? 'leite' : 'trufa', `Outro ${nome.toLowerCase()}`, 'Em outro lugar da fazenda', botaoDePreco(preco, `Outro ${nome.toLowerCase()}`, o, () => o.campo.desenhar({ o: 'lugar', lugar }))));
+    linhas.push(linha(lugar === 'curral' ? 'leite' : 'trufa', `Outro ${nome.toLowerCase()}`, 'Você escolhe onde. Cabem mais 6', botaoDePreco(preco, `Outro ${nome.toLowerCase()}`, o, () => o.aoPor(lugar, 'outro'))));
   }
   if (s.precoDaEsterqueira !== null) {
     linhas.push(linha('adubo', `Esterqueira · nível ${(b.esterqueira ?? 0) + 1}`, 'Faz o adubo mais depressa', botaoDePreco(s.precoDaEsterqueira, 'Aumentar a esterqueira', o, () => o.campo.comprar({ tipo: 'melhorarEsterqueira', em: o.hora() }, 'Esterqueira maior.'))));
@@ -392,15 +390,13 @@ export function criarDesenho(o: OpcoesDoDesenho) {
     } else if (pedido.o === 'arvore') {
       recado = `Toque onde a ${NOME_DA_ARVORE[pedido.arvore]} vai. Ocupa 2 x 2, sem planta.`;
       detalhe = `Cada muda: ${numero(DADOS_DAS_ARVORES[pedido.arvore].muda)} moedas`;
-    } else {
-      recado = `Toque num pedaço vazio para o novo ${pedido.lugar}.`;
     }
     escrever(texto, recado);
     escrever(ganho, detalhe);
     tirar.hidden = !(pedido.o === 'estrada' && estado.campo?.estradas.length);
     escrever(tirar, tirando ? 'Desenhar' : 'Apagar');
     escrever(pronto, tirando ? 'Tirar' : pedido.o === 'estrada' ? 'Abrir estrada' : pedido.o === 'limpar' ? 'Limpar' : 'Pronto');
-    cancelar.hidden = pedido.o === 'arvore' || pedido.o === 'lugar';
+    cancelar.hidden = pedido.o === 'arvore';
     // Na estrada a cor das áreas só atrapalha: o ganho de cada uma já está escrito no cartão.
     o.mundo.campo({ traco, marcas, estrada, setores: pedido.o === 'setor' });
   }
@@ -421,10 +417,8 @@ export function criarDesenho(o: OpcoesDoDesenho) {
       if (marcando) quadrados.set(chave, quadrado);
       else quadrados.delete(chave);
     } else if (comeco) {
-      if (pedido.o === 'arvore') {
-        // O dedo marca o meio; a árvore pega o canto de cima.
-        o.fazer({ tipo: 'plantarArvore', em: o.hora(), arvore: pedido.arvore, quadrado });
-      } else if (o.fazer({ tipo: 'porOutroLugar', em: o.hora(), lugar: pedido.lugar, quarto: quartoDe(quadrado).chave })) return parar();
+      // O dedo marca o meio; a árvore pega o canto de cima.
+      o.fazer({ tipo: 'plantarArvore', em: o.hora(), arvore: pedido.arvore, quadrado });
     } else return;
     mostrar();
   }

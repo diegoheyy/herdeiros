@@ -41,7 +41,7 @@ export function podePredio(estado: Estado, predio: IdPredio, canto: EnderecoQuad
 }
 
 /** Tira o que há no chão: planta volta em semente, tralha vira sucata, mato some. */
-function limparChao(estado: Estado, casas: readonly EnderecoQuadrado[]): { lotes: Estado['lotes']; moedas: number } {
+export function limparChao(estado: Estado, casas: readonly EnderecoQuadrado[]): { lotes: Estado['lotes']; moedas: number } {
   const rascunho = new Rascunho(estado);
   let moedas = 0;
   for (const q of casas) {

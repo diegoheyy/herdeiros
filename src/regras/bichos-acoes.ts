@@ -1,4 +1,4 @@
-import { CRIACAO } from '../dados';
+import { CRIACAO, POTENCIA } from '../dados';
 import { reservaCheia } from './gente';
 import {
   LADO_DO_QUARTO,
@@ -13,20 +13,23 @@ import {
   type EnderecoQuadrado,
   type Estado,
   type Evento,
+  type IdLugar,
   type MotivoDaRecusa,
-  type Quadrado,
 } from '../contratos';
 import {
   bichosDe,
   capacidadeDoLugar,
   devolveAColmeia,
   devolveOLugar,
+  precoDaCabeca,
   precoDaColmeia,
   precoDoBicho,
   precoDoLugar,
   quartoServe,
 } from './bichos';
 import { ocupadosPorObra } from './campo';
+import { porPotencia } from './campo-acoes';
+import { limparChao } from './sede';
 import { somar } from './paiol';
 import { eDoJogador, tamanhoDoCesto } from './precos';
 
@@ -36,7 +39,6 @@ export type AcaoDosBichos = Extract<
 >;
 
 const COM_FOME = { comeu: null };
-const LIVRE: Quadrado = { chao: 'limpo', tralha: null, planta: null };
 
 /** O que o jogador faz com os bichos. Os quadrados (colher, adubar) ficam em `index.ts`. */
 export function executarBicho(
@@ -57,24 +59,21 @@ export function executarBicho(
 
   switch (acao.tipo) {
     case 'porLugar': {
-      const { lugar, quarto } = acao;
-      const onde = b.lugares[lugar];
+      const { lugar, quarto, outro } = acao;
+      const extra = outro === undefined ? null : b.mais?.[outro];
+      if (outro !== undefined && extra?.lugar !== lugar) return estado;
+      const onde = extra ? extra.quarto : b.lugares[lugar];
       if (onde === quarto) return estado;
       const custo = onde ? 0 : precoDoLugar(b, lugar);
       if (custo === null) return recusar('licencaNaoOferecida');
-      if (!quartoServe(estado, quarto, lugar, (q) => eDoJogador(estado, q))) return recusar('lugarOcupado');
+      if (!quartoServe(estado, quarto, lugar, (q) => eDoJogador(estado, q), outro)) return recusar('lugarOcupado');
       if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
       const casas = Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => quadradoDoQuarto(quarto, i));
-      const chave = chaveDoLote(loteDoQuadrado(casas[0]!));
-      const lote = estado.lotes[chave]!;
-      const quadrados = [...lote.quadrados];
-      for (const c of casas) quadrados[indiceNoLote(c)] = LIVRE;
+      const { lotes, moedas } = limparChao(estado, casas);
       const primeiro = onde ? {} : lugar === 'curral' ? { vacas: [COM_FOME] } : { porcos: [COM_FOME] };
       eventos.push({ tipo: 'pos', lugar, onde: casas[0]!, custo, mudou: !!onde });
-      return {
-        ...com({ ...primeiro, lugares: { ...b.lugares, [lugar]: quarto } }, estado.moedas - custo),
-        lotes: { ...estado.lotes, [chave]: { ...lote, quadrados } },
-      };
+      const noLugar = extra ? { mais: b.mais!.with(outro!, { ...extra, quarto }) } : { ...primeiro, lugares: { ...b.lugares, [lugar]: quarto } };
+      return { ...com(noLugar, estado.moedas - custo + moedas), lotes };
     }
 
     case 'porColmeia': {
@@ -91,8 +90,9 @@ export function executarBicho(
     }
 
     case 'venderLugar': {
-      const { lugar } = acao;
+      const { lugar, outro } = acao;
       if (!b.lugares[lugar]) return estado;
+      if (outro !== undefined) return venderOutro(estado, b, lugar, outro, eventos);
       // Com outro do mesmo tipo, um deles toma o lugar e os bichos ficam.
       const reserva = b.mais?.findIndex((m) => m.lugar === lugar) ?? -1;
       if (reserva >= 0) {
@@ -150,6 +150,22 @@ export function executarBicho(
       return { ...com({ pronto: pronto as Bichos['pronto'] }), cesto };
     }
   }
+}
+
+/** Um curral ou chiqueiro a mais: volta metade do que o último custou, e metade de cada bicho que não couber nos outros. */
+function venderOutro(estado: Estado, b: Bichos, lugar: IdLugar, outro: number, eventos: Evento[]): Estado {
+  const { mais = [] } = b;
+  if (mais[outro]?.lugar !== lugar) return estado;
+  const qual = lugar === 'curral' ? 'vaca' : 'porco';
+  const lista = lugar === 'curral' ? 'vacas' : 'porcos';
+  const quantos = mais.filter((m) => m.lugar === lugar).length;
+  let gasto = porPotencia(CRIACAO[qual].precoDoLugar * 4, quantos - 1, POTENCIA.extra);
+  const novo = { ...b, mais: mais.filter((_, i) => i !== outro) };
+  const cabem = capacidadeDoLugar(novo, lugar);
+  for (let n = cabem; n < b[lista].length; n++) gasto += precoDaCabeca(qual, n);
+  const moedas = Math.floor(gasto / 2);
+  eventos.push({ tipo: 'vendeuLugar', lugar, moedas });
+  return { ...estado, moedas: estado.moedas + moedas, bichos: { ...novo, [lista]: b[lista].slice(0, cabem) } };
 }
 
 /** Uma caixa de abelha vai num quadrado limpo ou preparado, sem planta e sem nada em cima. */

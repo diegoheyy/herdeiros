@@ -39,3 +39,9 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 - Painel da pessoa e da área: fileira de cima troca de uma para outra; "Voltar" aparece quando se veio de outro painel. "Ajudantes", na pausa, abre direto na pessoa.
 - Reorganizar, no alto de "Áreas": Repartir, Arrumar para mim, Parar todos, Limpar a terra, Apagar áreas (`src/regras/setores.ts`). Tudo volta com Desfazer.
 - "Pasto" saiu das opções: não fazia nada. Continua abrindo nas fazendas que têm.
+
+## Mão, curral a mais e carreta (pedidos do Diego em 2026-12-28)
+
+- A Mão só toca e move o mapa. Tocar na terra nunca limpa, ara, planta nem colhe: diz o que é e que ferramenta usar. Nenhuma luva aparece com ela.
+- "Outro curral" (ou chiqueiro) usa a mesma escolha de lugar das fábricas: prévia, "Pôr aqui", e só então paga. Planta sai, com a semente de volta. Todos se desenham (`lugaresNoMapa`, em `src/mundo/bichos.ts`), os bichos se dividem entre eles, e cada um abre com um toque, muda de lugar e se vende.
+- A carreta não estaciona. Com vendedor, uma venda vai na caminhonete e a seguinte na carreta: ela vem pela estrada, carrega no portão e vai embora. Com a caminhonete fora, o botão Vender chama a carreta.

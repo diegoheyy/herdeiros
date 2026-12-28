@@ -58,6 +58,27 @@ describe('etapa 5 na fazenda de verdade', () => {
     expect(desempacotar(JSON.parse(JSON.stringify(salvo)), FORMATO_ATUAL)).toEqual(novo);
   });
 
+  it('na fazenda do Diego a carreta divide as vendas com a caminhonete, sem render menos', () => {
+    const dele = JSON.parse(readFileSync('testes/progressos/v10-exemplo.json', 'utf8')) as ProgressoBruto & { salvoEm: number };
+    const comFabrica = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true, etapa6: true });
+    const comCarreta = desempacotar(dele, FORMATO_ATUAL);
+    const semCarreta: Estado = { ...comCarreta, campo: { ...comCarreta.campo!, carreta: null } };
+    const viagens = (inicio: Estado) => {
+      let [e, caminhonete, carreta] = [inicio, 0, 0];
+      for (let s = 1; s <= 600; s++) {
+        const r = comFabrica.aplicar(e, { tipo: 'passarTempo', em: dele.salvoEm + s * 1000 });
+        e = r.estado;
+        for (const x of r.eventos) if (x.tipo === 'caminhoneteSaiu') x.carreta ? carreta++ : caminhonete++;
+      }
+      return { caminhonete, carreta, fim: riqueza(e) };
+    };
+    const [com, sem] = [viagens(comCarreta), viagens(semCarreta)];
+    expect(com.carreta).toBeGreaterThan(10);
+    expect(Math.abs(com.carreta - com.caminhonete)).toBeLessThanOrEqual(2);
+    expect(sem.carreta).toBe(0);
+    expect(com.fim / sem.fim).toBeGreaterThan(0.99);
+  }, 60_000);
+
   it('uma hora sem tocar rende pelo menos o mesmo que hoje', () => {
     const { estado, em } = inicio();
     const antes = passar(hoje, estado, em, 3600);

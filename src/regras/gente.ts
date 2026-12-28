@@ -761,8 +761,10 @@ class Conta {
 
   /** Primeiro o pedido que o paiol cobre, que paga mais; senão, a venda do que passa do limite. */
   private despachar(vivo: Vivo, t: number, eventos: Evento[], avisar: boolean): number {
-    const naCarreta = this.viagem !== null;
-    if (naCarreta && !this.carretaLivre()) return 0;
+    // Com carreta, as vendas se dividem: uma vai na caminhonete, a outra na carreta. E quem estiver livre cobre o outro.
+    const livre = this.carretaLivre();
+    const naCarreta = this.viagem !== null || (livre && vivo.feito % 2 === 1);
+    if (naCarreta && !livre) return 0;
     const partir = (viagem: Viagem) => {
       if (naCarreta) this.carreta = viagem;
       else this.viagem = viagem;

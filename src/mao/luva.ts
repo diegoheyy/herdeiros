@@ -10,7 +10,7 @@ import { GOLPE, LUVA } from './suavidade';
  *
  * Tamanho fixo na tela, qualquer que seja o zoom. O apoio da figura é o dedo do jogador, e a luva está
  * desenhada acima dele, para não ser tapada. Com ferramenta, fica na tela o tempo todo, parada onde o
- * dedo a deixou. Com a mão livre, só aparece enquanto segura o mapa.
+ * dedo a deixou. Com a mão livre não aparece: ali o dedo só toca e move o mapa.
  *
  * O desenho chega um pouco depois do dedo e inclina para o lado em que vai: é só o desenho. O trabalho
  * acontece no dedo, e quem quiser saber onde ele está pergunta ao gesto, e não aqui.
@@ -133,9 +133,8 @@ export class Luva {
     this.#estreou = true;
     if (!this.corpo.visible) this.#pousar(p); // aparece já no dedo
     this.#dedo = p;
-    // A mão livre segura o chão: não pode escorregar em cima dele.
     if (this.calmo() || this.#ferramenta === 'livre') this.corpo.position.set(p.x, p.y);
-    this.corpo.visible = true;
+    this.corpo.visible = this.#ferramenta !== 'livre';
   }
 
   largar(): void {

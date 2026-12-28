@@ -71,11 +71,11 @@ export type Acao =
   /** Etapa 4. */
   | (AcaoSimples<'comprarLicencaDeBicho'> & { readonly bicho: IdBicho })
   /** Põe o curral ou o chiqueiro num quarto, com o primeiro bicho; se já existe, muda de lugar de graça. */
-  | (AcaoSimples<'porLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto })
+  | (AcaoSimples<'porLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto; readonly outro?: number })
   /** Caixa de abelha nova; com `colmeia` (posição na lista), muda essa de lugar. */
   | (AcaoSimples<'porColmeia'> & { readonly quadrado: EnderecoQuadrado; readonly colmeia?: number })
   /** Vende o lugar e os bichos dele: devolve metade. */
-  | (AcaoSimples<'venderLugar'> & { readonly lugar: IdLugar })
+  | (AcaoSimples<'venderLugar'> & { readonly lugar: IdLugar; readonly outro?: number })
   | (AcaoSimples<'venderColmeia'> & { readonly colmeia: number })
   | (AcaoSimples<'comprarBicho'> & { readonly bicho: IdCriacao })
   | (AcaoSimples<'reservarRacao'> & { readonly bicho: IdCriacao; readonly reserva: number | null })
