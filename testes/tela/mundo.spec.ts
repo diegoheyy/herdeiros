@@ -225,8 +225,8 @@ async function paraFotografar(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
   // Os canteiros e as árvores do quintal baixam com o jogo já aberto, e o mapa os põe em até meio segundo.
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => ['folha-10.webp', 'folha-15.webp'].every((f) => performance.getEntriesByType('resource').some((r) => r.name.includes(f) && (r as PerformanceResourceTiming).responseEnd > 0)));
+  await page.waitForTimeout(2000);
   // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
   await page.clock.setFixedTime(Date.now());
   await page.addStyleTag({ content: '#tela { display: none !important }' });
