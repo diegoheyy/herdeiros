@@ -115,7 +115,7 @@ export type Acao =
   | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>
-  /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */
+  /** Pausa: o relógio do jogo para. Em pausa dá para organizar (áreas, estradas, ajudantes, prédios, compras), e não para trabalhar na horta nem vender. */
   | AcaoSimples<'pausar'>
   | AcaoSimples<'continuar'>
   /** Nome vazio volta ao de nascença. */

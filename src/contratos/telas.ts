@@ -73,7 +73,7 @@ export interface VistaDoCampo {
   readonly marcas: readonly { readonly quadrado: EnderecoQuadrado; readonly lado: number; readonly cor: number }[];
   /** Estrada ainda não confirmada. */
   readonly estrada: readonly EnderecoQuadrado[];
-  /** Setores coloridos mesmo de perto. */
+  /** Setores coloridos e com nome, de perto e de longe. Sem isto, de longe só há as placas. */
   readonly setores: boolean;
 }
 

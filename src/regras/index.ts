@@ -70,6 +70,7 @@ import {
   temOLote,
   temTodosOsQuartos,
 } from './precos';
+import { podeEmPausa } from './pausa';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
@@ -457,13 +458,19 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
 
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
-      // Em pausa o relógio não anda e nada acontece. O tempo parado some no ajuste ao continuar: não
+      // Em pausa o relógio não anda, e só se organiza (`pausa.ts`). O tempo parado some no ajuste ao continuar: não
       // conta nem para as horas de jogo fechado, e mexer no relógio do aparelho não rende nada.
       const parou = estado.relogio.pausadoEm;
       if (parou !== undefined) {
         if (acao.tipo === 'continuar') return { estado: { ...estado, relogio: { ultimaHora: acao.em, ajuste: parou - acao.em } }, eventos };
-        if (acao.tipo !== 'passarTempo' && acao.tipo !== 'pausar') eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
-        return { estado, eventos };
+        if (acao.tipo === 'passarTempo' || acao.tipo === 'pausar') return { estado, eventos };
+        if (!podeEmPausa(acao.tipo)) {
+          eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
+          return { estado, eventos };
+        }
+        // Organizar vale na hora; ajudante, bicho e fábrica só começam quando o tempo voltar.
+        const arrumado = executar(etapa5 ? comCampo(estado) : estado, acao, eventos);
+        return { estado: arrumado, eventos };
       }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);

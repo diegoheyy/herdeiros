@@ -139,7 +139,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const chao = new Container({ isRenderGroup: true });
   const sombras = new Container({ isRenderGroup: true });
   const coisas = new Container({ isRenderGroup: true });
-  const efeitos = new Efeitos(figuras, calmo, horaDaVida); // a obra e a poeira param na pausa
+  const efeitos = new Efeitos(figuras, calmo, agora); // na pausa se constrói: a obra termina mesmo com o tempo parado
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
   const alertas = new Container();
@@ -454,7 +454,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (viverBichos()) ruaMudou = true;
     if (viverCampo()) ruaMudou = true;
     if (viverIndustria()) ruaMudou = true;
-    if (efeitos.ativos && !emPausa()) sujo = true;
+    if (efeitos.ativos) sujo = true;
     const antes = seguido;
     seguido = null;
     if (!sujo) {
@@ -476,7 +476,6 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     relogios.visible = camera.zoom >= ZOOM_DE_PERTO;
     // Com "reduzir movimento" nada passa; em aparelho sem fôlego, cedem a vez ao jogo.
-    app.canvas.classList.toggle('sem-cor', emPausa());
     comNuvem = nuvens.mover(horaDaVida(), camera, !calmo() && !nivel.qualidade.noUltimo, naCamada);
     const viagem = viagemNoEstado(jogo.estado);
     const andou = viagem && tempo() < viagem.saiu + viagem.dura ? (tempo() - viagem.saiu) / viagem.dura : null;
@@ -493,7 +492,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos && !emPausa();
+    sujo = efeitos.ativos;
   }
 
   let gentes = 0;

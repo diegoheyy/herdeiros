@@ -68,15 +68,10 @@ const botao = (texto: string, chave: string, aoClicar: () => void, forte = false
 const agora = (o: OpcoesDoPainel) => tempoDeJogo(o.estado.relogio, o.hora());
 
 // ---------------------------------------------------------------- aba "Campo"
-export function linhasDoCampo(o: OpcoesDoPainel): HTMLElement[] {
-  const campo = o.estado.campo;
-  const s = o.regras.situacaoDoCampo(o.estado);
-  // Fazenda de um lote e sem ajudante ainda não precisa mandar em áreas.
-  if (!campo || !s || (!o.estado.gente && !campo.setores.length && Object.keys(o.estado.lotes).length < 2)) return [];
+/** As áreas que já existem e as três que dá para criar. */
+function linhasDasAreas(o: OpcoesDoPainel): HTMLElement[] {
   const linhas: HTMLElement[] = [];
-
-  if (campo.setores.length) linhas.push(linha('setor', 'Fazenda em setores', 'Veja de longe e toque num setor', botao('Ver de longe', 'longe', o.campo.verDeLonge, true)));
-  for (const setor of campo.setores) {
+  for (const setor of o.estado.campo!.setores) {
     const p = o.regras.painelDoSetor(o.estado, setor.id, agora(o));
     if (!p) continue;
     const abrir = botao('Abrir', `setor-${setor.id}`, () => o.campo.abrirSetor(setor.id));
@@ -85,7 +80,26 @@ export function linhasDoCampo(o: OpcoesDoPainel): HTMLElement[] {
     linhas.push(uma);
   }
   const novos = el('div', { class: 'tres' }, ...(['horta', 'pomar', 'pasto'] as const).map((tipo) => botao(NOME_DO_TIPO[tipo], `novo-${tipo}`, () => o.campo.desenhar({ o: 'setor', tipo }))));
-  linhas.push(linha('setor', 'Novo setor', 'Pinte a área com o dedo', novos));
+  linhas.push(linha('setor', 'Nova área', 'Escolha o tipo e marque a terra com o dedo', novos));
+  return linhas;
+}
+
+/** O botão "Áreas" da pausa: com esta lista aberta, a terra ganha a cor de cada uma. */
+export function painelDasAreas(o: OpcoesDoPainel): HTMLElement | null {
+  return o.estado.campo ? moldura('Áreas', o, ...linhasDasAreas(o)) : null;
+}
+
+/** Fazenda de um lote e sem ajudante ainda não precisa mandar em áreas. */
+export const mandaNoCampo = (estado: Estado): boolean => Boolean(estado.campo && (estado.gente || estado.campo.setores.length || Object.keys(estado.lotes).length > 1));
+
+export function linhasDoCampo(o: OpcoesDoPainel): HTMLElement[] {
+  const campo = o.estado.campo;
+  const s = o.regras.situacaoDoCampo(o.estado);
+  if (!campo || !s || !mandaNoCampo(o.estado)) return [];
+  const linhas: HTMLElement[] = [];
+
+  if (campo.setores.length) linhas.push(linha('setor', 'Áreas da fazenda', 'Veja de longe e toque numa placa', botao('Ver de longe', 'longe', o.campo.verDeLonge, true)));
+  linhas.push(...linhasDasAreas(o));
 
   const temEstrada = campo.estradas.length > 0;
   linhas.push(
@@ -235,7 +249,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
     let estrada: readonly EnderecoQuadrado[] = [];
     let marcas: { quadrado: EnderecoQuadrado; lado: number; cor: number }[] = [];
     if (pedido.o === 'setor') {
-      recado = `Arraste o dedo para pintar: ${NOME_DO_TIPO[pedido.tipo].toLowerCase()}.`;
+      recado = `Arraste o dedo para marcar a área: ${NOME_DO_TIPO[pedido.tipo].toLowerCase()}. Dois dedos andam com o mapa.`;
       detalhe = `${quartos.size} ${quartos.size === 1 ? 'pedaço' : 'pedaços'}`;
       marcas = [...quartos].map((q) => marcaDoQuarto(q, 0xfbf5e8));
     } else if (pedido.o === 'estrada') {
@@ -247,7 +261,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
         marcas = minhas.map((quadrado) => ({ quadrado, lado: 1, cor: 0xc4483a }));
       } else {
         const previa = o.regras.previaDaEstrada(estado, alvos);
-        recado = 'Arraste o dedo a partir da estrada de sempre ou da casa.';
+        recado = 'Arraste o dedo a partir da estrada da caminhonete. Dois dedos andam com o mapa.';
         const ganhos = previa.setores
           .filter((s) => s.depois > s.antes)
           .map((s) => `${nomeDoSetor(estado.campo!.setores.find((c) => c.id === s.id)!)} +${s.depois}%`);
@@ -268,7 +282,8 @@ export function criarDesenho(o: OpcoesDoDesenho) {
     escrever(tirar, tirando ? 'Desenhar' : 'Apagar');
     escrever(pronto, pedido.o === 'estrada' ? (tirando ? 'Tirar' : 'Abrir estrada') : 'Pronto');
     cancelar.hidden = pedido.o === 'arvore' || pedido.o === 'lugar';
-    o.mundo.campo({ traco, marcas, estrada, setores: true });
+    // Na estrada a cor das áreas só atrapalha: o ganho de cada uma já está escrito no cartão.
+    o.mundo.campo({ traco, marcas, estrada, setores: pedido.o === 'setor' });
   }
 
   function traco(quadrado: EnderecoQuadrado, comeco: boolean): void {
@@ -332,6 +347,9 @@ export function criarDesenho(o: OpcoesDoDesenho) {
     cartao,
     get ativo() {
       return pedido !== null;
+    },
+    get agora() {
+      return pedido && { pedido, marcado: quartos.size + quadrados.size > 0 };
     },
     comecar(novo: PedidoDeDesenho): void {
       parar();

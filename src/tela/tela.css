@@ -231,6 +231,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
   .comprando .linha { justify-content: normal; }
   .comprando .linha > :not(.desfazer), .comprando .desfazer.sumido { display: flex; visibility: hidden; }
   .ferramentas { grid-template-columns: repeat(2, minmax(60px, auto)); width: auto; }
+  .ferramentas.organizar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(60px, auto)); }
   .sementes, .lugar-do-painel { grid-area: centro; max-width: 390px; }
   /* Deitado sobra pouca altura: o painel rola por dentro, sem encostar no aviso de cima. */
   .painel { padding-bottom: 6px; max-height: calc(100dvh - 132px); }
@@ -337,7 +338,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* Muitas culturas: cinco por linha. */
 .sementes.muitas { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; }
-/* Pausa: o botão ao lado do menu, a faixa em cima e o mapa um pouco sem cor, sem esconder nada. */
+/* Pausa: o botão ao lado do menu, a faixa em cima, a beira da tela marcada e, embaixo, os botões de organizar. */
 #pausar { margin-left: auto; }
 #pausar + #abrir-menu { margin-left: 0; }
 .pausado { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; pointer-events: auto; font-size: 16px; }
@@ -345,7 +346,13 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tela .pausado button { min-height: 40px; }
 .pausado.chama { animation: chama 0.5s ease-out 2; }
 @keyframes chama { 50% { transform: scale(1.08); } }
-canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
+.organizando::before { content: ""; position: absolute; inset: 0; border: 5px solid var(--amarelo); pointer-events: none; }
+.organizando #vender, .desenhando #melhorar { display: none; }
+.ferramentas.organizar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+
+/* As lições: o título diz qual é, e no meio de um desenho o cartão dela fala pelos dois. */
+.titulo-da-licao { font-size: 13px; color: #7a5a48; }
+.avisos:has(> .licao:not([hidden])) > :is(#desenho, #colocando) > p { display: none; }
 @media (max-width: 379px) {
   .redondo { width: 44px; height: 44px; }
   .topo { gap: 4px; }

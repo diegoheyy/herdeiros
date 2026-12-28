@@ -28,6 +28,8 @@ export interface OpcoesDoMenu {
   aoAtualizar(): void;
   /** Mostra o mini tutorial de novo. */
   aoRever(): void;
+  licoes(): readonly { readonly id: string; readonly nome: string; readonly icone: NomeDoIcone; readonly vista: boolean }[];
+  aoVerLicao(id: string): void;
   /** A fazenda guardada mudou: o jogo precisa recarregar. */
   aoTrocarFazenda(nova: boolean): void;
 }
@@ -99,8 +101,22 @@ export function criarMenu(o: OpcoesDoMenu): Menu {
       itemDeTelaCheia(),
       jaInstalado() ? null : item('instalar', 'Pôr na tela inicial', 'Abre como aplicativo', () => void comoInstalar(), 'instalar'),
       item('livre', 'Como se joga', 'Rever os primeiros passos', o.aoRever, 'rever'),
+      o.licoes().length ? item('semente', 'Lições', 'Passo a passo de cada parte do jogo', () => licoes(), 'licoes') : null,
       item('recomecar', 'Começar de novo', 'Outra fazenda, do zero', () => recomecar(), 'recomecar'),
       el('p', { class: 'rodape' }, `${SITUACOES[o.salvamento.situacao]} · versão ${__VERSAO__}`),
+    );
+  }
+
+  function licoes(): void {
+    mostrar(
+      'Lições',
+      inicio,
+      ...o.licoes().map((l) =>
+        item(l.icone, l.nome, l.vista ? 'Ver de novo' : 'Ainda não vista', () => {
+          fechar();
+          o.aoVerLicao(l.id);
+        }, `licao-${l.id}`),
+      ),
     );
   }
 
