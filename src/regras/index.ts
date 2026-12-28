@@ -74,6 +74,7 @@ import { podeEmPausa } from './pausa';
 import { executarSede, podePredio, podeQuintal, precoDoQuintal, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
+import { executarSetores, previaDaLimpeza } from './setores';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
 import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
 import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } from './industria';
@@ -256,6 +257,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'reservarFabrica':
       case 'porMarca':
         return etapa6 ? executarIndustria(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'juntarSetores':
+      case 'apagarSetores':
+      case 'arrumarSetores':
+      case 'mandarParaSetor':
+      case 'pararTodos':
+      case 'repartirPessoas':
+      case 'arrancarPlantas':
+        return etapa5 ? executarSetores(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'aumentarQuintal':
       case 'tirarQuintal':
@@ -538,6 +548,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoCampo: (estado) => (etapa5 ? situacaoDoCampo(estado) : null),
     painelDoSetor: (estado, setor, agora) => painelDoSetor(estado, setor, agora, (cultura, plantadaEm, regadaEm) => crescimento.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(plantadaEm), regadaEm: regadaEm === null ? null : comoTempoDeJogo(regadaEm) })),
     previaDaEstrada,
+    previaDaLimpeza,
     ruasSoltas: (estado) => ruasSoltas(estado.campo?.estradas),
     podeArvore,
     situacaoDaIndustria: (estado) => (etapa6 ? situacaoDaIndustria(estado) : null),

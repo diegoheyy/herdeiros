@@ -24,6 +24,10 @@ async function fazendaDele(page: Page): Promise<void> {
   const codigo = await paraCodigo(BRUTO as never);
   await page.evaluate((c) => window.herdeiros.salvamento.importar(c), codigo);
   await abrir(page);
+  // Nenhuma área nasce sozinha.
+  expect((await estado(page)).campo?.setores ?? []).toEqual([]);
+  // As áreas de quem já arrumou as suas.
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'arrumarSetores', em: Date.now() as never }));
 }
 
 async function abaCampo(page: Page): Promise<void> {
@@ -31,10 +35,10 @@ async function abaCampo(page: Page): Promise<void> {
   await page.locator('[role="tab"][data-aba="campo"]').click();
 }
 
-test('a fazenda dele vira setores, avisa quem está parado e resolve num toque', async ({ page }) => {
+test('a fazenda dele, arrumada, avisa quem está parado e resolve num toque', async ({ page }) => {
   await fazendaDele(page);
   const antes = await estado(page);
-  expect(antes.campo!.setores.length).toBeGreaterThan(5);
+  expect(antes.campo!.setores.length).toBeGreaterThan(2);
   await expect(page.locator('#tutorial')).toBeHidden();
   await expect(page.locator('#sem-servico')).toContainText('2 ajudantes sem serviço');
   await foto(page, '1-abriu');
@@ -89,7 +93,9 @@ test('o trator anda na estrada e os bichos passam do limite', async ({ page }) =
     // Vaca além do limite antigo: enche o curral até a regra recusar.
     for (let i = 0; i < 20 && !jogo.executar({ tipo: 'comprarBicho', em, bicho: 'vaca' }).some((x) => x.tipo === 'recusou'); i++);
     const situacao = window.herdeiros.regras.situacaoDoCampo(jogo.estado)!;
-    for (const s of jogo.estado.campo!.setores) {
+    // Cultura rápida primeiro: na cana, meia hora passa sem nada para o trator fazer.
+    const rapida = (c: string) => Number(['alface', 'tomate', 'feijao', 'batata'].includes(c));
+    for (const s of [...jogo.estado.campo!.setores].sort((a, b) => rapida(b.cultura) - rapida(a.cultura))) {
       if (jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 }).some((e) => e.tipo === 'recusou')) {
         jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'colher', muda: -1 });
         jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 });

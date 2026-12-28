@@ -95,6 +95,8 @@ export type Evento =
   /** Uma fornada saiu há pouco e foi para o paiol. */
   | { readonly tipo: 'fabricou'; readonly fabrica: IdFabrica; readonly receita: IdFeito; readonly quantidade: number }
   | { readonly tipo: 'mudouAMarca' }
+  | { readonly tipo: 'arrumouSetores'; readonly antes: number }
+  | { readonly tipo: 'arrancouPlantas'; readonly plantas: number; readonly moedas: number }
   | { readonly tipo: 'aumentouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly custo: number }
   | { readonly tipo: 'tirouQuintal'; readonly quartos: readonly ChaveQuarto[]; readonly moedas: number }
   | { readonly tipo: 'mudouPredio'; readonly predio: IdPredio }
@@ -151,6 +153,7 @@ export type MotivoDaRecusa =
   | 'semVeiculo'
   /** A estrada abre quando a fazenda cresce. */
   | 'faltaLote'
+  | 'semArea'
   | 'filaCheia'
   | 'semFabrica'
   | 'semNome';

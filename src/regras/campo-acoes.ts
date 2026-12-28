@@ -115,7 +115,7 @@ export const quartoDoJogador = (estado: Estado, quarto: ChaveQuarto): boolean =>
 };
 
 /** Muda o serviço: larga o que fazia e recomeça na hora. */
-function comServico(estado: Estado, ajudante: number, mudou: Partial<Ajudante>, semSetor: boolean, em: number): Estado {
+export function comServico(estado: Estado, ajudante: number, mudou: Partial<Ajudante>, semSetor: boolean, em: number): Estado {
   const gente = estado.gente!;
   const quem = gente.ajudantes[ajudante]!;
   const chegou = quem.contratadoEm + SEGUNDOS_DE_CHEGADA * 1000;

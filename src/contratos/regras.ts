@@ -130,6 +130,8 @@ export interface Regras {
   previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada;
   /** Os quadrados de rua que não chegam na casa, e por isso não valem. */
   ruasSoltas(estado: Estado): readonly string[];
+  /** O que sai ao limpar estes pedaços, e quanto volta. */
+  previaDaLimpeza(estado: Estado, quartos: readonly ChaveQuarto[]): { readonly plantas: number; readonly moedas: number };
   podeArvore(estado: Estado, canto: EnderecoQuadrado): boolean;
 
   /** `null` sem a Etapa 6 ou antes dos pedidos. */
