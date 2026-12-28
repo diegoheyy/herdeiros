@@ -56,8 +56,23 @@ test('põe a primeira fábrica tocando no mapa, responde o que ela pode usar e e
   expect(depois.industria!.fabricas).toHaveLength(1);
   expect(depois.industria!.fabricas[0]).toMatchObject({ tipo: 'moinho', x: 16, y: 4, reserva: 0 });
   expect(depois.moedas).toBeLessThan(antes.moedas);
-  await page.locator('.fechar:visible').first().click();
-  // Tudo se desfaz: a fila, a resposta e a compra.
+});
+
+test('desfazer volta a fila, a resposta e a compra da fábrica', async ({ page }) => {
+  await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    const em = Date.now() as never;
+    for (const acao of [
+      { tipo: 'porFabrica', em, fabrica: 'moinho', canto: { x: 16, y: 4 } },
+      { tipo: 'reservarFabrica', em, fabrica: 'moinho', reserva: 0 },
+      { tipo: 'fazerNaFabrica', em, receita: 'fuba', vezes: 4 },
+    ] as const) {
+      jogo.comecarGesto();
+      jogo.executar(acao);
+    }
+  });
+  expect((await estado(page)).industria!.fabricas).toHaveLength(1);
   for (let i = 0; i < 3; i++) await page.locator('#desfazer').click();
   expect((await estado(page)).industria?.fabricas ?? []).toHaveLength(0);
 });
