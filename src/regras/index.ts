@@ -35,6 +35,7 @@ import {
   vagasNoQuadro,
   DADOS_DAS_ARVORES,
   DADOS_DAS_CULTURAS,
+  DADOS_DAS_FABRICAS,
   MOEDAS_NO_COMECO,
   COLHEITAS_ADUBADAS,
   MOEDAS_POR_XP,
@@ -54,7 +55,7 @@ import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reser
 import { cotacao, fichaDaCultura } from './ficha';
 import { comBonus, precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
-import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
+import { cabeNoPaiol, estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
 import { comPedidoNovo, comVagaNova, faltaPara, negocioNovo, pedidosNoQuadro } from './pedidos';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import {
@@ -73,6 +74,8 @@ import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
 import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, sobraDaEstrada } from './campo';
+import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } from './industria';
+import { executarIndustria, podeFabrica } from './industria-acoes';
 import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
 
 /**
@@ -89,10 +92,11 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `paiol.ts` | o que se guarda e quanto cabe (Etapa 2) |
  * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
+ * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
-export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false }) => {
-  const oferta = (estado: Estado) => ofertaDeLicenca(estado, etapa4);
+export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false, etapa6 = false }) => {
+  const oferta = (estado: Estado) => ofertaDeLicenca(estado, etapa4, etapa6);
   const crescimento = criarCrescimento(DADOS_DAS_CULTURAS);
   const duracaoDaViagem = ({ casa }: Estado): number => segundosDaViagem(casa) * 1000;
   const lote: Regras['lote'] = (estado, endereco) =>
@@ -239,6 +243,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'porOutroLugar':
       case 'melhorarEsterqueira':
         return etapa5 ? executarCampo(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'porFabrica':
+      case 'venderFabrica':
+      case 'melhorarFabrica':
+      case 'fazerNaFabrica':
+      case 'tirarDaFila':
+      case 'reservarFabrica':
+      case 'porMarca':
+        return etapa6 ? executarIndustria(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
@@ -457,7 +470,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
       const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
       const comMoeda = comCarretaDeVolta(comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos), agora, duracaoDaViagem(estado), eventos);
-      const depois = comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
+      const depois = comFabricasTrabalhando(comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos), agora, eventos);
       const fim = comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos);
       // Pausa depois de tudo o que já venceu até agora.
       return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
@@ -511,6 +524,11 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     painelDoSetor: (estado, setor, agora) => painelDoSetor(estado, setor, agora, (cultura, plantadaEm, regadaEm) => crescimento.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(plantadaEm), regadaEm: regadaEm === null ? null : comoTempoDeJogo(regadaEm) })),
     previaDaEstrada,
     podeArvore,
+    situacaoDaIndustria: (estado) => (etapa6 ? situacaoDaIndustria(estado) : null),
+    receitasDe: (fabrica) => DADOS_DAS_FABRICAS[fabrica].receitas,
+    fichaDaReceita,
+    cadeias: (estado) => (etapa6 && estado.negocio ? cadeias(estado) : []),
+    podeFabrica,
   };
 };
 
@@ -527,6 +545,15 @@ function comBichosComendo(estado: Estado, agora: TempoDeJogo, eventos: Evento[])
   const paiol: Record<string, number> = { ...negocio.paiol };
   const depois = alimentarBichos(bichos, paiol, agora, (bicho, numero, comida) => eventos.push({ tipo: 'bichoComeu', bicho, numero, comida }));
   return depois === bichos ? estado : { ...estado, bichos: depois, negocio: { ...negocio, paiol } };
+}
+
+/** O mesmo para as fábricas: o gesto pôs algo no paiol, na fila ou abriu lugar. */
+function comFabricasTrabalhando(estado: Estado, agora: TempoDeJogo, eventos: Evento[]): Estado {
+  const { industria, negocio } = estado;
+  if (!industria?.fabricas.length || !negocio) return estado;
+  const paiol: Record<string, number> = { ...negocio.paiol };
+  const depois = trabalharNasFabricas(industria, paiol, cabeNoPaiol(negocio), agora, (fabrica, receita, quantidade) => eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade }));
+  return depois === industria ? estado : { ...estado, industria: depois, negocio: { ...negocio, paiol } };
 }
 
 /**

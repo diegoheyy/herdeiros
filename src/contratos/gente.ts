@@ -20,15 +20,15 @@ import type { TempoDeJogo } from './tempo';
  * jogo.executar({ tipo: 'pintarArea', em, ajudante: 0, area: ['0,0:0', '0,0:1'] });
  * ```
  */
-export const FUNCOES = ['limpar', 'plantar', 'colher', 'galinhas', 'vender', 'trator'] as const;
+export const FUNCOES = ['limpar', 'plantar', 'colher', 'galinhas', 'vender', 'trator', 'fabrica'] as const;
 export type IdFuncao = (typeof FUNCOES)[number];
 
 export type ChaveQuarto = `${number},${number}:${number}`;
 
 /** O trabalho em andamento, que vale quando der `terminaEm`. */
 export interface Tarefa {
-  readonly onde: ChaveQuarto | 'galinheiro' | 'porteira';
-  /** Posições de 0 a 35 dentro do quarto, linha por linha. Vazia no galinheiro e na porteira. */
+  readonly onde: ChaveQuarto | 'galinheiro' | 'porteira' | 'fabrica';
+  /** Posições de 0 a 35 dentro do quarto, linha por linha. Vazia no galinheiro, na porteira e na fábrica. */
   readonly casas: readonly number[];
 }
 

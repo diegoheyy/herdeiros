@@ -7,6 +7,7 @@ import {
   QUARTOS,
   RACOES,
   TODAS_AS_CULTURAS,
+  casasDaFabrica,
   chaveDoLote,
   criarJogo,
   indiceNoLote,
@@ -69,12 +70,16 @@ export interface OpcoesDaPartida {
   readonly comBichos?: boolean;
   /** Etapa 5: abre a estrada e compra o trator assim que o dinheiro dá. */
   readonly comCampo?: boolean;
+  /** Etapa 6: compra as fábricas, a mais barata primeiro, assim que o dinheiro dá. */
+  readonly comFabricas?: boolean;
 }
 
 /** Tempos em segundos desde que o jogo abriu; `null` se não aconteceu. */
 export interface Partida {
   /** Quando abriu a estrada e comprou o trator, em segundos. */
   readonly campo: { readonly estrada?: number; readonly trator?: number };
+  /** Quando pôs a primeira fábrica e quando fechou a primeira cadeia de três passos. */
+  readonly fabricas: { readonly primeira?: number; readonly cadeia?: number };
   readonly estado: Estado;
   readonly segundos: number;
   readonly primeiraLimpeza: number | null;
@@ -181,6 +186,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const ajudantes: number[] = [];
   const doBicho: Partial<Record<'colmeia' | 'curral' | 'chiqueiro' | 'adubo', number>> = {};
   const doCampo: { estrada?: number; trator?: number } = {};
+  const dasFabricas: { primeira?: number; cadeia?: number } = {};
   /** O quarto que o robô deixou de plantar para pôr o lugar de um bicho. */
   let esvaziando: ChaveQuarto | null = null;
   let fora: ReadonlySet<string> = new Set();
@@ -194,7 +200,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   /** Onde não se planta. O mesmo conjunto enquanto nada muda de lugar. */
   function foraDaHorta(): ReadonlySet<string> {
     const b = jogo.estado.bichos;
-    const chave = b ? `${Object.values(b.lugares).join()}|${b.colmeias.length}|${esvaziando}` : `${esvaziando}`;
+    const chave = (b ? `${Object.values(b.lugares).join()}|${b.colmeias.length}|${esvaziando}` : `${esvaziando}`) + (jogo.estado.industria?.fabricas.length ?? '');
     if (chave === chaveFora) return fora;
     chaveFora = chave;
     const novo = new Set<string>();
@@ -205,6 +211,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
       }
     }
     for (const { x, y } of b?.colmeias ?? []) novo.add(`${x},${y}`);
+    for (const f of jogo.estado.industria?.fabricas ?? []) for (const { x, y } of casasDaFabrica(f)) novo.add(`${x},${y}`);
     return (fora = novo);
   }
   const meus = (): Lote[] => Object.values(jogo.estado.lotes).filter((l) => l.dono);
@@ -800,6 +807,34 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     return true;
   }
 
+  function cuidarDasFabricas(): boolean {
+    const e = jogo.estado;
+    const s = regras.situacaoDaIndustria(e);
+    if (!s || !e.campo?.tratores.length) return false;
+    const pede = (acao: Acao) => {
+      gastar(perfil.decidir + perfil.comprar);
+      return executar(acao).every((x) => x.tipo !== 'recusou');
+    };
+    const nova = s.fabricas.find((f) => f.fabrica.reserva === null);
+    if (nova) return pede({ tipo: 'reservarFabrica', em: agora, fabrica: nova.fabrica.tipo, reserva: 0 });
+    // Só o que fecha uma cadeia de três: moinho e forno, ou engenho e cozinha.
+    const oferta = s.ofertas.find((o) => !o.falta && o.preco <= livre());
+    if (oferta) {
+      const canto = meus().filter((l) => l.x !== 0 || l.y !== 0).flatMap((l) => [0, 3, 6, 9].flatMap((y) => [0, 3, 6, 9].map((x) => ({ x: l.x * 12 + x, y: l.y * 12 + y })))).find((c) => regras.podeFabrica(e, oferta.tipo, c));
+      if (canto && pede({ tipo: 'porFabrica', em: agora, fabrica: oferta.tipo, canto })) {
+        dasFabricas.primeira ??= segundos();
+        if (regras.cadeias(jogo.estado).some((c) => c.passos.length > 2 && c.passos.slice(1).every((p) => p.motivo !== 'semFabrica'))) dasFabricas.cadeia ??= segundos();
+        return true;
+      }
+    }
+    for (const f of s.fabricas) {
+      if (f.motivo !== 'semFila') continue;
+      const receita = regras.receitasDe(f.fabrica.tipo).find((r) => regras.fichaDaReceita(e, r).daPara > 0);
+      if (receita) return pede({ tipo: 'fazerNaFabrica', em: agora, receita, vezes: f.porVez });
+    }
+    return false;
+  }
+
   /** Uma decisão. Devolve `false` se não havia nada para fazer. */
   function trabalhar(): boolean {
     // A tela mostra a moeda assim que a caminhonete volta: o robô tem de saber dela antes de decidir.
@@ -869,6 +904,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (opcoes.comGente && darServico()) return true;
     if (opcoes.comBichos && cuidarDosBichos()) return true;
     if (opcoes.comCampo && cuidarDoCampo()) return true;
+    if (opcoes.comFabricas && cuidarDasFabricas()) return true;
     if (cuidarDasGalinhas()) return true;
     // O que sobrou no paiol só se vende voltando ao cesto.
     if (estado.negocio && naPorteira && !cheio) {
@@ -961,6 +997,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     ajudantes,
     bichos: doBicho,
     campo: doCampo,
+    fabricas: dasFabricas,
   };
 }
 

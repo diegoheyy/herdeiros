@@ -24,6 +24,12 @@ import {
   ARVORES,
   CORES_DE_SETOR,
   TIPOS_DE_SETOR,
+  CORES_DA_MARCA,
+  DESENHOS_DA_MARCA,
+  FABRICAS,
+  FEITOS,
+  limparMarca,
+  type Industria,
   type EnderecoQuadrado,
   type ChaveLote,
   type ChaveQuarto,
@@ -42,13 +48,15 @@ import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 8 do progresso salvo. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 9 do progresso salvo. Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
 interface CabecalhoV7 {
+  /** Sem ela, nenhuma fábrica (versão 9). */
+  industria?: Industria;
   /** Sem ele, as regras o criam das áreas dos ajudantes (versão 8). */
   campo?: Campo;
   /** Sem ele, nenhuma licença de bicho. */
@@ -92,8 +100,8 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V8: FormatoDeProgresso = {
-  versao: 8,
+export const FORMATO_V9: FormatoDeProgresso = {
+  versao: 9,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -127,11 +135,13 @@ export const FORMATO_V8: FormatoDeProgresso = {
     6: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     // Os setores nascem nas regras, das áreas de hoje: nada muda no que estava guardado.
     7: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // As fábricas nascem quando o jogador põe a primeira.
+    8: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -153,6 +163,7 @@ export const FORMATO_V8: FormatoDeProgresso = {
       ...(gente && { gente: structuredClone(gente) }),
       ...(bichos && { bichos: structuredClone(bichos) }),
       ...(campo && { campo: structuredClone(campo) }),
+      ...(industria && { industria: structuredClone(industria) }),
     };
   },
 
@@ -197,6 +208,7 @@ export const FORMATO_V8: FormatoDeProgresso = {
       ...(c['gente'] !== undefined && { gente: abrirGente(c['gente']) }),
       ...(c['bichos'] !== undefined && { bichos: abrirBichos(c['bichos']) }),
       ...(c['campo'] !== undefined && { campo: abrirCampo(c['campo']) }),
+      ...(c['industria'] !== undefined && { industria: abrirIndustria(c['industria']) }),
     };
   },
 };
@@ -364,7 +376,7 @@ function abrirAjudante(salvo: unknown): Ajudante {
     nivel: inteiro(a['nivel'], 'ajudante'),
     vendeAcimaDe: a['vendeAcimaDe'] === undefined ? VENDE_ACIMA_DE : inteiro(a['vendeAcimaDe'], 'ajudante', 0, 100),
     tarefa: tarefa && {
-      onde: tarefa['onde'] === 'galinheiro' || tarefa['onde'] === 'porteira' ? tarefa['onde'] : quarto(tarefa['onde']),
+      onde: tarefa['onde'] === 'galinheiro' || tarefa['onde'] === 'porteira' || tarefa['onde'] === 'fabrica' ? tarefa['onde'] : quarto(tarefa['onde']),
       casas: lista(tarefa['casas'], 'tarefa').map((c) => inteiro(c, 'tarefa', 0, 35)),
     },
     terminaEm: comoTempoDeJogo(numero(a['terminaEm'], 'ajudante')),
@@ -451,6 +463,44 @@ function abrirCampo(salvo: unknown): Campo {
     tratores: lista(c['tratores'], 'tratores').map((n) => inteiro(n, 'tratores')),
     carreta: c['carreta'] === null ? null : inteiro(c['carreta'], 'carreta'),
     viagemDaCarreta: abrirViagem(c['viagemDaCarreta']),
+  };
+}
+
+function abrirIndustria(salvo: unknown): Industria {
+  const i = objeto(salvo, 'industria');
+  const fabricas = lista(i['fabricas'], 'fabricas').map((v) => {
+    const f = objeto(v, 'fabrica');
+    const fornada = f['fornada'] === null ? null : objeto(f['fornada'], 'fornada');
+    return {
+      tipo: umDe(FABRICAS, f['tipo'], 'fabrica'),
+      x: inteiro(f['x'], 'fabrica', -Number.MAX_SAFE_INTEGER),
+      y: inteiro(f['y'], 'fabrica', -Number.MAX_SAFE_INTEGER),
+      nivel: inteiro(f['nivel'], 'fabrica'),
+      fila: lista(f['fila'], 'fila').map((p) => {
+        const o = objeto(p, 'fila');
+        return { receita: umDe(FEITOS, o['receita'], 'fila'), vezes: inteiro(o['vezes'], 'fila', 1), ...(o['auto'] === true && { auto: true as const }) };
+      }),
+      fornada: fornada && {
+        receita: umDe(FEITOS, fornada['receita'], 'fornada'),
+        vezes: inteiro(fornada['vezes'], 'fornada', 1),
+        usou: abrirQuantidades(PRODUTOS, fornada['usou'], 'fornada'),
+        terminaEm: comoTempoDeJogo(numero(fornada['terminaEm'], 'fornada')),
+        ...(fornada['pronta'] === true && { pronta: true as const }),
+      },
+      reserva: f['reserva'] === null ? null : inteiro(f['reserva'], 'fabrica'),
+    };
+  });
+  if (new Set(fabricas.map((f) => f.tipo)).size !== fabricas.length) falhar('fabrica repetida');
+  const m = i['marca'] === null ? null : objeto(i['marca'], 'marca');
+  const nome = m?.['nome'];
+  return {
+    fabricas,
+    marca: m && {
+      nome: typeof nome === 'string' && nome && limparMarca(nome) === nome ? nome : falhar('marca: nome'),
+      cor: inteiro(m['cor'], 'marca', 0, CORES_DA_MARCA - 1),
+      desenho: umDe(DESENHOS_DA_MARCA, m['desenho'], 'marca'),
+    },
+    fama: inteiro(i['fama'], 'fama'),
   };
 }
 

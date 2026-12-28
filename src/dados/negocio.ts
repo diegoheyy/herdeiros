@@ -45,16 +45,16 @@ export const MOEDAS_POR_XP = 200;
 /** Cada pedido vale isto, mais um tanto por unidade. */
 export const XP_DO_PEDIDO = 60;
 export const XP_POR_UNIDADE_DO_PEDIDO = 2;
-/** Experiência total para chegar ao nível 2, 3, ... Cada um dá uma licença: são 7. */
-export const XP_DOS_NIVEIS: readonly number[] = [550, 1800, 2800, 3800, 4800, 5800, 6800];
+/** Experiência total para chegar ao nível 2, 3, ... Cada um dá uma licença: são 8. */
+export const XP_DOS_NIVEIS: readonly number[] = [550, 1800, 2800, 3800, 4800, 5800, 6800, 9000];
 /** Quem já jogava começa com isto por lote além do primeiro e por nível de melhoria. */
 export const XP_JA_CONQUISTADA = { porLote: 100, porMelhoria: 5 } as const;
 
 /** Preço da 1ª, da 2ª, ... licença, qualquer que seja a cultura escolhida. */
-export const PRECO_DAS_LICENCAS: readonly number[] = [300, 500, 800, 1200, 1700, 2300, 3000];
+export const PRECO_DAS_LICENCAS: readonly number[] = [300, 500, 800, 1200, 1700, 2300, 3000, 5000];
 
 /** A ordem em que as culturas entram na escolha. */
-export const ORDEM_DAS_LICENCAS: readonly IdCultura[] = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana'];
+export const ORDEM_DAS_LICENCAS: readonly IdCultura[] = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana', 'cafe'];
 
 /** Vagas de galinha que a casa com varanda ganha a mais com os pedidos abertos. O preço segue subindo. */
 export const VAGAS_A_MAIS_DE_GALINHA = 32;

@@ -4,9 +4,10 @@ import type { IdArvore } from './campo';
 import type { NivelDaCasa } from './casa';
 import type { IdRacao } from './galinha';
 import type { IdFuncao } from './gente';
+import type { IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
-import type { IdCultura, Produtos } from './planta';
+import type { IdCultura, IdFeito, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { TempoDeJogo } from './tempo';
 import type { IdTralha } from './tralha';
@@ -86,6 +87,14 @@ export type Evento =
   | { readonly tipo: 'colheuFruta'; readonly arvore: IdArvore; readonly onde: EnderecoQuadrado; readonly quantidade: number }
   | { readonly tipo: 'comprouVeiculo'; readonly veiculo: 'trator' | 'carreta'; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'melhorouLugar'; readonly lugar: IdLugar | 'esterqueira'; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'posFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly custo: number; readonly mudou: boolean }
+  | { readonly tipo: 'vendeuFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly moedas: number }
+  | { readonly tipo: 'melhorouFabrica'; readonly fabrica: IdFabrica; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'pediuNaFabrica'; readonly receita: IdFeito; readonly vezes: number }
+  /** Uma fornada saiu há pouco e foi para o paiol. */
+  | { readonly tipo: 'fabricou'; readonly fabrica: IdFabrica; readonly receita: IdFeito; readonly quantidade: number }
+  | { readonly tipo: 'mudouAMarca' }
+  | { readonly tipo: 'ganhouFama'; readonly quanto: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
 
@@ -137,6 +146,9 @@ export type MotivoDaRecusa =
   | 'semEstrada'
   | 'semVeiculo'
   /** A estrada abre quando a fazenda cresce. */
-  | 'faltaLote';
+  | 'faltaLote'
+  | 'filaCheia'
+  | 'semFabrica'
+  | 'semNome';
 
 export type TipoDeEvento = Evento['tipo'];

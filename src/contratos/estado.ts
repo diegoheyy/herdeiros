@@ -4,6 +4,7 @@ import type { Lote, Quadrado } from './lote';
 import type { NivelDaCasa } from './casa';
 import type { Galinheiro } from './galinha';
 import type { Gente } from './gente';
+import type { Industria } from './industria';
 import {
   chaveDoLote,
   indiceNoLote,
@@ -61,6 +62,8 @@ export interface Estado {
   readonly bichos?: Bichos;
   /** Setores, estradas, pomar e veículos (Etapa 5). */
   readonly campo?: Campo;
+  /** Fábricas e marca (Etapa 6). Ausente: nenhuma fábrica. */
+  readonly industria?: Industria;
   readonly lotes: Readonly<Record<ChaveLote, Lote>>;
 }
 

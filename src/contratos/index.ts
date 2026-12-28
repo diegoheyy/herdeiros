@@ -8,6 +8,7 @@ export * from './eventos';
 export * from './figuras';
 export * from './galinha';
 export * from './gente';
+export * from './industria';
 export * from './nomes';
 export * from './jogo';
 export * from './lote';

@@ -2,9 +2,10 @@ import type { IdBicho, IdCriacao, IdLugar } from './bichos';
 import type { IdArvore, TipoDeSetor } from './campo';
 import type { IdRacao } from './galinha';
 import type { ChaveQuarto, IdFuncao } from './gente';
+import type { IdDesenhoDaMarca, IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
-import type { IdCultura, IdProduto, Produtos } from './planta';
+import type { IdCultura, IdFeito, IdProduto, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho } from './tempo';
 
@@ -102,6 +103,16 @@ export type Acao =
   | (AcaoSimples<'melhorarLugar'> & { readonly lugar: IdLugar; readonly outro?: number })
   | (AcaoSimples<'porOutroLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto })
   | AcaoSimples<'melhorarEsterqueira'>
+  /** Etapa 6. Põe a fábrica nova com o canto de cima ali; se já existe, muda de lugar de graça. Planta sai, com a semente de volta. */
+  | (AcaoSimples<'porFabrica'> & { readonly fabrica: IdFabrica; readonly canto: EnderecoQuadrado })
+  /** Devolve metade, e ao paiol o que estava sendo usado. */
+  | (AcaoSimples<'venderFabrica'> & { readonly fabrica: IdFabrica })
+  | (AcaoSimples<'melhorarFabrica'> & { readonly fabrica: IdFabrica })
+  /** Põe mais tantos no fim da fila. */
+  | (AcaoSimples<'fazerNaFabrica'> & { readonly receita: IdFeito; readonly vezes: number })
+  | (AcaoSimples<'tirarDaFila'> & { readonly fabrica: IdFabrica; readonly posicao: number })
+  | (AcaoSimples<'reservarFabrica'> & { readonly fabrica: IdFabrica; readonly reserva: number | null })
+  | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>
   /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */

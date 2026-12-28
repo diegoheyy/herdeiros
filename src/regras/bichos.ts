@@ -36,6 +36,7 @@ import {
   SUBIDA_DO_BICHO,
   UMA_EM,
 } from '../dados';
+import { quadradosDasFabricas } from './industria';
 
 export const CRIACOES: readonly IdCriacao[] = ['vaca', 'porco'];
 const LISTA = { vaca: 'vacas', porco: 'porcos' } as const;
@@ -239,8 +240,10 @@ export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar,
   if (!lote) return false;
   const b = estado.bichos;
   const usados = ocupados(b && { ...b, lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) });
+  const fabricas = quadradosDasFabricas(estado.industria);
   for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
     const q = quadradoDoQuarto(quarto, i);
+    if (fabricas.some((f) => f.x === q.x && f.y === q.y)) return false;
     if (!eDoJogador(q) || usados.has(`${q.x},${q.y}`)) return false;
     const c = estado.campo;
     if (c && (c.estradas.includes(`${q.x},${q.y}`) || c.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1))) return false;

@@ -5,12 +5,13 @@ import type { PainelDoSetor, PreviaDaEstrada, SituacaoDoCampo } from './campo';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
 import type { SituacaoDaGente } from './gente';
+import type { Cadeia, FichaDaReceita, IdFabrica, SituacaoDaIndustria } from './industria';
 import type { Galinha, IdRacao, RendeRacao, SituacaoDaGalinha } from './galinha';
 import type { GeradorDeLote, Lote } from './lote';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdFerramenta, IdMelhoria } from './melhorias';
 import type { OfertaDeLicenca, PedidoNoQuadro, PrecoDeHoje, Cotacao, FichaDaCultura, SituacaoDoNivel, SituacaoDoPaiol } from './negocio';
-import type { FaseDaPlanta, IdCultura, IdProduto, Planta, Produtos } from './planta';
+import type { FaseDaPlanta, IdCultura, IdFeito, IdProduto, Planta, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho, TempoDeJogo } from './tempo';
 
@@ -126,6 +127,15 @@ export interface Regras {
   /** O que a estrada desenhada faria, antes de confirmar. */
   previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada;
   podeArvore(estado: Estado, canto: EnderecoQuadrado): boolean;
+
+  /** `null` sem a Etapa 6 ou antes dos pedidos. */
+  situacaoDaIndustria(estado: Estado): SituacaoDaIndustria | null;
+  receitasDe(fabrica: IdFabrica): readonly IdFeito[];
+  fichaDaReceita(estado: Estado, receita: IdFeito): FichaDaReceita;
+  /** Do campo ao pote: só as cadeias que o jogador já pode começar. */
+  cadeias(estado: Estado): readonly Cadeia[];
+  /** Se a fábrica cabe com o canto ali. A própria, ao mudar de lugar, não atrapalha. */
+  podeFabrica(estado: Estado, fabrica: IdFabrica, canto: EnderecoQuadrado): boolean;
 }
 
 export interface Resultado {
@@ -143,4 +153,6 @@ export type CriarRegras = (opcoes: {
   readonly etapa4?: boolean;
   /** Setores, estradas, pomar e veículos. */
   readonly etapa5?: boolean;
+  /** Fábricas, café e marca. */
+  readonly etapa6?: boolean;
 }) => Regras;
