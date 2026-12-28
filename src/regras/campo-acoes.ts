@@ -77,6 +77,7 @@ export function situacaoDoCampo(estado: Estado): SituacaoDoCampo | null {
     temEstrada: ligacao(campo.estradas).passos.size > 0,
     tratoresLivres: tratoresLivres(estado),
     precoDoNivelDoLugar: { curral: doLugar('curral'), chiqueiro: doLugar('chiqueiro') },
+    precoDoNivelDosOutros: (bichos?.mais ?? []).map((m) => porPotencia(PRECO_DO_NIVEL_DO_LUGAR, m.nivel, POTENCIA.nivel)),
     precoDeOutroLugar: { curral: outro('curral'), chiqueiro: outro('chiqueiro') },
     precoDaEsterqueira: bichos?.licencas.some((l) => l !== 'abelha') ? porPotencia(PRECO_DA_ESTERQUEIRA, bichos.esterqueira ?? 0, POTENCIA.nivel) : null,
   };

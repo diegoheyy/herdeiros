@@ -1,3 +1,4 @@
+import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { LUGAR_DO_BICHO, PRODUTOS, quadradoDoQuarto, tempoDeJogo, type ChaveQuarto, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
 import type { Assunto } from './compras';
 import { el } from './elementos';
@@ -21,7 +22,7 @@ export interface OpcoesDaApresentacao extends Pick<Opcoes, 'raiz' | 'jogo' | 're
   ocupada(): boolean;
 }
 
-type Id = 'bicho-licenca' | 'bicho-por' | 'bicho-racao' | 'bicho-recolher' | 'bicho-adubo' | 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area';
+type Id = 'bicho-licenca' | 'bicho-por' | 'bicho-racao' | 'bicho-recolher' | 'bicho-adubo' | 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area' | DaEtapa5;
 
 interface Novidade {
   readonly id: Id;
@@ -34,8 +35,16 @@ interface Novidade {
 
 const CICLO_MS = 1600;
 
+/** Já passou do começo: mais de um lote, casa aumentada ou gente trabalhando. */
+export const jaAdiantada = (e: Estado): boolean => Object.keys(e.lotes).length > 1 || e.casa > 1 || Boolean(e.gente?.ajudantes.some((a) => a.funcao !== null));
+/** As da Etapa 5: estas uma fazenda adiantada também vê, que são novas para ela. */
+type DaEtapa5 = 'longe' | 'estrada' | 'trator' | 'motorista' | 'pomar' | 'carreta' | 'curral';
+
 export function criarApresentacoes(o: OpcoesDaApresentacao) {
-  const vistas = new Set((lembrar('novidades') ?? '').split(',').filter(Boolean));
+  const guardadas = lembrar('novidades');
+  const vistas = new Set((guardadas ?? '').split(',').filter(Boolean));
+  // Num aparelho novo, quem já está adiantado não precisa ser apresentado ao que usa faz tempo.
+  const veterano = guardadas === null && jaAdiantada(o.jogo.estado);
   const texto = el('p', {});
   const cartao = el(
     'div',
@@ -158,6 +167,20 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     },
   ];
 
+  if (veterano) for (const n of NOVIDADES) vistas.add(n.id);
+  const daCasa = () => o.mundo.sedeNaTela('casa');
+  const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);
+  const temLote = (e: Estado) => Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA;
+  const etapa5: readonly Novidade[] = [
+    { id: 'longe', texto: 'Sua fazenda virou setores! Toque na casa e abra Campo.', serve: (e) => Boolean(e.campo?.setores.length), feita: () => o.assunto() === 'melhorias' || o.assunto() === 'setor', alvo: daCasa },
+    { id: 'estrada', texto: 'Uma estrada faz o setor render mais. Toque na casa, Campo, Desenhar.', serve: (e) => Boolean(e.campo && !e.campo.estradas.length && temLote(e)), feita: (ev) => ev.some((x) => x.tipo === 'abriuEstrada'), alvo: daCasa },
+    { id: 'trator', texto: 'Já dá para ter trator! Toque na casa e abra Campo.', serve: (e) => Boolean(e.campo && !e.campo.tratores.length && campoDe(e)?.temEstrada && campoDe(e)!.precoDoTrator <= e.moedas), feita: (ev) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === 'trator'), alvo: daCasa },
+    { id: 'motorista', texto: 'Trator sem motorista: abra um setor na estrada e toque no + do Trator.', serve: (e) => Boolean(campoDe(e)?.tratoresLivres), feita: () => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao === 'trator')), alvo: daCasa },
+    { id: 'pomar', texto: 'Agora há pomar: laranjeira e bananeira, na aba Campo da casa.', serve: (e) => Boolean(e.campo?.tratores.length && !e.campo.arvores.length), feita: (ev) => ev.some((x) => x.tipo === 'plantouArvore'), alvo: daCasa },
+    { id: 'carreta', texto: 'Uma carreta vende junto com a caminhonete. Veja na aba Campo.', serve: (e) => Boolean(e.campo && e.campo.carreta === null && campoDe(e)?.temEstrada && (campoDe(e)!.precoDaCarreta ?? Infinity) <= e.moedas), feita: (ev) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === 'carreta'), alvo: daCasa },
+  ];
+  const TODAS = [...NOVIDADES, ...etapa5];
+
   let atual: Novidade | null = null;
   let quadro = 0;
 
@@ -198,10 +221,10 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     /** A cada mudança e a cada meio segundo. */
     conferir(eventos: readonly Evento[]) {
       const { estado } = o.jogo;
-      for (const n of NOVIDADES) if (!vistas.has(n.id) && n.serve(estado) && n.feita(eventos)) acabar(n);
+      for (const n of TODAS) if (!vistas.has(n.id) && n.serve(estado) && n.feita(eventos)) acabar(n);
       // Com um painel aberto ou o menu, a mãozinha sai da frente.
       const livre = !o.ocupada() && o.assunto() === null && !o.sementesAbertas();
-      const proxima = livre ? (NOVIDADES.find((n) => !vistas.has(n.id) && n.serve(estado)) ?? null) : null;
+      const proxima = livre ? (TODAS.find((n) => !vistas.has(n.id) && n.serve(estado)) ?? null) : null;
       if (proxima === atual) return;
       esconder();
       if (!proxima) return;

@@ -367,3 +367,17 @@ canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
 #renomear label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
 #renomear input { grid-column: 1 / -1; min-width: 0; padding: 8px 10px; border: 2.5px solid var(--traco); border-radius: 12px; background: #fff; color: var(--traco); font: 700 17px/1.3 inherit; font-size: 17px; }
 .tela #renomear button { min-height: 44px; }
+
+/* Etapa 5: setores e estradas. */
+.gargalo { margin: 0; font-weight: 700; font-size: 16px; }
+.gargalo.parado { color: #a8382c; }
+.conta-do-setor { margin: 0 0 4px; font-size: 13px; }
+.tres { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.painel .tres button, .mais-menos button { min-height: 40px; min-width: 48px; }
+.mais-menos { display: flex; gap: 6px; }
+.mais-menos button { font-size: 22px; line-height: 1; }
+.mais-menos button:disabled { opacity: 0.35; }
+.culturas-do-setor { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+.culturas-do-setor button { width: 42px; height: 42px; padding: 4px; }
+.culturas-do-setor button[aria-pressed='true'] { background: #efc65f; }
+.tutorial.parados p { color: #a8382c; }

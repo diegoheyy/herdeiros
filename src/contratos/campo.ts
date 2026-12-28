@@ -79,6 +79,8 @@ export interface SituacaoDoCampo {
   readonly temEstrada: boolean;
   readonly tratoresLivres: number;
   readonly precoDoNivelDoLugar: Readonly<Record<IdLugar, number | null>>;
+  /** Na ordem de `bichos.mais`. */
+  readonly precoDoNivelDosOutros: readonly number[];
   readonly precoDeOutroLugar: Readonly<Record<IdLugar, number | null>>;
   readonly precoDaEsterqueira: number | null;
 }

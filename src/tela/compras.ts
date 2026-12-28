@@ -23,6 +23,7 @@ import {
   NIVEL_DO_SOBRADO,
 } from '../contratos';
 import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
+import { linhasDoCampo, linhasDosLugares, painelDaArvore, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
 import { ganhoDaMelhoria } from './contas';
 import { el } from './elementos';
 import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
@@ -45,6 +46,8 @@ export type Assunto =
   | { readonly tipo: 'paiol' }
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' }
+  | { readonly tipo: 'setor'; readonly setor: number }
+  | { readonly tipo: 'arvore'; readonly quadrado: EnderecoQuadrado }
   | { readonly tipo: 'bicho'; readonly posto: Posto; readonly quadrado: EnderecoQuadrado };
 
 /** As abas do painel de melhorias, na ordem. */
@@ -54,6 +57,7 @@ const ABAS = [
   ['gente', 'Gente'],
   ['licencas', 'Licenças'],
   ['bichos', 'Bichos'],
+  ['campo', 'Campo'],
 ] as const;
 export type Aba = (typeof ABAS)[number][0];
 
@@ -95,6 +99,7 @@ export interface OpcoesDoPainel {
   aoReservar(bicho: IdCriacao, reserva: number | null): void;
   aoComprarBicho(bicho: IdCriacao): void;
   aoRecolher(): void;
+  readonly campo: AcoesDoCampo;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -107,6 +112,8 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
+  if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o);
+  if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
   if (assunto.tipo === 'galinheiro') return painelDoGalinheiro(o);
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
   if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
@@ -209,7 +216,8 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
     casa: linhasDaFazenda(o),
     gente: linhasDaGente(o),
     licencas: linhasDoNivel(o),
-    bichos: linhasDosBichos(o),
+    bichos: [...linhasDosBichos(o), ...linhasDosLugares(o)],
+    campo: linhasDoCampo(o),
   };
   const comAlgo = ABAS.filter(([id]) => conteudo[id].length > 0);
   const aberta = conteudo[o.aba].length > 0 ? o.aba : comAlgo[0]![0];

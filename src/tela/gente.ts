@@ -79,7 +79,8 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   const funcoes = el(
     'div',
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
-    ...FUNCOES.map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+    // O trator se escolhe no painel do setor, que é onde ele anda.
+    ...FUNCOES.filter((f) => f !== 'trator' || a.funcao === 'trator').map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
