@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Estado } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, doisQuadros, expect, ondeEsta, test } from './apoio';
+import { abrir, comProgresso, doisQuadros, expect, ondeEsta, test } from './apoio';
 
 // A fazenda de verdade, com o relógio do jogo parado: o que se vê não depende da máquina.
 const BRUTO = JSON.parse(readFileSync('testes/progressos/etapa-4.json', 'utf8')) as { salvoEm: number };
@@ -80,6 +80,8 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
     jogo.executar({ tipo: 'comprarCarreta', em });
     jogo.executar({ tipo: 'melhorarLugar', em, lugar: 'curral' });
     jogo.executar({ tipo: 'melhorarEsterqueira', em });
+    // Vaca além do limite antigo: enche o curral até a regra recusar.
+    for (let i = 0; i < 20 && !jogo.executar({ tipo: 'comprarBicho', em, bicho: 'vaca' }).some((x) => x.tipo === 'recusou'); i++);
     const situacao = window.herdeiros.regras.situacaoDoCampo(jogo.estado)!;
     for (const s of jogo.estado.campo!.setores) {
       if (jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 }).some((e) => e.tipo === 'recusou')) {
@@ -94,6 +96,12 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   const e = await estado(page);
   expect(e.campo!.tratores).toHaveLength(1);
   expect(e.campo!.carreta).toBe(0);
+  expect(e.gente!.ajudantes.filter((a) => a.funcao === 'trator')).toHaveLength(1);
+  if (e.bichos!.lugares.curral) expect(e.bichos!.vacas.length).toBeGreaterThan(4);
+  // Meia hora depois, o trator fez serviço.
+  await page.clock.setFixedTime(BRUTO.salvoEm + 1_800_000);
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'passarTempo', em: Date.now() as never }));
+  expect((await estado(page)).gente!.ajudantes.find((a) => a.funcao === 'trator')!.feito).toBeGreaterThan(e.gente!.ajudantes.find((a) => a.funcao === 'trator')!.feito);
   await doisQuadros(page);
   await foto(page, '5-estrada');
   await page.locator('#melhorar').click();
@@ -111,4 +119,33 @@ test('pintar um setor novo e plantar uma árvore com o dedo', async ({ page }) =
   await page.locator('#pronto-desenho').click();
   await expect(page.locator('#painel')).toContainText('Pomar');
   await foto(page, '7-pomar');
+});
+
+test('fazenda nova: a aba Campo só aparece quando há o que mandar, e com nove lotes há estrada, trator e curral maior', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(BRUTO.salvoEm);
+  await abrir(page);
+  await page.locator('#melhorar').click();
+  await expect(page.locator('[role="tab"][data-aba="campo"]')).toHaveCount(0);
+  await comProgresso(page, { moedas: 1_000_000_000, casa: 3, quartos: [true, true, true, true] });
+  const feito = await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    const em = Date.now() as never;
+    const recusou = (acao: Parameters<typeof jogo.executar>[0]) => jogo.executar(acao).some((x) => x.tipo === 'recusou');
+    jogo.executar({ tipo: 'limpar', em, alvos: [{ x: 0, y: 0 }] });
+    for (const lote of [{ x: -1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: 1, y: -1 }, { x: 2, y: 0 }, { x: 0, y: 2 }]) if (Object.keys(jogo.estado.lotes).length < 9) jogo.executar({ tipo: 'comprarLote', em, lote });
+    jogo.executar({ tipo: 'melhorarAlojamento', em });
+    jogo.executar({ tipo: 'contratar', em });
+    jogo.executar({ tipo: 'criarSetor', em, setor: 'horta', quartos: ['1,0:0', '1,0:2'] });
+    const alvos = Array.from({ length: 24 }, (_, x) => ({ x, y: -1 })).concat(Array.from({ length: 12 }, (_, y) => ({ x: 18, y })));
+    const semEstrada = recusou({ tipo: 'abrirEstrada', em, alvos });
+    const semTrator = recusou({ tipo: 'comprarTrator', em });
+    const semMotorista = recusou({ tipo: 'ajudanteNoSetor', em, setor: jogo.estado.campo!.setores[0]!.id, funcao: 'trator', muda: 1 });
+    return { lotes: Object.keys(jogo.estado.lotes).length, semEstrada, semTrator, semMotorista };
+  });
+  expect(feito).toEqual({ lotes: 9, semEstrada: false, semTrator: false, semMotorista: false });
+  await page.locator('#melhorar').click();
+  await page.locator('[role="tab"][data-aba="campo"]').click();
+  await foto(page, '8-nova');
 });
