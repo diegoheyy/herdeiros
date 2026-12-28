@@ -51,12 +51,18 @@ export function quartoDe({ x, y }: EnderecoQuadrado): { canto: EnderecoQuadrado;
 const NOME_DO_PRODUTO = { leite: 'Leite', trufa: 'Trufa', mel: 'Mel' } as const;
 const forte = (rotulo: string, foco: string, aoClicar: () => void) => el('button', { type: 'button', class: 'forte', id: foco, 'data-foco': foco, aoClicar }, rotulo);
 
-/** A aba Bichos: o que dá para pôr e o que já está na fazenda. */
-export function linhasDosBichos(o: OpcoesDoPainel): HTMLElement[] {
+/** O que já é seu (cuidar) e o que há para comprar. */
+export interface LinhasSeparadas {
+  readonly cuidar: HTMLElement[];
+  readonly comprar: HTMLElement[];
+}
+
+export function linhasDosBichos(o: OpcoesDoPainel): LinhasSeparadas {
   const b = o.estado.bichos;
   const situacao = o.regras.situacaoDosBichos(o.estado, tempoDeJogo(o.estado.relogio, o.hora()));
-  if (!b || !situacao) return [];
-  const linhas: HTMLElement[] = [];
+  const cuidar: HTMLElement[] = [];
+  const comprar: HTMLElement[] = [];
+  if (!b || !situacao) return { cuidar, comprar };
   /** A linha de um lugar diz por quanto vende o que sai dele. */
   const comPreco = (l: HTMLElement, produto: 'leite' | 'trufa' | 'mel'): HTMLElement => {
     l.querySelector('.ganho')!.append(vendePor(NOME_DO_PRODUTO[produto], o.regras.cotacao(o.estado, produto, tempoDeJogo(o.estado.relogio, o.hora()))));
@@ -68,16 +74,16 @@ export function linhasDosBichos(o: OpcoesDoPainel): HTMLElement[] {
     const preco = situacao.precoDoLugar[lugar];
     if (quarto) {
       const n = bicho === 'vaca' ? b.vacas.length : b.porcos.length;
-      linhas.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))), CRIACAO[bicho].da));
+      cuidar.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} · ${n} ${NOMES[bicho][n === 1 ? 0 : 1]}`, resumoDoLugar(o, lugar), forte('Cuidar', `cuidar-${lugar}`, () => o.aoCuidar(lugar))), CRIACAO[bicho].da));
     } else if (preco !== null) {
-      linhas.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))), CRIACAO[bicho].da));
+      comprar.push(comPreco(linha(DESENHO[lugar], `${NOME_DO_LUGAR[lugar]} com ${lugar === 'curral' ? 'uma vaca' : 'um porco'}`, 'Ocupa um pedaço de 36 quadrados', botaoDePreco(preco, `Pôr ${NOME_DO_LUGAR[lugar].toLowerCase()}`, o, () => o.aoPor(lugar))), CRIACAO[bicho].da));
     }
   }
-  b.colmeias.forEach((q, i) => linhas.push(linha('abelha', `Caixa de abelha ${i + 1}`, b.pronto.mel ? `${numero(b.pronto.mel)} de mel esperando` : 'A horta em volta rende mais', forte('Cuidar', `cuidar-colmeia-${i}`, () => o.aoCuidar('colmeia', q)))));
+  b.colmeias.forEach((q, i) => cuidar.push(linha('abelha', `Caixa de abelha ${i + 1}`, b.pronto.mel ? `${numero(b.pronto.mel)} de mel esperando` : 'A horta em volta rende mais', forte('Cuidar', `cuidar-colmeia-${i}`, () => o.aoCuidar('colmeia', q)))));
   if (situacao.precoDaColmeia !== null) {
-    linhas.push(comPreco(linha('abelha', b.colmeias.length ? 'Mais uma caixa de abelha' : 'Caixa de abelha', 'Flores perto dão mel e colhem mais', botaoDePreco(situacao.precoDaColmeia, 'Pôr caixa de abelha', o, () => o.aoPor('colmeia'))), 'mel'));
+    comprar.push(comPreco(linha('abelha', b.colmeias.length ? 'Mais uma caixa de abelha' : 'Caixa de abelha', 'Flores perto dão mel e colhem mais', botaoDePreco(situacao.precoDaColmeia, 'Pôr caixa de abelha', o, () => o.aoPor('colmeia'))), 'mel'));
   }
-  return linhas;
+  return { cuidar, comprar };
 }
 
 function resumoDoLugar(o: OpcoesDoPainel, lugar: IdLugar): string {

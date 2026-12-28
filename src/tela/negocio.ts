@@ -92,7 +92,7 @@ export function painelDoPaiol(o: OpcoesDoPainel): HTMLElement | null {
   return moldura('Paiol', o, cabe, ...produtos, ...(produtos.length ? [] : [el('p', { class: 'nada' }, 'Vazio. Depois de colher, toque no cesto, em cima, para guardar.')]), ...(maior ? [maior] : []));
 }
 
-/** No painel da casa: o nível, e a licença para escolher. */
+/** Na Loja: o nível, e a licença para escolher. */
 export function linhasDoNivel(o: OpcoesDoPainel): HTMLElement[] {
   const nivel = o.regras.situacaoDoNivel(o.estado);
   const oferta = o.regras.ofertaDeLicenca(o.estado);

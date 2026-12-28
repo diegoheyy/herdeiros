@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { abrir, abrirInteira, arrastar, comProgresso, expect, ondeEsta, test, tocar } from './apoio';
+import { abrir, abrirInteira, arrastar, comProgresso, expect, ondeEsta, test, tocar, naLoja } from './apoio';
 
 const executar = (page: Page, acao: object) =>
   page.evaluate((a) => void window.herdeiros.jogo.executar({ em: Date.now(), ...a } as never), acao);
@@ -316,7 +316,7 @@ test('compra lote e melhoria sem sair do mapa, e diz quanto falta', async ({ pag
   await expect(page.locator('#recado')).toContainText('O lote é seu');
   await expect(page.locator('#moedas')).toHaveText('60');
 
-  await page.locator('#melhorar').click();
+  await naLoja(page, 'ferramentas');
   await painel.getByRole('button', { name: /^Comprar cesto maior/ }).click();
   await expect(page.locator('#cesto')).toHaveText('0/47');
   await expect(painel).toContainText('Cesto maior · nível 1');

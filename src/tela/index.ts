@@ -25,6 +25,7 @@ import { type IdMelhoria,
   type IdCultura,
   type IdFabrica,
   type IdFerramenta,
+  type IdFuncao,
   type Mudanca,
   type TempoDeJogo,
   type Toque,
@@ -32,7 +33,7 @@ import { type IdMelhoria,
 import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { tocarSom } from '../som';
 import { criarRenomeio } from './nome';
-import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
+import { NOME_DA_FUNCAO, POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto } from './contas';
 import { criarDesenho, mandaNoCampo, nomeDoSetor, ondeAjudar, semServico, type PedidoDeDesenho } from './campo';
@@ -42,6 +43,7 @@ import { NOME_DO_LUGAR, NOME_DO_PREDIO, criarColocacao, criarRegas, ePredio, qua
 import { eFabrica } from './industria';
 import { criarApresentacoes, jaAdiantada } from './apresentar';
 import { marcaDoRelogio, nomeDoProduto } from './negocio';
+import { partesDaFazenda, type Parte } from './menus';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -147,11 +149,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       if (jogo.estado.gente?.ajudantes.length) return abrirPainel({ tipo: 'ajudante', ajudante: quem });
       verGente();
     }),
-    casa: deOrganizar('casa', 'casa', 'Quintal', () => {
-      const aberta = assunto?.tipo === 'melhorias' && abaDaVez === 'casa';
-      abaDaVez = 'casa';
-      abrirPainel(aberta ? null : { tipo: 'melhorias' });
-    }),
+    casa: deOrganizar('casa', 'casa', 'Prédios', () => abrirPainel(assunto?.tipo === 'predios' ? null : { tipo: 'predios' })),
     longe: deOrganizar('longe', 'cheia', 'Ver tudo', () => {
       if (assunto?.tipo !== 'areas') abrirPainel(null);
       mundo.verDeLonge();
@@ -175,7 +173,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   const regas = criarRegas({ jogo, regras, hora, aoEscolher: escolherRega });
 
-  const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
+  const botaoMelhorar = el('button', { type: 'button', class: 'acao menu-de-baixo papel', id: 'melhorar', title: 'Loja (M)', aoClicar: () => (assunto?.tipo === 'melhorias' ? abrirPainel(null) : abrirLoja(null)) }, icone('melhorar'), el('span', {}, 'Loja'));
+  const botaoFazenda = el('button', { type: 'button', class: 'acao menu-de-baixo papel', id: 'fazenda', title: 'Minha fazenda (F)', aoClicar: () => (daFazenda(assunto) ? abrirPainel(null) : abrirFazenda(parteDaVez)) }, icone('livre'), el('span', {}, 'Minha fazenda'));
   const ganhoDaVenda = el('b');
   const setaDaVenda = el('span', { class: 'seta-da-venda' });
   const nomeDaVenda = el('span', {}, 'Vender');
@@ -183,7 +182,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
   const renomear = el('div', { class: 'renomear-lugar' });
-  const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
+  const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoFazenda, botaoDesfazer, botaoVender);
   const lugarDoPainel = el('div', { class: 'lugar-do-painel' });
 
   const camada = el(
@@ -278,9 +277,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     avisoDeParado.hidden = !quantos || assunto !== null || resumo.aberto || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa || licoes.ativa;
     if (quantos) escrever(textoDoParado, quantos === 1 ? '1 ajudante sem serviço' : `${quantos} ajudantes sem serviço`);
   }
+  /** Contratar e alojamento, na Loja. */
   function verGente(): void {
-    abaDaVez = 'gente';
-    abrirPainel({ tipo: 'melhorias' });
+    abrirLoja('gente');
   }
   /** Mudança grande: diz o que aconteceu, e o Desfazer fica à mão. */
   function reorganizar(acao: Acao): void {
@@ -378,7 +377,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
   function comecarDesenho(pedido: PedidoDeDesenho): void {
     comecarNoMapa();
-    if (pedido.o === 'quintal') mundo.irPara(LOTE_DA_SEDE);
     desenho.comecar(pedido);
   }
   /** Guarda a ferramenta, fecha o que está aberto: o dedo agora é do mapa. */
@@ -410,8 +408,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (produto === 'leite' && bichos?.lugares.curral) return cuidar('curral');
     const setor = campo?.setores.find((s) => s.tipo === 'horta' && s.cultura === produto);
     if (setor) return abrirPainel({ tipo: 'setor', setor: setor.id });
-    abaDaVez = 'campo';
-    abrirPainel({ tipo: 'melhorias' });
+    abrirFazenda('areas');
     avisar(`Nenhuma área planta ${nomeDoProduto(produto).toLowerCase()}. Abra uma área e troque a cultura.`);
   }
 
@@ -782,6 +779,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     regas.mostrar(regasAbertas && ferramenta === 'regador' && assunto === null, comAdubo);
     camada.classList.toggle('comprando', assunto !== null);
+    botaoFazenda.hidden = !partesDaFazenda(jogo.estado).length;
     apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
     licoes.conferir([]);
   }
@@ -815,6 +813,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           abaDaVez = aba;
           mostrarPainel();
         },
+        aoTrocarMenu: (qual) => (qual === 'loja' ? abrirLoja(null) : abrirFazenda(parteDaVez)),
+        aoTrocarParte: abrirFazenda,
+        aoEscolherGente: (escolha) => {
+          tocarSom('botao');
+          assunto = { tipo: 'gente', ...escolha };
+          mostrarPainel();
+        },
+        aoMudarVarios: mudarVarios,
+        aoVerPaiol: () => abrirPainel({ tipo: 'paiol' }),
         campo: {
           fazer: (acao) => !fazer(acao).some((e) => e.tipo === 'recusou'),
           comprar: (acao, recado) => {
@@ -860,10 +867,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           },
           abrir: (fabrica) => abrirFabrica(fabrica),
           ver: (qual) => abrirPainel({ tipo: qual }),
-          aba: () => {
-            abaDaVez = 'fabricas';
-            abrirPainel({ tipo: 'melhorias' });
-          },
+          aba: () => abrirLoja('fabricas'),
           irAoCampo,
           renomear: (inicial, letras, salvar) => renomeio.abrirTexto(inicial, salvar, letras),
         },
@@ -949,8 +953,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       const lista = velho?.querySelector('.rolagem');
       if (oMesmo && lista && velho!.getAttribute('data-aba') === painel!.getAttribute('data-aba')) {
         // A lista que rola continua a mesma: trocá-la cortaria o arrasto no meio e voltaria ao começo.
-        const abas = painel!.querySelector('.abas');
-        if (abas) velho!.querySelector('.abas')?.replaceWith(abas);
+        for (const parte of ['header', '.abas', '.pe']) {
+          const [antes, depois] = [velho!.querySelector(parte), painel!.querySelector(parte)];
+          if (antes && depois && antes.innerHTML !== depois.innerHTML) antes.replaceWith(depois);
+          else if (antes && !depois) antes.remove();
+          else if (!antes && depois) velho!.append(depois);
+        }
         const nova = painel!.querySelector('.tira');
         if (nova) velho!.querySelector('.tira')?.replaceWith(nova);
         lista.replaceChildren(...painel!.querySelector('.rolagem')!.childNodes);
@@ -1045,8 +1053,45 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     return detalheDaSemente(NOME_DA_CULTURA[id], regras.fichaDaCultura(estado, id, tempoDeJogo(estado.relogio, hora())), (estado.bichos?.adubo ?? 0) > 0);
   }
 
-  /** A aba das melhorias em que se mexeu por último. */
-  let abaDaVez: Aba = 'ferramentas';
+  /** O assunto aberto na Loja (`null` é a lista deles) e a aba em que se ficou em "Minha fazenda". */
+  let abaDaVez: Aba | null = null;
+  let parteDaVez: Parte = 'gente';
+
+  const daFazenda = (a: Assunto | null) => a?.tipo === 'gente' || a?.tipo === 'areas' || a?.tipo === 'pedidos' || a?.tipo === 'cuidar';
+
+  function abrirLoja(aba: Aba | null): void {
+    abaDaVez = aba;
+    if (assunto?.tipo === 'melhorias') {
+      mostrarPainel();
+      return mostrarEscolhas();
+    }
+    if (daFazenda(assunto)) assunto = null; // de um menu para o outro é troca, e não passo
+    abrirPainel({ tipo: 'melhorias' });
+  }
+
+  function abrirFazenda(parte: Parte): void {
+    const partes = partesDaFazenda(jogo.estado);
+    parteDaVez = partes.includes(parte) ? parte : (partes[0] ?? 'gente');
+    if (assunto) assunto = null;
+    abrirPainel({ tipo: parteDaVez });
+  }
+
+  /** Os marcados mudam de uma vez, num gesto só: um Desfazer volta todos. */
+  function mudarVarios(quem: readonly number[], mudanca: { readonly funcao: IdFuncao } | { readonly setor: number }): void {
+    jogo.comecarGesto();
+    let mudaram = 0;
+    for (const ajudante of quem) {
+      const acao: Acao = 'funcao' in mudanca ? { tipo: 'darFuncao', em: hora(), ajudante, funcao: mudanca.funcao } : { tipo: 'mandarParaSetor', em: hora(), ajudante, setor: mudanca.setor };
+      if (!jogo.executar(acao).some((e) => e.tipo === 'recusou')) mudaram++;
+    }
+    assunto = { tipo: 'gente', ...('funcao' in mudanca && { grupo: mudanca.funcao }) };
+    mostrarPainel();
+    mostrarEscolhas();
+    if (!mudaram) return;
+    const setor = 'setor' in mudanca ? jogo.estado.campo?.setores.find((s) => s.id === mudanca.setor) : undefined;
+    const para = 'funcao' in mudanca ? NOME_DA_FUNCAO[mudanca.funcao] : setor ? nomeDoSetor(setor) : '';
+    responder(`${numero(mudaram)} ${mudaram === 1 ? 'pessoa foi' : 'pessoas foram'} para ${para}.`);
+  }
 
   function abrirPainel(novo: Assunto | null): void {
     renomeio.fechar();
@@ -1057,6 +1102,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       regasAbertas = false;
     }
     if (novo?.tipo === 'melhorias') aprender(['melhorar']);
+    if (novo) resumo.fechar();
     if (novo || assunto) tocarSom('botao');
     // De um painel para outro, guarda o caminho. Entre duas pessoas (ou duas áreas) é troca, e não passo.
     if (!novo || !assunto) antesDeste = [];
@@ -1151,9 +1197,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
     if (acao.tipo === 'comprarBicho') responder(acao.bicho === 'vaca' ? 'Chegou mais uma vaca.' : 'Chegou mais um porco.');
     if (acao.tipo === 'comprarLicencaDeBicho') {
-      // Já abre na aba onde se põe o bicho.
-      abaDaVez = 'bichos';
-      abrirPainel({ tipo: 'melhorias' });
+      // Já abre onde se põe o bicho.
+      abrirLoja('bichos');
       responder('Licença sua! Agora escolha o lugar.');
     }
     if (acao.tipo === 'melhorarPaiol') responder('O paiol cresceu!');
@@ -1256,9 +1301,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     const { estado } = jogo;
     const { arrumado } = estado.galinheiro;
     if (coisa === 'casa') {
-      // Com um convite para a casa na tela, abre direto na aba dele.
-      abaDaVez = apresentacoes.qual === 'licenca' ? 'licencas' : apresentacoes.qual === 'contratar' ? 'gente' : 'casa';
-      return abrirPainel({ tipo: 'melhorias' });
+      // Com um convite para a casa na tela, abre direto no assunto dele.
+      return abrirLoja(apresentacoes.qual === 'licenca' ? 'fabricas' : apresentacoes.qual === 'contratar' ? 'gente' : apresentacoes.qual?.startsWith('bicho') ? 'bichos' : 'casa');
     }
     if (coisa === 'caminhonete') return vender();
     if (coisa === 'quadro') return abrirPainel({ tipo: 'pedidos' });
@@ -1369,7 +1413,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     licoes.conferir(eventos);
     const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria || estado.sede !== antes.sede || estado.campo !== antes.campo;
     if (obra) mostrarEscolhas();
-    if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
+    if (assunto && (obra || (['ajudante', 'gente', 'areas'].includes(assunto.tipo) && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
       mostrarEscolhas();
     }
@@ -1474,6 +1518,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     } else if (e.key === 'v' || e.key === 'V') vender();
     else if (e.key === 'p' || e.key === 'P') alternarPausa();
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
+    else if ((e.key === 'f' || e.key === 'F') && !botaoFazenda.hidden) botaoFazenda.click();
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
       if (desenho.ativo) desenho.parar();
