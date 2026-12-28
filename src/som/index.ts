@@ -39,7 +39,8 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   let temFundo = false;
   const partitura = criarPartitura();
 
-  const querTocar = () => preferenciaDoSom.ligado && document.visibilityState === 'visible';
+  // Em pausa o fundo para junto, e com ele o gasto de bateria.
+  const querTocar = () => preferenciaDoSom.ligado && document.visibilityState === 'visible' && jogo.estado.relogio.pausadoEm === undefined;
 
   function criar(): void {
     if (ctx) return;
@@ -108,6 +109,7 @@ export function ligarSom({ jogo }: { readonly jogo: Jogo }): () => void {
   const cancelar = [
     preferenciaDoSom.aoMudar((ligado) => (ligado ? acordar() : acertar())),
     jogo.aoMudar(({ acao, eventos }) => {
+      if (acao.tipo === 'pausar' || acao.tipo === 'continuar') return acertar();
       if (acao.tipo === 'desfazer') return tocar('desfazer');
       if (eventos.some((e) => e.tipo === 'caminhoneteSaiu')) {
         clearTimeout(chegada);

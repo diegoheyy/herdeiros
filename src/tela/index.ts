@@ -84,7 +84,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const enchimento = el('i', { class: 'enchimento' });
   const cestoNaTela = el('button', { type: 'button', class: 'conta papel', id: 'cesto', aoClicar: () => guardarCesto() }, icone('cesto'), el('span', { class: 'medida' }, valorDoCestoNaTela, el('span', { class: 'trilho' }, enchimento)), icone('paiol', 'vai-ao-paiol'));
   const botaoDoMenu = el('button', { type: 'button', class: 'redondo papel', id: 'abrir-menu', 'aria-label': 'Menu', title: 'Menu', aoClicar: () => menu.abrir() }, icone('menu'));
-  const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDoMenu);
+  const botaoDePausa = el('button', { type: 'button', class: 'redondo papel', id: 'pausar', aoClicar: () => alternarPausa() });
+  const barra = el('div', { class: 'topo', id: 'barra' }, numeros, moedasNaTela, cestoNaTela, botaoDePausa, botaoDoMenu);
+  /** Em pausa, a faixa fica em cima o tempo todo, com a saída à mão. */
+  const faixaDaPausa = el(
+    'div',
+    { class: 'pausado papel', id: 'pausado', role: 'status' },
+    el('strong', {}, 'Jogo pausado'),
+    el('button', { type: 'button', class: 'forte', id: 'continuar', aoClicar: () => alternarPausa() }, 'Continuar'),
+  );
 
   const recado = el('div', { class: 'recado papel', id: 'recado', role: 'status' });
   recado.hidden = true;
@@ -144,7 +152,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     'div',
     { class: 'tela', id: 'tela' },
     barra,
-    el('div', { class: 'avisos' }, recado, versaoNova),
+    el('div', { class: 'avisos' }, faixaDaPausa, recado, versaoNova),
     el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas),
   );
   // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
@@ -763,7 +771,33 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     return jogo.executar(acao);
   }
 
+  const emPausa = () => jogo.estado.relogio.pausadoEm !== undefined;
+
+  function mostrarPausa(): void {
+    const parado = emPausa();
+    faixaDaPausa.hidden = !parado;
+    const nome = parado ? 'Continuar' : 'Pausar';
+    if (botaoDePausa.getAttribute('aria-label') === nome) return;
+    botaoDePausa.setAttribute('aria-label', nome);
+    botaoDePausa.title = `${nome} (P)`;
+    botaoDePausa.replaceChildren(icone(parado ? 'continuar' : 'pausa'));
+  }
+
+  function alternarPausa(): void {
+    pintura.parar();
+    colocacao.parar();
+    jogo.executar({ tipo: emPausa() ? 'continuar' : 'pausar', em: hora() });
+  }
+
+  /** Tentou agir em pausa: a faixa pisca, com o botão de continuar. */
+  function lembrarDaPausa(): void {
+    faixaDaPausa.classList.remove('chama');
+    void faixaDaPausa.offsetWidth; // recomeça a animação
+    faixaDaPausa.classList.add('chama');
+  }
+
   function desfazer(): void {
+    if (emPausa()) return lembrarDaPausa();
     jogo.desfazer(hora());
   }
 
@@ -952,7 +986,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         responder('Melhoria comprada!');
         pulsar(evento.melhoria);
       }
-      if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
+      // Em pausa a faixa já diz (e pisca): não precisa de um segundo aviso igual.
+      if (evento.tipo === 'recusou' && evento.motivo !== 'pausado') responder(textoDaRecusa(evento, acao));
       if (evento.tipo === 'pedidoPago') avisar(`Pedido entregue! +${numero(evento.experiencia)} de experiência.`);
       if (evento.tipo === 'subiuDeNivel') avisar(`Nível ${evento.nivel}!`);
     }
@@ -1074,6 +1109,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     } else if (daVez) {
       if (daVez !== ferramenta) aoTocarFerramenta(daVez);
     } else if (e.key === 'v' || e.key === 'V') vender();
+    else if (e.key === 'p' || e.key === 'P') alternarPausa();
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
@@ -1085,6 +1121,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
+  mostrarPausa();
   raiz.addEventListener('pointerdown', aoEncostarNoMapa, true);
   window.addEventListener('keydown', aoApertarTecla);
   window.addEventListener('resize', aoMudarTamanho);
@@ -1101,6 +1138,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }, 500);
   const cancelar = [
     jogo.aoMudar(aoMudar),
+    jogo.aoMudar(({ eventos }) => {
+      mostrarPausa();
+      if (eventos.some((e) => e.tipo === 'recusou' && e.motivo === 'pausado')) lembrarDaPausa();
+    }),
     mundo.aoTocar(aoTocarNoMapa),
     salvamento.aoMudarSituacao((situacao) => {
       if (trocando || situacao === 'emDia' || situacao === 'pendente') return;

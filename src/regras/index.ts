@@ -98,6 +98,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     };
 
     switch (acao.tipo) {
+      case 'pausar': // a pausa é do relógio: quem cuida é o `aplicar`
+      case 'continuar':
       case 'passarTempo':
         return estado;
 
@@ -406,13 +408,23 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
 
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
+      // Em pausa o relógio não anda e nada acontece. O tempo parado some no ajuste ao continuar: não
+      // conta nem para as horas de jogo fechado, e mexer no relógio do aparelho não rende nada.
+      const parou = estado.relogio.pausadoEm;
+      if (parou !== undefined) {
+        if (acao.tipo === 'continuar') return { estado: { ...estado, relogio: { ultimaHora: acao.em, ajuste: parou - acao.em } }, eventos };
+        if (acao.tipo !== 'passarTempo' && acao.tipo !== 'pausar') eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
+        return { estado, eventos };
+      }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
       const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
       const comMoeda = comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem, eventos);
       const depois = comBichosComendo(comPedidosAbertos(executar(comMoeda, acao, eventos), acao.em, eventos), agora, eventos);
-      return { estado: comAjudaDaVizinha(depois, eventos), eventos };
+      const fim = comAjudaDaVizinha(depois, eventos);
+      // Pausa depois de tudo o que já venceu até agora.
+      return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
 
     lote,

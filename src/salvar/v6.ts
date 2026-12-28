@@ -42,13 +42,14 @@ import type { FormatoDeProgresso, ProgressoBruto } from './formato';
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV5 {
+interface CabecalhoV6 {
   /** Sem ele, nenhuma licença de bicho. */
   bichos?: Bichos;
   /** Sem ela, ninguém foi contratado. */
   gente?: Gente;
   semente: number;
-  relogio: { ultimaHora: number; ajuste: number };
+  /** `pausadoEm`: com ele, o jogo está em pausa (versão 6). */
+  relogio: { ultimaHora: number; ajuste: number; pausadoEm?: number };
   moedas: number;
   cesto: Record<string, number>;
   sementes: Record<string, number>;
@@ -83,12 +84,12 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V5: FormatoDeProgresso = {
-  versao: 5,
+export const FORMATO_V6: FormatoDeProgresso = {
+  versao: 6,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
-      const antes = cabecalho as Omit<CabecalhoV5, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente' | 'bichos'>;
+      const antes = cabecalho as Omit<CabecalhoV6, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente' | 'bichos'>;
       const { livres, devolvido } = abrirAEstrada(lotes);
       return {
         cabecalho: {
@@ -98,7 +99,7 @@ export const FORMATO_V5: FormatoDeProgresso = {
           casa: 3,
           galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
           viagem: null,
-        } satisfies CabecalhoV5,
+        } satisfies CabecalhoV6,
         lotes: livres,
       };
     },
@@ -106,9 +107,11 @@ export const FORMATO_V5: FormatoDeProgresso = {
     2: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     3: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     4: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // A pausa nasce desligada: nada do que estava guardado muda.
+    5: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
-  guardarCabecalho(estado: Estado): CabecalhoV5 {
+  guardarCabecalho(estado: Estado): CabecalhoV6 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
     const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
@@ -157,7 +160,11 @@ export const FORMATO_V5: FormatoDeProgresso = {
     for (const [chave, lote] of Object.entries(progresso.lotes)) lotes[chave as ChaveLote] = abrirLote(chave, lote);
     return {
       semente: inteiro(c['semente'], 'semente', 0, 2 ** 32 - 1),
-      relogio: { ultimaHora: numero(relogio['ultimaHora'], 'ultimaHora'), ajuste: numero(relogio['ajuste'], 'ajuste') },
+      relogio: {
+        ultimaHora: numero(relogio['ultimaHora'], 'ultimaHora'),
+        ajuste: numero(relogio['ajuste'], 'ajuste'),
+        ...(relogio['pausadoEm'] !== undefined && { pausadoEm: comoTempoDeJogo(numero(relogio['pausadoEm'], 'pausadoEm')) }),
+      },
       moedas: inteiro(c['moedas'], 'moedas'),
       cesto: abrirQuantidades(PRODUTOS, c['cesto'], 'cesto'),
       sementes: abrirQuantidades(TODAS_AS_CULTURAS, c['sementes'], 'sementes'),

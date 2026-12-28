@@ -21,6 +21,8 @@ export interface Relogio {
   readonly ultimaHora: HoraDoAparelho;
   /** Quanto somar à hora do aparelho para ter o tempo de jogo. */
   readonly ajuste: number;
+  /** Com o jogo em pausa: o tempo de jogo parou aqui, e fica aqui até continuar. */
+  readonly pausadoEm?: TempoDeJogo;
 }
 
 /** Marca um número como tempo de jogo. Para regras e testes; a tela usa `tempoDeJogo`. */
@@ -30,7 +32,7 @@ export function comoTempoDeJogo(ms: number): TempoDeJogo {
 
 /** Consulta, não muda nada. Com o relógio do aparelho atrasado, o tempo de jogo fica parado. */
 export function tempoDeJogo(relogio: Relogio, em: HoraDoAparelho): TempoDeJogo {
-  return comoTempoDeJogo(Math.max(em, relogio.ultimaHora) + relogio.ajuste);
+  return relogio.pausadoEm ?? comoTempoDeJogo(Math.max(em, relogio.ultimaHora) + relogio.ajuste);
 }
 
 /**

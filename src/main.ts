@@ -66,7 +66,7 @@ async function iniciar(): Promise<void> {
   const esperarAVolta = () => {
     clearTimeout(volta);
     const em = regras.viagemVoltaEm(jogo.estado);
-    if (em !== null) volta = setTimeout(passarTempo, Math.max(100, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
+    if (em !== null && jogo.estado.relogio.pausadoEm === undefined) volta = setTimeout(passarTempo, Math.max(100, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
   };
   jogo.aoMudar(esperarAVolta);
   // Os ajudantes trabalham sem o jogador: o tempo anda quando a próxima tarefa termina.
@@ -74,7 +74,7 @@ async function iniciar(): Promise<void> {
   const esperarOTurno = () => {
     clearTimeout(turno);
     const ajudantes = jogo.estado.gente?.ajudantes;
-    if (!ajudantes?.length || document.visibilityState === 'hidden') return;
+    if (!ajudantes?.length || document.visibilityState === 'hidden' || jogo.estado.relogio.pausadoEm !== undefined) return;
     const em = ajudantes.reduce((menor, a) => Math.min(menor, a.terminaEm), Infinity);
     turno = setTimeout(passarTempo, Math.max(TURNO_MS, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
   };

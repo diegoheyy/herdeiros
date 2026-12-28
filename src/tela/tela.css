@@ -337,3 +337,17 @@ body:has(#medidor) .topo { margin-top: 88px; }
   /* Com as três contas, cinco por linha não cabem. */
   .escolhas.culturas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Pausa: o botão ao lado do menu, a faixa em cima e o mapa um pouco sem cor, sem esconder nada. */
+#pausar { margin-left: auto; }
+#pausar + #abrir-menu { margin-left: 0; }
+.pausado { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; pointer-events: auto; font-size: 16px; }
+.pausado[hidden] { display: none; }
+.tela .pausado button { min-height: 40px; }
+.pausado.chama { animation: chama 0.5s ease-out 2; }
+@keyframes chama { 50% { transform: scale(1.08); } }
+canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
+@media (max-width: 379px) { .redondo { width: 44px; height: 44px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .avisos { right: calc(max(var(--folga), env(safe-area-inset-right)) + 108px); width: min(330px, 100vw - 420px); }
+}

@@ -124,6 +124,8 @@ const DESENHOS = {
     '<ellipse cx="16" cy="15" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="30" cy="14" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="24" cy="30" rx="18" ry="13" fill="#efc65f"/><path d="M20 18Q16 30 20 42M30 18Q27 30 30 42" stroke-width="4"/><path d="M36 27L36 28" stroke-width="4"/>',
   adubo:
     '<path d="M13 14Q24 18 35 14L40 40Q24 47 8 40Z" fill="#987252"/><path d="M15 7L24 11L33 7L35 14Q24 18 13 14Z" fill="#c8a076"/><path d="M24 37L24 26M24 30Q16 30 16 23Q24 22 24 30M24 29Q24 21 32 22Q32 29 24 29" fill="#b8c981"/>',
+  pausa: '<path d="M13 10L20 10L20 38L13 38Z" fill="#fbf5e8"/><path d="M28 10L35 10L35 38L28 38Z" fill="#fbf5e8"/>',
+  continuar: '<path d="M15 9L38 24L15 39Z" fill="#b8c981"/>',
   menu: '<g stroke-width="4.400"><path d="M10 14L38 14"/><path d="M10 24L38 24"/><path d="M10 34L38 34"/></g>',
   fechar: '<g stroke-width="5"><path d="M13 13L35 35"/><path d="M35 13L13 35"/></g>',
   voltar: '<path d="M29 10L15 24L29 38" stroke-width="5"/>',
