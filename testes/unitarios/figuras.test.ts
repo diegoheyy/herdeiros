@@ -54,7 +54,9 @@ describe('figuras da etapa 1', () => {
     expect(peso([...abrir, ...depois, ...daGente, 'indice.json'])).toBeLessThanOrEqual(3_450_000);
 
     // A casa grande, o caminhão e o descanso: só quando a fazenda usa, até 1,3 MB.
-    expect(peso(indice.folhas.filter((f) => f.grupo).map((f) => f.arquivo))).toBeLessThanOrEqual(1_300_000);
+    expect(peso(indice.folhas.filter((f) => f.grupo && f.grupo !== 'campo').map((f) => f.arquivo))).toBeLessThanOrEqual(1_300_000);
+    // Setores e estradas (Etapa 5): só baixa quem usa, até 1,2 MB.
+    expect(peso(indice.folhas.filter((f) => f.grupo === 'campo').map((f) => f.arquivo))).toBeLessThanOrEqual(1_200_000);
     // Os bichos também: só baixa quem tem bicho, e somam até 1 MB.
     expect(peso(indice.folhas.filter((f) => f.bichos).map((f) => f.arquivo))).toBeLessThanOrEqual(1_000_000);
 
