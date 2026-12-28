@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { noQuintalDaCasa, type Estado, type Ponto } from '../../src/contratos';
 import { MELHORIAS_POR_CASINHA, PRACA, arrumar, chaoDaSede, noPatio, ocupadosDoQuintal, passaPeloRamo, quantasCasinhas, saidaDoPatio, type Arrumacao } from '../../src/mundo/arrumacao';
-import { cercaNaBorda, type Terreno } from '../../src/mundo/cercas';
+import { cercaNaBorda, mouraoQueFalta, type Terreno } from '../../src/mundo/cercas';
 
 const quadrado = ({ x, y }: Ponto) => `${Math.floor(x)},${Math.floor(y)}`;
 const tudo = (a: Arrumacao): Ponto[] => [a.casa, a.quadro, a.galinheiro, a.paiol, a.esterqueira, a.mesa, a.sinuca, a.cadeira, ...a.casinhas, ...a.detalhes, ...a.enfeites];
@@ -80,6 +80,12 @@ describe('cerca do quintal', () => {
       expect(cercaNaBorda(tudoMeu, 'Y', 18, k - 18)).toBe([-4, -3, -2, -1, -8].includes(k - 18) ? null : 'nova');
     }
     expect(cercaNaBorda(tudoMeu, 'X', 5, -12)).toBeNull(); // dentro do quintal não há cerca
+    // Mais adiante, a cerca velha entre dois lotes à venda também deixa o acostamento livre.
+    const aVenda: Terreno = { ...tudoMeu, meu: () => false, quintal: () => false, aVenda: () => true };
+    for (let k = 0; k < 12; k++) expect(cercaNaBorda(aVenda, 'Y', 36, k - 12)).toBe(k >= 8 && k <= 11 ? null : 'velha');
+    // E nenhum mourão fica sozinho no vão: só o da ponta de cada cerca.
+    const dele: Terreno = { ...tudoMeu, meu: (q) => q.x < 36 && ![-3, -2].includes(q.y), quintal: () => false };
+    expect([8, 9, 10, 11].filter((k) => mouraoQueFalta(dele, 36, k - 12))).toEqual([8]);
     expect(cercaNaBorda(tudoMeu, 'X', 30, 0)).toBeNull();
   });
 });

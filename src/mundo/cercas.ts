@@ -1,4 +1,4 @@
-import { eEstrada, loteDoQuadrado, mesmoLugar, type EnderecoLote, type EnderecoQuadrado } from '../contratos';
+import { LADO_DO_QUARTO, eEstrada, loteDoQuadrado, mesmoLugar, type EnderecoLote, type EnderecoQuadrado } from '../contratos';
 
 /**
  * ONDE TEM CERCA, sem nada de tela.
@@ -18,7 +18,7 @@ export interface Terreno {
   quintal?(quadrado: EnderecoQuadrado): boolean;
   /** Se por ali se entra no quintal: rua do jogador, ou o ramo que vai até a horta. */
   passagem?(quadrado: EnderecoQuadrado): boolean;
-  /** Onde o pátio de máquinas dá para fora, dos dois lados da porteira: trator e carreta passam por ali. */
+  /** O acostamento, dos dois lados da estrada: trator e carreta passam por ali. */
   saida?(quadrado: EnderecoQuadrado): boolean;
 }
 
@@ -43,8 +43,9 @@ export function cercaNaBorda(terreno: Terreno, lado: Lado, x: number, y: number)
  */
 export function mouraoQueFalta(terreno: Terreno, x: number, y: number): { cerca: Cerca; lado: Lado } | null {
   if (cercaNaBorda(terreno, 'X', x, y) || cercaNaBorda(terreno, 'Y', x, y)) return null;
-  const deX = cercaNaBorda(terreno, 'X', x - 1, y);
+  // Cerca só corre pela divisa dos quartos: ao longo da estrada não há nenhuma, e o mourão ficaria sozinho.
+  const deX = y % LADO_DO_QUARTO === 0 ? cercaNaBorda(terreno, 'X', x - 1, y) : null;
   if (deX) return { cerca: deX, lado: 'X' };
-  const deY = cercaNaBorda(terreno, 'Y', x, y - 1);
+  const deY = x % LADO_DO_QUARTO === 0 ? cercaNaBorda(terreno, 'Y', x, y - 1) : null;
   return deY && { cerca: deY, lado: 'Y' };
 }

@@ -112,10 +112,10 @@ export const doQuintal = ({ x, y }: EnderecoQuadrado): readonly [coluna: number,
 /** Onde a cerca do quintal se abre: no ramo da horta. As ruas do jogador se abrem sozinhas. */
 export const passaPeloRamo = (q: EnderecoQuadrado): boolean => noRamo(...doQuintal(q));
 
-/** Ao lado da porteira, a cerca não fecha as linhas por onde saem o trator (8) e a carreta (11). */
+/** Da porteira em diante, nenhuma cerca fecha o acostamento: por ele andam o trator (linha 8) e a carreta (11). */
 export function saidaDoPatio(q: EnderecoQuadrado): boolean {
   const [coluna, linha] = doQuintal(q);
-  return coluna === LADO_DO_QUINTAL && (linha === 8 || linha === 11);
+  return coluna >= LADO_DO_QUINTAL && (linha === 8 || linha === 11);
 }
 
 /** O que uma fazenda antiga tem em cima do quintal, em quadrados dele. */
