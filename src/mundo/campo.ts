@@ -99,8 +99,9 @@ function andarNo(pontos: readonly Ponto[], quanto: number): { lugar: Ponto; anda
 
 export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean) {
   const estradas = new Container();
-  const marcas = new Graphics();
-  const nomes = new Container();
+  // Cada um no seu grupo: parados, não entram na remontagem de quem anda no mapa.
+  const marcas = new Graphics({ isRenderGroup: true });
+  const nomes = new Container({ isRenderGroup: true });
   const arvores = new Map<string, NoLote>();
   const veiculos = new Map<string, NoLote>();
   let vista: VistaDoCampo | null = null;
@@ -246,40 +247,58 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   }
 
   let marcado = '';
+  const sinais: Container[] = [];
   let paineis: readonly (PainelDoSetor | null)[] = [];
   let contados: readonly Setor[] | null = null;
+  let proximo = 0;
   let contadoEm = 0;
   function porMarcas(estado: Estado, cena: CenaDoCampo): boolean {
     const longe = cena.zoom < ZOOM_DE_LONGE;
     const setores = estado.campo?.setores ?? [];
-    // A conta de cada setor é cara numa fazenda grande: uma vez por segundo basta para o sinal de parado.
-    if (longe && (cena.t - contadoEm > 1000 || contados !== setores)) [contadoEm, contados, paineis] = [cena.t, setores, setores.map((s) => cena.painel(s.id))];
+    // A conta de cada setor é cara numa fazenda grande: um de cada vez, para nenhum quadro carregar todas.
+    if (longe && contados !== setores) [contados, paineis] = [setores, setores.map((s) => cena.painel(s.id))];
+    else if (longe && setores.length && cena.t - contadoEm > 250) {
+      contadoEm = cena.t;
+      proximo = (proximo + 1) % setores.length;
+      paineis = paineis.with(proximo, cena.painel(setores[proximo]!.id));
+    }
     const chave = JSON.stringify([
       cena.ancora,
       longe ? Math.round(cena.zoom * 100) : 0,
       longe || vista?.setores ? setores.map((s) => [s.id, s.cor, s.nome, s.cultura, s.quartos]) : 0,
-      (longe ? paineis : []).map((p) => p && [PARADO.has(p.gargalo), figuras.enfeite('colheita/alface') !== null]),
+      longe && figuras.enfeite('colheita/alface') !== null,
       vista?.marcas ?? 0,
     ]);
-    if (chave === marcado) return false;
+    // O sinal de parado só aparece e some pela transparência: refazer a placa remontaria o mapa inteiro.
+    const sinalizar = (): boolean => {
+      let mudou = false;
+      sinais.forEach((sinal, i) => {
+        const alfa = paineis[i] && PARADO.has(paineis[i]!.gargalo) ? 1 : 0;
+        if (sinal.alpha !== alfa) [sinal.alpha, mudou] = [alfa, true];
+      });
+      return mudou;
+    };
+    if (chave === marcado) return sinalizar();
     marcado = chave;
     marcas.clear();
+    sinais.length = 0;
     for (const velho of nomes.removeChildren()) velho.destroy({ children: true });
     if (longe || vista?.setores) {
-      setores.forEach((setor, i) => {
+      setores.forEach((setor) => {
         const cor = COR_DO_SETOR[setor.cor % COR_DO_SETOR.length]!;
         for (const quarto of setor.quartos) {
           const z = quadradoDoQuarto(quarto, 0);
           marcas.poly(losango(cena, z.x, z.y, LADO_DO_QUARTO)).fill({ color: cor, alpha: longe ? 0.55 : 0.34 }).stroke({ color: cor, width: longe ? 10 : 6 });
         }
-        if (longe) porNome(setor, paineis[i] ?? null, cena);
+        if (longe) porNome(setor, cena);
       });
     }
     for (const m of vista?.marcas ?? []) marcas.poly(losango(cena, m.quadrado.x, m.quadrado.y, m.lado)).fill({ color: m.cor, alpha: 0.4 }).stroke({ color: m.cor, width: 5 });
+    sinalizar();
     return true;
   }
 
-  function porNome(setor: Setor, painel: PainelDoSetor | null, cena: CenaDoCampo): void {
+  function porNome(setor: Setor, cena: CenaDoCampo): void {
     const meios = setor.quartos.map((q: ChaveQuarto) => {
       const z = quadradoDoQuarto(q, 0);
       return { x: z.x + 3, y: z.y + 3, lote: abrirChave(q) };
@@ -300,8 +319,9 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     }
     letras.position.set(-largo / 2 + (icone ? 70 : 14), 0);
     placa.addChild(letras);
-    if (painel && PARADO.has(painel.gargalo)) {
+    {
       const aviso = placa.addChild(new Container());
+      sinais.push(aviso);
       aviso.position.set(largo / 2, -28);
       aviso.addChild(new Graphics()).circle(0, 0, 22).fill({ color: 0xc4483a }).stroke({ color: 0xfbf5e8, width: 5 });
       const sinal = aviso.addChild(new Text({ text: '!', style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '900', fill: '#fbf5e8' } }));

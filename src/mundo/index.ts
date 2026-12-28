@@ -490,10 +490,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   }
 
   let gentes = 0;
+  /** Na vista de longe gente e bicho são pontos: um passo mais folgado poupa remontar a fazenda inteira. */
+  const passoDaGente = () => (camera.zoom < ZOOM_DE_LONGE ? GENTE_MS * 4 : GENTE_MS);
   /** Os ajudantes andam no mesmo passo do enfeite; fora da tela não se desenham. */
   function viverGente(): boolean {
     const t = agora();
-    if (t - gentes < GENTE_MS) return false;
+    if (t - gentes < passoDaGente()) return false;
     gentes = t;
     return gente.mover(jogo.estado, {
       t: horaDaVida(),
@@ -519,7 +521,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   /** Os bichos andam no mesmo passo do enfeite. Sem licença de bicho, não há o que fazer. */
   function viverBichos(): boolean {
     const t = agora();
-    if (t - criados < GENTE_MS) return false;
+    if (t - criados < passoDaGente()) return false;
     criados = t;
     let mudou = false;
     if (!comAdubo && jogo.estado.bichos && figuras.enfeite('terra/adubado')) {
