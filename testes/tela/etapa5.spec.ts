@@ -61,7 +61,10 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   await abaCampo(page);
   await page.locator('[data-campo="estrada"]').click();
   // O traçado por toques é testado abaixo; aqui a estrada grande vem pronta, coluna a coluna.
-  const p = await ondeEsta(page, 14.5, 9.5);
+  // Um quadrado de um lote plantado, trazido para o meio de qualquer tela.
+  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 1, y: 0 }));
+  await doisQuadros(page);
+  const p = await ondeEsta(page, 17.5, 5.5);
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#ganho')).toContainText('1 quadrados');
   await page.locator('#cancelar-desenho').click();

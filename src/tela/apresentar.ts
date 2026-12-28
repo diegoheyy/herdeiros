@@ -167,7 +167,8 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     },
   ];
 
-  if (veterano) for (const n of NOVIDADES) vistas.add(n.id);
+  // Só o que ela já usa: o que ainda for novidade para a fazenda continua sendo mostrado.
+  if (veterano) for (const n of NOVIDADES) if (n.serve(o.jogo.estado)) vistas.add(n.id);
   const daCasa = () => o.mundo.sedeNaTela('casa');
   const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);
   const temLote = (e: Estado) => Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA;

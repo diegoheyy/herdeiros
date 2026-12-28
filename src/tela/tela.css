@@ -381,5 +381,6 @@ canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
 .culturas-do-setor button { width: 42px; height: 42px; padding: 4px; }
 .culturas-do-setor button[aria-pressed='true'] { background: #efc65f; }
 .tutorial.parados p { color: #a8382c; }
-/* Com cinco abas ou mais, no celular elas vão em duas fileiras. */
-@media (max-width: 500px) { .abas:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Com cinco abas ou mais, elas vão em duas fileiras. */
+.abas:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tela .abas:has(> :nth-child(5)) .aba { padding: 0 1px; font-size: 12.5px; }
