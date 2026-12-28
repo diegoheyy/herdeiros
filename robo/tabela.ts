@@ -188,3 +188,10 @@ export function escreverLinha(linha: Linha, partidas: readonly Partida[]): strin
 /** Uma partida longa só, até tantos lotes ou 60 horas de jogo. */
 export const projecao = (perfil: Perfil, ateLotes: number): Partida =>
   jogar({ regras: regrasNovas, perfil, semente: 1, minutos: 60 * 60, ateLotes, comGalinhas: true });
+
+/** A casa que continua crescendo: passa do tempo das outras linhas, por isso tem as suas partidas. */
+export const MINUTOS_DA_CASA = 150;
+export const LINHAS_CASA: readonly Linha[] = [
+  { nome: 'sobrado (casa 4)', ...alvoDe(45), medir: (p) => nunca(p.casas[2]) },
+  { nome: 'casarão e caminhão (casa 5)', ...alvoDe(75), medir: (p) => nunca(p.casas[3]) },
+];

@@ -10,7 +10,9 @@ import {
   vinteComESem,
   partidasBichos,
   LINHAS_ETAPA2,
+  LINHAS_CASA,
   LINHAS_GENTE,
+  MINUTOS_DA_CASA,
   PARTIDAS_GENTE,
   partidasGente,
   loteSozinho,
@@ -62,6 +64,8 @@ console.log(`\nETAPA 3, ajudantes: valor do meio de ${PARTIDAS_GENTE} partidas\n
 linha('', ...PERFIS.map((p) => p.nome), 'alvo');
 const gente = PERFIS.map((p) => partidasGente(p));
 for (const l of LINHAS_GENTE) linha(l.nome, ...gente.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
+const casa = PERFIS.map((p) => partidasGente(p, 10, MINUTOS_DA_CASA));
+for (const l of LINHAS_CASA) linha(l.nome, ...casa.map((ps) => escreverLinha(l, ps)), l.alvo ?? '');
 linha('compras com 2 boas opções, %', ...gente.map((ps) => escreverLinha({ nome: '', unidade: 'moedas', medir: (p) => parteBoa(p) }, ps)), '80 ou mais');
 linha('', 'moedas/min por ajudante', 'mão (10 a 20 min)', 'cada um se paga em');
 for (const [cultura, limite] of [['alface', 80], ['alface', 50], ['cenoura', 80], ['cenoura', 50]] as const) {

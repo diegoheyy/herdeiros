@@ -17,8 +17,8 @@ export const PRECO_DA_CASA: Readonly<Record<number, number>> = { 2: 160, 3: 780 
  * Do nível 4 em diante o preço é potência, como o dos lotes:
  * PRECO x ((nivel - 3 + FOLGA) / (1 + FOLGA)) ^ SUBIDA
  */
-export const PRECO_DO_SOBRADO = 9000;
-export const SUBIDA_DA_CASA = 1.7;
+export const PRECO_DO_SOBRADO = 8000;
+export const SUBIDA_DA_CASA = 1.5;
 export const FOLGA_DA_CASA = 0.95;
 
 /**
