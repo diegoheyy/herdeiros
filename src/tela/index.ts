@@ -60,6 +60,8 @@ const DESCANSO_DA_DICA_MS = 25_000;
 const VEZES_DA_DICA = 4;
 /** Desfeito o último, o botão ainda segura os toques por este tempo: quem toca depressa não acerta o mapa. */
 const DESPEDIDA_DO_DESFAZER_MS = 700;
+/** Quanto a obra do curral leva para subir. */
+const OBRA_DO_LUGAR_MS = 1700;
 
 export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, hora }) => {
   let ferramenta: IdFerramenta = 'livre';
@@ -203,6 +205,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const colocacao = criarColocacao({ jogo, regras, mundo, hora, aoPor: porNoMapa, aoMudar: () => apresentacoes.conferir([]) });
   camada.querySelector('.avisos')!.prepend(colocacao.cartao);
 
+  let depoisDaObra: ReturnType<typeof setTimeout> | undefined;
   function porNoMapa(o: Posto, quadrado: EnderecoQuadrado, colmeia?: number): void {
     const atual = jogo.estado.bichos;
     const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
@@ -212,7 +215,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         : { tipo: 'porLugar', em: hora(), lugar: o, quarto: quartoDe(quadrado).chave },
     );
     if (eventos.some((e) => e.tipo === 'recusou')) return;
-    responder(mudou ? 'Mudado de lugar.' : o === 'colmeia' ? 'A caixa de abelha está no lugar.' : `${NOME_DO_LUGAR[o]} pronto. Toque nele para cuidar.`);
+    responder(mudou ? 'Mudado de lugar.' : o === 'colmeia' ? 'A caixa de abelha está no lugar.' : `${NOME_DO_LUGAR[o]} pronto.`);
+    // Terminada a obra, o painel já pergunta o que o bicho pode comer: ele começa sem comer nada.
+    if (!mudou && o !== 'colmeia') {
+      clearTimeout(depoisDaObra);
+      depoisDaObra = setTimeout(() => {
+        if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.bichos?.lugares[o]) cuidar(o);
+      }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : OBRA_DO_LUGAR_MS);
+    }
   }
 
   function rever(): void {
@@ -673,6 +683,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
+  function escolherAdubo(): void {
+    if (ferramenta !== 'regador') aoTocarFerramenta('regador');
+    regasAbertas = true;
+    mostrarEscolhas();
+  }
+
   /** O lugar de um bicho: o quadrado é o canto do quarto dele. */
   function cuidar(posto: Posto, quadrado?: EnderecoQuadrado): void {
     const quarto = posto === 'colmeia' ? undefined : jogo.estado.bichos?.lugares[posto];
@@ -809,6 +825,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho }: Toque): void {
     if (pintura.ativa) return;
     if (colocacao.ativa) return colocacao.tocar(quadrado);
+    // O balão "Escolha o adubo" já abre o Regador com a escolha.
+    if (bicho?.o === 'esterqueira') return escolherAdubo();
     if (bicho && jogo.estado.bichos) {
       const { pronto } = jogo.estado.bichos;
       const tem = bicho.o === 'colmeia' ? pronto.mel : bicho.o === 'curral' ? pronto.leite : pronto.trufa;
@@ -1093,6 +1111,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       cancelAnimationFrame(contagem);
       clearTimeout(bolha?.some);
       clearTimeout(despedida);
+      clearTimeout(depoisDaObra);
       raiz.removeEventListener('pointerdown', aoEncostarNoMapa, true);
       window.removeEventListener('keydown', aoApertarTecla);
       window.removeEventListener('resize', aoMudarTamanho);

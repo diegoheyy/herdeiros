@@ -159,7 +159,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
   app.stage.addChildAt(gente.beiras, app.stage.getChildIndex(coisas) + 1); // por cima das plantas
   alertas.addChild(gente.baloes);
-  const criacao = montarBichos(figuras, efeitos, calmo);
+  const criacao = montarBichos(figuras, efeitos, calmo, (e) => regras.avisosDosBichos(e), naSede(ESTERQUEIRA));
   app.stage.addChildAt(criacao.chao, 1); // a prévia marca o chão
   alertas.addChild(criacao.baloes);
   porCima.addChild(criacao.fantasma);
@@ -1004,7 +1004,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function avisarToque(naTela: Ponto, coisa: CoisaDaSede | null): void {
     const quadrado = inteiro(camera.noChao(naTela));
     const ajudante = gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
-    const toque: Toque = { quadrado, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null ? coisa : null, ajudante, bicho: ajudante === null && !coisa ? bichoEm(naTela) : null };
+    // O balão é desenhado por cima de tudo: ele ganha da casa e da caminhonete que estiverem atrás.
+    const achado = ajudante === null ? bichoEm(naTela) : null;
+    const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
+    const toque: Toque = { quadrado, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho ? coisa : null, ajudante, bicho };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 

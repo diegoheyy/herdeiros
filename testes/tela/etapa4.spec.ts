@@ -15,6 +15,9 @@ const foto = async (page: Page, nome: string) => {
 };
 
 const UMA_HORA = 3_600_000;
+/** Nos testes dos balões, os avisos dos bichos já foram vistos: senão eles ficam na frente. */
+const semAvisos = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco,contratar,funcao,area,bicho-licenca,bicho-por,bicho-racao,bicho-recolher,bicho-adubo'));
 const bichos = (page: Page) => page.evaluate(() => window.herdeiros.jogo.estado.bichos);
 const estado = (page: Page) => page.evaluate(() => window.herdeiros.jogo.estado);
 
@@ -81,9 +84,13 @@ test('licença, curral posto com o dedo e ração: a vaca come, e tudo se desfaz
   await page.locator('#por-aqui').click();
   await expect.poll(async () => (await bichos(page))!.lugares.curral).toBe('0,0:0');
 
-  await tocarEm(page, 3, 3);
+  // Terminada a obra, o painel já abre perguntando, com o estoque de cada comida.
   await expect(page.locator('#painel h2')).toHaveText('Curral');
-  await page.locator('[data-reserva="20"]').click();
+  await expect(page.locator('.pergunta')).toHaveText('O que a vaca pode comer do paiol?');
+  await expect(page.locator('#estoque')).toContainText('milho 90');
+  await expect(page.locator('#come-e-da')).toContainText('dá 1 leite');
+  await foto(page, 'pergunta-comida');
+  await page.getByRole('button', { name: 'Comer, deixando 20 guardados' }).click();
   await expect.poll(async () => (await bichos(page))!.vacas[0]!.comeu !== null).toBe(true);
   expect((await estado(page)).negocio!.paiol.milho).toBe(87);
   await foto(page, 'painel-curral');
@@ -147,4 +154,67 @@ test('a caixa de abelha mostra o alcance e muda de lugar; o ajudante aduba', asy
   await tocarEm(page, 5, 5);
   await page.locator('#por-aqui').click();
   await expect.poll(async () => (await bichos(page))!.colmeias).toEqual([{ x: 5, y: 5 }]);
+});
+
+/**
+ * Toca no balão de um lugar parado. Ele fica `sobe` pontos do mapa acima do ponto do lugar, que está
+ * `desvio` do meio do quadrado dado.
+ */
+async function tocarNoBalao(page: Page, quadrado: { x: number; y: number }, desvio: { x: number; y: number }, sobe: number): Promise<void> {
+  const [p, ao] = [await ondeEsta(page, quadrado.x, quadrado.y), await ondeEsta(page, quadrado.x + 1, quadrado.y)];
+  const zoom = (ao.x - p.x) / 64;
+  await page.mouse.click(p.x + desvio.x * zoom, p.y + (desvio.y - sobe) * zoom);
+}
+
+/** O curral fica no canto do lote: o ponto do abrigo, visto do meio do quadrado (7, 7). */
+const balaoDoCurral = (page: Page) => tocarNoBalao(page, { x: 7, y: 7 }, { x: 16, y: -2 }, 170);
+
+async function fecharPainel(page: Page): Promise<void> {
+  await page.locator('#painel .fechar').click();
+  await expect(page.locator('#painel')).toBeHidden();
+}
+
+for (const [nome, reserva, paiol, foiDito] of [
+  ['escolher', null, 90, '.pergunta'],
+  ['falta', 0, 0, '.fazendo'],
+] as const) {
+  test(`curral parado mostra o balão (${nome}), e tocar nele abre o painel`, async ({ page }) => {
+    await semAvisos(page);
+    await fazendaRica(page, {
+      bichos: criacao({ licencas: ['vaca'], lugares: { curral: '0,0:3' }, vacas: [{ comeu: null }], reserva: { vaca: reserva, porco: null } }),
+    });
+    const negocio = (await estado(page)).negocio!;
+    const vaca = (await bichos(page))!;
+    await comProgresso(page, { negocio: { ...negocio, paiol: { milho: paiol } }, bichos: { ...vaca, vacas: [{ comeu: null }] } });
+    await irPara(page, { x: 0, y: 0 });
+    await page.waitForTimeout(1500); // o desenho dos bichos baixa depois do mapa
+    await foto(page, `balao-${nome}`);
+    await expect(async () => {
+      await balaoDoCurral(page);
+      await expect(page.locator(`#painel ${foiDito}`).first()).toContainText(nome === 'falta' ? 'Falta milho ou trigo' : 'pode comer', { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await fecharPainel(page);
+  });
+}
+
+test('abelha sem flor e adubo parado também têm balão', async ({ page }) => {
+  await semAvisos(page);
+  await fazendaRica(page, { bichos: criacao({ licencas: ['abelha'], colmeias: [{ x: 6, y: 6 }], adubo: 6 }) });
+  await irPara(page, { x: 0, y: 0 });
+  await page.waitForTimeout(1500);
+  await foto(page, 'balao-flor');
+  await expect(async () => {
+    await tocarNoBalao(page, { x: 6, y: 6 }, { x: 0, y: 0 }, 130);
+    await expect(page.locator('#flores')).toContainText('Sem flor por perto: plante morango', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await fecharPainel(page);
+
+  // A esterqueira fica na sede. O balão abre o Regador já com a escolha do adubo.
+  await irPara(page, { x: 0.42, y: -1.42 }); // a esterqueira no meio da tela
+  await page.waitForTimeout(500);
+  await foto(page, 'balao-adubo');
+  await expect(async () => {
+    await tocarNoBalao(page, { x: 10, y: -11 }, { x: 32, y: 10 }, 130);
+    await expect(page.locator('#regar-adubo')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
 });

@@ -1,10 +1,12 @@
 import {
+  LADO_DO_LOTE,
   LADO_DO_QUARTO,
   LUGAR_DO_BICHO,
   TODAS_AS_CULTURAS,
   abrirChave,
   comoTempoDeJogo,
   quadradoDoQuarto,
+  type AvisoDeBicho,
   type Bicho,
   type Bichos,
   type ChaveQuarto,
@@ -223,4 +225,38 @@ export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar,
     if (lote.quadrados[dentro]!.planta) return false;
   }
   return true;
+}
+
+/**
+ * Por que algo dos bichos está parado: um aviso por lugar. Com produto esperando, o balão é o do
+ * produto, e não este. Todo bicho com fome come na hora se puder: com a ração liberada e lugar para
+ * produzir, fome é falta de comida.
+ */
+export function avisosDosBichos(estado: Estado): AvisoDeBicho[] {
+  const b = estado.bichos;
+  if (!b) return [];
+  const avisos: AvisoDeBicho[] = [];
+  for (const qual of CRIACOES) {
+    const lugar = LUGAR_DO_BICHO[qual];
+    const quarto = b.lugares[lugar];
+    if (!quarto || b.pronto[CRIACAO[qual].da] || !b[LISTA[qual]].some((x) => x.comeu === null)) continue;
+    avisos.push({ o: lugar, quadrado: quadradoDoQuarto(quarto, 0), motivo: b.reserva[qual] === null ? 'escolher' : 'falta' });
+  }
+  const temFlor = (c: EnderecoQuadrado): boolean => {
+    for (let y = c.y - ALCANCE_DA_ABELHA; y <= c.y + ALCANCE_DA_ABELHA; y++) {
+      for (let x = c.x - ALCANCE_DA_ABELHA; x <= c.x + ALCANCE_DA_ABELHA; x++) {
+        const lote = estado.lotes[`${Math.floor(x / LADO_DO_LOTE)},${Math.floor(y / LADO_DO_LOTE)}`];
+        if (!lote) continue;
+        const planta = lote.quadrados[(y - Math.floor(y / LADO_DO_LOTE) * LADO_DO_LOTE) * LADO_DO_LOTE + x - Math.floor(x / LADO_DO_LOTE) * LADO_DO_LOTE]!.planta;
+        if (planta && FLORES.includes(planta.cultura)) return true;
+      }
+    }
+    return false;
+  };
+  if (!b.pronto.mel) for (const c of b.colmeias) if (!temFlor(c)) avisos.push({ o: 'colmeia', quadrado: c, motivo: 'flor' });
+  // Adubo pronto que ninguém está usando.
+  const usando =
+    (estado.gente?.ajudantes.some((a) => a.aduba && a.funcao === 'plantar') ?? false) || Object.values(estado.lotes).some((l) => l!.quadrados.some((q) => q.adubo));
+  if (b.adubo > 0 && !usando) avisos.push({ o: 'esterqueira', quadrado: { x: 0, y: 0 }, motivo: 'adubo' });
+  return avisos;
 }

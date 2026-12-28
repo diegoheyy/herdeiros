@@ -1,5 +1,5 @@
 import type { Acao } from './acoes';
-import type { IdLugar, SituacaoDosBichos } from './bichos';
+import type { AvisoDeBicho, IdLugar, SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
 import type { Estado } from './estado';
 import type { Evento } from './eventos';
@@ -97,6 +97,8 @@ export interface Regras {
   situacaoDaGente(estado: Estado): SituacaoDaGente | null;
   /** `null` sem a Etapa 4 ou sem licença de bicho. */
   situacaoDosBichos(estado: Estado, agora: TempoDeJogo): SituacaoDosBichos | null;
+  /** O que dos bichos está parado agora, um aviso por lugar. */
+  avisosDosBichos(estado: Estado): readonly AvisoDeBicho[];
   /** Se dá para pôr (ou mudar) para ali. No lugar, vale o quarto do quadrado; `colmeia` é a caixa que se muda. */
   serveParaBicho(estado: Estado, o: IdLugar | 'colmeia', quadrado: EnderecoQuadrado, colmeia?: number): boolean;
   /** `null` no máximo ou sem esse ajudante. */

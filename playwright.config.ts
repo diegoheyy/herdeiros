@@ -10,7 +10,9 @@ const celular = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 export default defineConfig({
   testDir: 'testes/tela',
   fullyParallel: true,
-  timeout: 60_000, // a placa de vídeo é simulada, e no GitHub é ainda mais lenta
+  // A placa de vídeo é simulada, e a máquina do GitHub varia: o mesmo teste já levou de 7 a 60 s em 2026-12-27.
+  timeout: process.env['CI'] ? 180_000 : 60_000,
+  expect: { timeout: process.env['CI'] ? 15_000 : 5_000 },
   forbidOnly: Boolean(process.env['CI']),
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {

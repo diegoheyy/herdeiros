@@ -58,3 +58,10 @@ export interface SituacaoDosBichos {
   readonly adubo: number;
   readonly esterco: number;
 }
+
+/** Algo dos bichos parado, e por quê. `quadrado`: o canto do quarto ou a caixa; na esterqueira não conta. */
+export interface AvisoDeBicho {
+  readonly o: IdLugar | 'colmeia' | 'esterqueira';
+  readonly quadrado: EnderecoQuadrado;
+  readonly motivo: 'escolher' | 'falta' | 'flor' | 'adubo';
+}

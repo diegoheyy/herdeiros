@@ -325,3 +325,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* Mudar de lugar e vender o lugar de um bicho, lado a lado. */
 .dupla { display: flex; gap: 8px; margin-top: 6px; }
 .dupla > button { flex: 1; min-height: 44px; }
+
+/* A pergunta da comida, no painel do bicho: um toque resolve. */
+.pergunta { margin: 4px 0 2px; font-size: 18px; }
+.respostas { display: grid; gap: 6px; margin: 4px 0; }
+.tela .respostas .resposta { width: 100%; min-height: 46px; }

@@ -1,6 +1,7 @@
 import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
+  TODAS_AS_CULTURAS,
   tempoDeJogo,
   type ChaveQuarto,
   type EnderecoQuadrado,
@@ -94,7 +95,9 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
       'Caixa de abelha',
       o,
       ...[recolher('mel')].filter((x) => x !== null),
-      el('p', { class: 'fazendo' }, `Morango, abóbora, feijão e tomate até ${ALCANCE_DA_ABELHA} quadrados rendem um quarto a mais e dão mel.`),
+      el('p', { class: 'fazendo', id: 'flores' }, o.regras.avisosDosBichos(o.estado).some((a) => a.o === 'colmeia' && a.quadrado.x === quadrado.x && a.quadrado.y === quadrado.y)
+        ? `Sem flor por perto: plante morango, abóbora, feijão ou tomate até ${ALCANCE_DA_ABELHA} quadrados.`
+        : `Morango, abóbora, feijão e tomate até ${ALCANCE_DA_ABELHA} quadrados rendem um quarto a mais e dão mel.`),
       mudar(i),
     );
   }
@@ -110,17 +113,42 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
     fome ? `${fome} com fome` : '',
   ].filter(Boolean);
   const comida = COMIDA[bicho].map((c) => NOME_DA_CULTURA[c].toLowerCase()).join(' ou ') + (bicho === 'porco' ? ' (ou o que sobrar)' : '');
+  const falta = o.regras.avisosDosBichos(o.estado).some((a) => a.o === posto && a.motivo === 'falta');
+  const paiol = o.estado.negocio?.paiol ?? {};
+  const outros = bicho === 'porco' ? TODAS_AS_CULTURAS.filter((c) => !COMIDA.porco.includes(c)).reduce((s, c) => s + (paiol[c] ?? 0), 0) : 0;
+  const estoque = [...COMIDA[bicho].map((c) => `${NOME_DA_CULTURA[c].toLowerCase()} ${numero(paiol[c] ?? 0)}`), ...(bicho === 'porco' ? [`outras sobras ${numero(outros)}`] : [])].join(' · ');
+  const come_e_da = el('p', { class: 'fazendo', id: 'come-e-da' }, `Come ${come} de ${comida} e dá 1 ${da} em ${duracao(segundos * 1000)}.`);
   const reserva = b.reserva[bicho];
   const escolha = (valor: number | null, nome: string) =>
     el('button', { type: 'button', class: 'escolha', 'data-reserva': String(valor), 'data-foco': `reserva ${valor}`, 'aria-pressed': String(reserva === valor), aoClicar: () => o.aoReservar(bicho, valor) }, el('span', {}, nome));
   const preco = situacao.precoDoBicho[bicho];
+  // Sem resposta ainda: a pergunta vem na frente de tudo, com botões grandes.
+  const resposta = (valor: number, nome: string, classe: string) =>
+    el('button', { type: 'button', class: classe, 'data-reserva': String(valor), 'data-foco': `reserva ${valor}`, aoClicar: () => o.aoReservar(bicho, valor) }, nome);
+  const pergunta = [
+    el('h3', { class: 'pergunta' }, `O que ${bicho === 'vaca' ? 'a vaca' : 'o porco'} pode comer do paiol?`),
+    el('p', { class: 'salario', id: 'estoque' }, `No paiol: ${estoque}`),
+    el(
+      'div',
+      { class: 'respostas', role: 'group', 'aria-label': 'Ração' },
+      resposta(20, 'Comer, deixando 20 guardados', 'forte resposta'),
+      resposta(0, 'Comer tudo o que houver', 'trocar resposta'),
+      resposta(50, 'Comer, deixando 50 guardados', 'trocar resposta'),
+      // Não escolher também pode: é só fechar o painel.
+    ),
+  ];
   return moldura(
     NOME_DO_LUGAR[posto],
     o,
     ...[recolher(da as 'leite' | 'trufa')].filter((x) => x !== null),
-    el('p', { class: 'fazendo' }, quanto.join(' · ')),
-    el('p', { class: 'salario' }, `Cada um come ${come} de ${comida} do paiol. Deixe sempre guardado:`),
-    el('div', { class: 'escolhas', role: 'group', 'aria-label': 'Ração' }, escolha(null, 'Não comer'), ...RESERVAS.map((r) => escolha(r, r === 0 ? 'Nada' : String(r)))),
+    ...(reserva === null
+      ? [...pergunta, come_e_da]
+      : [
+          el('p', { class: 'fazendo' }, falta ? `Falta ${comida} no paiol.` : quanto.join(' · ')),
+          come_e_da,
+          el('p', { class: 'salario', id: 'estoque' }, `No paiol: ${estoque}. Deixe sempre guardado:`),
+          el('div', { class: 'escolhas', role: 'group', 'aria-label': 'Ração' }, escolha(null, 'Não comer'), ...RESERVAS.map((r) => escolha(r, r === 0 ? 'Nada' : String(r)))),
+        ]),
     preco === null
       ? linha(DESENHO[posto], `Mais ${NOMES[bicho][0]}`, 'O lugar está cheio', el('span', { class: 'completo' }, 'Pronto'))
       : linha(DESENHO[posto], bicho === 'vaca' ? 'Mais uma vaca' : 'Mais um porco', `Mora no ${NOME_DO_LUGAR[posto].toLowerCase()}`, botaoDePreco(preco, `Comprar ${NOMES[bicho][0]}`, o, () => o.aoComprarBicho(bicho))),

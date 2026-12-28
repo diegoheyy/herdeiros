@@ -42,7 +42,7 @@ import {
   VIZINHA_DA,
   XP_A_CADA_COLHEITAS,
 } from '../dados';
-import { alimentarBichos, bichosNovos, comMel, curtir, ocupados, quartoServe, rendimento, situacaoDosBichos } from './bichos';
+import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, ocupados, quartoServe, rendimento, situacaoDosBichos } from './bichos';
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
@@ -427,6 +427,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoNivel,
     ofertaDeLicenca: oferta,
     situacaoDosBichos: (estado, agora) => (etapa4 ? situacaoDosBichos(estado, agora) : null),
+    avisosDosBichos: (estado) => (etapa4 ? avisosDosBichos(estado) : []),
     serveParaBicho(estado, o, quadrado, colmeia) {
       if (o === 'colmeia') {
         const atual = colmeia === undefined ? undefined : estado.bichos?.colmeias[colmeia];
