@@ -2,6 +2,7 @@ import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, ty
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
+import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
 import { NOME_DA_CULTURA, duracao, numero } from './textos';
 
@@ -91,11 +92,18 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     partes.push(linha('adubo', 'Adubar junto', 'Usa o adubo da esterqueira ao regar', el('button', { type: 'button', class: aduba ? 'forte' : 'trocar', id: 'adubar-junto', 'data-foco': 'adubar', 'aria-pressed': String(aduba), aoClicar: () => o.aoDeixarAdubar(i, !aduba) }, aduba ? 'Ligado' : 'Ligar')));
   }
   if (a.funcao === 'plantar') {
+    const agora = tempoDeJogo(o.estado.relogio, o.hora());
+    const fichaDe = (c: IdCultura) => o.regras.fichaDaCultura(o.estado, c, agora);
     partes.push(
+      el('p', { class: 'detalhe' }, detalheDaSemente(NOME_DA_CULTURA[a.cultura], fichaDe(a.cultura), (o.estado.bichos?.adubo ?? 0) > 0)),
       el(
         'div',
-        { class: 'escolhas', role: 'group', 'aria-label': 'O que plantar' },
-        ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c))),
+        { class: 'escolhas culturas', role: 'group', 'aria-label': 'O que plantar' },
+        ...o.regras.culturasLiberadas(o.estado).map((c: IdCultura) => {
+          const botao = escolha(c, c, NOME_DA_CULTURA[c], a.cultura === c, () => o.aoDarFuncao(i, 'plantar', c));
+          botao.append(fichaEmIcones(fichaDe(c)));
+          return botao;
+        }),
       ),
     );
   }

@@ -8,7 +8,7 @@ import type { Galinha, IdRacao, RendeRacao, SituacaoDaGalinha } from './galinha'
 import type { GeradorDeLote, Lote } from './lote';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdFerramenta, IdMelhoria } from './melhorias';
-import type { OfertaDeLicenca, PedidoNoQuadro, PrecoDeHoje, SituacaoDoNivel, SituacaoDoPaiol } from './negocio';
+import type { OfertaDeLicenca, PedidoNoQuadro, PrecoDeHoje, Cotacao, FichaDaCultura, SituacaoDoNivel, SituacaoDoPaiol } from './negocio';
 import type { FaseDaPlanta, IdCultura, IdProduto, Planta, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { HoraDoAparelho, TempoDeJogo } from './tempo';
@@ -56,6 +56,8 @@ export interface Regras {
 
   precoDaSemente(cultura: IdCultura): number;
   precoDeVenda(produto: IdProduto): number;
+  cotacao(estado: Estado, produto: IdProduto, agora: TempoDeJogo): Cotacao;
+  fichaDaCultura(estado: Estado, cultura: IdCultura, agora: TempoDeJogo): FichaDaCultura;
   /** Quanto entra se vender agora tudo que está no cesto. */
   valorDoCesto(estado: Estado): number;
   /** Quando a caminhonete volta com a moeda. `null` se ela está na porteira. */

@@ -30,7 +30,8 @@ import { type IdMelhoria,
 import { tocarSom } from '../som';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
-import { quantosNoCesto, tempoDaCultura } from './contas';
+import { quantosNoCesto } from './contas';
+import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posto } from './bichos';
 import { criarApresentacoes } from './apresentar';
 import { marcaDoRelogio } from './negocio';
@@ -114,18 +115,18 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const ferramentas = el('div', { class: 'ferramentas papel', id: 'ferramentas', role: 'toolbar', 'aria-label': 'Ferramentas' }, ...FERRAMENTAS.map((id) => botoes[id]));
 
   const cartoes = TODAS_AS_CULTURAS.map((id) => {
-    const preco = el('span', { class: 'valor' });
+    const dados = el('span', { class: 'ficha' });
     const botao = el(
       'button',
       { type: 'button', class: 'cartao', 'data-cultura': id, aoClicar: () => escolherCultura(id) },
       icone(id),
       el('strong', {}, NOME_DA_CULTURA[id]),
-      preco,
-      el('small', {}, duracao(tempoDaCultura(regras, id))),
+      dados,
     );
-    return { id, botao, preco };
+    return { id, botao, dados };
   });
-  const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, ...cartoes.map((c) => c.botao));
+  const detalhe = el('p', { id: 'detalhe', class: 'detalhe' });
+  const sementes = el('div', { class: 'sementes papel', id: 'sementes', role: 'group', 'aria-label': 'Escolha a semente' }, detalhe, ...cartoes.map((c) => c.botao));
 
   const regas = criarRegas({ jogo, regras, hora, aoEscolher: escolherRega });
 
@@ -432,19 +433,24 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (oferta?.bicho) precos.push(oferta.precoDoBicho!);
     botaoMelhorar.classList.toggle('tem', precos.some((p) => (p ?? Infinity) <= estado.moedas - regras.reservado(estado)));
 
-    for (const { id, botao, preco } of cartoes) {
+    for (const { id, botao, dados } of cartoes) {
       const ganhas = estado.sementes[id] ?? 0;
       const custo = regras.precoDaSemente(id);
       // A mais barata usa até o salário guardado.
       const podeUsar = custo <= regras.precoDaSemente('alface') ? estado.moedas : estado.moedas - regras.reservado(estado);
       const falta = ganhas === 0 && custo > podeUsar;
-      const texto = ganhas > 0 ? `${numero(ganhas)} grátis` : numero(custo);
-      if (preco.dataset['texto'] !== texto) {
-        preco.dataset['texto'] = texto;
-        preco.replaceChildren(...(ganhas > 0 ? [texto] : [icone('moeda'), texto]));
+      const ficha = regras.fichaDaCultura(estado, id, agora);
+      // O preço muda com o dia e com a venda: o cartão só se refaz quando algum número muda.
+      const chave = JSON.stringify([ficha, ganhas]);
+      if (dados.dataset['chave'] !== chave) {
+        dados.dataset['chave'] = chave;
+        const desenhada = fichaEmIcones(ficha);
+        if (ganhas > 0) desenhada.firstElementChild!.replaceChildren(`${numero(ganhas)} grátis`);
+        dados.replaceChildren(...desenhada.childNodes);
       }
       botao.classList.toggle('falta', falta);
     }
+    if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     arrumar();
   }
 
@@ -559,6 +565,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       botao.hidden = !liberadas.includes(id); // o que pede casa maior aparece no painel da casa
     }
     sementes.hidden = !sementesAbertas || assunto !== null;
+    if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     regas.mostrar(regasAbertas && ferramenta === 'regador' && assunto === null, comAdubo);
     camada.classList.toggle('comprando', assunto !== null);
     apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
@@ -725,6 +732,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     sementesAbertas = false;
     usar('semente');
     mostrarEscolhas();
+    // A fileira fecha na escolha: a conta completa passa num recado curto.
+    avisar(detalheDe(id));
+  }
+
+  function detalheDe(id: IdCultura): string {
+    const { estado } = jogo;
+    return detalheDaSemente(NOME_DA_CULTURA[id], regras.fichaDaCultura(estado, id, tempoDeJogo(estado.relogio, hora())), (estado.bichos?.adubo ?? 0) > 0);
   }
 
   /** A aba das melhorias em que se mexeu por último. */

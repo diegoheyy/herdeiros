@@ -46,6 +46,7 @@ import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, ocupados
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
+import { cotacao, fichaDaCultura } from './ficha';
 import { precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -418,6 +419,8 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     ...crescimento,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
     precoDeVenda: precoComum,
+    cotacao,
+    fichaDaCultura: (estado, cultura, agora) => fichaDaCultura(estado, cultura, agora, crescimento.prontaEm),
     valorDoCesto,
     culturasLiberadas,
     situacaoDoPaiol,

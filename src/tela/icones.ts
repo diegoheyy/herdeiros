@@ -95,6 +95,8 @@ const DESENHOS = {
   moeda:
     '<circle cx="24" cy="24" r="19" fill="#efc65f"/><path d="M37 11A19 19 0 0 1 24 43A24 24 0 0 0 37 11Z" fill="#d9a548" stroke="none"/><circle cx="24" cy="24" r="19"/>' +
     '<circle cx="24" cy="24" r="12.500" stroke-width="1.800"/><path d="M24 31L24 22" stroke-width="2.200"/><path d="M24 25Q17 25 17 18Q24 18 24 25Z" fill="#fbf5e8" stroke-width="1.800"/><path d="M24 23Q24 16 31 17Q31 23 24 23Z" fill="#fbf5e8" stroke-width="1.800"/>',
+  relogio:
+    '<circle cx="24" cy="24" r="19" fill="#fbf5e8"/><path d="M24 12L24 25L33 30" fill="none"/>',
   caminhonete:
     '<path d="M25 20L28 9L39 9L43 20Z" fill="#c3d6da"/><path d="M2 20L46 20L46 34L2 34Z" fill="#9bb9c2"/><path d="M2 28L46 28L46 34L2 34Z" fill="#7c9fab" stroke="none"/><path d="M2 20L46 20L46 34L2 34Z"/><path d="M25 20L25 34"/>' +
     '<path d="M4 20Q5 13 10 15Q14 10 18 15Q23 14 22 20Z" fill="#92a968"/>' +
