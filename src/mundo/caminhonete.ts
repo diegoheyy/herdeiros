@@ -1,6 +1,7 @@
 import { Container, type Sprite } from 'pixi.js';
-import { CAVALO_DE_PAU_MS, cavaloDePau, direcaoDoPasso, paraMundo, type Ponto } from '../contratos';
+import { CAVALO_DE_PAU_MS, cavaloDePau, direcaoDoPasso, paraMundo, type Marca, type Ponto } from '../contratos';
 import type { Figuras } from './figuras';
+import { desenharSelo } from './industria';
 import { sprite, vestir } from './lote-no-mapa';
 import { PORTEIRA } from './sede';
 import { NA_VAGA, VAGA, type OndeVai } from './viagem';
@@ -23,6 +24,8 @@ export interface CaminhoneteNoMapa {
   dirigir(onde: OndeVai, ms: number, caminhao?: boolean): boolean;
   /** Marca de pneu, poeira e o tranco da parada, `ha` ms depois de começar o cavalo de pau; `null` limpa. */
   rastro(ha: number | null): boolean;
+  /** O selo da marca na lateral da carga. */
+  marcar(marca: Marca | null): void;
 }
 
 export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
@@ -40,6 +43,8 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
   const mourao = figuras.enfeite('cenario/porteiraFrente');
   if (mourao) rua.addChild(sprite(mourao, paraMundo(PORTEIRA)));
   let desenhada = '';
+  let selo: Container | null = null;
+  let marcada: Marca | null = null;
   let tranco = 0;
   const dirigir = ({ lugar, virada, sequencia, cheia, volta }: OndeVai, ms: number, caminhao = false): boolean => {
     const peca = (volta !== undefined && figuras.giro(volta, caminhao)) || figuras.caminhonete(cheia, { ms, sequencia, direcao: direcaoDoPasso(virada.x, virada.y) }, caminhao);
@@ -49,10 +54,18 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
     desenhada = agora;
     vestir(corpo, peca);
     // As rodas, por cima. São sempre as mesmas duas ou três peças, que trocam de quadro.
-    while (carro.children.length < 1 + peca.sobre.length) carro.addChild(sprite(nada, { x: 0, y: 0 }));
-    carro.children.slice(1).forEach((roda, i) => vestir(roda as Sprite, peca.sobre[i] ?? nada));
+    while (carro.children.length - (selo ? 1 : 0) < 1 + peca.sobre.length) carro.addChild(sprite(nada, { x: 0, y: 0 }));
+    carro.children.slice(1).filter((x) => x !== selo).forEach((roda, i) => vestir(roda as Sprite, peca.sobre[i] ?? nada));
     carro.position.set(p.x, p.y + tranco);
     vestir(sombra, peca.sombra ?? nada);
+    if (selo) {
+      carro.addChild(selo); // por cima das rodas novas
+      // Só de frente: na manobra e na volta, de costas, a lateral é outra.
+      selo.visible = volta === undefined && direcaoDoPasso(virada.x, virada.y) === 'SE';
+      const [x, y] = caminhao ? [-83, -90] : [-40, -30];
+      selo.scale.set(caminhao ? 1.4 : 1);
+      selo.position.set(x, y);
+    }
     sombra.alpha = 0.27;
     sombra.position.set(p.x, p.y);
     return true;
@@ -102,6 +115,13 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
     for (const s of terra.children.slice(usadas)) s.visible = false;
     return true;
   };
+  const marcar = (marca: Marca | null): void => {
+    if (marca === marcada) return;
+    marcada = marca;
+    selo?.destroy({ children: true });
+    selo = marca && desenharSelo(marca, 15);
+    desenhada = '';
+  };
   dirigir(NA_VAGA, 0);
-  return { rua, corpo, dirigir, rastro };
+  return { rua, corpo, dirigir, rastro, marcar };
 }

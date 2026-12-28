@@ -8,18 +8,18 @@ import {
 } from '../contratos';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
-import { icone } from './icones';
+import { icone, type NomeDoIcone } from './icones';
 import { fichaEmIcones, vendePor } from './ficha';
-import { NOME_DA_CULTURA, NOME_DA_FRUTA, numero } from './textos';
+import { NOME_DA_CULTURA, NOME_DA_FRUTA, NOME_DO_FEITO, numero } from './textos';
 
 /**
  * PEDIDOS, PAIOL, NÍVEL E LICENÇAS
  *
  * Os painéis da Etapa 2: tocar no quadro, no paiol ou na casa. Tudo o que é conta vem das regras.
  */
-const NOME_DO_QUE_NAO_E_PLANTA = { ovo: 'Ovo', leite: 'Leite', trufa: 'Trufa', mel: 'Mel', ...NOME_DA_FRUTA } as const;
+const NOME_DO_QUE_NAO_E_PLANTA = { ovo: 'Ovo', leite: 'Leite', trufa: 'Trufa', mel: 'Mel', ...NOME_DA_FRUTA, ...NOME_DO_FEITO } as const;
 export const nomeDoProduto = (p: IdProduto): string => (p in NOME_DO_QUE_NAO_E_PLANTA ? NOME_DO_QUE_NAO_E_PLANTA[p as keyof typeof NOME_DO_QUE_NAO_E_PLANTA] : NOME_DA_CULTURA[p as IdCultura]);
-const iconeDoProduto = (p: IdProduto) => icone(p === 'ovo' ? 'galinha' : p);
+export const iconeDoProduto = (p: IdProduto): NomeDoIcone => (p === 'ovo' ? 'galinha' : p);
 const lista = (q: Produtos) => PRODUTOS.flatMap((p) => ((q[p] ?? 0) > 0 ? [[p, q[p]!] as const] : []));
 
 /** Quanto falta, sem segundo correndo: o painel só é refeito quando o texto muda. */
@@ -46,7 +46,7 @@ export function painelDosPedidos(o: OpcoesDoPainel): HTMLElement | null {
     const itens = el(
       'div',
       { class: 'itens-do-pedido' },
-      ...lista(pedido.pedido.itens).map(([p, n]) => el('span', { class: pedido.falta[p] ? 'item-pedido falta' : 'item-pedido', title: nomeDoProduto(p) }, iconeDoProduto(p), `${n} ${nomeDoProduto(p).toLowerCase()}`)),
+      ...lista(pedido.pedido.itens).map(([p, n]) => el('span', { class: pedido.falta[p] ? 'item-pedido falta' : 'item-pedido', title: nomeDoProduto(p) }, icone(iconeDoProduto(p)), `${n} ${nomeDoProduto(p).toLowerCase()}`)),
     );
     const premio = el('div', { class: 'premio' }, el('span', { class: 'valor' }, icone('moeda'), numero(pedido.pedido.moedas)), el('span', { class: 'valor' }, icone('estrela'), numero(pedido.pedido.experiencia)));
     const entregar = el(

@@ -14,11 +14,13 @@ import {
   MINUTOS_PARA_O_PRECO_VOLTAR,
   PRECO_MINIMO,
   PRECO_NA_PROCURA,
+  RECEITAS,
   UNIDADES_ATE_O_MINIMO,
   VENDA_DO_OVO,
   VENDA_DOS_BICHOS,
   bonusDaCasa,
 } from '../dados';
+import { eFeito, fatorDaFama } from './industria';
 import { produtosDoJogador } from './pedidos';
 
 /**
@@ -36,7 +38,9 @@ export const precoComum = (produto: IdProduto): number =>
       ? VENDA_DOS_BICHOS[produto]
       : produto === 'laranja' || produto === 'banana'
         ? DADOS_DAS_ARVORES[produto].venda
-        : DADOS_DAS_CULTURAS[produto].venda;
+        : eFeito(produto)
+          ? RECEITAS[produto].venda
+          : DADOS_DAS_CULTURAS[produto].venda;
 
 export function pesoAgora(venda: VendaRecente | undefined, agora: TempoDeJogo): number {
   return venda ? Math.max(0, venda.peso - Math.max(0, agora - venda.em) * VOLTA_POR_MS) : 0;
@@ -55,7 +59,7 @@ export function precoDeHoje(estado: Estado, produto: IdProduto, agora: TempoDeJo
   const peso = pesoAgora(estado.negocio.vendas[produto], agora);
   const procura = procuraDoDia(estado, agora) === produto;
   const parte = (1 - (1 - PRECO_MINIMO) * Math.min(1, peso / UNIDADES_ATE_O_MINIMO)) * (procura ? PRECO_NA_PROCURA : 1);
-  return { preco: Math.round(precoComum(produto) * parte), parte, procura };
+  return { preco: Math.round(precoComum(produto) * parte * fatorDaFama(estado.industria, produto)), parte, procura };
 }
 
 /** Área sob a curva do preço de 0 até `peso`: vender tudo de uma vez ou aos poucos dá no mesmo. */
@@ -72,7 +76,7 @@ export function valorDaVenda(estado: Estado, itens: Produtos, agora: TempoDeJogo
     if (!n) continue;
     const antes = pesoAgora(estado.negocio?.vendas[produto], agora);
     const parte = (area(antes + n) - area(antes)) * (produto === procurado ? PRECO_NA_PROCURA : 1);
-    soma += precoComum(produto) * parte;
+    soma += precoComum(produto) * parte * fatorDaFama(estado.industria, produto);
   }
   return comBonus(estado, soma);
 }

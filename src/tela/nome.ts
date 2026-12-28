@@ -15,8 +15,8 @@ export function criarRenomeio(o: { onde: HTMLElement; jogo: Jogo; aoSalvar: (aju
   return {
     fechar,
     /** O nome de um setor. */
-    abrirTexto(inicial: string, salvar: (texto: string) => void): void {
-      const campo = el('input', { type: 'text', id: 'nome-novo', maxlength: LETRAS_DO_NOME, autocomplete: 'off', enterkeyhint: 'done' });
+    abrirTexto(inicial: string, salvar: (texto: string) => void, letras = LETRAS_DO_NOME): void {
+      const campo = el('input', { type: 'text', id: 'nome-novo', maxlength: letras, autocomplete: 'off', enterkeyhint: 'done' });
       campo.value = inicial;
       const formulario = el(
         'form',

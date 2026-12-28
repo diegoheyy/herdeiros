@@ -384,3 +384,32 @@ canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
 /* Com cinco abas ou mais, elas vão em duas fileiras. */
 .abas:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tela .abas:has(> :nth-child(5)) .aba { padding: 0 1px; font-size: 12.5px; }
+.abas:has(> :nth-child(7)) { grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
+
+/* ---------- Etapa 6: fábricas, marca e produção ---------- */
+.ganho .parado, .parado { color: var(--vermelho); }
+.selo { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 2.5px solid var(--traco); border-radius: 50%; }
+.selo svg { width: 66%; height: 66%; }
+.fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; font-size: 14px; }
+.tela .na-fila { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 9px 0 5px; border: 2px solid #4a342a59; border-radius: 12px; background: #fdf0c4; font-size: 15px; font-weight: 700; }
+.na-fila .icone { width: 24px; height: 24px; }
+.na-fila i { font-style: normal; opacity: 0.7; }
+.tela .escolhas.oito { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.tela .escolhas.oito .escolha { min-height: 44px; }
+.escolha.cor i { width: 26px; height: 26px; border: 2px solid var(--traco); border-radius: 50%; }
+.oito .selo { width: 30px; height: 30px; border-width: 2px; }
+.amostra { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.amostra strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
+.pote { position: relative; flex: none; width: 58px; height: 58px; }
+.pote .icone { width: 58px; height: 58px; }
+.pote .selo { position: absolute; left: 50%; bottom: 7px; width: 25px; height: 25px; border-width: 2px; transform: translateX(-50%); }
+.cadeia { display: grid; gap: 2px; padding: 5px 0; }
+.cadeia + .cadeia { border-top: 2px dashed #4a342a33; }
+.passos { display: flex; align-items: center; gap: 5px; }
+.passos .trocar, .passos .forte { margin-left: auto; min-width: 74px; padding: 0 8px; }
+.passo { display: grid; justify-items: center; min-width: 54px; padding: 3px 4px 1px; border: 2px solid #4a342a40; border-radius: 12px; font-weight: 700; }
+.passo .icone { width: 30px; height: 30px; }
+.passo.anda { border-color: #6f9a45; background: #eaf0d2; }
+.passo.trava { border-color: #a8321f; background: #fbd9c9; }
+.passos .seta { width: auto; height: auto; font-size: 22px; font-style: normal; font-weight: 700; line-height: 1; }
+.pe-da-cadeia { font-size: 14px; font-weight: 600; }

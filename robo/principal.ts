@@ -5,6 +5,7 @@ import { CULTURAS } from '../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
 import { medirCampo } from './campo';
+import { medirFabricas } from './fabricas';
 import {
   LINHAS_BICHOS,
   PARTIDAS_BICHOS,
@@ -39,6 +40,10 @@ const linha = (nome: string, ...colunas: string[]) =>
 
 if (process.argv.includes('campo')) {
   medirCampo();
+  process.exit(0);
+}
+if (process.argv.includes('fabricas')) {
+  medirFabricas(process.argv.at(-1)!);
   process.exit(0);
 }
 const soBichos = process.argv.includes('bichos');

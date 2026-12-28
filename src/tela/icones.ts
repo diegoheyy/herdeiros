@@ -93,6 +93,44 @@ const DESENHOS = {
     '<path d="M17 5L31 5L43 44L5 44Z" fill="#d9b98c"/><g stroke-width="2.200"><path d="M24 10L24 15M24 22L24 28M24 35L24 40"/></g>',
   setor:
     '<path d="M4 24L24 14L44 24L24 34Z" fill="#b8c981"/><path d="M4 24L24 34L24 40L4 30Z" fill="#987252"/><path d="M44 24L24 34L24 40L44 30Z" fill="#8a6338"/><path d="M24 22L24 4L36 8L24 13" fill="#cf6f5c"/>',
+  cafe:
+    '<circle cx="15" cy="31" r="10" fill="#cf3f3a"/><circle cx="33" cy="32" r="10" fill="#cf3f3a"/><circle cx="24" cy="20" r="10" fill="#d9584a"/><path d="M26 10Q34 2 44 8Q38 17 26 10Z" fill="#92a968"/>',
+  farinha:
+    '<path d="M12 44Q5 32 17 17L14 7L34 7L31 17Q43 32 36 44Z" fill="#fbf5e8"/><path d="M17 17L31 17" stroke="#987252" stroke-width="4"/><path d="M24 40L24 26M24 38L18 28M24 38L30 28" stroke="#cf9f45" stroke-width="3"/>',
+  fuba:
+    '<path d="M12 44Q5 32 17 17L14 7L34 7L31 17Q43 32 36 44Z" fill="#f6d67c"/><path d="M17 17L31 17" stroke="#987252" stroke-width="4"/><path d="M20 39Q18 28 24 24Q30 28 28 39Z" fill="#efb93f"/>',
+  acucar:
+    '<path d="M12 44Q5 32 17 17L14 7L34 7L31 17Q43 32 36 44Z" fill="#eef3f3"/><path d="M17 17L31 17" stroke="#987252" stroke-width="4"/><path d="M15 39L24 26L33 39Z" fill="#fff"/>',
+  torrado:
+    '<path d="M12 44Q5 32 17 17L14 7L34 7L31 17Q43 32 36 44Z" fill="#c79a6c"/><path d="M17 17L31 17" stroke="#987252" stroke-width="4"/><ellipse cx="24" cy="32" rx="9" ry="7" fill="#7a4a35"/><path d="M16 31Q24 28 24 32Q25 36 32 33" stroke-width="2"/>',
+  queijo:
+    '<path d="M4 26L32 9L44 24L44 39L4 39Z" fill="#f4d06f"/><path d="M4 26L44 24" stroke-width="2"/><g fill="#cf9f45" stroke-width="1.800"><circle cx="15" cy="33" r="3"/><circle cx="29" cy="31" r="4"/><circle cx="38" cy="35" r="2"/></g>',
+  geleia:
+    '<path d="M11 17L37 17L36 42Q35 45 32 45L16 45Q13 45 12 42Z" fill="#cf4a45"/><path d="M8 18L13 5L35 5L40 18L32 15L24 18L16 15Z" fill="#fbf5e8"/>',
+  doce:
+    '<path d="M11 17L37 17L36 42Q35 45 32 45L16 45Q13 45 12 42Z" fill="#eda23d"/><path d="M8 18L13 5L35 5L40 18L32 15L24 18L16 15Z" fill="#9bb9c2"/>',
+  pao:
+    '<path d="M5 30Q5 15 24 13Q43 15 43 30Q42 38 24 38Q6 38 5 30Z" fill="#d9994f"/><path d="M15 18L19 28M24 16L27 27M33 18L35 27" stroke="#f6dca8" stroke-width="4"/>',
+  bolo:
+    '<path d="M4 22L28 10L44 21L44 35L22 44L4 34Z" fill="#eab85c"/><path d="M4 22L28 10L44 21L22 31Z" fill="#c9803f"/><path d="M22 31L22 44"/>',
+  moinho:
+    '<path d="M15 44L18 20L30 20L33 44Z" fill="#f3e5c9"/><path d="M15 21L24 11L33 21Z" fill="#cd8a6a"/><path d="M21 44L21 35L27 35L27 44Z" fill="#987252"/><path d="M24 18L8 6M24 18L40 6M24 18L10 31M24 18L38 31" stroke-width="5.500"/><path d="M24 18L8 6M24 18L40 6M24 18L10 31M24 18L38 31" stroke="#fbf5e8" stroke-width="2.200"/>',
+  queijaria:
+    '<path d="M9 22L9 43L39 43L39 22" fill="#fbf0d8"/><path d="M3 24L24 6L45 24Z" fill="#efc977"/><path d="M14 38L26 28L34 38Z" fill="#f4d06f"/>',
+  engenho:
+    '<path d="M31 24L31 4L40 4L40 24" fill="#c98468"/><path d="M6 24L6 43L42 43L42 24" fill="#d9b088"/><path d="M2 26L24 11L46 26Z" fill="#cd8a6a"/><circle cx="18" cy="34" r="8" fill="#987252"/><path d="M18 26L18 42M10 34L26 34" stroke="#dfc29a" stroke-width="2.200"/>',
+  cozinha:
+    '<path d="M8 22L8 43L40 43L40 22" fill="#f3d9cf"/><path d="M3 24L24 7L45 24Z" fill="#c9705c"/><path d="M15 40L16 30L25 30L26 40Z" fill="#cf4a45"/><path d="M14 30L16 25L25 25L27 30Z" fill="#fbf5e8"/><path d="M31 43L31 31L37 31L37 43" fill="#7f9a5c"/>',
+  forno:
+    '<path d="M30 16L30 3L38 3L38 20" fill="#c98468"/><path d="M4 38Q4 11 24 11Q44 11 44 38Z" fill="#d58f70"/><path d="M2 38L46 38L46 45L2 45Z" fill="#c9bba6"/><path d="M14 38Q14 24 24 24Q34 24 34 38Z" fill="#4a342a"/><path d="M19 38Q18 32 24 28Q30 32 29 38Z" fill="#eda23d" stroke="none"/>',
+  torrefacao:
+    '<path d="M8 22L8 43L40 43L40 22" fill="#c98468"/><path d="M3 24L24 7L45 24Z" fill="#8d7f86"/><ellipse cx="24" cy="33" rx="9" ry="6.500" fill="#7a4a35"/><path d="M16 32Q24 29 24 33Q25 37 32 34" stroke-width="2"/>',
+  fabrica:
+    '<path d="M30 20L31 4L39 4L40 20" fill="#c98468"/><path d="M4 43L4 24L16 15L16 24L28 15L28 24L44 24L44 43Z" fill="#dfc29a"/><path d="M11 31L17 31L17 36L11 36ZM24 31L30 31L30 36L24 36Z" fill="#c3d6da"/>',
+  marca:
+    '<path d="M6 8L42 8L42 32L6 32Z" fill="#f4e3c1"/><path d="M13 32L13 45M35 32L35 45" stroke-width="5"/><circle cx="24" cy="20" r="8" fill="#c4483a"/>',
+  producao:
+    '<circle cx="9" cy="24" r="6.500" fill="#b8c981"/><circle cx="39" cy="24" r="6.500" fill="#cf6f5c"/><path d="M18 24L29 24M25 18L30 24L25 30" stroke-width="3.600"/>',
   paiol:
     '<path d="M8 20L8 42L40 42L40 20" fill="#dfc29a"/><path d="M4 23L24 5L44 23Z" fill="#9bb9c2"/><path d="M17 42L17 27L31 27L31 42Z" fill="#987252"/><path d="M17 27L31 42M31 27L17 42" stroke-width="1.800"/>',
   pedido:

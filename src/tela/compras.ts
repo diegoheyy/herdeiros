@@ -10,6 +10,7 @@ import {
   type EnderecoLote,
   type EnderecoQuadrado,
   type IdBicho,
+  type IdFabrica,
   type IdCriacao,
   type IdCultura,
   type IdFuncao,
@@ -29,6 +30,7 @@ import { el } from './elementos';
 import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
 import { linhasDaGente, painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
+import { linhasDaIndustria, painelDaFabrica, painelDaMarca, painelDaProducao, type AcoesDaIndustria } from './industria';
 import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
 import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
 
@@ -47,6 +49,9 @@ export type Assunto =
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' }
   | { readonly tipo: 'setor'; readonly setor: number }
+  | { readonly tipo: 'fabrica'; readonly fabrica: IdFabrica }
+  | { readonly tipo: 'marca' }
+  | { readonly tipo: 'producao' }
   | { readonly tipo: 'arvore'; readonly quadrado: EnderecoQuadrado }
   | { readonly tipo: 'bicho'; readonly posto: Posto; readonly quadrado: EnderecoQuadrado };
 
@@ -58,6 +63,7 @@ const ABAS = [
   ['licencas', 'Licenças'],
   ['bichos', 'Bichos'],
   ['campo', 'Campo'],
+  ['fabricas', 'Fábricas'],
 ] as const;
 export type Aba = (typeof ABAS)[number][0];
 
@@ -100,6 +106,7 @@ export interface OpcoesDoPainel {
   aoComprarBicho(bicho: IdCriacao): void;
   aoRecolher(): void;
   readonly campo: AcoesDoCampo;
+  readonly industria: AcoesDaIndustria;
 }
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -114,6 +121,9 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
   if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
+  if (assunto.tipo === 'fabrica') return painelDaFabrica(assunto.fabrica, o);
+  if (assunto.tipo === 'marca') return painelDaMarca(o);
+  if (assunto.tipo === 'producao') return painelDaProducao(o);
   if (assunto.tipo === 'galinheiro') return painelDoGalinheiro(o);
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
   if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
@@ -218,6 +228,7 @@ function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
     licencas: linhasDoNivel(o),
     bichos: [...linhasDosBichos(o), ...linhasDosLugares(o)],
     campo: linhasDoCampo(o),
+    fabricas: linhasDaIndustria(o),
   };
   const comAlgo = ABAS.filter(([id]) => conteudo[id].length > 0);
   const aberta = conteudo[o.aba].length > 0 ? o.aba : comAlgo[0]![0];

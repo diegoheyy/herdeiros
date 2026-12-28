@@ -20,14 +20,15 @@ export const POR_MINUTO = (SALARIO * 60) / SEGUNDOS_DA_TAREFA;
 export const SOBRE_O_SALARIO = `Ganha ${POR_MINUTO} moedas por minuto de trabalho. Só recebe enquanto trabalha.`;
 export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a, estado.moedas, SALARIO);
 
-const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator' };
-const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator' };
+const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator', fabrica: 'Fábrica' };
+const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator', fabrica: 'fabrica' };
 
 function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (a.funcao === null) return 'Sem serviço ainda';
   if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
   // Quem planta não mexe no salário guardado para comprar semente cara.
   if (!a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado))) return 'Parado: sem moeda livre para a semente';
+  if (!a.tarefa && a.funcao === 'fabrica') return !estado.industria?.fabricas.length ? 'Descansando: ainda não há fábrica' : estado.industria.fabricas.every((f) => f.reserva === null) ? 'Descansando: diga o que as fábricas podem usar' : 'De olho nas fábricas: nada para pôr agora';
   if (!a.tarefa) return 'Descansando: nada para fazer agora';
   return {
     trator: 'No trator: prepara, planta e colhe em faixas',
@@ -36,6 +37,7 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
     galinhas: estado.bichos ? 'Cuidando dos bichos' : 'Cuidando das galinhas',
     vender: 'Cuidando das vendas',
+    fabrica: 'Pondo na fila das fábricas o que rende mais',
   }[a.funcao];
 }
 
@@ -80,7 +82,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     'div',
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
     // O trator se escolhe no painel do setor, que é onde ele anda.
-    ...FUNCOES.filter((f) => f !== 'trator' || a.funcao === 'trator').map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+    ...FUNCOES.filter((f) => (f !== 'trator' || a.funcao === 'trator') && (f !== 'fabrica' || a.funcao === 'fabrica' || !!o.estado.industria?.fabricas.length)).map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
@@ -130,7 +132,7 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   partes.push(
     preco === null
       ? linha('melhorar', 'Mais depressa', 'Já está no máximo', el('span', { class: 'completo' }, 'Pronto'))
-      : linha('melhorar', a.nivel ? `Mais depressa · nível ${a.nivel}` : 'Mais depressa', 'Faz um quadrado a mais de cada vez', botaoDePreco(preco, 'Melhorar a pressa', o, () => o.aoAcelerar(i))),
+      : linha('melhorar', a.nivel ? `Mais depressa · nível ${a.nivel}` : 'Mais depressa', a.funcao === 'fabrica' ? 'Cuida de uma fábrica a mais de cada vez' : 'Faz um quadrado a mais de cada vez', botaoDePreco(preco, 'Melhorar a pressa', o, () => o.aoAcelerar(i))),
   );
   const painel = moldura(nomeDoAjudante(o.estado, i), o, ...partes);
   // O lápis fica ao lado do nome.
@@ -213,6 +215,7 @@ const FEZ: Record<IdFuncao, (n: number) => string> = {
   colher: (n) => `colheu ${numero(n)}`,
   galinhas: (n) => `cuidou dos bichos ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
   vender: (n) => `mandou a caminhonete ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
+  fabrica: (n) => `pôs as fábricas para trabalhar ${numero(n)} ${n === 1 ? 'vez' : 'vezes'}`,
 };
 
 /** "Zé colheu 34": o que cada um fez enquanto o jogo esteve fechado. Vazio se não há o que contar. */

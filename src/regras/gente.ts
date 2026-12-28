@@ -16,6 +16,7 @@ import {
   type Gente,
   type IdCultura,
   type IdProduto,
+  type Industria,
   type Lote,
   type Negocio,
   type Produtos,
@@ -54,6 +55,7 @@ import {
 } from '../dados';
 import { alimentarBichos, comMel, curtir, produzir, proximoDosBichos, rendimento } from './bichos';
 import { foraDoUso, frutasDaArvore, ligacao, sobraDaEstrada, type Ligacao } from './campo';
+import { comFama, comServicoNaFila, oQueFazer, proximaFornada, trabalharNasFabricas } from './industria';
 import { duracaoDaCarreta } from './viagem';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { comBonus, precoComum, valorDaVenda, vendasDepois } from './mercado';
@@ -78,9 +80,11 @@ const RECENTE = 3000;
 const NO_QUARTO = LADO_DO_QUARTO * LADO_DO_QUARTO;
 
 /** Quem vende só leva o que passa do limite, de pouco em pouco: ele e quem colhe olham o paiol a cada tarefa. */
-const esperaDe = ({ funcao }: { readonly funcao: Ajudante['funcao'] }) => (funcao === 'vender' || funcao === 'colher' ? DURA : ESPERA);
+const esperaDe = ({ funcao }: { readonly funcao: Ajudante['funcao'] }) => (funcao === 'vender' || funcao === 'colher' || funcao === 'fabrica' ? DURA : ESPERA);
 
 export const casasPorTarefa = ({ nivel }: Ajudante): number => QUADRADOS_POR_TAREFA + nivel;
+/** Quem cuida das fábricas arruma a fila de uma por vez, e com a prática, de mais. */
+export const fabricasPorTarefa = ({ nivel }: Pick<Ajudante, 'nivel'>): number => 1 + nivel;
 
 const preco = (base: number, subida: number, n: number) => Math.round(base * (1 + subida) ** n);
 
@@ -176,7 +180,7 @@ export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento
   const { bichos } = estado;
   const gente = estado.gente ?? SEM_GENTE;
   const haBicho = bichos !== undefined && proximoDosBichos(bichos) <= agora;
-  if (!haBicho && !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
+  if (!haBicho && proximaFornada(estado.industria) > agora && !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
   const conta = new Conta(estado, gente);
   const novo = conta.ate(agora, eventos);
   if (conta.semSalarioDesde !== null) eventos.push({ tipo: 'faltouSalario', desde: comoTempoDeJogo(conta.semSalarioDesde) });
@@ -198,6 +202,7 @@ class Conta {
   private colheuFruta = false;
   private bichos: Bichos | undefined;
   private readonly fora: ReadonlySet<string>;
+  private industria: Industria | undefined;
   private comeram = false;
   private agora = 0;
   private eventos: Evento[] = [];
@@ -227,6 +232,7 @@ class Conta {
     this.galinheiro = estado.galinheiro;
     this.bichos = estado.bichos;
     this.campo = estado.campo;
+    this.industria = estado.industria;
     this.ligada = ligacao(estado.campo?.estradas);
     this.arvores = [...(estado.campo?.arvores ?? [])];
     this.carreta = estado.campo?.viagemDaCarreta ?? null;
@@ -240,7 +246,7 @@ class Conta {
       base,
       area: this.pedacos(base.area),
       tarefa: base.tarefa,
-      pedaco: base.tarefa && base.tarefa.onde !== 'galinheiro' && base.tarefa.onde !== 'porteira' ? this.pedaco(base.tarefa.onde) : null,
+      pedaco: base.tarefa && base.tarefa.onde !== 'galinheiro' && base.tarefa.onde !== 'porteira' && base.tarefa.onde !== 'fabrica' ? this.pedaco(base.tarefa.onde) : null,
       terminaEm: base.terminaEm,
       cursor: base.cursor,
       feito: base.feito,
@@ -257,6 +263,8 @@ class Conta {
       const acaba = proximoDosBichos(this.bichos);
       if (acaba !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, acaba);
     }
+    const sai = proximaFornada(this.industria);
+    if (sai !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, sai);
     for (;;) {
       if (!this.fila.length) break;
       const i = this.fila[0]!;
@@ -267,7 +275,10 @@ class Conta {
       if (this.viagem && this.viagem.saiuEm + segundosDaViagem(this.estado.casa) * 1000 <= t) this.chegarCaminhonete(eventos, false);
       if (this.carreta && this.carreta.saiuEm + duracaoDaCarreta(segundosDaViagem(this.estado.casa) * 1000, this.campo!.carreta!) <= t) this.chegarCaminhonete(eventos, true);
       const fez = this.terminar(i, vivo, t, agora, eventos);
-      if (fez) this.alimentar(t);
+      if (fez) {
+        this.alimentar(t);
+        this.fabricar(t);
+      }
       this.comecar(vivo, t);
       vivo.terminaEm = t + (vivo.tarefa ? (vivo.funcao === 'trator' ? this.duraDoTrator(i) : DURA) : esperaDe(vivo));
       this.descer();
@@ -292,14 +303,53 @@ class Conta {
 
   /** Quem acaba de produzir até `t`, na ordem, e já come de novo. */
   private bichosAte(t: number): void {
-    while (this.bichos) {
-      const quando = proximoDosBichos(this.bichos);
-      if (quando > t) return;
-      this.bichos = produzir(this.bichos, quando, (bicho, numero) => {
+    for (;;) {
+      const sai = proximaFornada(this.industria);
+      const quando = this.bichos ? proximoDosBichos(this.bichos) : Infinity;
+      if (Math.min(sai, quando) > t) return;
+      if (sai < quando) {
+        this.fabricar(sai);
+        continue;
+      }
+      this.bichos = produzir(this.bichos!, quando, (bicho, numero) => {
         if (this.agora - quando <= RECENTE) this.eventos.push({ tipo: 'bichoDeu', bicho, numero });
       });
       this.alimentar(quando);
     }
+  }
+
+  private fabricar(t: number): void {
+    if (!this.industria?.fabricas.length || !this.negocio) return;
+    const depois = trabalharNasFabricas(this.industria, this.negocio.paiol as Record<string, number>, this.cabeNoPaiol, t, (fabrica, receita, quantidade) => {
+      if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade });
+    });
+    if (depois === this.industria) return;
+    this.industria = depois;
+    this.comeram = true;
+    this.guardado = somar(this.negocio.paiol);
+    const sai = proximaFornada(depois);
+    if (sai !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, sai);
+  }
+
+  private haNasFabricas(): boolean {
+    return this.negocio !== undefined && !!this.industria?.fabricas.some((f) => oQueFazer(f, this.negocio!.paiol) !== null);
+  }
+
+  /** Põe na fila o que rende mais, primeiro nas que estão paradas. */
+  private encherAsFilas({ base }: Vivo): number {
+    if (!this.negocio || !this.industria) return 0;
+    let fez = 0;
+    let { fabricas } = this.industria;
+    const ordem = fabricas.map((_, i) => i).sort((a, b) => Number(!!fabricas[a]!.fornada) - Number(!!fabricas[b]!.fornada) || a - b);
+    for (const i of ordem) {
+      if (fez >= fabricasPorTarefa(base)) break;
+      const novo = oQueFazer(fabricas[i]!, this.negocio.paiol);
+      if (!novo) continue;
+      fabricas = fabricas.with(i, comServicoNaFila(fabricas[i]!, novo));
+      fez++;
+    }
+    if (fez) this.industria = { ...this.industria, fabricas };
+    return fez;
   }
 
   private alimentar(t: number): void {
@@ -312,6 +362,7 @@ class Conta {
     this.comeram = true;
     this.guardado = somar(this.negocio.paiol);
     this.ultimaPronta = Math.max(this.ultimaPronta, proximoDosBichos(depois));
+    this.fabricar(t); // a comida que saiu abriu lugar
   }
 
   private pular(agora: number): void {
@@ -464,6 +515,10 @@ class Conta {
       return;
     }
     if (this.moedas < PAGA) return;
+    if (vivo.funcao === 'fabrica') {
+      if (this.haNasFabricas()) vivo.tarefa = { onde: 'fabrica', casas: [] };
+      return;
+    }
     if (vivo.funcao === 'galinhas') {
       if (this.haNosBichos() || this.haNasGalinhas(t)) vivo.tarefa = { onde: 'galinheiro', casas: [] };
       return;
@@ -514,6 +569,7 @@ class Conta {
     let quadrados: EnderecoQuadrado[] | undefined;
     if (tarefa.onde === 'porteira') fez = this.despachar(vivo, t, eventos, agora - t <= RECENTE);
     else if (tarefa.onde === 'galinheiro') fez = this.recolherDosBichos() + this.cuidarDasGalinhas(t);
+    else if (tarefa.onde === 'fabrica') fez = this.encherAsFilas(vivo);
     else if (vivo.pedaco) {
       const { grade, indices } = vivo.pedaco;
       for (const casa of tarefa.casas) {
@@ -692,6 +748,7 @@ class Conta {
       sementes: this.sementes,
       galinheiro: this.galinheiro,
       ...(this.negocio && { negocio: this.negocio }),
+      ...(this.industria && { industria: this.industria }),
       ...(this.bichos && { bichos: this.bichos }),
     };
   }
@@ -742,6 +799,7 @@ class Conta {
     if (carreta) this.carreta = null;
     else this.viagem = null;
     this.moedas += moedas;
+    this.industria = comFama(this.industria, itens, (quanto) => eventos.push({ tipo: 'ganhouFama', quanto }));
     eventos.push({ tipo: 'caminhoneteVoltou', itens, moedas, ...(carreta && { carreta }) });
     if (!this.negocio || experiencia === undefined) return;
     if (pedido) eventos.push({ tipo: 'pedidoPago', experiencia });
@@ -835,6 +893,7 @@ class Conta {
       ...this.estado,
       ...(this.estado.gente && { gente: { ...this.gente, ajudantes } }),
       ...(this.bichos && { bichos: this.bichos }),
+      ...(this.industria && { industria: this.industria }),
       lotes: mudou ? lotes : this.estado.lotes,
       moedas: this.moedas,
       viagem,

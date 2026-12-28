@@ -39,6 +39,8 @@ export const DADOS_DAS_CULTURAS: Readonly<Record<IdCultura, DadosDaCultura>> = {
   abobora: { semente: 45, venda: 97, segundos: 900 },
   trigo: { semente: 60, venda: 132, segundos: 1800 },
   cana: { semente: 85, venda: 185, segundos: 3600 },
+  /** Etapa 6. O que mais rende por toque; torrado, vale bem mais. */
+  cafe: { semente: 110, venda: 255, segundos: 5400 },
 };
 
 /**

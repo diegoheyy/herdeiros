@@ -1,5 +1,6 @@
 import type { IdLugar } from './bichos';
 import type { IndiceDeFiguras } from './figuras';
+import type { IdFabrica } from './industria';
 import type { ChaveQuarto } from './gente';
 import type { Jogo } from './jogo';
 import type { EnderecoLote, EnderecoQuadrado, Ponto } from './medidas';
@@ -58,6 +59,8 @@ export interface Mundo {
   previa(previa: PreviaDeBicho | null): void;
   /** Etapa 5: o que o mapa mostra enquanto se desenha um setor, uma estrada ou um pomar. */
   campo(vista: VistaDoCampo | null): void;
+  /** Leva o mapa até o quadrado. Só quando o jogador pede. */
+  irAteQuadrado(quadrado: EnderecoQuadrado): void;
   /** Afasta o mapa até a fazenda aparecer em setores. */
   verDeLonge(): void;
   destruir(): void;
@@ -76,7 +79,7 @@ export interface VistaDoCampo {
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
 export interface PreviaDeBicho {
-  readonly o: IdLugar | 'colmeia';
+  readonly o: IdLugar | 'colmeia' | IdFabrica;
   readonly quadrado: EnderecoQuadrado;
   readonly serve: boolean;
 }
@@ -117,6 +120,8 @@ export interface Toque {
   readonly ajudante: number | null;
   /** O lugar de bicho ou a caixa debaixo do dedo; no lugar, `quadrado` é o canto do quarto. */
   readonly bicho: { readonly o: IdLugar | 'colmeia' | 'esterqueira'; readonly quadrado: EnderecoQuadrado } | null;
+  /** A fábrica debaixo do dedo, ou o balão dela. */
+  readonly fabrica?: IdFabrica | null;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';

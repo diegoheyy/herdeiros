@@ -1,5 +1,7 @@
 import type {
   IdCultura,
+  IdFabrica,
+  IdFeito,
   IdFerramenta,
   IdMelhoria,
   MotivoDaRecusa,
@@ -28,7 +30,10 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 };
 
 export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho',
-  tomate: 'Tomate', batata: 'Batata', feijao: 'Feijão', morango: 'Morango', abobora: 'Abóbora', trigo: 'Trigo', cana: 'Cana' };
+  tomate: 'Tomate', batata: 'Batata', feijao: 'Feijão', morango: 'Morango', abobora: 'Abóbora', trigo: 'Trigo', cana: 'Cana', cafe: 'Café' };
+export const NOME_DO_FEITO: Record<IdFeito, string> = { farinha: 'Farinha', fuba: 'Fubá', queijo: 'Queijo', acucar: 'Açúcar', geleia: 'Geleia', doce: 'Doce', pao: 'Pão', bolo: 'Bolo', torrado: 'Café torrado' };
+/** Provisórios: quem escolhe é o Diego. */
+export const NOME_DA_FABRICA: Record<IdFabrica, string> = { moinho: 'Moinho', queijaria: 'Queijaria', engenho: 'Engenho', cozinha: 'Cozinha', forno: 'Forno', torrefacao: 'Torrefação' };
 export const NOME_DA_FRUTA = { laranja: 'Laranja', banana: 'Banana' } as const;
 
 const CASAS = ['Barraco', 'Casinha', 'Casa com varanda', 'Sobrado', 'Casarão'];
@@ -79,6 +84,9 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   semEstrada: 'O setor precisa encostar na estrada',
   semTratorLivre: 'Não há trator livre. Compre um.',
   semVeiculo: 'Ainda não há esse veículo',
+  filaCheia: 'A fila está cheia. Tire algo ou espere.',
+  semFabrica: 'Ponha uma fábrica primeiro',
+  semNome: 'Escreva um nome para a marca',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {

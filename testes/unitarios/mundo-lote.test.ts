@@ -34,6 +34,7 @@ function figurasDeMentira() {
     chamarSede: () => {},
     chamarBichos: () => {},
     chamarCampo() {},
+    chamarFabricas() {},
     destruir: () => {},
   };
   return { figuras, pedidos };

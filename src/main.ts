@@ -34,7 +34,7 @@ async function iniciar(): Promise<void> {
     ligarMedidor(document.body, () => `lotes ${lotesDesenhados()} · nível ${nivel()} · versão ${__VERSAO__}`);
   }
 
-  const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true });
+  const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true, etapa6: true });
   const figuras = baixarIndice(); // já vai baixando, enquanto o progresso abre
   const progresso = await abrirProgresso({
     hora,
@@ -74,8 +74,9 @@ async function iniciar(): Promise<void> {
   const esperarOTurno = () => {
     clearTimeout(turno);
     const ajudantes = jogo.estado.gente?.ajudantes;
-    if (!ajudantes?.length || document.visibilityState === 'hidden' || jogo.estado.relogio.pausadoEm !== undefined) return;
-    const em = ajudantes.reduce((menor, a) => Math.min(menor, a.terminaEm), Infinity);
+    const fornada = Math.min(Infinity, ...(jogo.estado.industria?.fabricas ?? []).flatMap((f) => (f.fornada && !f.fornada.pronta ? [f.fornada.terminaEm] : [])));
+    if ((!ajudantes?.length && fornada === Infinity) || document.visibilityState === 'hidden' || jogo.estado.relogio.pausadoEm !== undefined) return;
+    const em = (ajudantes ?? []).reduce((menor, a) => Math.min(menor, a.terminaEm), fornada);
     turno = setTimeout(passarTempo, Math.max(TURNO_MS, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
   };
   jogo.aoMudar(esperarOTurno);

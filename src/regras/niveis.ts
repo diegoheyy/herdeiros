@@ -18,11 +18,11 @@ export function culturasLiberadas({ casa, negocio }: Estado): readonly IdCultura
   return negocio?.licencas.length ? [...daCasa, ...negocio.licencas] : daCasa;
 }
 
-export function ofertaDeLicenca({ negocio, bichos }: Estado, comBichos = false): OfertaDeLicenca | null {
+export function ofertaDeLicenca({ negocio, bichos }: Estado, comBichos = false, comCafe = false): OfertaDeLicenca | null {
   if (!negocio) return null;
   const compradas = negocio.licencas.length;
   const sobra = nivelDe(negocio.experiencia) - 1 - compradas;
-  const culturas = sobra > 0 ? ORDEM_DAS_LICENCAS.filter((c) => !negocio.licencas.includes(c)).slice(0, 2) : [];
+  const culturas = sobra > 0 ? ORDEM_DAS_LICENCAS.filter((c) => (c !== 'cafe' || comCafe) && !negocio.licencas.includes(c)).slice(0, 2) : [];
   // Os bichos vêm um de cada vez, na ordem.
   const proximo = comBichos ? BICHOS.find((b) => !bichos?.licencas.includes(b)) : undefined;
   const bicho = proximo && nivelDe(negocio.experiencia) >= LICENCA_DO_BICHO[proximo].nivel ? proximo : undefined;

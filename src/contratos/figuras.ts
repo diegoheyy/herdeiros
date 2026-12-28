@@ -1,7 +1,8 @@
 import type { Chao } from './lote';
 import { FERRAMENTAS, type IdFerramenta } from './melhorias';
 import type { Ponto } from './medidas';
-import { CULTURAS, CULTURAS_COM_LICENCA, FASES, TODAS_AS_CULTURAS, type FaseDaPlanta, type IdCultura } from './planta';
+import { FABRICAS, type IdFabrica } from './industria';
+import { CULTURAS, CULTURAS_COM_LICENCA, FASES, FEITOS, TODAS_AS_CULTURAS, type FaseDaPlanta, type IdCultura } from './planta';
 import { TRALHAS, type IdTralha } from './tralha';
 
 /**
@@ -77,7 +78,7 @@ export interface Folha {
   /** Vaca, porco, abelha e o que é deles: só se baixa quando há bicho. */
   readonly bichos?: true;
   /** A casa grande, o caminhão e os detalhes (`sede`), ou o descanso dos ajudantes: só se baixa quando a fazenda usa. `campo` é o que é da Etapa 5. */
-  readonly grupo?: 'sede' | 'descanso' | 'campo';
+  readonly grupo?: 'sede' | 'descanso' | 'campo' | 'fabricas';
 }
 
 /** Um pedaço da folha, em pixels dela. */
@@ -247,7 +248,7 @@ export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalh
 export const MOVEIS_DA_SEDE_GRANDE = ['caminhao', 'caminhaoGirando', 'descanso1', 'descanso2', 'descanso3'] as const;
 
 /** O que se vê dentro do cesto. */
-export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana'] as const;
+export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana', ...FEITOS] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 const CENARIO_DOS_BICHOS = ['abrigoCurral', 'abrigoChiqueiro', 'lama', 'cocho', 'cochoCheio', 'colmeia', 'esterqueira', 'alojamento'] as const;
@@ -258,6 +259,7 @@ const CENARIO_DO_CAMPO = [
 ] as const;
 
 export type NomeDaFigura =
+  | `cenario/${IdFabrica | 'pas'}`
   | 'movel/trator'
   | 'movel/carreta'
   /** A estrada do jogador: 16 quadros, o número é a soma de para onde continua (1 = +x, 2 = +y, 4 = -x, 8 = -y). */
@@ -288,17 +290,18 @@ export const FIGURAS_DA_ETAPA_1: readonly NomeDaFigura[] = [
 ];
 
 /** O que a segunda volta acrescenta. Lista à parte enquanto `comecoNovo` está desligado: o jogo de hoje não a exige. */
+const DAS_PRIMEIRAS_ETAPAS = TODAS_AS_CULTURAS.filter((c) => c !== 'cafe');
 export const FIGURAS_DO_COMECO_NOVO: readonly NomeDaFigura[] = [
   ...CENARIO_DO_COMECO_NOVO.map((c) => `cenario/${c}` as const),
   'mao/racao',
   'mao/cestoFundo',
   'mao/cestoFrente',
-  ...[...TODAS_AS_CULTURAS, 'ovo' as const].map((i) => `colheita/${i}` as const),
+  ...[...DAS_PRIMEIRAS_ETAPAS, 'ovo' as const].map((i) => `colheita/${i}` as const),
   'movel/caminhoneteGirando',
 ];
 
 export const FIGURAS_DA_ETAPA_2: readonly NomeDaFigura[] = [
-  ...CULTURAS_COM_LICENCA.flatMap((c) => FASES.map((f) => `planta/${c}/${f}` as const)),
+  ...CULTURAS_COM_LICENCA.filter((c) => c !== 'cafe').flatMap((c) => FASES.map((f) => `planta/${c}/${f}` as const)),
   ...CENARIO_DA_ETAPA_2.map((c) => `cenario/${c}` as const),
 ];
 
@@ -326,6 +329,23 @@ export const FIGURAS_DA_ETAPA_5: readonly NomeDaFigura[] = [
   'colheita/laranja',
   'colheita/banana',
 ];
+
+/** Fábricas, café e o que elas fazem (Etapa 6), em folhas à parte (grupo `fabricas`). */
+export const FIGURAS_DA_ETAPA_6: readonly NomeDaFigura[] = [
+  ...FABRICAS.map((f) => `cenario/${f}` as const),
+  /** As pás do moinho, com o mesmo apoio dele. */
+  'cenario/pas',
+  ...FASES.map((f) => `planta/cafe/${f}` as const),
+  ...(['cafe', ...FEITOS] as const).map((i) => `colheita/${i}` as const),
+];
+
+/** Onde sai a fumaça de cada fábrica, em px do zoom 1 a partir do apoio (o meio dela). O moinho não tem. */
+export const BOCA_DA_FABRICA: Readonly<Partial<Record<IdFabrica, Ponto>>> = {
+  engenho: { x: 100, y: -186 },
+  cozinha: { x: 74, y: -158 },
+  forno: { x: 67, y: -186 },
+  torrefacao: { x: -1, y: -210 },
+};
 
 export interface PecaNoCesto {
   readonly item: ItemDoCesto;

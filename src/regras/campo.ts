@@ -28,6 +28,7 @@ import {
   SEGUNDOS_DA_TAREFA,
 } from '../dados';
 import { ocupados } from './bichos';
+import { quadradosDasFabricas } from './industria';
 import { cabeNoPaiol, somar } from './paiol';
 
 /**
@@ -59,13 +60,15 @@ export const casasDaArvore = ({ x, y }: EnderecoQuadrado): readonly EnderecoQuad
 export const arvoreEm = (arvores: readonly Arvore[], q: EnderecoQuadrado): number =>
   arvores.findIndex((a) => q.x >= a.x && q.x <= a.x + 1 && q.y >= a.y && q.y <= a.y + 1);
 
-/** Onde não se planta: bichos, caixas, estradas e árvores. */
-export function foraDoUso({ bichos, campo }: Pick<Estado, 'bichos' | 'campo'>): ReadonlySet<string> {
+/** Onde não se planta: bichos, caixas, fábricas, estradas e árvores. */
+export function foraDoUso({ bichos, campo, industria }: Pick<Estado, 'bichos' | 'campo' | 'industria'>): ReadonlySet<string> {
   const dosBichos = ocupados(bichos);
-  if (!campo || (!campo.estradas.length && !campo.arvores.length)) return dosBichos;
+  const dasFabricas = quadradosDasFabricas(industria);
+  if (!dasFabricas.length && !campo?.estradas.length && !campo?.arvores.length) return dosBichos;
   const casas = new Set(dosBichos);
-  for (const e of campo.estradas) casas.add(e);
-  for (const a of campo.arvores) for (const c of casasDaArvore(a)) casas.add(chaveDoQuadrado(c));
+  for (const c of dasFabricas) casas.add(chaveDoQuadrado(c));
+  for (const e of campo?.estradas ?? []) casas.add(e);
+  for (const a of campo?.arvores ?? []) for (const c of casasDaArvore(a)) casas.add(chaveDoQuadrado(c));
   return casas;
 }
 

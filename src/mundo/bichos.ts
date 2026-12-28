@@ -1,5 +1,6 @@
 import { Container, Graphics, Text, type Sprite } from 'pixi.js';
 import {
+  LADO_DA_FABRICA,
   LADO_DO_QUARTO,
   direcaoDoPasso,
   loteDoQuadrado,
@@ -352,24 +353,25 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
 
   /** A prévia do que vai ser posto: o chão marcado, o desenho meio apagado e, na abelha, o alcance. */
   function mostrarPrevia(cena: CenaDosBichos): boolean {
-    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite('cenario/colmeia')}` : '';
+    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite(previa.o === 'colmeia' || previa.o === 'curral' || previa.o === 'chiqueiro' ? 'cenario/colmeia' : 'cenario/moinho')}` : '';
     if (chave === previaDesenhada) return false;
     previaDesenhada = chave;
     chao.clear();
     for (const velho of fantasma.removeChildren()) velho.destroy();
     if (!previa) return true;
     const { o, quadrado: q, serve } = previa;
-    const lado = o === 'colmeia' ? 1 : LADO_DO_QUARTO;
+    const eLugar = o === 'curral' || o === 'chiqueiro';
+    const lado = o === 'colmeia' ? 1 : eLugar ? LADO_DO_QUARTO : LADO_DA_FABRICA;
     const cor = serve ? 0x6fa84a : 0xc4483a;
     chao.poly(losango(cena, q.x, q.y, lado, lado)).fill({ color: cor, alpha: 0.4 }).stroke({ color: cor, width: 6 });
     if (o === 'colmeia') {
       const n = ALCANCE_DA_ABELHA * 2 + 1;
       chao.poly(losango(cena, q.x - ALCANCE_DA_ABELHA, q.y - ALCANCE_DA_ABELHA, n, n)).fill({ color: 0xefc65f, alpha: 0.2 }).stroke({ color: 0xd9981c, width: 6 });
     }
-    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : 'cenario/abrigoChiqueiro';
+    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : o === 'chiqueiro' ? 'cenario/abrigoChiqueiro' : (`cenario/${o}` as const);
     const peca = figuras.enfeite(nome);
     if (peca) {
-      const em = o === 'colmeia' ? { x: q.x + 0.5, y: q.y + 0.5 } : { x: q.x + ABRIGO.x, y: q.y + ABRIGO.y };
+      const em = !eLugar ? { x: q.x + lado / 2, y: q.y + lado / 2 } : { x: q.x + ABRIGO.x, y: q.y + ABRIGO.y };
       fantasma.addChild(sprite(peca, cena.naCamada(paraMundo(em)))).alpha = 0.75;
     }
     return true;

@@ -15,7 +15,7 @@ import type { TempoDeJogo } from './tempo';
 /** As que a casa libera. */
 export const CULTURAS = ['alface', 'cenoura', 'milho'] as const;
 /** As que se compram com licença (Etapa 2), na ordem em que são oferecidas. */
-export const CULTURAS_COM_LICENCA = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana'] as const;
+export const CULTURAS_COM_LICENCA = ['tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana', 'cafe'] as const;
 export const TODAS_AS_CULTURAS = [...CULTURAS, ...CULTURAS_COM_LICENCA] as const;
 export type IdCultura = (typeof TODAS_AS_CULTURAS)[number];
 
@@ -31,7 +31,14 @@ export interface Planta {
 }
 
 /** O que cabe no cesto e se vende: as culturas e o que a galinha bota. */
-export const PRODUTOS = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana'] as const;
+/** O que sai das fábricas (Etapa 6). Cada um é também o nome da receita. */
+export const FEITOS = ['farinha', 'fuba', 'queijo', 'acucar', 'geleia', 'doce', 'pao', 'bolo', 'torrado'] as const;
+export type IdFeito = (typeof FEITOS)[number];
+/** Novidade entra no FIM: a procura do dia sai da posição na lista, e não pode mudar para quem já joga. */
+export const PRODUTOS = [
+  ...CULTURAS, 'tomate', 'batata', 'feijao', 'morango', 'abobora', 'trigo', 'cana',
+  'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana', 'cafe', ...FEITOS,
+] as const;
 export type IdProduto = (typeof PRODUTOS)[number];
 
 /** Quantidade por produto. Produto ausente vale zero. */

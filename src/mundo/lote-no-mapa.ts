@@ -496,7 +496,10 @@ export class LoteNoMapa {
     const fase = (aparencia % 10) as FaseDaPlanta;
     const variacao = this.#sorte(S.variacao, indice);
     // Cada pé no seu tempo, senão a horta inteira balança junto.
-    return this.ctx.figuras.peca(`planta/${cultura}/${fase}`, { variacao, ms: ms + variacao * 10_000 });
+    const pedido = { variacao, ms: ms + variacao * 10_000 };
+    // O café está na folha das fábricas, que baixa depois: até lá, a cana guarda o lugar.
+    if (cultura === 'cafe') return this.ctx.figuras.enfeite(`planta/cafe/${fase}`, pedido) ?? this.ctx.figuras.peca(`planta/cana/${fase}`, pedido);
+    return this.ctx.figuras.peca(`planta/${cultura}/${fase}`, pedido);
   }
 
   /** Só as beiras do lote e o meio dele, onde os pedaços se encontram, podem ter cerca. */
