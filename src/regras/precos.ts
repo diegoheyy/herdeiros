@@ -3,6 +3,8 @@ import {
   QUARTOS,
   eEstrada,
   loteDoQuadrado,
+  noQuintalDaCasa,
+  parteDoQuintal,
   loteGuardado,
   lotesDoJogador,
   mesmoLugar,
@@ -55,8 +57,9 @@ export function temOLote(estado: Estado, endereco: EnderecoLote): boolean {
   return loteGuardado(estado, endereco)?.dono ?? false;
 }
 
+/** Terra em que o jogador trabalha e constrói. A estrada não é de ninguém, e o quintal é chão da casa. */
 export function eDoJogador(estado: Estado, quadrado: EnderecoQuadrado): boolean {
-  if (eEstrada(quadrado)) return false;
+  if (eEstrada(quadrado) || noQuintalDaCasa(quadrado)) return false;
   const quarto = quartoDoQuadrado(quadrado);
   return temOLote(estado, loteDoQuadrado(quadrado)) && (quarto === null || estado.quartos[quarto]);
 }
@@ -95,7 +98,8 @@ export function precoDoLote(estado: Estado, endereco: EnderecoLote): number | nu
   if (mesmoLugar(endereco, LOTE_DA_SEDE) || temOLote(estado, endereco) || !temTodosOsQuartos(estado)) return null;
   if (!vizinhosDoLote(endereco).some((vizinho) => temOLote(estado, vizinho))) return null;
   const parte = (lotesDoJogador(estado).length + FOLGA_DO_COMECO) / (1 + FOLGA_DO_COMECO);
-  return redondo(PRECO_DO_SEGUNDO_LOTE * parte ** SUBIDA_DO_LOTE);
+  // Do lote que já tem um pedaço no quintal da casa, paga-se só o resto.
+  return redondo(PRECO_DO_SEGUNDO_LOTE * parte ** SUBIDA_DO_LOTE * (1 - parteDoQuintal(endereco)));
 }
 
 export function precoDaMelhoria(estado: Estado, melhoria: IdMelhoria): number | null {

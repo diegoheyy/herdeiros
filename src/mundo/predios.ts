@@ -1,21 +1,22 @@
 import { Text, type Sprite } from 'pixi.js';
 import { LADO_DO_LOTE, LADO_DO_PREDIO, LOTE_DA_SEDE, PREDIOS, loteDoQuadrado, paraMundo, type EnderecoLote, type Estado, type IdPredio, type Ponto } from '../contratos';
+import { aqui } from './arrumacao';
 import type { Efeitos } from './efeitos';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { erguer } from './obras';
-import { ALOJAMENTO, ESTERQUEIRA, PAIOL, pecaDoPredio, type VidaNaSede } from './sede';
+import { pecaDoPredio, type VidaNaSede } from './sede';
 
 /**
  * OS PRÉDIOS DA CASA QUE MUDARAM DE LUGAR. Enquanto está no lugar de nascença, quem desenha é `sede.ts`; fora dele,
  * o prédio entra na ordem do lote em que está, como as fábricas.
  */
-const NASCENCA: Readonly<Record<IdPredio, Ponto>> = { paiol: PAIOL, alojamento: ALOJAMENTO, esterqueira: ESTERQUEIRA };
+const nascenca = (predio: IdPredio): Ponto => (predio === 'alojamento' ? aqui.casinhas[0]! : aqui[predio]);
 
 /** O pé do prédio, contado do canto do lote da casa, esteja onde estiver. */
 export function ondeFica(estado: Estado, predio: IdPredio): Ponto {
   const canto = estado.sede?.predios[predio];
-  if (!canto) return NASCENCA[predio];
+  if (!canto) return nascenca(predio);
   return { x: canto.x + LADO_DO_PREDIO / 2 - LOTE_DA_SEDE.x * LADO_DO_LOTE, y: canto.y + LADO_DO_PREDIO / 2 - LOTE_DA_SEDE.y * LADO_DO_LOTE };
 }
 

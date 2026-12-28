@@ -54,7 +54,7 @@ describe('etapa 5 na fazenda de verdade', () => {
       expect(b.area.length ? b.area : ['0,0:0', '0,0:1', '0,0:2', '0,0:3']).toEqual(a.area.length ? a.area : ['0,0:0', '0,0:1', '0,0:2', '0,0:3']);
     });
     const salvo = empacotar(novo, 1, FORMATO_ATUAL);
-    expect(salvo.versao).toBe(10);
+    expect(salvo.versao).toBe(11);
     expect(desempacotar(JSON.parse(JSON.stringify(salvo)), FORMATO_ATUAL)).toEqual(novo);
   });
 

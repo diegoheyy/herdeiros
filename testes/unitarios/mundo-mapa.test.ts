@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { doMundo, loteDoQuadrado, paraMundo } from '../../src/contratos';
 import { CameraDoMapa, ZOOM_MAXIMO, ZOOM_MINIMO, lotesVisiveis } from '../../src/mundo/camera';
-import { GALINHAS, QUINTAL, ondeAnda } from '../../src/mundo/galinhas';
+import { DO_GALINHEIRO, PRACA } from '../../src/mundo/arrumacao';
+import { GALINHAS, ondeAnda } from '../../src/mundo/galinhas';
+
+const { ninho, cocho, terreiro } = DO_GALINHEIRO;
+const { x: gx, y: gy } = PRACA.galinheiro;
 import { precoCurto } from '../../src/mundo/miudezas';
 
 function camera(largura = 390, altura = 844): CameraDoMapa {
@@ -80,9 +84,9 @@ describe('galinhas', () => {
     for (let ms = 0; ms < 60_000; ms += 130) {
       const onde = Array.from({ length: GALINHAS }, (_, g) => ondeAnda(g, ms, situacoes[(g + Math.floor(ms / 9000)) % 3]).lugar);
       for (const [i, a] of onde.entries()) {
-        expect(Math.hypot(a.x - 7, a.y - 5)).toBeGreaterThan(0.7); // ninho
-        expect(a.x > 8.7 && a.x < 10.3 && a.y > 5.2 && a.y < 6).toBe(false); // cocho
-        expect(a.y).toBeGreaterThan(4.5); // galinheiro
+        expect(Math.hypot(a.x - gx - ninho.x, a.y - gy - ninho.y)).toBeGreaterThan(0.7); // ninho
+        expect(Math.abs(a.x - gx - cocho.x) < 0.8 && Math.abs(a.y - gy - cocho.y) < 0.4).toBe(false); // cocho
+        expect(a.y).toBeGreaterThan(gy + 1.5); // galinheiro
         for (const b of onde.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.2);
       }
     }
@@ -94,8 +98,8 @@ describe('galinhas', () => {
       for (let ms = 100; ms < 120_000; ms += 100) {
         const { lugar } = ondeAnda(g, ms);
         expect(Math.hypot(lugar.x - antes.x, lugar.y - antes.y)).toBeLessThan(0.3);
-        expect(lugar.x).toBeGreaterThanOrEqual(QUINTAL.x);
-        expect(lugar.x).toBeLessThanOrEqual(QUINTAL.x + QUINTAL.largura);
+        expect(lugar.x).toBeGreaterThanOrEqual(gx + terreiro.x);
+        expect(lugar.x).toBeLessThanOrEqual(gx + terreiro.x + terreiro.largura);
         antes = lugar;
       }
     }
