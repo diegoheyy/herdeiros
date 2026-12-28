@@ -135,6 +135,8 @@ export type MotivoDaRecusa =
   | 'semAjudanteLivre'
   | 'semTratorLivre'
   | 'semEstrada'
-  | 'semVeiculo';
+  | 'semVeiculo'
+  /** A estrada abre quando a fazenda cresce. */
+  | 'faltaLote';
 
 export type TipoDeEvento = Evento['tipo'];

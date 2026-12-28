@@ -1,6 +1,8 @@
 import type { IdArvore } from '../contratos';
 
 /** CAMPO (Etapa 5). Preços altos sobem por potência: n é quantos já tem. */
+/** A primeira estrada abre com a fazenda deste tamanho. */
+export const LOTES_PARA_A_ESTRADA = 9;
 export const PRECO_DA_ESTRADA = 40;
 /** Quanto a mais sai da colheita de um setor encostado na estrada: perto da sede o máximo, longe o mínimo. */
 export const BONUS_DA_ESTRADA = { maximo: 40, minimo: 20, perto: 12, longe: 90 } as const;
@@ -13,7 +15,7 @@ export const DADOS_DAS_ARVORES: Readonly<Record<IdArvore, { readonly muda: numbe
   banana: { muda: 2600, crescer: 1800, cada: 900, frutas: 10, venda: 170 },
 };
 
-export const PRECO_DO_TRATOR = 9000;
+export const PRECO_DO_TRATOR = 16000;
 export const PRECO_DO_NIVEL_DO_TRATOR = 3000;
 /** Quadrados por tarefa: colhe e já planta cada um. */
 export const QUADRADOS_DO_TRATOR = 24;

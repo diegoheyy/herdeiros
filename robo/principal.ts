@@ -4,6 +4,7 @@ import { desempacotar } from '../src/salvar/formato';
 import { CULTURAS } from '../src/contratos';
 import { CRIACOES, SITUACOES, comparar, compararCriacao } from './momentos';
 import { PERFIS } from './perfis';
+import { medirCampo } from './campo';
 import {
   LINHAS_BICHOS,
   PARTIDAS_BICHOS,
@@ -36,6 +37,10 @@ import {
 const linha = (nome: string, ...colunas: string[]) =>
   console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
 
+if (process.argv.includes('campo')) {
+  medirCampo();
+  process.exit(0);
+}
 const soBichos = process.argv.includes('bichos');
 if (soBichos) {
   console.log(`\nETAPA 4, bichos: valor do meio de ${PARTIDAS_BICHOS} partidas\n`);

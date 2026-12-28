@@ -56,7 +56,7 @@ describe('progresso salvo', () => {
     const naV8 = desempacotar(antigo, FORMATO_V9_DE_MENTIRA);
     expect(naV8).toEqual(naHoje);
     const regravado = empacotar(naV8, COMECO, FORMATO_V9_DE_MENTIRA);
-    expect(regravado).toMatchObject({ versao: 8, cabecalho: { cofre: { moedas: naHoje.moedas } } });
+    expect(regravado).toMatchObject({ versao: 9, cabecalho: { cofre: { moedas: naHoje.moedas } } });
     expect(desempacotar(regravado, FORMATO_V9_DE_MENTIRA)).toEqual(naHoje);
   });
 

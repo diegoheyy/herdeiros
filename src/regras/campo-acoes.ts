@@ -1,6 +1,7 @@
 import {
   CORES_DE_SETOR,
   LADO_DO_QUARTO,
+  lotesDoJogador,
   abrirChave,
   comoTempoDeJogo,
   eEstrada,
@@ -24,6 +25,7 @@ import {
 } from '../contratos';
 import {
   CRIACAO,
+  LOTES_PARA_A_ESTRADA,
   DADOS_DAS_ARVORES,
   DADOS_DAS_CULTURAS,
   POTENCIA,
@@ -193,33 +195,35 @@ export function executarCampo(estado: Estado, acao: AcaoDoCampo, eventos: Evento
     case 'escolherNoSetor': {
       const setor = campo.setores.find((s) => s.id === acao.setor);
       if (!setor || setor.tipo === 'pasto') return estado;
-      const gente = estado.gente?.ajudantes ?? [];
-      const meus = gente.flatMap((a, i) => (a.setor === setor.id && a.funcao && a.funcao !== 'trator' ? [i] : []));
-      const livres = gente.flatMap((a, i) => (a.funcao === null ? [i] : []));
-      // Um para colher e um para plantar a cada dois quartos; no pomar basta um para colher.
-      const pares = Math.max(1, Math.ceil(setor.quartos.length / 2));
-      const quer: IdFuncao[] = setor.tipo === 'pomar' ? ['colher'] : [];
-      if (setor.tipo === 'horta') {
-        const sujo = setor.quartos.some((quarto) => {
-          const { x, y } = abrirChave(quarto);
-          return Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => estado.lotes[`${x},${y}`]?.quadrados[indiceNoLote(quadradoDoQuarto(quarto, i))]).some((q) => q && (q.chao !== 'preparado' || q.tralha));
-        });
-        if (sujo) quer.push('limpar');
-        for (let i = 0; i < pares; i++) quer.push('colher', 'plantar');
-      }
-      const equipe = [...meus, ...livres].slice(0, Math.max(quer.length, meus.length));
-      if (!equipe.length) return recusar('semAjudanteLivre');
-      let novo = estado;
-      equipe.forEach((i, n) => {
-        const funcao = quer[n] ?? quer[quer.length - 2 + ((n - quer.length) % 2)] ?? quer[0]!;
-        const a = gente[i]!;
-        if (a.funcao === funcao && a.setor === setor.id && a.cultura === setor.cultura) return;
-        novo = comServico(novo, i, { funcao, setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, acao.em);
+      // Conta quem já cobre estes quartos, mesmo de outro setor, e só mexe no que falta: nunca tira o único que faz um serviço.
+      const cobre = (a: Ajudante) => a.setor === setor.id || a.area.some((q) => setor.quartos.includes(q));
+      const sujo = setor.tipo === 'horta' && setor.quartos.some((quarto) => {
+        const { x, y } = abrirChave(quarto);
+        return Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => estado.lotes[`${x},${y}`]?.quadrados[indiceNoLote(quadradoDoQuarto(quarto, i))]).some((q) => q && (q.chao !== 'preparado' || q.tralha));
       });
-      return novo;
+      const quer: IdFuncao[] = setor.tipo === 'pomar' ? ['colher'] : ['colher', 'plantar', ...(sujo ? (['limpar'] as const) : [])];
+      const dobro = setor.tipo === 'horta' && setor.quartos.length > 2;
+      let novo = estado;
+      let mudou = false;
+      const por = (i: number, funcao: IdFuncao) => {
+        novo = comServico(novo, i, { funcao, setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, acao.em);
+        mudou = true;
+      };
+      const quantos = (funcao: IdFuncao) => (novo.gente?.ajudantes ?? []).filter((a) => cobre(a) && (a.funcao === funcao || a.funcao === 'trator')).length;
+      const livre = () => (novo.gente?.ajudantes ?? []).findIndex((a) => a.funcao === null);
+      for (const funcao of [...quer, ...(dobro ? (['colher', 'plantar'] as const) : [])]) {
+        const precisa = quer.includes(funcao) && !quantos(funcao) ? 1 : dobro && quantos(funcao) < 2 ? 1 : 0;
+        if (!precisa) continue;
+        let i = livre();
+        // Sem parado: troca um dos dois do próprio setor que fazem a mesma coisa.
+        if (i < 0) i = (novo.gente?.ajudantes ?? []).findIndex((a) => a.setor === setor.id && a.funcao !== null && a.funcao !== funcao && a.funcao !== 'trator' && quantos(a.funcao) > 1);
+        if (i >= 0) por(i, funcao);
+      }
+      return mudou ? novo : recusar('semAjudanteLivre');
     }
 
     case 'abrirEstrada': {
+      if (!campo.estradas.length && lotesDoJogador(estado).length < LOTES_PARA_A_ESTRADA) return recusar('faltaLote');
       const previa = previaDaEstrada(estado, acao.alvos);
       if (!previa.quadrados.length) return estado;
       const rascunho = new Rascunho(estado);
