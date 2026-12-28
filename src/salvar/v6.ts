@@ -1,4 +1,7 @@
 import {
+  LETRAS_DO_NOME,
+  NOMES_DOS_AJUDANTES,
+  limparNome,
   BICHOS,
   CHAOS,
   PRODUTOS_DOS_BICHOS,
@@ -107,8 +110,14 @@ export const FORMATO_V6: FormatoDeProgresso = {
     2: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     3: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     4: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
-    // A pausa nasce desligada: nada do que estava guardado muda.
-    5: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
+    // A pausa nasce desligada, e o nome trocado, vazio.
+    // Quem já tinha passado dos oito aparecia como "Ajudante 9": continua com esse nome.
+    5: ({ cabecalho, lotes }) => {
+      const { gente, ...resto } = cabecalho as { gente?: { ajudantes?: unknown } };
+      if (!gente || !Array.isArray(gente.ajudantes)) return { cabecalho, lotes };
+      const ajudantes = gente.ajudantes.map((a: object, i) => (i < NOMES_DOS_AJUDANTES.length ? a : { ...a, nome: `Ajudante ${i + 1}` }));
+      return { cabecalho: { ...resto, gente: { ...gente, ajudantes } }, lotes };
+    },
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV6 {
@@ -334,7 +343,10 @@ function abrirAjudante(salvo: unknown): Ajudante {
   const tarefa = a['tarefa'] === null ? null : objeto(a['tarefa'], 'tarefa');
   const quarto = (valor: unknown): ChaveQuarto =>
     typeof valor === 'string' && /^-?\d+,-?\d+:[0-3]$/.test(valor) ? (valor as ChaveQuarto) : falhar('quarto');
+  const nome = a['nome'];
+  if (nome !== undefined && (typeof nome !== 'string' || !nome || limparNome(nome) !== nome || Array.from(nome).length > LETRAS_DO_NOME)) falhar('nome');
   return {
+    ...(typeof nome === 'string' && { nome }),
     funcao: a['funcao'] === null ? null : umDe(FUNCOES, a['funcao'], 'ajudante'),
     cultura: umDe(TODAS_AS_CULTURAS, a['cultura'], 'ajudante'),
     area: lista(a['area'], 'area').map(quarto),

@@ -51,7 +51,7 @@ export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
   const linhas = ajudantes.map((a, i) =>
     linha(
       a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
-      nomeDoAjudante(i),
+      nomeDoAjudante(o.estado, i),
       oQueFaz(a, o.estado, o.regras),
       el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
     ),
@@ -130,7 +130,12 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       ? linha('melhorar', 'Mais depressa', 'Já está no máximo', el('span', { class: 'completo' }, 'Pronto'))
       : linha('melhorar', a.nivel ? `Mais depressa · nível ${a.nivel}` : 'Mais depressa', 'Faz um quadrado a mais de cada vez', botaoDePreco(preco, 'Melhorar a pressa', o, () => o.aoAcelerar(i))),
   );
-  return moldura(nomeDoAjudante(i), o, ...partes);
+  const painel = moldura(nomeDoAjudante(o.estado, i), o, ...partes);
+  // O lápis fica ao lado do nome.
+  painel.querySelector('h2')!.after(
+    el('button', { type: 'button', class: 'lapis', id: 'trocar-nome', 'data-foco': 'nome', 'aria-label': 'Trocar o nome', title: 'Trocar o nome', aoClicar: () => o.aoRenomear(i) }, icone('lapis')),
+  );
+  return painel;
 }
 
 export interface OpcoesDaGenteNaTela {
@@ -183,7 +188,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     },
     comecar(i: number): void {
       quem = i;
-      texto.textContent = `Arraste o dedo pela terra onde ${nomeDoAjudante(i)} vai trabalhar.`;
+      texto.textContent = `Arraste o dedo pela terra onde ${nomeDoAjudante(o.jogo.estado, i)} vai trabalhar.`;
       cartao.hidden = false;
       o.mundo.pintar({ ajudante: i, aoPassar });
       o.aoMudarPintura();
@@ -217,7 +222,7 @@ export function resumoDaVolta(antes: Estado, depois: Estado, eventos: readonly E
       : [];
   const fez = (depois.gente?.ajudantes ?? []).flatMap((a, i) => {
     const n = a.feito - (antes.gente?.ajudantes[i]?.feito ?? a.feito);
-    return n > 0 && a.funcao ? [`${nomeDoAjudante(i)} ${FEZ[a.funcao](n)}`] : [];
+    return n > 0 && a.funcao ? [`${nomeDoAjudante(depois, i)} ${FEZ[a.funcao](n)}`] : [];
   });
   return [...parou, ...fez];
 }

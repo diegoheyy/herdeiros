@@ -120,7 +120,7 @@ export function montarAreas() {
           mudou = true;
         }
         if (d.forca === 0) return;
-        const chave = `${o.ancora}|${a.area.join(' ')}`;
+        const chave = `${o.ancora}|${a.area.join(' ')}|${o.nome(i)}`;
         if (chave !== d.chave) {
           d.chave = chave;
           desenhar(d, i, a, o);

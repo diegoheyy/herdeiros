@@ -15,7 +15,10 @@ test('pausar para o relógio, continua depois de reabrir, e agir lembra da pausa
   // O botão cabe ao lado do menu, sem encostar no cesto.
   const [cesto, pausar, menu] = await Promise.all(['#cesto', '#pausar', '#abrir-menu'].map(async (id) => (await page.locator(id).boundingBox())!));
   expect(cesto!.x + cesto!.width).toBeLessThanOrEqual(pausar!.x);
-  expect(pausar!.x + pausar!.width).toBeLessThanOrEqual(menu!.x);
+  // Deitado, a pausa fica embaixo do menu; nas outras telas, ao lado.
+  const deitado = test.info().project.name.includes('deitado');
+  if (deitado) expect(pausar!.y).toBeGreaterThanOrEqual(menu!.y + menu!.height);
+  else expect(pausar!.x + pausar!.width).toBeLessThanOrEqual(menu!.x);
 
   await page.evaluate(() => window.herdeiros.salvamento.salvarAgora());
   await abrir(page);

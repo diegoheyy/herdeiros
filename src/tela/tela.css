@@ -347,7 +347,24 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .pausado.chama { animation: chama 0.5s ease-out 2; }
 @keyframes chama { 50% { transform: scale(1.08); } }
 canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
-@media (max-width: 379px) { .redondo { width: 44px; height: 44px; } }
-@media (orientation: landscape) and (max-height: 560px) {
-  .avisos { right: calc(max(var(--folga), env(safe-area-inset-right)) + 108px); width: min(330px, 100vw - 420px); }
+@media (max-width: 379px) {
+  .redondo { width: 44px; height: 44px; }
+  .topo { gap: 4px; }
+  .tela .conta { gap: 4px; padding: 0 8px 0 5px; }
 }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Deitado, o botão vai para baixo do menu: ao lado, empurrava os cartões para cima da terra. */
+  #pausar { position: fixed; right: max(var(--folga), env(safe-area-inset-right)); top: calc(max(var(--folga), env(safe-area-inset-top)) + 52px); }
+  #pausar + #abrir-menu { margin-left: auto; }
+}
+
+/* Nome: corta com reticências onde não couber, e o campo fica no alto, longe do teclado. */
+.painel header h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.painel header .lapis { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0 auto 0 6px; padding: 0; border: 0; background: none; }
+.lapis .icone { width: 24px; height: 24px; }
+.ganho strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.renomear-lugar { position: fixed; z-index: 8; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+#renomear { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(360px, 100%); padding: 10px; pointer-events: auto; }
+#renomear label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+#renomear input { grid-column: 1 / -1; min-width: 0; padding: 8px 10px; border: 2.5px solid var(--traco); border-radius: 12px; background: #fff; color: var(--traco); font: 700 17px/1.3 inherit; font-size: 17px; }
+.tela #renomear button { min-height: 44px; }

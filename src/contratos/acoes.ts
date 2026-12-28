@@ -84,7 +84,9 @@ export type Acao =
   | AcaoSimples<'passarTempo'>
   /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */
   | AcaoSimples<'pausar'>
-  | AcaoSimples<'continuar'>;
+  | AcaoSimples<'continuar'>
+  /** Nome vazio volta ao de nascença. */
+  | (AcaoSimples<'renomear'> & { readonly ajudante: number; readonly nome: string });
 
 export type TipoDeAcao = Acao['tipo'];
 

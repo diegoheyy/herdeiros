@@ -489,7 +489,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       pintando: pintura?.ajudante ?? null,
       vendo: [areaDoPainel, areaApontada],
       zoom: camera.zoom,
-      nome: nomeDoAjudante,
+      nome: (i) => nomeDoAjudante(jogo.estado, i),
       lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
       naCamada: (p) => naCamada(paraMundo(p)),
       aVista: (p) => {

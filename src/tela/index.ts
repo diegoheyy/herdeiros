@@ -28,6 +28,7 @@ import { type IdMelhoria,
   type Toque,
 } from '../contratos';
 import { tocarSom } from '../som';
+import { criarRenomeio } from './nome';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto } from './contas';
@@ -145,6 +146,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const botaoVender = el('button', { type: 'button', class: 'acao vender papel', id: 'vender', title: 'Vender (V)', aoClicar: () => vender() }, icone('caminhonete'), nomeDaVenda, ganhoDaVenda, setaDaVenda);
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
+  const renomear = el('div', { class: 'renomear-lugar' });
   const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
   const lugarDoPainel = el('div', { class: 'lugar-do-painel' });
 
@@ -154,6 +156,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     barra,
     el('div', { class: 'avisos' }, faixaDaPausa, recado, versaoNova),
     el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas),
+    renomear,
   );
   // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
   for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
@@ -656,6 +659,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: colmeia! } : { tipo: 'venderLugar', em: hora(), lugar: posto });
           responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
         },
+        aoRenomear: (ajudante) => renomeio.abrir(ajudante),
         aoPintar: (ajudante) => {
           abrirPainel(null);
           sementesAbertas = false;
@@ -753,6 +757,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let abaDaVez: Aba = 'ferramentas';
 
   function abrirPainel(novo: Assunto | null): void {
+    renomeio.fechar();
     if (novo) {
       pintura.parar();
       colocacao.parar();
@@ -771,6 +776,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     return jogo.executar(acao);
   }
 
+  const renomeio = criarRenomeio({ onde: renomear, jogo, aoSalvar: (ajudante, nome) => void fazer({ tipo: 'renomear', em: hora(), ajudante, nome }) });
   const emPausa = () => jogo.estado.relogio.pausadoEm !== undefined;
 
   function mostrarPausa(): void {
@@ -814,7 +820,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (acao.tipo === 'contratar') {
       abrirPainel(null);
-      responder(`${nomeDoAjudante(jogo.estado.gente!.ajudantes.length - 1)} vem chegando pela estrada.`);
+      responder(`${nomeDoAjudante(jogo.estado, jogo.estado.gente!.ajudantes.length - 1)} vem chegando pela estrada.`);
     }
     if (acao.tipo === 'melhorarAlojamento') {
       abrirPainel(null);
@@ -1093,7 +1099,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // ---------------------------------------------------------------- teclado
   function aoApertarTecla(e: KeyboardEvent): void {
     if (e.altKey || e.repeat || menu.aberto) return;
-    if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) return;
+    // Escrevendo o nome, nenhuma tecla é atalho.
+    if (e.target instanceof HTMLElement && e.target.matches('input, textarea, #renomear *')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.shiftKey || e.key.toLowerCase() !== 'z') return;
       e.preventDefault();

@@ -1,4 +1,6 @@
 import {
+  limparNome,
+  nomeOriginal,
   LOTE_DA_SEDE,
   PRODUTOS,
   chaveDoLote,
@@ -256,6 +258,17 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         eventos.push({ tipo: 'melhorouCasa', nivel, custo });
         return { ...estado, moedas: estado.moedas - custo, casa: nivel };
+      }
+
+      case 'renomear': {
+        const gente = estado.gente;
+        const atual = gente?.ajudantes[acao.ajudante];
+        if (!gente || !atual) return estado;
+        const limpo = limparNome(acao.nome);
+        const nome = limpo === nomeOriginal(estado.semente, acao.ajudante) ? '' : limpo;
+        if (nome === (atual.nome ?? '')) return estado;
+        const { nome: _velho, ...resto } = atual;
+        return { ...estado, gente: { ...gente, ajudantes: gente.ajudantes.map((a, i) => (i === acao.ajudante ? (nome ? { ...resto, nome } : resto) : a)) } };
       }
 
       case 'contratar': {
