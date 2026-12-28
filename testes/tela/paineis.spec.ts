@@ -58,10 +58,10 @@ test('em todas as abas das melhorias o último botão se alcança e se toca', as
   await cheia(page);
   await page.locator('#melhorar').click();
   const abas = page.locator('#painel [role="tab"]');
-  await expect(abas).toHaveText(['Ferramentas', 'Casa', 'Gente', 'Licenças']);
+  await expect(abas).toHaveText(['Ferramentas', 'Casa', 'Gente', 'Licenças', 'Campo']);
   await expect(abas.first()).toHaveAttribute('aria-selected', 'true');
   const titulo = (await page.locator('#painel h2').boundingBox())!.y;
-  for (const nome of ['Ferramentas', 'Casa', 'Gente', 'Licenças']) {
+  for (const nome of ['Ferramentas', 'Casa', 'Gente', 'Licenças', 'Campo']) {
     await page.getByRole('tab', { name: new RegExp(`^${nome}`) }).click();
     await ultimoAlcancado(page, hasTouch);
     if (FOTOS && nome === 'Gente') await page.screenshot({ path: `${FOTOS}/abas-${test.info().project.name}.png` });

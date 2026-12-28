@@ -71,7 +71,8 @@ const agora = (o: OpcoesDoPainel) => tempoDeJogo(o.estado.relogio, o.hora());
 export function linhasDoCampo(o: OpcoesDoPainel): HTMLElement[] {
   const campo = o.estado.campo;
   const s = o.regras.situacaoDoCampo(o.estado);
-  if (!campo || !s) return [];
+  // Fazenda de um lote e sem ajudante ainda não precisa mandar em áreas.
+  if (!campo || !s || (!o.estado.gente && !campo.setores.length && Object.keys(o.estado.lotes).length < 2)) return [];
   const linhas: HTMLElement[] = [];
 
   if (campo.setores.length) linhas.push(linha('setor', 'Fazenda em setores', 'Veja de longe e toque num setor', botao('Ver de longe', 'longe', o.campo.verDeLonge, true)));

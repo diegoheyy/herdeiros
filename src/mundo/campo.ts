@@ -246,15 +246,19 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   }
 
   let marcado = '';
+  let paineis: readonly (PainelDoSetor | null)[] = [];
+  let contados: readonly Setor[] | null = null;
+  let contadoEm = 0;
   function porMarcas(estado: Estado, cena: CenaDoCampo): boolean {
     const longe = cena.zoom < ZOOM_DE_LONGE;
     const setores = estado.campo?.setores ?? [];
-    const paineis = longe ? setores.map((s) => cena.painel(s.id)) : [];
+    // A conta de cada setor é cara numa fazenda grande: uma vez por segundo basta para o sinal de parado.
+    if (longe && (cena.t - contadoEm > 1000 || contados !== setores)) [contadoEm, contados, paineis] = [cena.t, setores, setores.map((s) => cena.painel(s.id))];
     const chave = JSON.stringify([
       cena.ancora,
       longe ? Math.round(cena.zoom * 100) : 0,
       longe || vista?.setores ? setores.map((s) => [s.id, s.cor, s.nome, s.cultura, s.quartos]) : 0,
-      paineis.map((p) => p && [PARADO.has(p.gargalo), figuras.enfeite('colheita/alface') !== null]),
+      (longe ? paineis : []).map((p) => p && [PARADO.has(p.gargalo), figuras.enfeite('colheita/alface') !== null]),
       vista?.marcas ?? 0,
     ]);
     if (chave === marcado) return false;

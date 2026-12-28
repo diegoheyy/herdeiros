@@ -35,8 +35,8 @@ interface Novidade {
 
 const CICLO_MS = 1600;
 
-/** Já passou do começo: mais de um lote, casa aumentada ou gente trabalhando. */
-export const jaAdiantada = (e: Estado): boolean => Object.keys(e.lotes).length > 1 || e.casa > 1 || Boolean(e.gente?.ajudantes.some((a) => a.funcao !== null));
+/** Já passou do começo: mais de um lote ou gente trabalhando. */
+export const jaAdiantada = (e: Estado): boolean => Object.keys(e.lotes).length > 1 || Boolean(e.gente?.ajudantes.some((a) => a.funcao !== null));
 /** As da Etapa 5: estas uma fazenda adiantada também vê, que são novas para ela. */
 type DaEtapa5 = 'longe' | 'estrada' | 'trator' | 'motorista' | 'pomar' | 'carreta' | 'curral';
 
