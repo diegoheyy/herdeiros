@@ -73,13 +73,14 @@ export const PRACA: Arrumacao = {
     { ...p(6.6, 2.2), ...canteiro(0) },
     { ...p(10.4, -1), ...canteiro(1) },
     { ...p(6.8, 11.5), ...canteiro(2) },
-    { ...p(9.9, 7.4), ...canteiro(1) },
     { ...p(11.1, 1), ...arvore(0.8) },
   ],
 };
 
-/** O que guarda o lugar da casinha e do detalhe que ainda não chegaram. */
+/** O que guarda o lugar do que ainda não chegou. */
 export const GUARDA_DA_CASINHA: readonly Enfeite[] = [canteiro(0), arvore(0.7), canteiro(1), canteiro(2), arvore(0.7), canteiro(0)];
+export const GUARDA_DO_QUADRO = canteiro(1);
+export const GUARDA_DO_PAIOL = arvore(0.9);
 export const GUARDA_DO_DETALHE: Readonly<Record<number, Enfeite>> = { 5: arvore(1) };
 
 /** O pátio de máquinas: só chão. Quem estaciona ali são os tratores e a carreta. */

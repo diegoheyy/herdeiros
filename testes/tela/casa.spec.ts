@@ -68,8 +68,8 @@ test('fazenda nova já tem o quintal inteiro, e tocar nele é tocar em casa, nã
   await abrir(page);
   await comProgresso(page, { quartos: [true, true, true, true], casa: 3, moedas: 50 });
   await page.clock.setFixedTime(Date.now());
-  // O terreiro das galinhas, no chão do lote (1, -1), que ainda não é dele.
-  const em = { x: 13, y: -11 };
+  // O pátio das máquinas, no chão do lote (1, -1), que ainda não é dele.
+  const em = { x: 14, y: -5 };
   await page.evaluate((q) => window.herdeiros.mundo.irAteQuadrado(q), em);
   await doisQuadros(page);
   const p = await page.evaluate((q) => window.herdeiros.mundo.pontoNaTela(q), em);
@@ -77,7 +77,7 @@ test('fazenda nova já tem o quintal inteiro, e tocar nele é tocar em casa, nã
   else await page.mouse.click(p.x, p.y);
   await doisQuadros(page);
   await expect(page.locator('#painel')).toBeHidden();
-  expect(await page.evaluate(() => window.herdeiros.regras.eDoJogador(window.herdeiros.jogo.estado, { x: 13, y: -11 }))).toBe(false);
+  expect(await page.evaluate(() => window.herdeiros.regras.eDoJogador(window.herdeiros.jogo.estado, { x: 14, y: -5 }))).toBe(false);
   await foto(page, 'quintal-novo');
 });
 
@@ -92,7 +92,7 @@ test('a fazenda do Diego abre com a praça, recebe as moedas de volta, e casinha
   await naSede(page);
   const estado = () => page.evaluate(() => { const { moedas, sede, gente, casa } = window.herdeiros.jogo.estado; return { moedas, sede, alojamento: gente!.alojamento, casa }; });
   const antes = await estado();
-  expect(antes.moedas).toBeGreaterThanOrEqual(147_300);
+  expect(antes.moedas).toBeGreaterThan(147_000); // já com um ou outro salário pago
   expect(antes.sede).toEqual({ quintal: [], predios: {} });
   await foto(page, 'praca');
 

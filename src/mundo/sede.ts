@@ -1,6 +1,6 @@
 import { Container, Text, type Sprite } from 'pixi.js';
 import { DETALHES_DA_CASA, NIVEL_DO_CAMINHAO, NIVEL_DO_SOBRADO, direcaoDoPasso, paraMundo, type IdPredio, type NivelDaCasa, type NomeDaFigura, type Ponto, type SituacaoDaGalinha } from '../contratos';
-import { DO_GALINHEIRO, GUARDA_DA_CASINHA, GUARDA_DO_DETALHE, aqui, quantasCasinhas, type Enfeite } from './arrumacao';
+import { DO_GALINHEIRO, GUARDA_DA_CASINHA, GUARDA_DO_DETALHE, GUARDA_DO_PAIOL, GUARDA_DO_QUADRO, aqui, quantasCasinhas, type Enfeite } from './arrumacao';
 import type { Figuras, PecaComSombra } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
 import { sprite, vestir } from './lote-no-mapa';
@@ -233,8 +233,8 @@ export function montarSede(
       oNinho(figuras.peca(`cenario/ninho${Math.min(3, nova.ovos) as 0 | 1 | 2 | 3}`));
       oCocho(figuras.peca(nova.galinhas.includes('comendo') ? 'cenario/comedouroCheio' : 'cenario/comedouroVazio'));
       const noLugar = (predio: IdPredio) => (nova.fora?.includes(predio) ? null : pecaDoPredio(figuras, nova, predio)) ?? vazio;
-      paiol(noLugar('paiol'));
-      quadro(nova.paiol ? figuras.peca('cenario/quadro') : vazio);
+      paiol(nova.paiol ? noLugar('paiol') : doJardim(GUARDA_DO_PAIOL));
+      quadro(nova.paiol ? figuras.peca('cenario/quadro') : doJardim(GUARDA_DO_QUADRO));
       const prontas = nova.fora?.includes('alojamento') ? 0 : quantasCasinhas(nova.alojamento ?? 0, casinhas.length);
       const umaCasinha = noLugar('alojamento');
       casinhas.forEach((casinha, i) => casinha(i < prontas ? umaCasinha : doJardim(GUARDA_DA_CASINHA[i])));

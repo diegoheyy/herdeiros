@@ -879,6 +879,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const qual = obraDe(e);
       return qual && e.tipo !== 'abriuOsPedidos' && sede?.sede ? foto(predioFora(qual)?.corpo ?? sede.sede.construcao(qual).corpo) : null;
     });
+    const desenho = sede?.sede;
+    const guardavam = desenho && eventos.some((e) => e.tipo === 'abriuOsPedidos') ? (['paiol', 'quadro'] as const).map((q) => foto(desenho.construcao(q).corpo)) : null;
     const caminhaoNovo = !calmo() && eventos.some((e) => e.tipo === 'melhorouCasa' && e.nivel === NIVEL_DO_CAMINHAO) && !naRua;
     const caminhonetaVelha = caminhaoNovo ? foto(caminhonete.corpo) : null;
     mostrarSede();
@@ -888,7 +890,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       dirigir();
       fumacar(efeitos, caminhonete.corpo, caminhonete.corpo, caminhonetaVelha, naCamada(naSede(VAGA)), figuras.miudeza('nuvem'), 280);
     }
-    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
+    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null, guardavam));
     // A esterqueira chega junto com o primeiro lugar de bicho.
     if (sede?.sede && !calmo() && !voltou && !Object.keys(antes.bichos?.lugares ?? {}).length && Object.keys(estado.bichos?.lugares ?? {}).length) {
       const { corpo, sombra } = sede.sede.construcao('esterqueira');
@@ -937,7 +939,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     return { corpo, sombra, em: { x: corpo.x + dono.x, y: corpo.y + dono.y } };
   }
 
-  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
+  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null, guardavam: readonly ReturnType<typeof foto>[] | null): void {
     const sede = item.sede!;
     // Depois da última que se desenha, quem sai pela porta é ela: a chegada sempre se vê.
     const galinhaSai = (i: number, ms: number, espera = 0) => {
@@ -950,8 +952,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       erguer(efeitos, corpo, sombra, em);
     };
     if (evento.tipo === 'abriuOsPedidos') {
-      levantar('paiol');
-      return levantar('quadro');
+      // A árvore e o canteiro que guardavam os lugares saem debaixo da fumaça.
+      (['paiol', 'quadro'] as const).forEach((qual, i) => {
+        const { corpo, sombra, em } = daObra(item, qual);
+        if (guardavam) fumacar(efeitos, corpo, sombra, guardavam[i]!, em, figuras.miudeza('nuvem'), qual === 'paiol' ? 200 : 120);
+        else levantar(qual);
+      });
+      return;
     }
     if (evento.tipo === 'trocouPedido') return levantar('quadro');
     if (evento.tipo === 'melhorouAlojamento') {
