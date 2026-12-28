@@ -48,3 +48,16 @@ test('a fazenda com a casa bem grande abre, com os ajudantes parados descansando
   await page.waitForTimeout(5000);
   await foto(page, 'casa-8-descanso');
 });
+
+test('no painel do ajudante os nomes das funções cabem no botão', async ({ page }) => {
+  await abrir(page);
+  const antes = Date.now() - 3_600_000;
+  const ajudante = { funcao: null, cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: antes, cursor: 0, feito: 0, contratadoEm: antes };
+  await comProgresso(page, { casa: 3, moedas: 5000, quartos: [true, true, true, true], gente: { ajudantes: [ajudante], alojamento: 0 } });
+  await page.locator('#melhorar').click();
+  await page.getByRole('tab', { name: /^Gente/ }).click();
+  await page.locator('#painel').getByRole('button', { name: 'Ver', exact: true }).first().click();
+  await expect(page.locator('[data-escolha="galinhas"]')).toBeVisible();
+  const sobra = await page.locator('[data-escolha]').evaluateAll((botoes) => botoes.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+  expect(sobra).toEqual([]);
+});

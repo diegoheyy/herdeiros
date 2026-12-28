@@ -134,7 +134,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const chao = new Container({ isRenderGroup: true });
   const sombras = new Container({ isRenderGroup: true });
   const coisas = new Container({ isRenderGroup: true });
-  const efeitos = new Efeitos(figuras, calmo, agora);
+  const efeitos = new Efeitos(figuras, calmo, horaDaVida); // a obra e a poeira param na pausa
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
   const alertas = new Container();
@@ -391,8 +391,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       const atual = coisas.getChildIndex(caminhonete.rua);
       if (atual !== i + 1) coisas.setChildIndex(caminhonete.rua, atual < i ? i : i + 1);
     }
-    if (!caminhonete.dirigir(onde, agora(), jogo.estado.casa >= NIVEL_DO_CAMINHAO)) return rastro;
-    if (onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
+    if (!caminhonete.dirigir(onde, horaDaVida(), jogo.estado.casa >= NIVEL_DO_CAMINHAO)) return rastro;
+    if (!emPausa() && onde.sequencia === 'andando' && onde.volta === undefined && agora() - ultimaPoeira > POEIRA_MS) {
       ultimaPoeira = agora();
       const { lugar, virada } = onde;
       efeitos.poeira(naCamada(naSede({ x: lugar.x - virada.x * 0.9, y: lugar.y - virada.y * 0.9 })));
@@ -441,7 +441,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     ruaMudou = dirigir() || ruaMudou;
     if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (viverBichos()) ruaMudou = true;
-    if (efeitos.ativos) sujo = true;
+    if (efeitos.ativos && !emPausa()) sujo = true;
     const antes = seguido;
     seguido = null;
     if (!sujo) {
@@ -480,7 +480,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos;
+    sujo = efeitos.ativos && !emPausa();
   }
 
   let gentes = 0;
