@@ -384,7 +384,7 @@ canvas.sem-cor { filter: saturate(0.45) brightness(0.96); }
 /* Com cinco abas ou mais, elas vão em duas fileiras. */
 .abas:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tela .abas:has(> :nth-child(5)) .aba { padding: 0 1px; font-size: 12.5px; }
-.abas:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.abas:has(> :nth-child(7)) { grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
 
 /* ---------- Etapa 6: fábricas, marca e produção ---------- */
 .ganho .parado, .parado { color: var(--vermelho); }

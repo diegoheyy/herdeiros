@@ -49,3 +49,21 @@ Ocupam um pedaço de 3 x 3 de terra do jogador, escolhido com o dedo, e podem mu
 
 ## Peso
 A fazenda dele não pode ficar mais lenta que na versão anterior. Folhas novas até 1,2 MB, baixadas só quando a fazenda usar.
+
+## O que o robô mediu (2026-12-28)
+`npm run robo fabricas terra|fazenda|comeco`
+
+| O quê | Alvo | Deu |
+|---|---|---|
+| Transformado contra cru, na mesma terra | 40% a 90% a mais | trigo 43%, cana 45%, café 52%, milho 83% |
+| Fazenda do Diego, só pondo as fábricas | não render menos | cerca de 11% a mais por minuto |
+| Compras boas ao alcance, pior momento de 2 h | 3 ou mais | 4 ou mais |
+| Primeira fábrica | 130 min (85 a 176) | aplicado 139; distraído 77, um pouco cedo |
+| Primeira cadeia de três passos | 160 min (104 a 216) | aplicado 198; distraído 97, um pouco cedo |
+
+## Decidido durante a noite, para o Diego confirmar
+- Uma fábrica de cada tipo, com níveis sem fim: o nível aumenta quanto sai de cada vez, no mesmo tempo.
+- A aba "Fábricas" aparece com 5 lotes. A cozinha e o forno esperam o que falta (açúcar, por exemplo) e dizem isso.
+- O café é a 8ª licença, no nível 9.
+- A placa da marca fica na beira da estrada, depois da porteira; o selo vai na lateral do caminhão.
+- Nomes provisórios: Moinho, Queijaria, Engenho, Cozinha, Forno, Torrefação, Fama, Produção, e os dos produtos.

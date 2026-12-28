@@ -181,8 +181,6 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   app.stage.addChildAt(campo.estradas, 1); // no chão, por cima da terra
   porCima.addChildAt(campo.marcas, 0);
   porCima.addChild(campo.nomes);
-  const industria = montarIndustria(figuras, efeitos, calmo, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
-  alertas.addChild(industria.baloes);
   const camadasDoMapa = [campo.estradas, chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
   /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
   let areaDoPainel: number | null = null;
@@ -193,6 +191,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   // ---------- lotes ----------
   const camera = new CameraDoMapa();
   const caminhonete = montarCaminhonete(figuras);
+  const industria = montarIndustria(figuras, efeitos, calmo, caminhonete.rua, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
+  alertas.addChild(industria.baloes);
   const desenhados = new Map<ChaveLote, LoteNoMapa>();
   let ancora: EnderecoLote = { x: 0, y: 0 };
   let selecao: Selecao = { ferramenta: 'livre', cultura: 'alface' };

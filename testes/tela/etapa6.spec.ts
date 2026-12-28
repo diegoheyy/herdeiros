@@ -62,10 +62,9 @@ test('põe a primeira fábrica tocando no mapa, responde o que ela pode usar e e
   expect((await estado(page)).industria?.fabricas ?? []).toHaveLength(0);
 });
 
-test('a marca é texto puro, aparece na aba e a Produção leva até o que trava', async ({ page }) => {
+test('a marca é texto puro, com cor e desenho', async ({ page }) => {
   await fazendaDele(page);
   expect(await por(page, 'moinho', 14, 2)).toEqual([]);
-  expect(await por(page, 'forno', 14, 7)).toEqual([]);
   await aba(page);
   await page.locator('[data-industria="marca"]').click();
   await page.locator('[data-industria="nome-da-marca"]').click();
@@ -75,8 +74,12 @@ test('a marca é texto puro, aparece na aba e a Produção leva até o que trava
   await page.locator('[data-cor="3"]').click();
   await page.locator('[data-desenho="vaca"]').click();
   expect((await estado(page)).industria!.marca).toEqual({ nome: '<b>Sítio</b> do', cor: 3, desenho: 'vaca' });
-  await page.locator('.fechar:visible').first().click();
+});
 
+test('a Produção mostra o que trava e leva até lá', async ({ page }) => {
+  await fazendaDele(page);
+  expect(await por(page, 'moinho', 14, 2)).toEqual([]);
+  expect(await por(page, 'forno', 14, 7)).toEqual([]);
   await aba(page);
   await page.locator('[data-industria="producao"]').click();
   await expect(page.locator('[data-cadeia="queijo"]')).toContainText('Falta a fábrica: queijaria');

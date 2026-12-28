@@ -60,10 +60,10 @@ export function montarCaminhonete(figuras: Figuras): CaminhoneteNoMapa {
     vestir(sombra, peca.sombra ?? nada);
     if (selo) {
       carro.addChild(selo); // por cima das rodas novas
-      // Na manobra a lateral gira, e o selo some por um instante.
-      selo.visible = volta === undefined;
-      const vai = direcaoDoPasso(virada.x, virada.y) === 'SE';
-      const [x, y] = caminhao ? (vai ? [-40, -34] : [44, -22]) : vai ? [-40, -28] : [38, -16];
+      // Só de frente: na manobra e na volta, de costas, a lateral é outra.
+      selo.visible = volta === undefined && direcaoDoPasso(virada.x, virada.y) === 'SE';
+      const [x, y] = caminhao ? [-83, -90] : [-40, -30];
+      selo.scale.set(caminhao ? 1.4 : 1);
       selo.position.set(x, y);
     }
     sombra.alpha = 0.27;

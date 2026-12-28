@@ -4,7 +4,6 @@ import {
   COR_DA_MARCA,
   LADO_DA_FABRICA,
   LADO_DO_LOTE,
-  LOTE_DA_SEDE,
   TRACO_DA_MARCA,
   loteDoQuadrado,
   paraMundo,
@@ -40,8 +39,8 @@ export interface CenaDaIndustria {
 const BOCA_DA_CASA: Ponto = { x: -43, y: -268 };
 const LETRA = 'Trebuchet MS, Arial, sans-serif';
 const TINTA = 0x4a342a;
-/** No canto do quintal, ao lado do mourão da porteira. */
-const PLACA: Ponto = { x: PORTEIRA.x - 0.75, y: PORTEIRA.y + 1.55 };
+/** Na beira da estrada, logo depois da porteira: quem passa com a caminhonete passa por trás dela. */
+const PLACA: Ponto = { x: PORTEIRA.x + 2, y: PORTEIRA.y + 1.75 };
 
 interface Desenho {
   dono: LoteNoMapa;
@@ -67,14 +66,14 @@ export function desenharSelo(marca: Marca, raio: number): Container {
   return selo;
 }
 
-export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, situacoes: (estado: Estado) => readonly SituacaoDaFabrica[]) {
+export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, rua: Container, situacoes: (estado: Estado) => readonly SituacaoDaFabrica[]) {
   const desenhos = new Map<IdFabrica, Desenho>();
   const baloes = new Container();
   const obras = new Set<IdFabrica>();
   let visto: Estado | null = null;
   let lista: readonly SituacaoDaFabrica[] = [];
   let ondeDoBalao: { fabrica: IdFabrica; em: Ponto; largo: number }[] = [];
-  let placa: { casa: Container; dono: LoteNoMapa; marca: Marca } | null = null;
+  let placa: { casa: Container; marca: Marca } | null = null;
 
   const tirar = (tipo: IdFabrica): boolean => {
     const d = desenhos.get(tipo);
@@ -166,31 +165,27 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
   }
 
   /** A placa com a marca, em pé ao lado da porteira. */
-  function porPlaca(marca: Marca | null, cena: CenaDaIndustria): boolean {
-    const item = marca && cena.lote(LOTE_DA_SEDE);
-    if (placa && (placa.dono !== item || placa.marca !== marca || placa.casa.destroyed)) {
-      if (!placa.casa.destroyed) placa.casa.destroy({ children: true });
-      placa = null;
-      if (!item) return true;
-    }
-    if (!item || placa) return false;
+  function porPlaca(marca: Marca | null): boolean {
+    if ((placa?.marca ?? null) === marca) return false;
+    placa?.casa.destroy({ children: true });
+    placa = null;
+    if (!marca) return true;
     const casa = new Container();
-    const letras = new Text({ text: marca.nome, style: { fontFamily: LETRA, fontSize: 26, fontWeight: '700', fill: '#4a342a' } });
+    const letras = new Text({ text: marca.nome, style: { fontFamily: LETRA, fontSize: 34, fontWeight: '700', fill: '#4a342a' } });
     // Nome comprido encolhe até caber na tábua.
-    const largo = Math.min(210, Math.max(110, letras.width + 74));
-    letras.scale.set(Math.min(1, (largo - 74) / letras.width));
+    const largo = Math.min(270, Math.max(140, letras.width + 92));
+    letras.scale.set(Math.min(1, (largo - 92) / letras.width));
     const g = casa.addChild(new Graphics());
-    for (const x of [-largo / 2 + 16, largo / 2 - 16]) g.rect(x - 5, -70, 10, 74).fill({ color: 0x987252 }).stroke({ color: TINTA, width: 3 });
-    g.roundRect(-largo / 2, -92, largo, 52, 8).fill({ color: 0xf4e3c1 }).stroke({ color: TINTA, width: 4 });
-    const selo = casa.addChild(desenharSelo(marca, 20));
-    selo.position.set(-largo / 2 + 30, -66);
+    for (const x of [-largo / 2 + 16, largo / 2 - 16]) g.rect(x - 6, -128, 12, 132).fill({ color: 0x987252 }).stroke({ color: TINTA, width: 3 });
+    g.roundRect(-largo / 2, -158, largo, 66, 9).fill({ color: 0xf4e3c1 }).stroke({ color: TINTA, width: 4 });
+    const selo = casa.addChild(desenharSelo(marca, 25));
+    selo.position.set(-largo / 2 + 36, -125);
     letras.anchor.set(0, 0.5);
-    letras.position.set(-largo / 2 + 58, -66);
+    letras.position.set(-largo / 2 + 70, -125);
     casa.addChild(letras);
-    const p = paraMundo(PLACA);
-    casa.position.copyFrom(p);
-    item.encaixar(casa, PLACA.x + PLACA.y);
-    placa = { casa, dono: item, marca };
+    casa.position.copyFrom(paraMundo(PLACA));
+    rua.addChild(casa);
+    placa = { casa, marca };
     return true;
   }
 
@@ -203,7 +198,7 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
       const vivas = new Set(lista.map((s) => s.fabrica.tipo));
       for (const tipo of [...desenhos.keys()]) if (!vivas.has(tipo)) mudou = tirar(tipo) || mudou;
       for (const s of lista) mudou = porFabrica(s, cena) || mudou;
-      mudou = porPlaca(estado.industria?.marca ?? null, cena) || mudou;
+      mudou = porPlaca(estado.industria?.marca ?? null) || mudou;
       return porBaloes(cena) || mudou;
     },
     /** Acabou de ser posta: sobe do chão quando o desenho for criado. */
