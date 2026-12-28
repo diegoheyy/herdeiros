@@ -56,7 +56,22 @@ export interface Mundo {
   pintar(pintura: Pintura | null): void;
   /** Desenha o que se está para pôr (curral, chiqueiro ou caixa de abelha); `null` tira. */
   previa(previa: PreviaDeBicho | null): void;
+  /** Etapa 5: o que o mapa mostra enquanto se desenha um setor, uma estrada ou um pomar. */
+  campo(vista: VistaDoCampo | null): void;
+  /** Afasta o mapa até a fazenda aparecer em setores. */
+  verDeLonge(): void;
   destruir(): void;
+}
+
+export interface VistaDoCampo {
+  /** Com isto, arrastar o dedo desenha em vez de andar com o mapa. `comeco`: primeiro quadrado da passada. */
+  readonly traco: ((quadrado: EnderecoQuadrado, comeco: boolean) => void) | null;
+  /** Losangos marcados no chão: a prévia. */
+  readonly marcas: readonly { readonly quadrado: EnderecoQuadrado; readonly lado: number; readonly cor: number }[];
+  /** Estrada ainda não confirmada. */
+  readonly estrada: readonly EnderecoQuadrado[];
+  /** Setores coloridos mesmo de perto. */
+  readonly setores: boolean;
 }
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
@@ -90,6 +105,8 @@ export interface Camera {
 }
 
 export interface Toque {
+  /** Só na vista de longe: o setor debaixo do dedo. */
+  readonly setor?: number | null;
   readonly quadrado: EnderecoQuadrado;
   readonly lote: EnderecoLote;
   /** Em px do CSS. */

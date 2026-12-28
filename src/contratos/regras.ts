@@ -63,6 +63,8 @@ export interface Regras {
   valorDoCesto(estado: Estado): number;
   /** Quando a caminhonete volta com a moeda. `null` se ela está na porteira. */
   viagemVoltaEm(estado: Estado): TempoDeJogo | null;
+  /** O mesmo para a carreta. */
+  carretaVoltaEm(estado: Estado): TempoDeJogo | null;
   /**
    * `null` quando não dá para comprar: já é do jogador, não encosta em nenhum lote dele, ou o lote
    * (0, 0) ainda não está inteiro.

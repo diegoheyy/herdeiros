@@ -29,6 +29,7 @@ export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 
 export const NOME_DA_CULTURA: Record<IdCultura, string> = { alface: 'Alface', cenoura: 'Cenoura', milho: 'Milho',
   tomate: 'Tomate', batata: 'Batata', feijao: 'Feijão', morango: 'Morango', abobora: 'Abóbora', trigo: 'Trigo', cana: 'Cana' };
+export const NOME_DA_FRUTA = { laranja: 'Laranja', banana: 'Banana' } as const;
 
 const CASAS = ['Barraco', 'Casinha', 'Casa com varanda', 'Sobrado', 'Casarão'];
 export const nomeDaCasa = (nivel: number): string => CASAS[nivel - 1] ?? `Casarão · nível ${nivel}`;
@@ -73,6 +74,11 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   semVagaDeBicho: 'Não cabe mais nenhum por enquanto',
   semAdubo: 'Acabou o adubo',
   nadaNosBichos: 'Ainda não há nada para recolher',
+  faltaLote: 'Precisa de mais lotes primeiro',
+  semAjudanteLivre: 'Ninguém está livre. Contrate ou tire alguém de outro serviço.',
+  semEstrada: 'O setor precisa encostar na estrada',
+  semTratorLivre: 'Não há trator livre. Compre um.',
+  semVeiculo: 'Ainda não há esse veículo',
 };
 
 export const SITUACOES: Record<SituacaoDoSalvamento, string> = {

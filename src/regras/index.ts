@@ -71,7 +71,7 @@ import {
 } from './precos';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
-import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, voltaEm } from './viagem';
+import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
 import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, sobraDaEstrada } from './campo';
 import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
 
@@ -490,6 +490,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
     },
     viagemVoltaEm: (estado) => estado.viagem && voltaEm(estado.viagem, duracaoDaViagem(estado)),
+    carretaVoltaEm: (estado) => (estado.campo?.viagemDaCarreta ? voltaEm(estado.campo.viagemDaCarreta, duracaoDaCarreta(duracaoDaViagem(estado), estado.campo.carreta!)) : null),
     precoDoLote,
     precoDaMelhoria: (estado, melhoria) => precoDaMelhoria(estado, melhoria),
     alcance: (estado, ferramenta) => alcance(estado, ferramenta),

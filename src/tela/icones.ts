@@ -83,6 +83,16 @@ const DESENHOS = {
     '<path d="M24 44L24 18M24 44L13 22M24 44L35 22"/><g fill="#efc65f"><path d="M24 3Q31 12 24 22Q17 12 24 3Z"/><path d="M8 10Q18 14 15 25Q7 21 8 10Z"/><path d="M40 10Q30 14 33 25Q41 21 40 10Z"/></g>',
   cana:
     '<g stroke-width="11"><path d="M15 43L19 8"/><path d="M33 43L29 8"/></g><g stroke="#c3b458" stroke-width="6"><path d="M15 43L19 8"/><path d="M33 43L29 8"/></g><g stroke="#8a5670" stroke-width="3"><path d="M14 30L21 31M16 18L22 19M27 31L35 30M26 19L33 18"/></g><path d="M19 8Q12 2 5 6M29 8Q36 2 43 6" stroke="#6f8a57" stroke-width="3.600"/>',
+  laranja:
+    '<circle cx="24" cy="28" r="17" fill="#eda23d"/><path d="M36 17A17 17 0 0 1 20 44A20 20 0 0 0 36 17Z" fill="#c9802a" stroke="none"/><circle cx="24" cy="28" r="17"/><path d="M24 11Q28 2 40 6Q36 16 24 11Z" fill="#92a968"/><g stroke="#c9802a" stroke-width="3"><path d="M17 23L17 23.200"/><path d="M29 33L29 33.200"/></g>',
+  banana:
+    '<path d="M36 6Q44 30 22 41Q12 45 6 37Q26 36 30 8Z" fill="#efc65f"/><path d="M38 14Q38 36 16 42Q32 46 41 32Q45 22 38 14Z" fill="#d9a548"/><path d="M30 8L36 6" stroke="#8a6338" stroke-width="4"/>',
+  trator:
+    '<path d="M14 10L28 10L30 24L14 24Z" fill="#c3d6da"/><path d="M6 24L40 24L42 33L6 33Z" fill="#cf6f5c"/><path d="M34 24L34 15" stroke-width="4"/><circle cx="14" cy="34" r="10" fill="#6e5a4c"/><circle cx="14" cy="34" r="3.500" fill="#f3e5c9"/><circle cx="37" cy="38" r="6" fill="#6e5a4c"/>',
+  estrada:
+    '<path d="M17 5L31 5L43 44L5 44Z" fill="#d9b98c"/><g stroke-width="2.200"><path d="M24 10L24 15M24 22L24 28M24 35L24 40"/></g>',
+  setor:
+    '<path d="M4 24L24 14L44 24L24 34Z" fill="#b8c981"/><path d="M4 24L24 34L24 40L4 30Z" fill="#987252"/><path d="M44 24L24 34L24 40L44 30Z" fill="#8a6338"/><path d="M24 22L24 4L36 8L24 13" fill="#cf6f5c"/>',
   paiol:
     '<path d="M8 20L8 42L40 42L40 20" fill="#dfc29a"/><path d="M4 23L24 5L44 23Z" fill="#9bb9c2"/><path d="M17 42L17 27L31 27L31 42Z" fill="#987252"/><path d="M17 27L31 42M31 27L17 42" stroke-width="1.800"/>',
   pedido:

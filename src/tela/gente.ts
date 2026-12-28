@@ -20,8 +20,8 @@ export const POR_MINUTO = (SALARIO * 60) / SEGUNDOS_DA_TAREFA;
 export const SOBRE_O_SALARIO = `Ganha ${POR_MINUTO} moedas por minuto de trabalho. Só recebe enquanto trabalha.`;
 export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a, estado.moedas, SALARIO);
 
-const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender' };
-const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete' };
+const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator' };
+const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator' };
 
 function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (a.funcao === null) return 'Sem serviço ainda';
@@ -30,6 +30,7 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (!a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado))) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa) return 'Descansando: nada para fazer agora';
   return {
+    trator: 'No trator: prepara, planta e colhe em faixas',
     limpar: 'Limpando e preparando a terra',
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
@@ -205,6 +206,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
 const SUMIDO_MS = 90_000;
 
 const FEZ: Record<IdFuncao, (n: number) => string> = {
+  trator: (n) => `fez ${numero(n)} ${n === 1 ? 'faixa' : 'faixas'} de trator`,
   limpar: (n) => `fez ${numero(n)} ${n === 1 ? 'limpeza' : 'limpezas'} de terra`,
   plantar: (n) => `plantou ${numero(n)}`,
   colher: (n) => `colheu ${numero(n)}`,

@@ -53,6 +53,13 @@ const SOM_DO_EVENTO: Record<Exclude<Evento['tipo'], 'colheu' | 'caminhoneteVolto
   bichoDeu: 'presente',
   recolheuDosBichos: 'colher',
   adubou: 'semente',
+  abriuEstrada: 'martelo',
+  tirouEstrada: 'enxada',
+  plantouArvore: 'semente',
+  arrancouArvore: 'foice',
+  colheuFruta: 'colher',
+  comprouVeiculo: 'motor',
+  melhorouLugar: 'compra',
 };
 
 export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) => Nota[] {

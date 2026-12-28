@@ -46,7 +46,7 @@ import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
 import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
-import { CameraDoMapa, cantoDoLote, lotesVisiveis } from './camera';
+import { CameraDoMapa, ZOOM_MINIMO, cantoDoLote, lotesVisiveis } from './camera';
 import { comTom, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
@@ -56,6 +56,7 @@ import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 import { montarContornos } from './contorno';
 import { montarBichos } from './bichos';
+import { ZOOM_DE_LONGE, montarCampo } from './campo';
 import { desdeQueVi, encher } from './relogios';
 import { qualidadeDoAparelho } from './qualidade';
 
@@ -172,7 +173,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   app.stage.addChildAt(criacao.chao, 1); // a prévia marca o chão
   alertas.addChild(criacao.baloes);
   porCima.addChild(criacao.fantasma);
-  const camadasDoMapa = [chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
+  const campo = montarCampo(figuras, efeitos, calmo);
+  app.stage.addChildAt(campo.estradas, 1); // no chão, por cima da terra
+  porCima.addChildAt(campo.marcas, 0);
+  porCima.addChild(campo.nomes);
+  const camadasDoMapa = [campo.estradas, chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
   /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
   let areaDoPainel: number | null = null;
   let areaApontada: number | null = null;
@@ -441,6 +446,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     ruaMudou = dirigir() || ruaMudou;
     if (jogo.estado.gente && viverGente()) ruaMudou = true;
     if (viverBichos()) ruaMudou = true;
+    if (viverCampo()) ruaMudou = true;
     if (efeitos.ativos && !emPausa()) sujo = true;
     const antes = seguido;
     seguido = null;
@@ -496,6 +502,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       vendo: [areaDoPainel, areaApontada],
       zoom: camera.zoom,
       nome: (i) => nomeDoAjudante(jogo.estado, i),
+      noTrator: (i) => campo.motorista(i),
       lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
       naCamada: (p) => naCamada(paraMundo(p)),
       aVista: (p) => {
@@ -530,6 +537,27 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         ancora: chaveDoLote(ancora),
       }) || mudou
     );
+  }
+
+  let cuidados = 0;
+  /** A fazenda usa algum desenho do campo, ou está para usar. */
+  const usaOCampo = (e: Estado) =>
+    campo.vista !== null || !!(e.campo && (e.campo.estradas.length || e.campo.arvores.length || e.campo.tratores.length || e.campo.carreta !== null)) || !!(e.bichos && (e.bichos.esterqueira || e.bichos.niveis || e.bichos.mais));
+  function viverCampo(): boolean {
+    const t = agora();
+    if (!jogo.estado.campo || t - cuidados < GENTE_MS) return false;
+    cuidados = t;
+    if (usaOCampo(jogo.estado)) figuras.chamarCampo();
+    return campo.mover(jogo.estado, {
+      t: horaDaVida(),
+      tempo: tempo(),
+      zoom: camera.zoom,
+      lote: (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null,
+      naCamada: (p) => naCamada(p),
+      ancora: chaveDoLote(ancora),
+      painel: (setor) => regras.painelDoSetor(jogo.estado, setor, tempo()),
+      carretaVolta: regras.carretaVoltaEm(jogo.estado),
+    });
   }
 
   /** O que está debaixo do ponteiro ou do dedo, se tiver contorno. */
@@ -681,6 +709,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (estado.casa >= NIVEL_DA_FOLHA) figuras.chamarSede();
     if (estado.gente) figuras.chamarGente();
     if (estado.gente !== antes.gente) gentes = 0;
+    if (estado.campo !== antes.campo) {
+      cuidados = 0;
+      sujo = true;
+    }
     if (estado.bichos) figuras.chamarBichos();
     if (estado.bichos !== antes.bichos) {
       criados = 0;
@@ -973,6 +1005,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sujo = true;
   }
 
+  let tracado: Ponto | null = null;
   const ouvintesDoToque = new Set<(toque: Toque) => void>();
   const gesto = new Gesto(
     {
@@ -982,6 +1015,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       },
       aoComecarTrabalho(ponto) {
         if (pintura) return pintarEm(ponto, true);
+        if (campo.vista?.traco) {
+          const p = camera.noChao(ponto);
+          tracado = p;
+          campo.vista.traco(inteiro(p), true);
+          return;
+        }
         // Galinha, ninho e casa se tocam com qualquer coisa na mão: ali não há o que arar.
         const coisa = coisaNa(ponto);
         if (coisa || bichoEm(ponto)) return avisarToque(ponto, coisa);
@@ -992,6 +1031,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       },
       aoTrabalhar(ponto) {
         if (pintura) return pintarEm(ponto, false);
+        if (campo.vista?.traco) {
+          const p = camera.noChao(ponto);
+          if (tracado) for (const q of quadradosNoCaminho(tracado, p)) campo.vista.traco(q, false);
+          tracado = p;
+          return;
+        }
         if (!trabalho) return;
         const p = camera.noChao(ponto);
         for (const q of quadradosNoCaminho(trabalho.ponto, p)) trabalharEm(q);
@@ -999,6 +1044,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       },
       aoPararTrabalho() {
         trabalho = null;
+        tracado = null;
       },
       aoMoverMapa(de, para, fator) {
         apontar(null);
@@ -1020,7 +1066,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         marcarAlvo(null);
       },
     },
-    () => pintura !== null || selecao.ferramenta !== 'livre',
+    () => pintura !== null || !!campo.vista?.traco || selecao.ferramenta !== 'livre',
   );
 
   function avisarToque(naTela: Ponto, coisa: CoisaDaSede | null): void {
@@ -1029,7 +1075,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // O balão é desenhado por cima de tudo: ele ganha da casa e da caminhonete que estiverem atrás.
     const achado = ajudante === null ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
-    const toque: Toque = { quadrado, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho ? coisa : null, ajudante, bicho };
+    let setor: number | null = null;
+    if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
+      const quarto = chaveDoQuarto(quadrado);
+      setor = jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
+    }
+    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho ? coisa : null, ajudante, bicho };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 
@@ -1175,6 +1226,26 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sujo = true;
       mostrarCursor();
     },
+    campo(nova) {
+      const desenhava = !!campo.vista?.traco;
+      if (!!nova?.traco !== desenhava) gesto.interromper();
+      campo.ver(nova);
+      if (nova) figuras.chamarCampo();
+      cuidados = 0;
+      sujo = true;
+      mostrarCursor();
+    },
+    verDeLonge() {
+      pararOMapa();
+      const quartos = jogo.estado.campo?.setores.flatMap((s) => s.quartos) ?? [];
+      if (quartos.length) {
+        const meios = quartos.map((q) => paraMundo({ x: quadradoDoQuarto(q, 0).x + 3, y: quadradoDoQuarto(q, 0).y + 3 }));
+        camera.centro = { x: meios.reduce((s, p) => s + p.x, 0) / meios.length, y: meios.reduce((s, p) => s + p.y, 0) / meios.length };
+      }
+      camera.zoom = ZOOM_MINIMO * 1.05;
+      cuidados = 0;
+      sujo = true;
+    },
     previa(nova) {
       criacao.previa(nova);
       criados = 0;
@@ -1230,6 +1301,11 @@ function terrasMudaram(antes: Estado, depois: Estado): boolean {
   };
   return ganhou(antes, depois) || ganhou(depois, antes);
 }
+const chaveDoQuarto = (q: EnderecoQuadrado): ChaveQuarto => {
+  const lote = loteDoQuadrado(q);
+  const [x, y] = [q.x - lote.x * LADO_DO_LOTE, q.y - lote.y * LADO_DO_LOTE];
+  return `${lote.x},${lote.y}:${(x < LADO_DO_QUARTO ? 0 : 1) + (y < LADO_DO_QUARTO ? 0 : 2)}`;
+};
 const inteiro = (p: Ponto): EnderecoQuadrado => ({ x: Math.floor(p.x) + 0, y: Math.floor(p.y) + 0 });
 
 function acaoDaFerramenta({ ferramenta, cultura, adubo }: Selecao, em: number, alvos: readonly EnderecoQuadrado[]): Acao | null {

@@ -79,6 +79,8 @@ export interface CenaDaGente {
   readonly vendo: readonly (number | null)[];
   readonly zoom: number;
   nome(i: number): string;
+  /** Etapa 5: onde está o trator que este ajudante dirige. */
+  noTrator?(i: number): Ponto | null;
   lote(endereco: EnderecoLote): LoteNoMapa | null;
   naCamada(p: Ponto): Ponto;
   aVista(p: Ponto): boolean;
@@ -126,7 +128,7 @@ function meta(a: Ajudante, i: number, tempo: number): Meta {
   const parte = Math.min(0.999, Math.max(0, 1 - (a.terminaEm - tempo) / (SEGUNDOS_DA_TAREFA * 1000)));
   const casa = tarefa.casas[Math.floor(parte * tarefa.casas.length)] ?? 0;
   const q = quadradoDoQuarto(tarefa.onde, casa);
-  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao, olha: { x: -1, y: 0 } };
+  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao === 'trator' ? 'parada' : a.funcao, olha: { x: -1, y: 0 } };
 }
 
 export function montarGente(figuras: Figuras, calmo: () => boolean) {
@@ -231,6 +233,9 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         const lugar = boneco.lugar === undefined ? null : LUGARES_DO_DESCANSO[boneco.lugar]!;
         const semLugar = folga[i] && !lugar;
         if (lugar) [para, fazendo, olha] = [naSede(lugar.em), lugar.fazendo, lugar.olha];
+        // No trator ele vai desenhado junto com a máquina: aqui só o lugar, para o toque e o balão.
+        const dirige = a.funcao === 'trator' ? (cena.noTrator?.(i) ?? null) : null;
+        if (dirige) [boneco.x, boneco.y, para] = [dirige.x, dirige.y, dirige];
         const passou = Math.min(0.25, (cena.t - boneco.visto) / 1000);
         boneco.visto = cena.t;
         const [dx, dy] = [para.x - boneco.x, para.y - boneco.y];
@@ -248,7 +253,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         const em = cena.naCamada(boneco);
         anel.position.set(em.x, em.y - 112);
         if (encher(figuras, anel, a.tarefa && cena.aVista(boneco) ? 1 - (a.terminaEm - cena.tempo) / (SEGUNDOS_DA_TAREFA * 1000) : null)) mudou = true;
-        const item = !semLugar && cena.aVista(boneco) ? cena.lote(loteDoQuadrado({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
+        const item = !semLugar && !dirige && cena.aVista(boneco) ? cena.lote(loteDoQuadrado({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
         const pedido = { ms: cena.t + i * 137, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) };
         // Chegou ao lugar: senta, joga ou balança. Até a folha chegar, fica de pé.
         const parado = lugar && sequencia !== 'andando' ? figuras.enfeite(ROUPAS_DO_DESCANSO[i % ROUPAS.length]!, pedido) : null;
