@@ -139,7 +139,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .ficha .icone, .vende .icone, .cartao .valor .icone { width: 13px; height: 13px; }
 .venda.sobe { color: #4f6b2a; }
 .venda.desce { color: var(--vermelho); }
-.ganho .vende { white-space: normal; font-size: 13px; }
+.ganho .vende { white-space: normal; font-size: 14px; }
 .detalhe { grid-column: 1 / -1; margin: 0; padding: 0 2px; font-size: 12.5px; font-weight: 700; line-height: 1.25; text-align: center; }
 .escolhas.culturas .escolha { align-content: start; }
 .escolhas.culturas .ficha { flex-direction: column; align-items: center; }
@@ -165,7 +165,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 3px; margin-bottom: 3px; border-bottom: 2px solid var(--traco); }
 .tela .aba { position: relative; min-height: 44px; padding: 0 4px; border: 2px solid #4a342a59; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; font-size: 14px; font-weight: 600; }
 .tela .aba[aria-selected="true"] { border-color: var(--traco); background: #fbe3a4; }
-.aba .ponto { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border: 1.5px solid var(--traco); border-radius: 50%; background: #3f8f4a; }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 .tela header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tela h2 { font-size: 19px; outline: none; }
@@ -179,7 +178,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .ganho span { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .preco { display: grid; place-items: center; align-content: center; gap: 1px; flex: none; min-width: 84px; min-height: 48px; padding: 3px 9px; border: 2.5px solid var(--traco); border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px; background: var(--verde); }
 .preco .valor { font-size: 17px; }
-.preco small { font-size: 12.5px; }
+.preco small { font-size: 14px; }
 .preco.falta { border-style: dashed; background: var(--creme); }
 .preco.falta small { color: var(--vermelho); }
 .completo { padding: 0 12px; }
@@ -305,12 +304,12 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .nivel .trilho { flex: 1; height: 10px; }
 
 /* Gente (Etapa 3) */
-.escolhas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 3px 0; }
-.escolha { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 3px 1px; border: 2px solid #4a342a59; border-radius: 12px; background: none; font-size: 12.5px; font-weight: 700; color: inherit; }
+.escolhas { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 4px; padding: 3px 0; }
+.escolha { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 3px 1px; border: 2px solid #4a342a59; border-radius: 12px; background: none; font-size: 14px; font-weight: 700; color: inherit; }
 .escolha .icone { width: 28px; height: 28px; }
 .escolha[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 /* A regra geral dos botões dava 16px, e "Galinhas" passava da borda. */
-.tela .escolhas:not(.culturas):not(.limites) .escolha { font-size: 12.5px; }
+.tela .escolhas:not(.culturas):not(.limites) .escolha { font-size: 14px; }
 .fazendo { margin: 0 0 3px; font-weight: 600; }
 .resumo ul { margin: 0; padding: 0; list-style: none; }
 .limites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -325,7 +324,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tela button.conta.explica { pointer-events: auto; }
 .gasto.pouco { color: #a8321f; }
 .sem-salario { padding: 6px 8px; border: 2px solid #a8321f; border-radius: 8px; background: #fbd9c9; }
-.salario { margin: 0 0 3px; font-size: 13px; }
+.salario { margin: 0 0 3px; font-size: 14px; }
 
 /* Mudar de lugar e vender o lugar de um bicho, lado a lado. */
 .dupla { display: flex; gap: 8px; margin-top: 6px; }
@@ -366,7 +365,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* Nome: corta com reticências onde não couber, e o campo fica no alto, longe do teclado. */
 .painel header h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.painel header .lapis { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0 auto 0 6px; padding: 0; border: 0; background: none; }
+.painel header .lapis { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 auto 0 6px; padding: 0; border: 0; background: none; }
 .lapis .icone { width: 24px; height: 24px; }
 .ganho strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .renomear-lugar { position: fixed; z-index: 8; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
@@ -378,9 +377,9 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* Etapa 5: setores e estradas. */
 .gargalo { margin: 0; font-weight: 700; font-size: 16px; }
 .gargalo.parado { color: #a8382c; }
-.conta-do-setor { margin: 0 0 4px; font-size: 13px; }
+.conta-do-setor { margin: 0 0 4px; font-size: 14px; }
 .tres { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
-.painel .tres button, .mais-menos button { min-height: 40px; min-width: 48px; }
+.painel .tres button, .mais-menos button { min-height: 44px; min-width: 48px; }
 .mais-menos { display: flex; gap: 6px; }
 .mais-menos button { font-size: 22px; line-height: 1; }
 .mais-menos button:disabled { opacity: 0.35; }
@@ -388,11 +387,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .culturas-do-setor button { width: 42px; height: 42px; padding: 4px; }
 .culturas-do-setor button[aria-pressed='true'] { background: #efc65f; }
 .tutorial.parados p { color: #a8382c; }
-/* Com cinco abas ou mais, elas vão em duas fileiras. */
-.abas:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tela .abas:has(> :nth-child(5)) .aba { padding: 0 1px; font-size: 12.5px; }
-.abas:has(> :nth-child(7)) { grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
-
 /* ---------- Etapa 6: fábricas, marca e produção ---------- */
 .ganho .parado, .parado { color: var(--vermelho); }
 .selo { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 2.5px solid var(--traco); border-radius: 50%; }
@@ -428,7 +422,7 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tira { display: flex; gap: 5px; margin: 0 -10px 4px -12px; padding: 2px 12px 7px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; border-bottom: 2px dashed #4a342a33; }
 .tira::-webkit-scrollbar { display: none; }
 .fichas { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
-.tela .ficha-de-troca { position: relative; display: flex; flex: none; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; border: 2.5px solid #4a342a59; border-radius: 13px; background: none; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.tela .ficha-de-troca { position: relative; display: flex; flex: none; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; border: 2.5px solid #4a342a59; border-radius: 13px; background: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .ficha-de-troca .icone { width: 24px; height: 24px; }
 .tela .ficha-de-troca[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 .tela .ficha-de-troca.alerta { background: #fbd9c9; }
@@ -437,3 +431,80 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .voltar + h2 { flex: 1; }
 .tres:has(> :nth-child(2):last-child), .reorganizar { margin-top: 4px; }
 .tela .ficha-de-troca.alerta[aria-pressed="true"] { background: #fbe3a4; }
+
+/* ---------- os dois menus: Loja e Minha fazenda ---------- */
+.painel .detalhe, .painel .ficha, .painel .escolhas.culturas .ficha { font-size: 14px; }
+/* Os dois botões de baixo, um embaixo do outro o desenho e o nome, para caberem junto do Vender. */
+.tela .menu-de-baixo { flex-direction: column; justify-content: center; gap: 1px; min-width: 56px; max-width: 78px; padding: 2px 4px; font-size: 14px; line-height: 1; text-align: center; white-space: normal; }
+.tela .menu-de-baixo .icone { width: 24px; height: 24px; }
+.linha { gap: 5px; align-items: stretch; }
+.linha .vender { gap: 5px; margin-left: auto; padding: 0 9px 0 7px; }
+@media (max-width: 420px) {
+  /* A palavra continua para quem usa leitor de tela; a caminhonete e o valor já dizem. */
+  .vender:not(.na-estrada) > span:not(.seta-da-venda):not(.icone) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Recado nunca fica escondido atrás de um painel alto. */
+.avisos { z-index: 8; }
+@media (orientation: portrait), (min-height: 561px) { .avisos { position: relative; } }
+/* A folha alta cobre as ferramentas: enquanto se escolhe não se trabalha na horta. */
+.tela:has(.painel.folha) :is(.ferramentas, .sementes) { display: none; }
+.tela .painel.folha { max-height: calc(100dvh - 140px); }
+.tela.organizando .painel.folha { max-height: calc(100dvh - 205px); }
+/* Áreas: fica um pedaço do mapa à vista, para se ver a cor de cada uma na terra. */
+@media (orientation: portrait) { .tela .painel.folha[aria-label="Áreas"] { max-height: 60dvh; } }
+
+.troca { display: grid; grid-template-columns: 1fr 1.4fr; flex: 1; gap: 4px; margin-right: 6px; }
+.tela .lado { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 2.5px solid #4a342a59; border-radius: 13px; background: none; font-size: 16px; }
+.lado .icone { width: 22px; height: 22px; }
+.tela .lado[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
+.folha .abas { grid-auto-columns: minmax(0, 1fr); margin-top: 3px; }
+.folha .tela .aba, .tela .folha .aba { font-size: 14px; }
+.tela h2.so-leitor { position: absolute; }
+
+/* Loja: um assunto por linha; o que dá para comprar já fica com o preço à mão. */
+.assunto { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.assunto + .assunto { border-top: 2px dashed #4a342a33; }
+.tela .abrir-assunto, .tela .abrir-area { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; min-height: 56px; padding: 2px 0 2px 6px; border: 0; background: none; text-align: left; }
+.abrir-assunto > .icone, .abrir-area > .icone { width: 36px; height: 36px; }
+.seguir { flex: none; font-size: 26px; font-style: normal; line-height: 1; }
+
+/* Áreas: o que falta em cada uma, e o remédio do lado. */
+.area { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.area + .area { border-top: 2px dashed #4a342a33; }
+.area > .forte { flex: none; min-width: 70px; padding: 0 9px; }
+.resumo-das-areas { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+
+/* Gente: os serviços do lado, as pessoas na lista, e o que fazer com os marcados embaixo. */
+.gente { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px; align-items: start; padding-top: 3px; }
+.grupos { display: grid; gap: 4px; }
+.tela .grupo { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 2px; border: 2.5px solid #4a342a59; border-radius: 13px; background: none; font-size: 14px; line-height: 1.1; text-align: center; }
+.grupo .icone { width: 26px; height: 26px; }
+.tela .grupo.alerta { border-color: #a8321f; background: #fbd9c9; }
+.tela .grupo[aria-pressed="true"] { border-color: var(--traco); border-width: 3.5px; }
+.tela .grupo:not(.alerta)[aria-pressed="true"] { background: #fbe3a4; }
+@media (min-height: 760px) { .grupos { position: sticky; top: 0; } }
+.lista-de-gente { display: grid; gap: 4px; min-width: 0; }
+.pessoa { display: flex; align-items: stretch; border: 2px solid #4a342a59; border-radius: 13px; }
+.pessoa.parada { border-color: #a8321f; background: #fbd9c9; }
+.pessoa.marcada { border-color: var(--traco); background: #fbe3a4; }
+.tela .marcar { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 3px 0 3px 7px; border: 0; background: none; text-align: left; }
+.caixa { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2.5px solid var(--traco); border-radius: 8px; background: var(--papel); font-size: 19px; font-style: normal; }
+.marcada .caixa { background: var(--verde); }
+.tela .ver { flex: none; width: 44px; padding: 0; border: 0; border-left: 2px dashed #4a342a33; background: none; font-size: 26px; }
+.pe { display: flex; gap: 6px; padding-top: 6px; border-top: 2px solid var(--traco); }
+.pe > * { flex: 1; min-width: 0; }
+.tela .pe button { min-height: 48px; padding: 0 6px; font-size: 16px; }
+.lista-de-gente > .trocar { min-height: 44px; }
+.escolhas.funcoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .tela:has(.painel.folha) .baixo { grid-template: "linha centro" / auto minmax(0, 1fr); }
+  .tela:has(.painel.folha) .lugar-do-painel { max-width: 560px; }
+  /* Deitado falta altura: a folha vai de cima a baixo, ao lado do menu, e deixa as moedas e o cesto à vista. */
+  .tela .painel.folha { position: fixed; z-index: 7; top: 8px; bottom: max(8px, env(safe-area-inset-bottom)); right: calc(max(var(--folga), env(safe-area-inset-right)) + 56px); width: min(520px, 100vw - 420px); max-height: none; animation: none; }
+  /* O recado vai para o lado do mapa, para não cobrir a folha. */
+  .tela:has(.painel.folha) .avisos { left: max(var(--folga), env(safe-area-inset-left)); right: auto; top: calc(max(var(--folga), env(safe-area-inset-top)) + 62px); width: min(330px, 100vw - 510px); align-items: flex-start; }
+  .tela.organizando:has(.painel.folha) .pausado { display: none; }
+  .folha .abas .aba { min-height: 44px; }
+}

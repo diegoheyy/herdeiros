@@ -126,14 +126,14 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     },
     {
       id: 'bicho-licenca',
-      texto: 'Já dá para ter um bicho! Toque na casa e abra Licenças.',
+      texto: 'Já dá para ter um bicho! Toque na casa: a licença está ali.',
       serve: (e) => Boolean(o.regras.ofertaDeLicenca(e)?.bicho) && (o.regras.ofertaDeLicenca(e)?.precoDoBicho ?? Infinity) <= e.moedas,
       feita: (eventos) => eventos.some((ev) => ev.tipo === 'comprouLicencaDeBicho'),
       alvo: () => o.mundo.sedeNaTela('casa'),
     },
     {
       id: 'bicho-por',
-      texto: 'Agora ponha o lugar dele: toque na casa e abra Bichos.',
+      texto: 'Agora ponha o lugar dele: toque em Loja, em Bichos.',
       serve: (e) => porPor(e) !== undefined,
       feita: (eventos) => eventos.some((ev) => ev.tipo === 'pos'),
       alvo: () => o.mundo.sedeNaTela('casa'),

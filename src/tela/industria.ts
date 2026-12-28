@@ -15,6 +15,7 @@ import {
   type SituacaoDaFabrica,
 } from '../contratos';
 import { RESERVAS_DA_FABRICA } from '../dados';
+import type { LinhasSeparadas } from './bichos';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
@@ -82,12 +83,13 @@ export function selo(marca: Pick<Marca, 'cor' | 'desenho'>, classe = ''): HTMLEl
   return caixa;
 }
 
-// ---------------------------------------------------------------- aba "Fábricas"
-export function linhasDaIndustria(o: OpcoesDoPainel): HTMLElement[] {
+// ---------------------------------------------------------------- fábricas: as suas e as à venda
+export function linhasDaIndustria(o: OpcoesDoPainel): LinhasSeparadas {
   const s = o.regras.situacaoDaIndustria(o.estado);
-  if (!s || !o.estado.campo) return [];
-  if (!s.fabricas.length && Object.keys(o.estado.lotes).length < LOTES_PARA_A_ABA) return [];
   const linhas: HTMLElement[] = [];
+  const comprar: HTMLElement[] = [];
+  if (!s || !o.estado.campo) return { cuidar: linhas, comprar };
+  if (!s.fabricas.length && Object.keys(o.estado.lotes).length < LOTES_PARA_A_ABA) return { cuidar: linhas, comprar };
   if (s.fabricas.length) {
     const travadas = o.regras.cadeias(o.estado).filter((c) => c.trava !== null).length;
     linhas.push(linha('producao', 'Produção', travadas ? `Do campo ao pote: ${travadas} ${travadas === 1 ? 'parada' : 'paradas'}` : 'Do campo ao pote: tudo andando', botao('Ver', 'producao', () => o.industria.ver('producao'), true)));
@@ -102,13 +104,13 @@ export function linhasDaIndustria(o: OpcoesDoPainel): HTMLElement[] {
     linhas.push(uma);
   }
   for (const { tipo, preco, falta } of s.ofertas) {
-    linhas.push(
+    comprar.push(
       falta
         ? linha(tipo, NOME_DA_FABRICA[tipo], FAZ[tipo], el('span', { class: 'completo' }, `Precisa de ${minusculo(falta)}`))
         : linha(tipo, NOME_DA_FABRICA[tipo], FAZ[tipo], botaoDePreco(preco, `Pôr ${NOME_DA_FABRICA[tipo].toLowerCase()}`, o, () => o.industria.por(tipo))),
     );
   }
-  return linhas;
+  return { cuidar: linhas, comprar };
 }
 
 // ---------------------------------------------------------------- painel de uma fábrica

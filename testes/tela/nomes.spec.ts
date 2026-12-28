@@ -1,4 +1,4 @@
-import { abrir, comProgresso, expect, test } from './apoio';
+import { abrir, comProgresso, expect, naFazenda, test } from './apoio';
 
 // Trocar o nome do ajudante, com um nome comprido, e reabrir.
 const FOTOS = process.env['FOTOS'];
@@ -10,8 +10,7 @@ test('o lápis troca o nome, que continua depois de reabrir e volta com o campo 
   const um = { funcao: null, cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: agora + 3_600_000, cursor: 0, feito: 0, contratadoEm: agora };
   await comProgresso(page, { casa: 3, moedas: 5000, gente: { ajudantes: [um], alojamento: 0 } });
   const abrirOAjudante = async () => {
-    await page.locator('#melhorar').click();
-    await page.getByRole('tab', { name: /^Gente/ }).click();
+    await naFazenda(page, 'gente');
     await page.locator('[data-ajudante="0"]').click();
   };
   await abrirOAjudante();

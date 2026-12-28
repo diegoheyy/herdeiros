@@ -15,7 +15,7 @@ import { guardar, lembrar } from './memoria';
  * O passo não se guarda: é o ÚLTIMO da lista que já vale agora. Fechou o painel no meio? A lição volta para o passo
  * que abre ele de novo, e ninguém fica preso.
  */
-export type IdLicao = 'pausa' | 'areas' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca' | 'quintal';
+export type IdLicao = 'pausa' | 'areas' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca';
 
 export interface OpcoesDasLicoes extends Pick<OpcoesDaApresentacao, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'camada'> {
   assunto(): Assunto | null;
@@ -74,15 +74,17 @@ export function criarLicoes(o: OpcoesDasLicoes) {
   };
   const pausado = () => o.jogo.estado.relogio.pausadoEm !== undefined;
   const assunto = (tipo: Assunto['tipo']) => () => o.assunto()?.tipo === tipo;
-  const aba = (qual: Aba) => () => o.camada.querySelector<HTMLElement>('#painel')?.dataset['aba'] === qual;
+  const aba = (qual: Aba | 'tudo') => () => o.camada.querySelector<HTMLElement>('#painel')?.dataset['aba'] === qual;
   const desenha = (qual: PedidoDeDesenho['o'], tipo?: TipoDeSetor) => () => {
     const d = o.desenhando();
     return d?.pedido.o === qual && (!tipo || (d.pedido.o === 'setor' && d.pedido.tipo === tipo));
   };
 
   const pausar: Passo = { quando: () => true, texto: 'Toque em Pausar: o tempo para e você organiza com calma.', alvo: em('#pausar') };
-  const abrirCasa: Passo = { quando: () => true, texto: 'Toque em Melhorar.', alvo: em('#melhorar') };
-  const naAba = (qual: Aba, nome: string): Passo => ({ quando: assunto('melhorias'), texto: `Abra a aba ${nome}.`, alvo: em(`[role="tab"][data-aba="${qual}"]`) });
+  const abrirLoja: Passo = { quando: () => true, texto: 'Toque em Loja.', alvo: em('#melhorar') };
+  const naLoja = (qual: Aba, nome: string): Passo => ({ quando: assunto('melhorias'), texto: `Toque em ${nome}.`, alvo: em(`#painel [data-aba="${qual}"]`) });
+  /** Dentro do assunto; a Loja pequena mostra tudo junto. */
+  const noAssunto = (qual: Aba) => () => assunto('melhorias')() && (aba(qual)() || aba('tudo')());
   const comprou = (veiculo: 'trator' | 'carreta') => (ev: readonly Evento[]) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === veiculo);
   const campoDe = (e: Estado) => (e.campo ? o.regras.situacaoDoCampo(e) : null);
   const livre = (e: Estado) => e.moedas - o.regras.reservado(e);
@@ -129,7 +131,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       passos: [
         pausar,
         { quando: pausado, texto: 'Toque em Ajudantes.', alvo: em('#organizar-gente') },
-        { quando: () => assunto('melhorias')() && aba('gente')(), texto: 'Toque em Ver no ajudante que você quer.', alvo: em('#painel [data-ajudante]') },
+        { quando: assunto('gente'), texto: 'Toque na seta do ajudante que você quer.', alvo: em('#painel [data-ajudante]') },
       ],
       feita: () => assunto('ajudante')(),
       fim: 'Em cima estão todos: toque em outro para trocar, sem voltar. Embaixo, escolha o serviço e a área.',
@@ -151,23 +153,6 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       fim: 'Estrada aberta! Para tirar um pedaço: Estrada, Apagar. Volta metade das moedas.',
     },
     {
-      id: 'quintal',
-      nome: 'Aumentar o quintal',
-      icone: 'casa',
-      convite: 'Apertado em volta da casa? Junte terra sua ao quintal e leve o paiol para lá.',
-      cabe: (e) => Boolean(e.negocio && jaAdiantada(e)),
-      oferece: (e) => Boolean(!e.sede && Object.keys(e.lotes).length >= LOTES_PARA_A_ESTRADA && e.negocio && o.regras.precoDoQuintal(e, 1) <= livre(e)),
-      passos: [
-        pausar,
-        { quando: pausado, texto: 'Toque em Quintal.', alvo: em('#organizar-casa') },
-        { quando: () => assunto('melhorias')() && aba('casa')(), texto: 'Em Quintal maior, toque em Escolher.', alvo: em('#painel [data-campo="quintal"]') },
-        { quando: desenha('quintal'), texto: 'Toque num pedaço verde encostado na casa. O que está plantado ali sai, e a semente volta.' },
-        { quando: () => desenha('quintal')() && Boolean(o.desenhando()?.marcado), texto: 'Veja o preço e toque em Aumentar.', alvo: em('#pronto-desenho') },
-      ],
-      feita: (ev) => ev.some((x) => x.tipo === 'aumentouQuintal'),
-      fim: 'Agora, em Quintal, toque em Mudar no paiol, no alojamento ou na esterqueira e escolha o lugar novo.',
-    },
-    {
       id: 'fabrica',
       nome: 'Pôr uma fábrica',
       icone: 'moinho',
@@ -175,9 +160,9 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       cabe: (e) => Boolean(e.campo && o.regras.situacaoDaIndustria(e)?.ofertas.some((f) => !f.falta)),
       oferece: (e) => Boolean(e.campo && !e.industria?.fabricas.length && o.regras.situacaoDaIndustria(e)?.ofertas.some((f) => !f.falta && f.preco <= livre(e))),
       passos: [
-        abrirCasa,
-        naAba('fabricas', 'Fábricas'),
-        { quando: () => assunto('melhorias')() && aba('fabricas')(), texto: 'Escolha uma e toque no preço.', alvo: em('#painel .preco:not(.falta)') },
+        abrirLoja,
+        naLoja('fabricas', 'Fábricas e licenças'),
+        { quando: noAssunto('fabricas'), texto: 'Escolha uma e toque no preço.', alvo: em('#painel .compra .preco:not(.falta)') },
         { quando: o.colocando, texto: 'Toque na terra onde ela vai ficar e depois em Pôr aqui.', alvo: em('#por-aqui:not(:disabled)') },
       ],
       feita: (ev) => ev.some((x) => x.tipo === 'posFabrica'),
@@ -191,9 +176,9 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       cabe: (e) => Boolean(e.industria?.fabricas.length),
       oferece: (e) => Boolean(e.industria?.fabricas.some((f) => f.reserva !== null) && !e.industria.marca),
       passos: [
-        abrirCasa,
-        naAba('fabricas', 'Fábricas'),
-        { quando: () => assunto('melhorias')() && aba('fabricas')(), texto: 'Toque no botão da sua marca.', alvo: em('#painel [data-industria="marca"]') },
+        { quando: () => true, texto: 'Toque em Minha fazenda.', alvo: em('#fazenda') },
+        { quando: () => ['gente', 'areas', 'pedidos'].includes(o.assunto()?.tipo ?? ''), texto: 'Toque em Produção.', alvo: em('#painel [data-parte="cuidar"]') },
+        { quando: assunto('cuidar'), texto: 'Toque no botão da sua marca.', alvo: em('#painel [data-industria="marca"]') },
       ],
       feita: () => assunto('marca')(),
       fim: 'Dê um nome e escolha a cor e o desenho. Dá para trocar quando quiser.',
@@ -206,9 +191,9 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       cabe: (e) => Boolean(campoDe(e)?.temEstrada),
       oferece: (e) => Boolean(e.campo && !e.campo.tratores.length && campoDe(e)?.temEstrada && campoDe(e)!.precoDoTrator <= livre(e)),
       passos: [
-        abrirCasa,
-        naAba('campo', 'Campo'),
-        { quando: () => assunto('melhorias')() && aba('campo')(), texto: 'Ache o Trator na lista e toque no preço.', alvo: em('#painel [data-foco="Comprar trator"]') },
+        abrirLoja,
+        naLoja('maquinas', 'Máquinas'),
+        { quando: noAssunto('maquinas'), texto: 'Toque no preço do Trator.', alvo: em('#painel [data-foco="Comprar trator"]') },
       ],
       feita: comprou('trator'),
       fim: 'Falta o motorista: abra uma área ligada à estrada e toque no + do Trator.',
@@ -221,9 +206,9 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       cabe: (e) => Boolean(e.campo && jaAdiantada(e)),
       oferece: (e) => Boolean(e.campo?.tratores.length && !e.campo.arvores.length),
       passos: [
-        abrirCasa,
-        naAba('campo', 'Campo'),
-        { quando: () => assunto('melhorias')() && aba('campo')(), texto: 'Desça até a Laranjeira e toque em Plantar.', alvo: em('#painel [data-campo="plantar-laranja"]') },
+        abrirLoja,
+        naLoja('plantas', 'Árvores e estrada'),
+        { quando: noAssunto('plantas'), texto: 'Na Laranjeira, toque em Plantar.', alvo: em('#painel [data-campo="plantar-laranja"]') },
         { quando: desenha('arvore'), texto: 'Toque numa terra sua sem planta. A árvore ocupa 2 por 2.' },
       ],
       feita: (ev) => ev.some((x) => x.tipo === 'plantouArvore'),
@@ -237,9 +222,9 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       cabe: (e) => Boolean(campoDe(e)?.temEstrada),
       oferece: (e) => Boolean(e.campo && e.campo.carreta === null && campoDe(e)?.temEstrada && (campoDe(e)!.precoDaCarreta ?? Infinity) <= livre(e)),
       passos: [
-        abrirCasa,
-        naAba('campo', 'Campo'),
-        { quando: () => assunto('melhorias')() && aba('campo')(), texto: 'Ache a Carreta na lista e toque no preço.', alvo: em('#painel [data-foco="Comprar carreta"]') },
+        abrirLoja,
+        naLoja('maquinas', 'Máquinas'),
+        { quando: noAssunto('maquinas'), texto: 'Toque no preço da Carreta.', alvo: em('#painel [data-foco="Comprar carreta"]') },
       ],
       feita: comprou('carreta'),
       fim: 'Com a caminhonete na estrada, toque em Vender de novo: a carreta leva.',

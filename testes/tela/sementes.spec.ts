@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { TODAS_AS_CULTURAS } from '../../src/contratos';
-import { abrir, comProgresso, expect, test } from './apoio';
+import { abrir, comProgresso, expect, naFazenda, naLoja, test } from './apoio';
 
 // Antes de plantar: custo, tempo e preço de venda, sem número cortado, com todas as culturas liberadas.
 const FOTOS = process.env['FOTOS'];
@@ -70,8 +70,7 @@ test('licença e ajudante mostram as mesmas contas', async ({ page }) => {
   await todasLiberadas(page);
   const um = { funcao: 'plantar', cultura: 'cenoura', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: Date.now() + 3_600_000, cursor: 0, feito: 0, contratadoEm: Date.now() };
   await comProgresso(page, { gente: { ajudantes: [um], alojamento: 0 } });
-  await page.locator('#melhorar').click();
-  await page.getByRole('tab', { name: /^Gente/ }).click();
+  await naFazenda(page, 'gente');
   await page.locator('[data-ajudante="0"]').click();
   await expect(page.locator('#painel .detalhe')).toContainText('Cenoura: 1 min');
   await expect(page.locator('#painel [data-escolha="milho"] .venda')).toContainText(/vende por \d+/);
@@ -82,8 +81,7 @@ test('licença e ajudante mostram as mesmas contas', async ({ page }) => {
   await page.locator('#painel .fechar').click();
   const negocio = (await page.evaluate(() => window.herdeiros.jogo.estado.negocio))!;
   await comProgresso(page, { negocio: { ...negocio, licencas: (await semAsDaCasa(page)).filter((c) => c !== 'cana') } });
-  await page.locator('#melhorar').click();
-  await page.getByRole('tab', { name: /^Licenças/ }).click();
+  await naLoja(page, 'fabricas');
   await expect(page.locator('#painel .compra .ficha').first()).toContainText('vende por');
   expect(await cortados(page, '#painel')).toEqual([]);
   await foto(page, 'licenca');

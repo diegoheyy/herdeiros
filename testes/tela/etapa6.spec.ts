@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Estado, IdFabrica } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, doisQuadros, expect, ondeEsta, test } from './apoio';
+import { abrir, doisQuadros, expect, naFazenda, naLoja, ondeEsta, test } from './apoio';
 
 // A fazenda de verdade, com o relógio do jogo parado: o que se vê não depende da máquina.
 const BRUTO = JSON.parse(readFileSync('testes/progressos/etapa-4.json', 'utf8')) as { salvoEm: number };
@@ -19,8 +19,7 @@ async function fazendaDele(page: Page): Promise<void> {
 }
 
 async function aba(page: Page): Promise<void> {
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="fabricas"]').click();
+  await naLoja(page, 'fabricas');
 }
 
 /** Põe a fábrica direto pelas regras, com o canto no lote (1, 0). */
@@ -80,7 +79,7 @@ test('desfazer volta a fila, a resposta e a compra da fábrica', async ({ page }
 test('a marca é texto puro, com cor e desenho', async ({ page }) => {
   await fazendaDele(page);
   expect(await por(page, 'moinho', 14, 2)).toEqual([]);
-  await aba(page);
+  await naFazenda(page, 'cuidar');
   await page.locator('[data-industria="marca"]').click();
   await page.locator('[data-industria="nome-da-marca"]').click();
   await page.locator('#nome-novo').fill('<b>Sítio</b> do Zé');
@@ -95,7 +94,7 @@ test('a Produção mostra o que trava e leva até lá', async ({ page }) => {
   await fazendaDele(page);
   expect(await por(page, 'moinho', 14, 2)).toEqual([]);
   expect(await por(page, 'forno', 14, 7)).toEqual([]);
-  await aba(page);
+  await naFazenda(page, 'cuidar');
   await page.locator('[data-industria="producao"]').click();
   await expect(page.locator('[data-cadeia="queijo"]')).toContainText('Falta a fábrica: queijaria');
   await page.locator('[data-industria="ir-bolo"]').click();

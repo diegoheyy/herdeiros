@@ -21,14 +21,13 @@ export const POR_MINUTO = (SALARIO * 60) / SEGUNDOS_DA_TAREFA;
 export const SOBRE_O_SALARIO = `Ganha ${POR_MINUTO} moedas por minuto de trabalho. Só recebe enquanto trabalha.`;
 export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a, estado.moedas, SALARIO);
 
-const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator', fabrica: 'Fábrica' };
-const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator', fabrica: 'fabrica' };
+export const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator', fabrica: 'Fábrica' };
+export const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator', fabrica: 'fabrica' };
 
 function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (a.funcao === null) return 'Sem serviço ainda';
   if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
-  // Quem planta não mexe no salário guardado para comprar semente cara.
-  if (!a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado))) return 'Parado: sem moeda livre para a semente';
+  if (semSemente(a, estado, regras)) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa && a.funcao === 'fabrica') return !estado.industria?.fabricas.length ? 'Descansando: ainda não há fábrica' : estado.industria.fabricas.every((f) => f.reserva === null) ? 'Descansando: diga o que as fábricas podem usar' : 'De olho nas fábricas: nada para pôr agora';
   if (!a.tarefa) return 'Descansando: nada para fazer agora';
   return {
@@ -53,19 +52,23 @@ export const fichaDaPessoa = (o: OpcoesDoPainel, i: number, aoClicar: () => void
   return { chave: `pessoa-${i}`, desenho: a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre', nome: nomeDoAjudante(o.estado, i), alerta: a.funcao === null || parado(a, o.estado), aoClicar, ...(marcada !== undefined && { marcada }) };
 };
 
-/** No painel da casa: quem já trabalha, contratar mais um e o alojamento. */
+/** O motivo, em poucas palavras, de quem está parado de verdade; descansar por um instante não conta. */
+export function motivoDeParado(a: Ajudante, estado: Estado, regras: Regras): string | null {
+  if (a.funcao === null) return 'Sem serviço';
+  if (parado(a, estado)) return 'Faltam moedas para o salário';
+  return semSemente(a, estado, regras) ? 'Sem moeda para a semente' : null;
+}
+
+/** Quem planta não mexe no salário guardado para comprar semente cara. */
+const semSemente = (a: Ajudante, estado: Estado, regras: Regras): boolean =>
+  !a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado));
+
+/** Na Loja: contratar mais um e o alojamento. */
 export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
   const situacao = o.regras.situacaoDaGente(o.estado);
   const ajudantes = o.estado.gente?.ajudantes ?? [];
   if (!situacao) return [];
-  const linhas = ajudantes.map((a, i) =>
-    linha(
-      a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
-      nomeDoAjudante(o.estado, i),
-      oQueFaz(a, o.estado, o.regras),
-      el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
-    ),
-  );
+  const linhas: HTMLElement[] = [];
   if (situacao.precoDoAjudante !== null) {
     linhas.push(linha('livre', ajudantes.length ? 'Mais um ajudante' : 'Um ajudante', SOBRE_O_SALARIO, botaoDePreco(situacao.precoDoAjudante, 'Contratar ajudante', o, o.aoContratar)));
   }
@@ -272,6 +275,10 @@ export function criarResumo(camada: HTMLElement) {
   return {
     get aberto() {
       return !cartao.hidden;
+    },
+    /** Abrindo um menu, o aviso sai da frente: os dois não dividem a tela. */
+    fechar(): void {
+      cartao.hidden = true;
     },
     mostrar(linhas: readonly string[]): void {
       if (!linhas.length) return;

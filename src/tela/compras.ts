@@ -1,6 +1,5 @@
 import {
   LOTE_DA_SEDE,
-  MELHORIAS,
   QUADRADOS_NO_LOTE,
   mesmoLugar,
   eEstrada,
@@ -24,15 +23,15 @@ import {
   NIVEL_DO_SOBRADO,
 } from '../contratos';
 import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
-import { linhasDoCampo, linhasDoQuintal, linhasDosLugares, painelDaArvore, painelDasAreas, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
-import { ganhoDaMelhoria } from './contas';
+import { painelDaArvore, painelDasAreas, painelDosPredios, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
 import { el } from './elementos';
-import { linhasDosBichos, painelDoBicho, type Posto } from './bichos';
-import { linhasDaGente, painelDoAjudante } from './gente';
+import { painelDoBicho, type Posto } from './bichos';
+import { painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
-import { linhasDaIndustria, painelDaFabrica, painelDaMarca, painelDaProducao, type AcoesDaIndustria } from './industria';
-import { linhasDoNivel, painelDoPaiol, painelDosPedidos } from './negocio';
-import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaComprar, moedas, numero } from './textos';
+import { painelDaFabrica, painelDaMarca, painelDaProducao, type AcoesDaIndustria } from './industria';
+import { comAbasDaFazenda, painelDaGente, painelDaLoja, painelDaProducaoDaFazenda, type Aba, type EscolhaDeGente, type Parte } from './menus';
+import { painelDoPaiol, painelDosPedidos } from './negocio';
+import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, faltaParaComprar, moedas, numero } from './textos';
 
 /**
  * COMPRAS
@@ -41,7 +40,12 @@ import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, NOME_DA_MELHORIA, faltaParaCompr
  * fecha e manda a ação é `index.ts`.
  */
 export type Assunto =
+  /** A Loja. */
   | { readonly tipo: 'melhorias' }
+  | ({ readonly tipo: 'gente' } & EscolhaDeGente)
+  /** A aba "Produção" de "Minha fazenda". */
+  | { readonly tipo: 'cuidar' }
+  | { readonly tipo: 'predios' }
   | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
   | { readonly tipo: 'quarto'; readonly quarto: IdQuarto }
   | { readonly tipo: 'pedidos' }
@@ -57,24 +61,19 @@ export type Assunto =
   | { readonly tipo: 'arvore'; readonly quadrado: EnderecoQuadrado }
   | { readonly tipo: 'bicho'; readonly posto: Posto; readonly quadrado: EnderecoQuadrado };
 
-/** As abas do painel de melhorias, na ordem. */
-const ABAS = [
-  ['ferramentas', 'Ferramentas'],
-  ['casa', 'Casa'],
-  ['gente', 'Gente'],
-  ['licencas', 'Licenças'],
-  ['bichos', 'Bichos'],
-  ['campo', 'Campo'],
-  ['fabricas', 'Fábricas'],
-] as const;
-export type Aba = (typeof ABAS)[number][0];
+export type { Aba };
 
 export interface OpcoesDoPainel {
   readonly regras: Regras;
   readonly estado: Estado;
-  /** A aba pedida; se ela não tem nada, mostra a primeira que tiver. */
-  readonly aba: Aba;
-  aoTrocarAba(aba: Aba): void;
+  /** O assunto aberto na Loja; `null` é a lista de assuntos. */
+  readonly aba: Aba | null;
+  aoTrocarAba(aba: Aba | null): void;
+  aoTrocarMenu(menu: 'loja' | 'fazenda'): void;
+  aoTrocarParte(parte: Parte): void;
+  aoEscolherGente(escolha: EscolhaDeGente): void;
+  aoMudarVarios(quem: readonly number[], mudanca: { readonly funcao: IdFuncao } | { readonly setor: number }): void;
+  aoVerPaiol(): void;
   aoFechar(): void;
   /** Volta ao painel de onde este se abriu; ausente, não há. */
   readonly aoVoltar?: (() => void) | undefined;
@@ -114,8 +113,6 @@ export interface OpcoesDoPainel {
   readonly industria: AcoesDaIndustria;
 }
 
-const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
-
 /** Por que este lote não pode ser comprado agora. `null` se pode. */
 export function impedimentoDoLote(regras: Regras, estado: Estado, lote: EnderecoLote): string | null {
   if (mesmoLugar(lote, LOTE_DA_SEDE)) return 'Aqui é a sua casa';
@@ -125,21 +122,30 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
   if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o, assunto.modo);
-  if (assunto.tipo === 'areas') return painelDasAreas(o);
+  if (assunto.tipo === 'areas') {
+    const areas = painelDasAreas(o);
+    return areas && comAbasDaFazenda(areas, 'areas', o);
+  }
+  if (assunto.tipo === 'gente') return painelDaGente(assunto, o);
+  if (assunto.tipo === 'cuidar') return painelDaProducaoDaFazenda(o);
+  if (assunto.tipo === 'predios') return painelDosPredios(o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);
   if (assunto.tipo === 'fabrica') return painelDaFabrica(assunto.fabrica, o);
   if (assunto.tipo === 'marca') return painelDaMarca(o);
   if (assunto.tipo === 'producao') return painelDaProducao(o);
   if (assunto.tipo === 'galinheiro') return painelDoGalinheiro(o);
   if (assunto.tipo === 'quarto') return painelDoQuarto(assunto.quarto, o);
-  if (assunto.tipo === 'pedidos') return painelDosPedidos(o);
+  if (assunto.tipo === 'pedidos') {
+    const pedidos = painelDosPedidos(o);
+    return pedidos && comAbasDaFazenda(pedidos, 'pedidos', o);
+  }
   if (assunto.tipo === 'paiol') return painelDoPaiol(o);
   if (assunto.tipo === 'ajudante') return painelDoAjudante(assunto.ajudante, o);
   if (assunto.tipo === 'bicho') {
     const quarto = assunto.posto === 'colmeia' ? assunto.quadrado : null;
     return painelDoBicho(assunto.posto, quarto ?? assunto.quadrado, o);
   }
-  return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDasMelhorias(o);
+  return assunto.tipo === 'lote' ? painelDoLote(assunto.lote, o) : painelDaLoja(o, linhasDaFazenda(o));
 }
 
 /** Um toque sem querer não conserta nada: pergunta antes. */
@@ -212,49 +218,6 @@ function painelDoLote(lote: EnderecoLote, o: OpcoesDoPainel): HTMLElement | null
     o,
     linha('lote', `Mais ${QUADRADOS_NO_LOTE - daEstrada} quadrados`, `Vem com ${limpar} para limpar${daEstrada ? '. A estrada passa por ele.' : ''}`, botaoDePreco(preco, 'Comprar o lote', o, () => o.aoComprarLote(lote))),
   );
-}
-
-/** O que há em cada aba; a aba sem nada não aparece, e a que tem o que comprar ganha um ponto. */
-function painelDasMelhorias(o: OpcoesDoPainel): HTMLElement {
-  const conteudo: Record<Aba, HTMLElement[]> = {
-    ferramentas: MELHORIAS.map((id) => {
-      const preco = o.regras.precoDaMelhoria(o.estado, id);
-      const nivel = o.estado.melhorias[id];
-      const nome = nivel === 0 ? NOME_DA_MELHORIA[id] : `${NOME_DA_MELHORIA[id]} · nível ${nivel}`;
-      if (preco === null) return linha(ICONE_DA_MELHORIA[id], nome, 'Já está no máximo', el('span', { class: 'completo' }, 'Pronto'));
-      return linha(
-        ICONE_DA_MELHORIA[id],
-        nome,
-        ganhoDaMelhoria(o.regras, o.estado, id),
-        botaoDePreco(preco, `Comprar ${NOME_DA_MELHORIA[id].toLowerCase()}`, o, () => o.aoComprarMelhoria(id)),
-      );
-    }),
-    casa: [...linhasDaFazenda(o), ...linhasDoQuintal(o)],
-    gente: linhasDaGente(o),
-    licencas: linhasDoNivel(o),
-    bichos: [...linhasDosBichos(o), ...linhasDosLugares(o)],
-    campo: linhasDoCampo(o),
-    fabricas: linhasDaIndustria(o),
-  };
-  const comAlgo = ABAS.filter(([id]) => conteudo[id].length > 0);
-  const aberta = conteudo[o.aba].length > 0 ? o.aba : comAlgo[0]![0];
-  const abas = el(
-    'div',
-    { class: 'abas', role: 'tablist' },
-    ...comAlgo.map(([id, nome]) => {
-      const da = conteudo[id].some((l) => l.querySelector('.preco:not(.falta)'));
-      return el(
-        'button',
-        { type: 'button', role: 'tab', class: 'aba', 'data-aba': id, 'data-foco': `aba ${id}`, 'aria-selected': String(id === aberta), 'aria-label': da ? `${nome}, dá para comprar` : nome, aoClicar: () => o.aoTrocarAba(id) },
-        nome,
-        ...(da ? [el('i', { class: 'ponto', 'aria-hidden': 'true' })] : []),
-      );
-    }),
-  );
-  const painel = moldura('Melhorias', o, ...conteudo[aberta]);
-  painel.dataset['aba'] = aberta;
-  if (comAlgo.length > 1) painel.querySelector('header')!.after(abas);
-  return painel;
 }
 
 /** O título (e as abas) ficam parados; só a lista rola. */

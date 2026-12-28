@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Estado } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, doisQuadros, expect, ondeEsta, test } from './apoio';
+import { abrir, doisQuadros, expect, naFazenda, ondeEsta, test } from './apoio';
 
-// Organizar com o tempo parado, na fazenda de verdade: áreas, estrada, quintal e a lição que ensina.
+// Organizar com o tempo parado, na fazenda de verdade: áreas, estrada, prédios e a lição que ensina.
 const BRUTO = JSON.parse(readFileSync('testes/progressos/etapa-4.json', 'utf8')) as { salvoEm: number };
 const FOTOS = process.env['FOTOS'];
 const foto = async (page: Page, nome: string) => {
@@ -48,33 +48,30 @@ test('em pausa: as áreas ganham cor só com a lista aberta, e o toque na terra 
   await expect(page.locator('#ferramentas')).toBeVisible();
 });
 
-test('o quintal cresce, o paiol muda para ele, e desenhar para o tempo só enquanto se desenha', async ({ page }) => {
+test('o paiol muda de lugar pela barra de organizar, e desenhar para o tempo só enquanto se desenha', async ({ page }) => {
   await fazendaDele(page);
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="casa"]').click();
-  await page.locator('[data-campo="quintal"]').click();
+  await naFazenda(page, 'areas');
+  await page.locator('[data-campo="novo-horta"]').click();
   await expect.poll(async () => (await estado(page)).relogio.pausadoEm).toBeDefined();
-  await doisQuadros(page);
-  await foto(page, 'o3-quintal');
-  // O pedaço de baixo da casa que ainda é horta, à vista em qualquer tela.
-  const [quarto, x, y] = ['0,0:1', 8, 2] as const;
-  let p = await ondeEsta(page, x, y);
-  await page.mouse.click(p.x, p.y);
-  await expect(page.locator('#ganho')).toContainText('1 pedaço');
-  await page.locator('#pronto-desenho').click();
-  await expect.poll(async () => (await estado(page)).sede?.quintal).toEqual([quarto]);
+  await page.locator('#cancelar-desenho').click();
   await expect.poll(async () => (await estado(page)).relogio.pausadoEm).toBeUndefined();
 
-  await page.locator('#melhorar').click();
+  await page.locator('#pausar').click();
+  await page.locator('#organizar-casa').click();
+  await expect(page.locator('#painel h2')).toHaveText('Mudar de lugar');
+  await foto(page, 'o3-predios');
   await page.locator('[data-campo="mudar-paiol"]').click();
   await doisQuadros(page);
-  p = await ondeEsta(page, x, y);
+  // Um pedaço de horta perto da casa, à vista em qualquer tela.
+  const [x, y] = [8, 2] as const;
+  let p = await ondeEsta(page, x, y);
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#colocando')).toContainText('Aqui serve');
   await page.locator('#por-aqui').click();
   await expect.poll(async () => (await estado(page)).sede?.predios.paiol).toEqual({ x: x - 1, y: y - 1 });
   await doisQuadros(page);
   await foto(page, 'o4-paiol');
+  await page.locator('#continuar').click();
   // Tocar nele no lugar novo abre o paiol.
   await page.waitForTimeout(300);
   p = await page.evaluate(() => window.herdeiros.mundo.sedeNaTela('paiol'));

@@ -19,7 +19,7 @@ export const test = base.extend<{ semErros: void; reclamacaoEsperada: RegExp | n
       // Idem para as novidades da Etapa 2, que só o teste delas quer ver.
       if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.novidades', 'quadro,paiol,licenca,semente-nova,preco,contratar,funcao,area,bicho-licenca,bicho-por,bicho-racao,bicho-recolher,bicho-adubo,longe,estrada,trator,motorista,pomar,carreta,curral,fabrica,marca,ajudante-fabrica'));
       // As lições também: só o teste delas quer ver o convite.
-      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.licoes', 'pausa,areas,ajudantes,estrada,trator,pomar,carreta,fabrica,marca,quintal'));
+      if (!comNovidades) await page.addInitScript(() => localStorage.setItem('herdeiros.licoes', 'pausa,areas,ajudantes,estrada,trator,pomar,carreta,fabrica,marca'));
       // O tutorial tem os seus testes nas regras. Aqui todos já passaram por ele.
       if (!comTutorial) await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', 'feito'));
       const erros: string[] = [];
@@ -55,6 +55,22 @@ export async function comProgresso(page: Page, mais: object): Promise<void> {
 export async function abrirInteira(page: Page): Promise<void> {
   await abrir(page);
   await comProgresso(page, { quartos: [true, true, true, true], casa: 3 });
+}
+
+/** A Loja aberta num assunto. Na fazenda pequena vem tudo numa lista só, e não há o que escolher. */
+export async function naLoja(page: Page, assunto: string): Promise<void> {
+  if (await page.locator('#painel').isVisible()) await page.locator('#painel .fechar').click();
+  await page.locator('#melhorar').click();
+  const linha = page.locator(`#painel .abrir-assunto[data-aba="${assunto}"]`);
+  if (await linha.count()) await linha.click();
+}
+
+/** "Minha fazenda" numa das abas; com uma só, ela já abre nela. */
+export async function naFazenda(page: Page, parte: 'gente' | 'areas' | 'pedidos' | 'cuidar'): Promise<void> {
+  if (await page.locator('#painel').isVisible()) await page.locator('#painel .fechar').click();
+  await page.locator('#fazenda').click();
+  const aba = page.locator(`#painel [data-parte="${parte}"]`);
+  if (await aba.count()) await aba.click();
 }
 
 /** Espera o desenho acompanhar a câmera. */
