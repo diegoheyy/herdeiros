@@ -1,6 +1,7 @@
 import { Container, Graphics, Text, type Sprite } from 'pixi.js';
 import {
   LADO_DO_LOTE,
+  LOTE_DA_SEDE,
   LADO_DO_QUARTO,
   abrirChave,
   direcaoDoPasso,
@@ -36,7 +37,9 @@ import type { Efeitos } from './efeitos';
 export const ZOOM_DE_LONGE = 0.24;
 export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0x2f9a90, 0xc25683, 0x86705c] as const;
 /** Onde a carreta espera: na estrada, do lado de fora da porteira. */
-export const VAGA_DA_CARRETA: Ponto = { x: 15.5, y: 10.6 };
+/** Um lugar contado a partir do lote da casa, que é onde a estrada de sempre começa. */
+const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_DO_LOTE, y: y + LOTE_DA_SEDE.y * LADO_DO_LOTE });
+export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 10.6);
 const LONGE_DA_CARRETA = 45;
 /** Quadrados por segundo do trator trabalhando. */
 const PASSO_DO_TRATOR = 1.6;
@@ -230,7 +233,7 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
       for (let n = dirigem.length; n < campo.tratores.length && n < dirigem.length + 3; n++) {
         const chave = `trator${n}`;
         vivos.add(chave);
-        mudou = noLote(veiculos, chave, cena, { x: 19 + (n - dirigem.length) * 2.6, y: 10.6 }, 'movel/trator', { sequencia: 'parada', direcao: 'SE' }).mudou || mudou;
+        mudou = noLote(veiculos, chave, cena, naSede(19 + (n - dirigem.length) * 2.6, 10.6), 'movel/trator', { sequencia: 'parada', direcao: 'SE' }).mudou || mudou;
       }
       if (campo.carreta !== null) {
         vivos.add('carreta');
