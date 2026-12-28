@@ -144,6 +144,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .escolhas.culturas .escolha { align-content: start; }
 .escolhas.culturas .ficha { flex-direction: column; align-items: center; }
 .escolhas.culturas .ficha .icone { width: 13px; height: 13px; }
+/* Quantas couberem: a largura da letra muda de aparelho para aparelho, e número não se corta. */
+.tela .escolhas.culturas { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .cartao[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
 .valor { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .valor .icone, .cartao .valor .icone { width: 17px; height: 17px; }
@@ -333,11 +335,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* Muitas culturas: cinco por linha. */
 .sementes.muitas { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; }
-@media (max-width: 379px) {
-  /* Com as três contas, cinco por linha não cabem. */
-  .escolhas.culturas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 /* Pausa: o botão ao lado do menu, a faixa em cima e o mapa um pouco sem cor, sem esconder nada. */
 #pausar { margin-left: auto; }
 #pausar + #abrir-menu { margin-left: 0; }

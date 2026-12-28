@@ -59,6 +59,14 @@ test('cartões das sementes com as três contas, e a linha de detalhe', async ({
 });
 
 test('licença e ajudante mostram as mesmas contas', async ({ page }) => {
+  // Letra mais larga que a do Windows, como a do Android e a do GitHub: nada pode cortar.
+  await page.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const estilo = new CSSStyleSheet();
+      estilo.replaceSync('.tela, .tela * { font-family: Verdana, "DejaVu Sans", sans-serif !important }');
+      document.adoptedStyleSheets = [estilo];
+    }),
+  );
   await todasLiberadas(page);
   const um = { funcao: 'plantar', cultura: 'cenoura', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: Date.now() + 3_600_000, cursor: 0, feito: 0, contratadoEm: Date.now() };
   await comProgresso(page, { gente: { ajudantes: [um], alojamento: 0 } });
