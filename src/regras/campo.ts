@@ -150,6 +150,19 @@ export function ligacao(estradas: readonly string[] | undefined): Ligacao {
   return achada;
 }
 
+const soltas = new WeakMap<readonly string[], readonly string[]>();
+/** Os quadrados de rua que não chegam na casa. A mesma lista enquanto as ruas não mudam. */
+export function ruasSoltas(estradas: readonly string[] | undefined): readonly string[] {
+  if (!estradas?.length) return NENHUMA;
+  let lista = soltas.get(estradas);
+  if (!lista) {
+    const { passos } = ligacao(estradas);
+    soltas.set(estradas, (lista = estradas.filter((e) => !passos.has(e))));
+  }
+  return lista;
+}
+const NENHUMA: readonly string[] = [];
+
 /** O bônus do setor é a média dos quartos dele. */
 export function bonusDoSetor(estradas: readonly string[] | undefined, setor: Setor): number {
   const { bonus } = ligacao(estradas);

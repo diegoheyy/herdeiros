@@ -128,6 +128,8 @@ export interface Regras {
   painelDoSetor(estado: Estado, setor: number, agora: TempoDeJogo): PainelDoSetor | null;
   /** O que a estrada desenhada faria, antes de confirmar. */
   previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada;
+  /** Os quadrados de rua que não chegam na casa, e por isso não valem. */
+  ruasSoltas(estado: Estado): readonly string[];
   podeArvore(estado: Estado, canto: EnderecoQuadrado): boolean;
 
   /** `null` sem a Etapa 6 ou antes dos pedidos. */

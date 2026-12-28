@@ -40,7 +40,7 @@ import {
   SUCATA,
 } from '../dados';
 import { curtir, quartoServe } from './bichos';
-import { arvoreEm, bonusDoSetor, casasDaArvore, chaveDoQuadrado, corNova, ocupadosPorObra, ligacao, loteDe, proximoId, quartoDe } from './campo';
+import { arvoreEm, bonusDoSetor, casasDaArvore, chaveDoQuadrado, corNova, ocupadosPorObra, ligacao, loteDe, proximoId, quartoDe, ruasSoltas } from './campo';
 import { reservaCheia } from './gente';
 import { culturasLiberadas } from './niveis';
 import { eDoJogador } from './precos';
@@ -104,6 +104,7 @@ export function previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado
     custo: novos.size * PRECO_DA_ESTRADA,
     plantas,
     setores: (campo?.setores ?? []).map((s) => ({ id: s.id, antes: bonusDoSetor(campo!.estradas, s), depois: bonusDoSetor(depois, s) })),
+    soltos: ruasSoltas(depois).filter((e) => novos.has(e)).length,
   };
 }
 

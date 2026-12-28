@@ -109,3 +109,37 @@ test.describe('lições', () => {
     await expect(page.locator('#licao')).toBeHidden();
   });
 });
+
+test('a rua diz quanto cada área ganhou, o trecho solto avisa, e o trator parado explica por quê', async ({ page }) => {
+  await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo, mundo } = window.herdeiros;
+    const em = Date.now() as never;
+    // Um trecho solto no meio do lote 0,0, e uma rua que chega na casa pela esquerda dele.
+    jogo.executar({ tipo: 'abrirEstrada', em, alvos: [6, 7, 8].map((y) => ({ x: 8, y })) });
+    mundo.irPara({ x: 0, y: 0 });
+  });
+  await expect(page.locator('#recado')).toContainText('não chega na casa');
+  await doisQuadros(page);
+  await foto(page, 't1-solta');
+  const soltas = () => page.evaluate(() => window.herdeiros.regras.ruasSoltas(window.herdeiros.jogo.estado).length);
+  expect(await soltas()).toBe(3);
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'abrirEstrada', em: Date.now() as never, alvos: [0, 1, 2, 3, 4, 5].map((y) => ({ x: 8, y })) }));
+  await expect(page.locator('#recado')).toContainText('Rua aberta!');
+  expect(await soltas()).toBe(0);
+  await doisQuadros(page);
+  await foto(page, 't2-ganho');
+
+  // Comprado, espera na porteira; o toque nele leva às áreas.
+  await page.evaluate(() => {
+    const { jogo, mundo } = window.herdeiros;
+    jogo.executar({ tipo: 'comprarTrator', em: Date.now() as never });
+    mundo.irAteQuadrado({ x: 19, y: -2 });
+  });
+  await page.waitForTimeout(1000);
+  await foto(page, 't3-porteira');
+  const p = await ondeEsta(page, 19, -2);
+  await page.mouse.click(p.x, p.y - 15);
+  await expect(page.locator('#painel')).toContainText('Nova área');
+  await expect(page.locator('#recado')).toContainText('Falta motorista');
+});

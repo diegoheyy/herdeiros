@@ -289,7 +289,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
           .filter((s) => s.depois > s.antes)
           .map((s) => `${nomeDoSetor(estado.campo!.setores.find((c) => c.id === s.id)!)} +${s.depois}%`);
         detalhe = previa.quadrados.length
-          ? `${previa.quadrados.length} quadrados · ${numero(previa.custo)} moedas${previa.plantas ? ` · tira ${previa.plantas} plantas (a semente volta)` : ''}. ${ganhos.length ? ganhos.slice(0, 4).join(' · ') : 'Ainda nenhuma área ganha'}`
+          ? `${previa.quadrados.length} quadrados · ${numero(previa.custo)} moedas${previa.plantas ? ` · tira ${previa.plantas} plantas (a semente volta)` : ''}. ${ganhos.length ? ganhos.slice(0, 4).join(' · ') : previa.soltos ? 'Não chega na casa: comece na estrada da caminhonete' : 'Ainda nenhuma área ganha'}${ganhos.length && previa.soltos ? `. Cortada: ${previa.soltos} não ${previa.soltos === 1 ? 'chega' : 'chegam'} na casa. Desvie da caixa, árvore ou prédio` : ''}`
           : 'O ganho de cada área aparece aqui antes de confirmar';
         estrada = previa.quadrados;
       }

@@ -91,6 +91,8 @@ export interface PreviaDaEstrada {
   /** Plantas que saem do caminho (a semente volta). */
   readonly plantas: number;
   readonly setores: readonly { readonly id: number; readonly antes: number; readonly depois: number }[];
+  /** Dos quadrados novos, os que não chegam na casa: ali a rua não vale nada ainda. */
+  readonly soltos: number;
 }
 
 export interface Campo {
