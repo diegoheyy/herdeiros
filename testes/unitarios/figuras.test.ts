@@ -5,7 +5,7 @@ import {
   CAVALO_DE_PAU_MS,
   DIRECOES_DO_CHAO,
   FERRAMENTAS,
-  FIGURAS_DA_ETAPA_1, FIGURAS_DA_ETAPA_2, FIGURAS_DA_ETAPA_3, FIGURAS_DA_ETAPA_4,
+  FIGURAS_DA_ETAPA_1, FIGURAS_DA_ETAPA_2, FIGURAS_DA_ETAPA_3, FIGURAS_DA_ETAPA_4, FIGURAS_DA_ETAPA_5,
   FIGURAS_DO_COMECO_NOVO,
   TRALHAS,
   arrumarNoCesto,
@@ -38,7 +38,7 @@ function medidaDoWebp(arquivo: string): { largura: number; altura: number } {
 
 describe('figuras da etapa 1', () => {
   it('tem todas as figuras, sem problema nenhum no índice', () => {
-    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2, ...FIGURAS_DA_ETAPA_3, ...FIGURAS_DA_ETAPA_4])).toEqual([]);
+    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2, ...FIGURAS_DA_ETAPA_3, ...FIGURAS_DA_ETAPA_4, ...FIGURAS_DA_ETAPA_5])).toEqual([]);
   });
 
   it('para abrir, baixa até cinco folhas e 2,3 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {

@@ -247,7 +247,7 @@ export const CENARIO_DA_SEDE_GRANDE = ['sobrado', 'casarao', 'detalhe1', 'detalh
 export const MOVEIS_DA_SEDE_GRANDE = ['caminhao', 'caminhaoGirando', 'descanso1', 'descanso2', 'descanso3'] as const;
 
 /** O que se vê dentro do cesto. */
-export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel'] as const;
+export const ITENS_DO_CESTO = [...TODAS_AS_CULTURAS, 'ovo', 'leite', 'trufa', 'mel', 'laranja', 'banana'] as const;
 export type ItemDoCesto = (typeof ITENS_DO_CESTO)[number];
 
 const CENARIO_DOS_BICHOS = ['abrigoCurral', 'abrigoChiqueiro', 'lama', 'cocho', 'cochoCheio', 'colmeia', 'esterqueira', 'alojamento'] as const;
