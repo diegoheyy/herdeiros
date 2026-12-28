@@ -38,13 +38,13 @@ import { DADOS_DAS_CULTURAS, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 5 do progresso salvo. A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 7 do progresso salvo. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
  * versão não muda mais: mudança no `Estado` pede uma versão nova (ver LEIAME.md).
  */
-interface CabecalhoV6 {
+interface CabecalhoV7 {
   /** Sem ele, nenhuma licença de bicho. */
   bichos?: Bichos;
   /** Sem ela, ninguém foi contratado. */
@@ -86,12 +86,12 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V6: FormatoDeProgresso = {
-  versao: 6,
+export const FORMATO_V7: FormatoDeProgresso = {
+  versao: 7,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
-      const antes = cabecalho as Omit<CabecalhoV6, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente' | 'bichos'>;
+      const antes = cabecalho as Omit<CabecalhoV7, 'quartos' | 'casa' | 'galinheiro' | 'viagem' | 'negocio' | 'gente' | 'bichos'>;
       const { livres, devolvido } = abrirAEstrada(lotes);
       return {
         cabecalho: {
@@ -101,7 +101,7 @@ export const FORMATO_V6: FormatoDeProgresso = {
           casa: 3,
           galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
           viagem: null,
-        } satisfies CabecalhoV6,
+        } satisfies CabecalhoV7,
         lotes: livres,
       };
     },
@@ -117,9 +117,11 @@ export const FORMATO_V6: FormatoDeProgresso = {
       const ajudantes = gente.ajudantes.map((a: object, i) => (i < NOMES_DOS_AJUDANTES.length ? a : { ...a, nome: `Ajudante ${i + 1}` }));
       return { cabecalho: { ...resto, gente: { ...gente, ajudantes } }, lotes };
     },
+    // Nada muda no que estava guardado: só passou a valer casa acima do nível 3, que o jogo antigo recusaria.
+    6: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
-  guardarCabecalho(estado: Estado): CabecalhoV6 {
+  guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
     const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
