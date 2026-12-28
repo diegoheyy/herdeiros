@@ -48,6 +48,8 @@ export interface Mundo {
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   /** Onde está o desenho de uma coisa da sede, em px do CSS. */
   sedeNaTela(coisa: CoisaDaSede): Ponto;
+  /** Põe esta coisa da casa no meio da tela. O quintal não cabe inteiro no celular. */
+  irAteCoisa(coisa: CoisaDaSede): void;
   /** Onde está o ajudante `i`, em px do CSS. */
   ajudanteNaTela(i: number): Ponto;
   /** Mostra a área do ajudante (o do painel aberto); `null` some com ela. `nomes` vai na plaquinha. */

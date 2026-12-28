@@ -224,6 +224,9 @@ async function paraFotografar(page: Page) {
   if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
+  // Os canteiros e as árvores do quintal baixam com o jogo já aberto, e o mapa os põe em até meio segundo.
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1000);
   // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
   await page.clock.setFixedTime(Date.now());
   await page.addStyleTag({ content: '#tela { display: none !important }' });

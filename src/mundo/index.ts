@@ -1324,6 +1324,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const pararDeOuvir = jogo.aoMudar(aoMudar);
   app.ticker.add(quadro);
 
+  /** O pé de cada coisa da casa, em quadrados do quintal. */
+  const ondeEstaACoisa = (coisa: CoisaDaSede): Ponto => ({ esterqueira: ondeFica(jogo.estado, 'esterqueira'), paiol: ondeFica(jogo.estado, 'paiol'), quadro: aqui.quadro, casa: aqui.casa, galinheiro: aqui.galinheiro, ninho: ninho(), comedouro: comedouro(), caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar })[coisa];
+
   return {
     get camera() {
       return { centro: camera.noChao({ x: camera.largura / 2, y: camera.altura / 2 }), zoom: camera.zoom };
@@ -1341,8 +1344,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camera.centro = paraMundo({ x: (lote.x + 0.5) * LADO_DO_LOTE, y: (lote.y + 0.5) * LADO_DO_LOTE });
       sujo = true;
     },
+    irAteCoisa(coisa) {
+      pararOMapa();
+      camera.centro = naSede(ondeEstaACoisa(coisa));
+      sujo = true;
+    },
     sedeNaTela(coisa) {
-      const em = { esterqueira: ondeFica(jogo.estado, 'esterqueira'), paiol: ondeFica(jogo.estado, 'paiol'), quadro: aqui.quadro, casa: aqui.casa, galinheiro: aqui.galinheiro, ninho: ninho(), comedouro: comedouro(), caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar }[coisa];
+      const em = ondeEstaACoisa(coisa);
       const p = camera.naTela(naSede(em));
       const sobe = { esterqueira: 30, paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
       return { x: p.x, y: p.y - sobe * camera.zoom };
