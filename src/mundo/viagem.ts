@@ -100,9 +100,9 @@ function normal(parte: number, longe: number): OndeVai {
   return { lugar, virada, sequencia: 'andando', cheia: false };
 }
 
-/** Vem de frente, passa da vaga, dobra na frente da casa e encosta virada para a porteira. */
+/** Vem de frente, passa da vaga, dobra na frente da casa e encosta virada para a porteira. Acima dela passam os tratores. */
 function naVolta(k: number, longe: number): { lugar: Ponto; virada: Ponto } {
-  const pontos: Ponto[] = [{ x: longe, y: 10 }, { x: 11, y: 10 }, { x: 8, y: 9.35 }, { x: 5.7, y: 9.35 }, { x: 5.7, y: 10 }, VAGA];
+  const pontos: Ponto[] = [{ x: longe, y: 10 }, { x: 11, y: 10 }, { x: 8, y: 10.65 }, { x: 5.7, y: 10.65 }, { x: 5.7, y: 10 }, VAGA];
   const trechos = pontos.slice(1).map((ate, i) => ({ de: pontos[i]!, ate, tamanho: Math.hypot(ate.x - pontos[i]!.x, ate.y - pontos[i]!.y) }));
   let falta = k * trechos.reduce((soma, t) => soma + t.tamanho, 0);
   for (const { de, ate, tamanho } of trechos) {

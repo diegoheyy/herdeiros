@@ -25,7 +25,9 @@ import { DADOS_DAS_ARVORES } from '../dados';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { erguer } from './obras';
-import { moverTrator, tratorNaArea, tratorNaVaga, vagaDoTrator, type Trator } from './tratores';
+import { CAMINHONETE } from './caminhonete';
+import { caixaDe, faixas, moverFrota, tapaCaminho, tratorNaArea, tratorNaVaga, vagas, type Caixa, type DaFrota, type Trator } from './tratores';
+import { VAGA } from './viagem';
 import type { Efeitos } from './efeitos';
 
 /**
@@ -36,11 +38,39 @@ import type { Efeitos } from './efeitos';
 /** Mais longe que isto é a vista da fazenda: setores em cor, com nome. */
 export const ZOOM_DE_LONGE = 0.24;
 export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0x2f9a90, 0xc25683, 0x86705c] as const;
-/** Onde a carreta espera: na estrada, do lado de fora da porteira. */
 /** Um lugar contado a partir do lote da casa, que é onde a estrada de sempre começa. */
 const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_DO_LOTE, y: y + LOTE_DA_SEDE.y * LADO_DO_LOTE });
-export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 10.6);
+/** Onde a carreta espera: abaixo da estrada, fora do caminho da caminhonete e dos tratores. */
+export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 11.45);
 const LONGE_DA_CARRETA = 45;
+const [MEIA_CARRETA, LARGO_DA_CARRETA] = [2.45, 0.72];
+/** O quarto do pátio de máquinas: só se usa se for do quintal. */
+const QUARTO_DO_PATIO: ChaveQuarto = '1,-1:2';
+
+/** Tem plantação ou árvore (ou, com `rua`, uma rua) debaixo? */
+function ocupado(estado: Estado, c: Caixa, rua = true): boolean {
+  const ruas = new Set(rua ? estado.campo?.estradas : []);
+  const dasAreas = new Set<ChaveQuarto>(estado.campo?.setores.flatMap((s) => s.quartos));
+  for (let x = Math.floor(c.x - c.mx); x < c.x + c.mx; x++) {
+    for (let y = Math.floor(c.y - c.my); y < c.y + c.my; y++) {
+      const l = loteDoQuadrado({ x, y });
+      const quarto = `${l.x},${l.y}:${(x - l.x * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 1) + (y - l.y * LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 2)}` as ChaveQuarto;
+      if (ruas.has(`${x},${y}`) || dasAreas.has(quarto)) return true;
+      if (estado.campo?.arvores.some((a) => x >= a.x && x < a.x + 2 && y >= a.y && y < a.y + 2)) return true;
+    }
+  }
+  return false;
+}
+
+/** A caminhonete, como o trânsito a vê. */
+function caminhonete(): { paradas: Caixa[]; passando: Caixa[] } {
+  const { lugar, virada, volta } = CAMINHONETE;
+  // No cavalo de pau ela varre um pedaço grande na frente da casa.
+  if (volta !== undefined) return { paradas: [], passando: [{ ...naSede(9, 9.8), mx: 3.2, my: 2.2 }] };
+  const em = naSede(lugar.x, lugar.y);
+  if (lugar.x === VAGA.x && lugar.y === VAGA.y) return { paradas: [caixaDe(em, virada, 1.9, 0.7)], passando: [] };
+  return { paradas: [], passando: [caixaDe(em, virada, 1.9, 0.7), caixaDe({ x: em.x + virada.x * 3, y: em.y + virada.y * 3 }, virada, 2.5, 0.7)] };
+}
 /** De quanto em quanto se pergunta de novo por que um trator parou, e quanto fica à vista o ganho de uma rua nova. */
 const MOTIVO_MS = 2000;
 const GANHO_MS = 7000;
@@ -103,6 +133,30 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   const tratores = new Map<number, Trator>();
   let abriu = false;
   let quando = 0;
+  /** As vagas dos tratores: também só quando a fazenda muda. */
+  let dasVagas: { de: readonly unknown[]; lugares: readonly Ponto[] } | null = null;
+  function lugaresDosTratores(estado: Estado, quantos: number): readonly Ponto[] {
+    const patio = estado.sede?.quintal.includes(QUARTO_DO_PATIO) ?? false;
+    const de = [estado.campo?.estradas, estado.campo?.setores, estado.campo?.arvores, quantos, patio];
+    if (dasVagas?.de.every((x, i) => x === de[i])) return dasVagas.lugares;
+    // No pátio só uma rua atrapalha; na beira da estrada, plantação também.
+    const lugares = vagas(quantos, { patio, ocupado: (c) => (c.x < naSede(18, 0).x ? (estado.campo?.estradas.some((e) => e === `${Math.floor(c.x)},${Math.floor(c.y)}`) ?? false) : ocupado(estado, c)) });
+    dasVagas = { de, lugares };
+    return lugares;
+  }
+  /** Onde a carreta espera: só se refaz a conta quando as ruas ou as áreas mudam. */
+  let daVaga: { estradas: readonly string[]; setores: readonly Setor[]; chave: string; em: Ponto } | null = null;
+  function vagaDaCarreta(estado: Estado, comTrator: readonly Setor[]): Ponto {
+    const campo = estado.campo!;
+    const chave = comTrator.map((s) => s.id).join();
+    if (daVaga?.estradas === campo.estradas && daVaga.setores === campo.setores && daVaga.chave === chave) return daVaga.em;
+    const caixa = (p: Ponto) => caixaDe(p, { x: 1, y: 0 }, MEIA_CARRETA, LARGO_DA_CARRETA);
+    // No pátio; se ali passa o caminho de um trator ou alguém plantou, mais adiante.
+    const semPlanta = [0, 6, 12, 18, 24, 30].map((x) => ({ x: VAGA_DA_CARRETA.x + x, y: VAGA_DA_CARRETA.y })).filter((p) => !ocupado(estado, caixa(p), false));
+    const em = semPlanta.find((p) => comTrator.every((s) => !tapaCaminho(campo.estradas, s, caixa(p)))) ?? semPlanta[0] ?? VAGA_DA_CARRETA;
+    daVaga = { estradas: campo.estradas, setores: campo.setores, chave, em };
+    return em;
+  }
   /** Os tratores parados na porteira sem ninguém: o toque neles leva às áreas. */
   let semMotorista: Ponto[] = [];
   const motivos = new Map<number, { em: number; texto: string }>();
@@ -267,41 +321,63 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
       const passou = Math.min(1, Math.max(0, (cena.t - quando) / 1000));
       quando = cena.t;
       avisosDosTratores = [];
-      dirigem.forEach(([a, i], n) => {
-        const setor = campo.setores.find((s) => s.id === a.setor) ?? null;
-        if (!setor) return;
+      // A carreta primeiro: os tratores precisam saber onde ela está.
+      const carros = caminhonete();
+      let daCarreta: { em: Ponto; sequencia: 'andando' | 'andandoVazia' | 'paradaVazia'; volta: boolean } | null = null;
+      if (campo.carreta !== null) {
+        const viagem = campo.viagemDaCarreta;
+        const k = viagem && cena.carretaVolta !== null && !calmo() ? Math.min(1, Math.max(0, (cena.tempo - viagem.saiuEm) / (cena.carretaVolta - viagem.saiuEm))) : null;
+        const caixa = (p: Ponto) => caixaDe(p, { x: 1, y: 0 }, MEIA_CARRETA, LARGO_DA_CARRETA);
+        const vaga = vagaDaCarreta(estado, campo.setores.filter((s) => dirigem.some(([a]) => a.setor === s.id)));
+        const volta = k !== null && k > 0.5;
+        // Arranca e chega devagar.
+        const em = { x: vaga.x + (k === null ? 0 : Math.sin(Math.PI * k) ** 2 * LONGE_DA_CARRETA), y: vaga.y };
+        daCarreta = { em, sequencia: k === null ? 'paradaVazia' : volta ? 'andandoVazia' : 'andando', volta };
+        (k === null ? carros.paradas : carros.passando).push(caixa(em));
+      }
+
+      // Um trator por motorista e, sem ninguém, até alguns parados na vaga.
+      const quantos = Math.max(dirigem.length, Math.min(campo.tratores.length, dirigem.length + PARADOS_A_VISTA));
+      const lugares = lugaresDosTratores(estado, quantos);
+      const frota: DaFrota[] = [];
+      const setorDe = (n: number) => campo.setores.find((s) => s.id === dirigem[n]?.[0].setor) ?? null;
+      for (let n = 0; n < quantos; n++) {
+        const a = dirigem[n]?.[0];
+        const setor = setorDe(n);
+        // Na mesma área, cada um fica com um pedaço.
+        const colegas = setor ? dirigem.flatMap(([b], m) => (b.setor === setor.id ? [m] : [])) : [];
+        const faixa = setor ? faixas(setor, colegas.indexOf(n), colegas.length) : [];
+        const temServico = !!a && a.tarefa !== null && faixa.length > 0;
+        const vaga = lugares[n]!;
+        let t = tratores.get(n);
+        if (!t || calmo()) tratores.set(n, (t = setor && temServico && (calmo() || !abriu) ? tratorNaArea(setor, faixa) : tratorNaVaga(n, vaga)));
+        frota.push({ t, vaga, setor, faixa, temServico, nivel: campo.tratores[n] ?? 0 });
+      }
+      for (const n of [...tratores.keys()]) if (n >= quantos) tratores.delete(n);
+      if (!calmo()) moverFrota(frota, passou, { estradas: campo.estradas, ...carros });
+      abriu = true;
+
+      semMotorista = [];
+      frota.forEach(({ t, setor, temServico }, n) => {
         const chave = `trator${n}`;
         vivos.add(chave);
-        const temServico = a.tarefa !== null;
-        let t = tratores.get(i);
-        if (!t || calmo()) tratores.set(i, (t = temServico && (calmo() || !abriu) ? tratorNaArea(setor) : tratorNaVaga(n)));
-        if (!calmo()) moverTrator(t, passou, { n, nivel: campo.tratores[n] ?? 0, temServico, setor, estradas: campo.estradas });
-        motoristas.set(i, t.lugar);
-        const andando = !calmo() && t.onde !== 'vaga' && (temServico || t.onde !== 'servico');
-        if (!temServico && !andando) avisosDosTratores.push({ em: t.lugar, texto: porQueParou(i, setor.id, cena) });
+        const [a, i] = dirigem[n] ?? [undefined, -1];
+        if (a) motoristas.set(i, t.lugar);
+        const andando = !calmo() && t.onde !== 'vaga' && (temServico || t.onde !== 'servico') && t.preso === 0;
+        if (!a) {
+          if (t.onde === 'vaga') {
+            semMotorista.push(t.lugar);
+            avisosDosTratores.push({ em: t.lugar, texto: 'Sem motorista' });
+          }
+        } else if (setor && !temServico && !andando) avisosDosTratores.push({ em: t.lugar, texto: porQueParou(i, setor.id, cena) });
         else motivos.delete(i);
         mudou = noLote(veiculos, chave, cena, t.lugar, 'movel/trator', { ms: cena.t, sequencia: andando ? 'andando' : 'parada', direcao: direcaoDoPasso(t.anda.x, t.anda.y) }).mudou || mudou;
       });
-      for (const i of [...tratores.keys()]) if (!dirigem.some(([, j]) => i === j)) tratores.delete(i);
-      abriu = true;
-      // Trator sem motorista espera na beira da estrada, ao lado da porteira.
-      semMotorista = [];
-      for (let n = dirigem.length; n < campo.tratores.length && n < dirigem.length + PARADOS_A_VISTA; n++) {
-        const chave = `trator${n}`;
-        vivos.add(chave);
-        const vaga = vagaDoTrator(n);
-        semMotorista.push(vaga);
-        avisosDosTratores.push({ em: vaga, texto: 'Sem motorista' });
-        mudou = noLote(veiculos, chave, cena, vaga, 'movel/trator', { sequencia: 'parada', direcao: 'SE' }).mudou || mudou;
-      }
-      if (campo.carreta !== null) {
+
+      if (daCarreta) {
         vivos.add('carreta');
-        const viagem = campo.viagemDaCarreta;
-        const k = viagem && cena.carretaVolta !== null && !calmo() ? Math.min(1, Math.max(0, (cena.tempo - viagem.saiuEm) / (cena.carretaVolta - viagem.saiuEm))) : null;
-        const x = VAGA_DA_CARRETA.x + (k === null ? 0 : Math.sin(Math.PI * k) * LONGE_DA_CARRETA);
-        const volta = k !== null && k > 0.5;
-        const sequencia = k === null ? 'paradaVazia' : volta ? 'andandoVazia' : 'andando';
-        mudou = noLote(veiculos, 'carreta', cena, { x, y: VAGA_DA_CARRETA.y }, 'movel/carreta', { ms: cena.t, sequencia, direcao: volta ? 'NO' : 'SE' }, 1).mudou || mudou;
+        const { em, sequencia, volta } = daCarreta;
+        mudou = noLote(veiculos, 'carreta', cena, em, 'movel/carreta', { ms: cena.t, sequencia, direcao: volta ? 'NO' : 'SE' }, 1).mudou || mudou;
       }
     }
     for (const chave of [...veiculos.keys()]) if (!vivos.has(chave)) mudou = tirar(veiculos, chave) || mudou;
