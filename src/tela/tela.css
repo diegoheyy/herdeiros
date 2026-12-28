@@ -461,6 +461,11 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* Cada aba do tamanho do seu nome: com cinco, larguras iguais cortariam a maior. */
 .folha .abas { grid-auto-columns: minmax(min-content, auto); margin-top: 3px; }
 .folha .tela .aba, .tela .folha .aba { padding: 0 2px; font-size: 14px; white-space: nowrap; }
+/* Em tela estreita a letra do aparelho pode ser mais larga que a nossa: sobra folga e, se nem assim couber, a fileira desliza. */
+@media (max-width: 400px) {
+  .folha .abas { gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .tela .folha .aba { padding: 0; border-width: 1.5px; border-bottom: 0; }
+}
 .tela h2.so-leitor { position: absolute; }
 
 /* Loja: um assunto por linha; o que dá para comprar já fica com o preço à mão. */
