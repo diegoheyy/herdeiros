@@ -173,6 +173,7 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
     const { bichos, negocio, gente } = o.jogo.estado;
     const emUso = (id: Id) => (id.startsWith('bicho-') ? bichos : id === 'contratar' || id === 'funcao' || id === 'area' ? gente : negocio);
     for (const n of NOVIDADES) if (emUso(n.id)) vistas.add(n.id);
+    if (vistas.size) guardar('novidades', [...vistas].join(','));
   }
   const daCasa = () => o.mundo.sedeNaTela('casa');
   const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);

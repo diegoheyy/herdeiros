@@ -56,11 +56,10 @@ test('de longe os setores aparecem e o toque abre o painel com o gargalo', async
   await foto(page, '4-setor');
 });
 
-test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do limite', async ({ page }) => {
+test('a estrada mostra o ganho antes de confirmar', async ({ page }) => {
   await fazendaDele(page);
   await abaCampo(page);
   await page.locator('[data-campo="estrada"]').click();
-  // O traçado por toques é testado abaixo; aqui a estrada grande vem pronta, coluna a coluna.
   // Um quadrado de um lote plantado, trazido para o meio de qualquer tela.
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 1, y: 0 }));
   await doisQuadros(page);
@@ -68,7 +67,11 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#ganho')).toContainText('1 quadrados');
   await page.locator('#cancelar-desenho').click();
+});
 
+test('o trator anda na estrada e os bichos passam do limite', async ({ page }) => {
+  await fazendaDele(page);
+  // A estrada grande vem pronta, coluna a coluna.
   const feito = await page.evaluate(() => {
     const { jogo } = window.herdeiros;
     const em = Date.now() as never;
