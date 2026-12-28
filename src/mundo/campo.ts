@@ -3,7 +3,6 @@ import {
   LADO_DO_LOTE,
   LOTE_DA_SEDE,
   LADO_DO_QUARTO,
-  abrirChave,
   direcaoDoPasso,
   eEstrada,
   loteDoQuadrado,
@@ -26,6 +25,7 @@ import { DADOS_DAS_ARVORES } from '../dados';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { erguer } from './obras';
+import { moverTrator, tratorNaArea, tratorNaVaga, vagaDoTrator, type Trator } from './tratores';
 import type { Efeitos } from './efeitos';
 
 /**
@@ -41,8 +41,12 @@ export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0
 const naSede = (x: number, y: number): Ponto => ({ x: x + LOTE_DA_SEDE.x * LADO_DO_LOTE, y: y + LOTE_DA_SEDE.y * LADO_DO_LOTE });
 export const VAGA_DA_CARRETA: Ponto = naSede(15.5, 10.6);
 const LONGE_DA_CARRETA = 45;
-/** Quadrados por segundo do trator trabalhando. */
-const PASSO_DO_TRATOR = 1.6;
+/** De quanto em quanto se pergunta de novo por que um trator parou, e quanto fica à vista o ganho de uma rua nova. */
+const MOTIVO_MS = 2000;
+const GANHO_MS = 7000;
+/** Quantos tratores sem motorista e quantos trechos soltos ganham aviso. */
+const PARADOS_A_VISTA = 3;
+const LETRA = 'Trebuchet MS, Arial, sans-serif';
 const PARADO: ReadonlySet<PainelDoSetor['gargalo']> = new Set(['semAjudantes', 'maosParaColher', 'maosParaPlantar', 'semDinheiro', 'paiolCheio', 'faltaAdubo', 'semArvores']);
 
 export interface CenaDoCampo {
@@ -55,6 +59,9 @@ export interface CenaDoCampo {
   /** Muda quando as camadas trocam de referência. */
   readonly ancora: string;
   painel(setor: number): PainelDoSetor | null;
+  /** Ruas que não chegam na casa, e um ponto de cada trecho para o aviso. */
+  readonly soltas: readonly string[];
+  readonly trechosSoltos: readonly Ponto[];
   /** Quando a carreta volta; `null` parada. */
   readonly carretaVolta: TempoDeJogo | null;
 }
@@ -74,37 +81,13 @@ export function faseDaArvore(a: Arvore, tempo: number): 0 | 1 | 2 | 3 {
   return parte >= 1 ? 2 : parte >= 0.3 ? 1 : 0;
 }
 
-/** O caminho do trator no setor: faixas de 3 fileiras, indo e voltando. */
-function trajeto(setor: Setor): Ponto[] {
-  return [...setor.quartos].sort().flatMap((quarto) => {
-    const zero = quadradoDoQuarto(quarto, 0);
-    const em = (x: number, y: number): Ponto => ({ x: zero.x + x, y: zero.y + y });
-    return [em(0.8, 1.5), em(LADO_DO_QUARTO - 0.8, 1.5), em(LADO_DO_QUARTO - 0.8, 4.5), em(0.8, 4.5)];
-  });
-}
-
-function andarNo(pontos: readonly Ponto[], quanto: number): { lugar: Ponto; anda: Ponto } {
-  const trechos = pontos.map((de, i) => {
-    const ate = pontos[(i + 1) % pontos.length]!;
-    return { de, ate, tamanho: Math.hypot(ate.x - de.x, ate.y - de.y) };
-  });
-  let falta = quanto % trechos.reduce((s, t) => s + t.tamanho, 0);
-  for (const { de, ate, tamanho } of trechos) {
-    if (falta <= tamanho) {
-      const k = tamanho ? falta / tamanho : 0;
-      const [dx, dy] = [ate.x - de.x, ate.y - de.y];
-      return { lugar: { x: de.x + dx * k, y: de.y + dy * k }, anda: Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) } };
-    }
-    falta -= tamanho;
-  }
-  return { lugar: pontos[0]!, anda: { x: 1, y: 0 } };
-}
-
 export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean) {
   const estradas = new Container();
   // Cada um no seu grupo: parados, não entram na remontagem de quem anda no mapa.
   const marcas = new Graphics({ isRenderGroup: true });
   const nomes = new Container({ isRenderGroup: true });
+  /** Por que um trator parou, a rua que não chega na casa e o que cada área ganhou. */
+  const baloes = new Container();
   const arvores = new Map<string, NoLote>();
   const veiculos = new Map<string, NoLote>();
   let vista: VistaDoCampo | null = null;
@@ -116,6 +99,67 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   /** As árvores que já apareceram: a nova sobe do chão. */
   let conhecidas: Set<string> | null = null;
   let trocas = 0;
+  /** Um por motorista. O jogo abre com cada um onde estaria; depois disso, todos andam. */
+  const tratores = new Map<number, Trator>();
+  let abriu = false;
+  let quando = 0;
+  /** Os tratores parados na porteira sem ninguém: o toque neles leva às áreas. */
+  let semMotorista: Ponto[] = [];
+  const motivos = new Map<number, { em: number; texto: string }>();
+  let avisosDosTratores: { em: Ponto; texto: string }[] = [];
+  let ganhos: { setor: number; texto: string; ate: number }[] = [];
+
+  /** Só para trator parado: a conta da área é cara, então vale por um tempo. */
+  function porQueParou(i: number, setor: number, cena: CenaDoCampo): string {
+    const agora = performance.now();
+    const velho = motivos.get(i);
+    if (velho && agora - velho.em < MOTIVO_MS) return velho.texto;
+    const p = cena.painel(setor);
+    const texto = p?.gargalo === 'semDinheiro' ? 'Faltam moedas' : p?.gargalo === 'paiolCheio' ? 'Paiol cheio' : p?.plantadas ? 'Esperando crescer' : 'Sem serviço';
+    motivos.set(i, { em: agora, texto });
+    return texto;
+  }
+
+  function porBaloes(estado: Estado, cena: CenaDoCampo): boolean {
+    const agora = performance.now();
+    ganhos = ganhos.filter((g) => g.ate > agora);
+    const lista: { em: Ponto; sobe: number; texto: string; cor: number }[] = [];
+    if (cena.zoom >= ZOOM_DE_LONGE) for (const { em, texto } of avisosDosTratores) lista.push({ em, sobe: 135, texto, cor: 0xfbe3a4 });
+    for (const em of cena.trechosSoltos) lista.push({ em, sobe: 60, texto: 'Não chega na casa', cor: 0xf3c9b8 });
+    for (const g of ganhos) {
+      const setor = estado.campo?.setores.find((x) => x.id === g.setor);
+      if (setor) lista.push({ em: meioDoSetor(setor), sobe: 40, texto: g.texto, cor: 0xcfe0a4 });
+    }
+    const tamanho = Math.min(3, Math.max(1, 0.55 / cena.zoom));
+    let mudou = false;
+    for (const sobra of baloes.children.slice(lista.length)) {
+      sobra.destroy({ children: true });
+      mudou = true;
+    }
+    lista.forEach(({ em, sobe, texto, cor }, i) => {
+      let balao = baloes.children[i] as Container | undefined;
+      const chave = `${texto}:${cor}`;
+      if (balao && balao.label !== chave) {
+        balao.destroy({ children: true });
+        balao = undefined;
+      }
+      if (!balao) {
+        balao = new Container({ label: chave });
+        baloes.addChildAt(balao, i);
+        const fundo = balao.addChild(new Graphics());
+        const letras = balao.addChild(new Text({ text: texto, style: { fontFamily: LETRA, fontSize: 30, fontWeight: '700', fill: '#4a342a' } }));
+        letras.anchor.set(0.5);
+        fundo.roundRect(-letras.width / 2 - 18, -27, letras.width + 36, 54, 24).fill({ color: cor }).stroke({ color: 0x4a342a, width: 4 });
+        mudou = true;
+      }
+      const p = cena.naCamada(paraMundo(em));
+      const y = p.y - sobe;
+      if (balao.x !== p.x || balao.y !== y || balao.scale.x !== tamanho) mudou = true;
+      balao.position.set(p.x, y);
+      balao.scale.set(tamanho);
+    });
+    return mudou;
+  }
 
   const losango = (cena: CenaDoCampo, x: number, y: number, lado: number) =>
     [{ x, y }, { x: x + lado, y }, { x: x + lado, y: y + lado }, { x, y: y + lado }].flatMap((p) => {
@@ -135,18 +179,19 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     const todas = new Set(feitas);
     for (const q of previa ?? []) todas.add(`${q.x},${q.y}`);
     const tem = (x: number, y: number) => todas.has(`${x},${y}`) || eEstrada({ x, y });
-    const por = (x: number, y: number, apagada: boolean) => {
+    const soltas = new Set(cena.soltas);
+    const por = (x: number, y: number, alfa: number) => {
       const mascara = (tem(x + 1, y) ? 1 : 0) + (tem(x, y + 1) ? 2 : 0) + (tem(x - 1, y) ? 4 : 0) + (tem(x, y - 1) ? 8 : 0);
       const peca = figuras.enfeite('terra/trilha', { variacao: (mascara + 0.5) / 16 });
       if (!peca) return;
       const s = estradas.addChild(sprite(peca, cena.naCamada(paraMundo({ x: x + 0.5, y: y + 0.5 }))));
-      if (apagada) s.alpha = 0.7;
+      s.alpha = alfa;
     };
     for (const texto of feitas ?? []) {
       const [x, y] = texto.split(',').map(Number) as [number, number];
-      por(x, y, false);
+      por(x, y, soltas.has(texto) ? 0.4 : 1);
     }
-    for (const q of previa ?? []) por(q.x, q.y, true);
+    for (const q of previa ?? []) por(q.x, q.y, 0.7);
     return true;
   }
 
@@ -218,22 +263,36 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     motoristas.clear();
     if (campo) {
       const dirigem = (estado.gente?.ajudantes ?? []).flatMap((a, i): [Ajudante, number][] => (a.funcao === 'trator' ? [[a, i]] : []));
+      // Na pausa a hora do desenho para, e eles param junto.
+      const passou = Math.min(1, Math.max(0, (cena.t - quando) / 1000));
+      quando = cena.t;
+      avisosDosTratores = [];
       dirigem.forEach(([a, i], n) => {
-        const setor = campo.setores.find((s) => s.id === a.setor);
+        const setor = campo.setores.find((s) => s.id === a.setor) ?? null;
         if (!setor) return;
         const chave = `trator${n}`;
         vivos.add(chave);
-        const trabalha = a.tarefa !== null && !calmo();
-        const passo = PASSO_DO_TRATOR * (1 + (campo.tratores[n] ?? 0) * 0.12);
-        const { lugar, anda } = andarNo(trajeto(setor), trabalha ? (cena.t / 1000) * passo + n * 7 : n * 2);
-        motoristas.set(i, lugar);
-        mudou = noLote(veiculos, chave, cena, lugar, 'movel/trator', { ms: cena.t, sequencia: trabalha ? 'andando' : 'parada', direcao: direcaoDoPasso(anda.x, anda.y) }).mudou || mudou;
+        const temServico = a.tarefa !== null;
+        let t = tratores.get(i);
+        if (!t || calmo()) tratores.set(i, (t = temServico && (calmo() || !abriu) ? tratorNaArea(setor) : tratorNaVaga(n)));
+        if (!calmo()) moverTrator(t, passou, { n, nivel: campo.tratores[n] ?? 0, temServico, setor, estradas: campo.estradas });
+        motoristas.set(i, t.lugar);
+        const andando = !calmo() && t.onde !== 'vaga' && (temServico || t.onde !== 'servico');
+        if (!temServico && !andando) avisosDosTratores.push({ em: t.lugar, texto: porQueParou(i, setor.id, cena) });
+        else motivos.delete(i);
+        mudou = noLote(veiculos, chave, cena, t.lugar, 'movel/trator', { ms: cena.t, sequencia: andando ? 'andando' : 'parada', direcao: direcaoDoPasso(t.anda.x, t.anda.y) }).mudou || mudou;
       });
+      for (const i of [...tratores.keys()]) if (!dirigem.some(([, j]) => i === j)) tratores.delete(i);
+      abriu = true;
       // Trator sem motorista espera na beira da estrada, ao lado da porteira.
-      for (let n = dirigem.length; n < campo.tratores.length && n < dirigem.length + 3; n++) {
+      semMotorista = [];
+      for (let n = dirigem.length; n < campo.tratores.length && n < dirigem.length + PARADOS_A_VISTA; n++) {
         const chave = `trator${n}`;
         vivos.add(chave);
-        mudou = noLote(veiculos, chave, cena, naSede(19 + (n - dirigem.length) * 2.6, 10.6), 'movel/trator', { sequencia: 'parada', direcao: 'SE' }).mudou || mudou;
+        const vaga = vagaDoTrator(n);
+        semMotorista.push(vaga);
+        avisosDosTratores.push({ em: vaga, texto: 'Sem motorista' });
+        mudou = noLote(veiculos, chave, cena, vaga, 'movel/trator', { sequencia: 'parada', direcao: 'SE' }).mudou || mudou;
       }
       if (campo.carreta !== null) {
         vivos.add('carreta');
@@ -306,14 +365,18 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     return true;
   }
 
-  function porNome(setor: Setor, cena: CenaDoCampo): void {
+  /** O quarto mais perto do meio do setor, que é sempre terra dele. */
+  function meioDoSetor(setor: Setor): Ponto {
     const meios = setor.quartos.map((q: ChaveQuarto) => {
       const z = quadradoDoQuarto(q, 0);
-      return { x: z.x + 3, y: z.y + 3, lote: abrirChave(q) };
+      return { x: z.x + 3, y: z.y + 3 };
     });
-    // O nome vai no quarto mais perto do meio do setor, que é sempre terra dele.
     const meio = { x: meios.reduce((s, m) => s + m.x, 0) / meios.length, y: meios.reduce((s, m) => s + m.y, 0) / meios.length };
-    const em = meios.reduce((a, b) => (Math.hypot(b.x - meio.x, b.y - meio.y) < Math.hypot(a.x - meio.x, a.y - meio.y) ? b : a));
+    return meios.reduce((a, b) => (Math.hypot(b.x - meio.x, b.y - meio.y) < Math.hypot(a.x - meio.x, a.y - meio.y) ? b : a));
+  }
+
+  function porNome(setor: Setor, cena: CenaDoCampo): void {
+    const em = meioDoSetor(setor);
     const placa = nomes.addChild(new Container());
     const nome = setor.nome || `${setor.tipo === 'horta' ? 'Horta' : setor.tipo === 'pomar' ? 'Pomar' : 'Pasto'} ${setor.id}`;
     const letras = new Text({ text: nome, style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 30, fontWeight: '700', fill: '#4a342a' } });
@@ -344,6 +407,7 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     estradas,
     marcas,
     nomes,
+    baloes,
     get vista() {
       return vista;
     },
@@ -357,7 +421,19 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
       let mudou = porEstradas(estado, cena);
       mudou = porArvores(estado, cena) || mudou;
       mudou = porVeiculos(estado, cena) || mudou;
-      return porMarcas(estado, cena) || mudou;
+      mudou = porMarcas(estado, cena) || mudou;
+      return porBaloes(estado, cena) || mudou;
     },
+    /** Uma rua abriu: cada área que ganhou diz quanto, por alguns segundos. */
+    ganhou(setores: readonly { readonly id: number; readonly depois: number }[]): void {
+      ganhos = setores.map((s) => ({ setor: s.id, texto: `Rua ligada: +${s.depois}%`, ate: performance.now() + GANHO_MS }));
+    },
+    /** O dedo está num trator sem motorista (ou no balão dele). */
+    tratorParado: (toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): boolean =>
+      zoom >= ZOOM_DE_LONGE &&
+      semMotorista.some((em) => {
+        const p = naTela(paraMundo(em));
+        return Math.abs(toque.x - p.x) < Math.max(24, 80 * zoom) && toque.y < p.y + 20 * zoom && toque.y > p.y - 175 * zoom;
+      }),
   };
 }

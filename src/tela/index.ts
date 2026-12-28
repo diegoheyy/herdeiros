@@ -1125,7 +1125,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor, fabrica }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor, fabrica, trator }: Toque): void {
     if (pintura.ativa || desenho.ativo) return;
     if (setor != null && !colocacao.ativa) return abrirPainel({ tipo: 'setor', setor });
     if (colocacao.ativa) return colocacao.tocar(quadrado);
@@ -1138,6 +1138,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
     if (fabrica) return abrirPainel({ tipo: 'fabrica', fabrica });
+    if (trator) {
+      abrirPainel({ tipo: 'areas' });
+      return avisar(regras.situacaoDoCampo(jogo.estado)?.temEstrada ? 'Falta motorista: abra uma área com rua e toque no + do Trator. Precisa de um ajudante sem serviço.' : 'Primeiro ligue uma área à casa com uma rua. Depois ponha o motorista nela.');
+    }
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (jogo.estado.campo?.arvores.some((a) => quadrado.x >= a.x && quadrado.x < a.x + 2 && quadrado.y >= a.y && quadrado.y < a.y + 2)) return abrirPainel({ tipo: 'arvore', quadrado });
@@ -1260,6 +1264,11 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         pulsar(evento.melhoria);
       }
       if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
+      if (evento.tipo === 'abriuEstrada') {
+        const { setores, soltos } = regras.previaDaEstrada(antes, evento.quadrados);
+        const ganhou = setores.filter((s) => s.depois > s.antes).map((s) => `${nomeDoSetor(estado.campo!.setores.find((c) => c.id === s.id)!)} +${s.depois}%`);
+        responder(ganhou.length ? `Rua aberta! ${ganhou.slice(0, 3).join(', ')}${ganhou.length > 3 ? ` e mais ${ganhou.length - 3}` : ''}.${soltos ? ' Mas ela está cortada por alguma coisa no caminho: a parte apagada não chega na casa.' : ''}` : soltos ? 'Esta rua ainda não chega na casa. Continue até a estrada da caminhonete.' : 'Rua aberta. Ela ainda não encosta em nenhuma área.');
+      }
       if (evento.tipo === 'pedidoPago') avisar(`Pedido entregue! +${numero(evento.experiencia)} de experiência.`);
       if (evento.tipo === 'subiuDeNivel') avisar(`Nível ${evento.nivel}!`);
     }

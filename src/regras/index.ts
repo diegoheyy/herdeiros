@@ -75,7 +75,7 @@ import { executarSede, podePredio, podeQuintal, precoDoQuintal, situacaoDaSede }
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
-import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, sobraDaEstrada } from './campo';
+import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
 import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } from './industria';
 import { executarIndustria, podeFabrica } from './industria-acoes';
 import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
@@ -538,6 +538,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoCampo: (estado) => (etapa5 ? situacaoDoCampo(estado) : null),
     painelDoSetor: (estado, setor, agora) => painelDoSetor(estado, setor, agora, (cultura, plantadaEm, regadaEm) => crescimento.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(plantadaEm), regadaEm: regadaEm === null ? null : comoTempoDeJogo(regadaEm) })),
     previaDaEstrada,
+    ruasSoltas: (estado) => ruasSoltas(estado.campo?.estradas),
     podeArvore,
     situacaoDaIndustria: (estado) => (etapa6 ? situacaoDaIndustria(estado) : null),
     receitasDe: (fabrica) => DADOS_DAS_FABRICAS[fabrica].receitas,

@@ -183,7 +183,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const campo = montarCampo(figuras, efeitos, calmo);
   app.stage.addChildAt(campo.estradas, 1); // no chão, por cima da terra
   porCima.addChildAt(campo.marcas, 0);
-  porCima.addChild(campo.nomes);
+  porCima.addChild(campo.nomes, campo.baloes);
   const camadasDoMapa = [campo.estradas, chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
   /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
   let areaDoPainel: number | null = null;
@@ -589,6 +589,29 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   /** A fazenda usa algum desenho do campo, ou está para usar. */
   const usaOCampo = (e: Estado) =>
     campo.vista !== null || !!(e.campo && (e.campo.estradas.length || e.campo.arvores.length || e.campo.tratores.length || e.campo.carreta !== null)) || !!(e.bichos && (e.bichos.esterqueira || e.bichos.niveis || e.bichos.mais));
+  let trechosDe: readonly string[] | null = null;
+  let achados: Ponto[] = [];
+  /** Cada trecho de rua que não chega na casa ganha um aviso só, até quatro. */
+  function trechos(): { soltas: readonly string[]; trechosSoltos: readonly Ponto[] } {
+    const soltas = regras.ruasSoltas(jogo.estado);
+    if (soltas !== trechosDe) {
+      trechosDe = soltas;
+      achados = [];
+      const resta = new Set(soltas);
+      for (const comeco of soltas) {
+        if (!resta.delete(comeco) || achados.length >= 4) continue;
+        const [x, y] = comeco.split(',').map(Number) as [number, number];
+        achados.push({ x: x + 0.5, y: y + 0.5 });
+        const fila = [comeco];
+        for (const texto of fila) {
+          const [a, b] = texto.split(',').map(Number) as [number, number];
+          for (const v of [`${a + 1},${b}`, `${a - 1},${b}`, `${a},${b + 1}`, `${a},${b - 1}`]) if (resta.delete(v)) fila.push(v);
+        }
+      }
+    }
+    return { soltas, trechosSoltos: achados };
+  }
+
   function viverCampo(): boolean {
     const t = agora();
     if (!jogo.estado.campo || t - cuidados < GENTE_MS) return false;
@@ -602,6 +625,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       naCamada: (p) => naCamada(p),
       ancora: chaveDoLote(ancora),
       painel: (setor) => regras.painelDoSetor(jogo.estado, setor, tempo()),
+      ...trechos(),
       carretaVolta: regras.carretaVoltaEm(jogo.estado),
     });
   }
@@ -778,6 +802,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sujo = true;
     }
     for (const evento of eventos) anotarObra(evento);
+    for (const evento of eventos) if (evento.tipo === 'abriuEstrada') campo.ganhou(regras.previaDaEstrada(antes, evento.quadrados).setores.filter((s) => s.depois > s.antes));
     if (!calmo()) {
       for (const e of eventos) {
         if (e.tipo === 'ajudanteFez') for (const q of e.quadrados ?? []) efeitos.poeira(naCamada(centroDo(q)));
@@ -1144,12 +1169,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const achado = ajudante === null ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
     const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
+    const trator = ajudante === null && !bicho && !fabrica && campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom);
     let setor: number | null = null;
     if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
       const quarto = chaveDoQuarto(quadrado);
       setor = jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
     }
-    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null };
+    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null, trator };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 

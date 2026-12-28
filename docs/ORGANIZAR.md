@@ -19,3 +19,9 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 
 - `src/tela/licoes.ts`. O jogo oferece uma de cada vez, com 90 s de folga; ficam todas no menu, em "Lições".
 - Novidade nova que não caiba num toque só entra ali, com `cabe`, `oferece`, `passos`, `feita` e `fim`.
+
+## Trator e rua à vista
+
+- O trator é só desenho (`src/mundo/tratores.ts`): sai da porteira, vai pela rua até a área, faz as faixas e volta depois de 5 s sem serviço. Quem trabalha são as regras.
+- Balões: "Sem motorista" (o toque leva às áreas), "Esperando crescer", "Paiol cheio", "Faltam moedas", "Sem serviço".
+- Rua que não chega na casa (`regras.ruasSoltas`) aparece apagada, com "Não chega na casa". Ao abrir uma rua, cada área ligada mostra o ganho.

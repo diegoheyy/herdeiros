@@ -123,6 +123,8 @@ export interface Toque {
   readonly bicho: { readonly o: IdLugar | 'colmeia' | 'esterqueira'; readonly quadrado: EnderecoQuadrado } | null;
   /** A fábrica debaixo do dedo, ou o balão dela. */
   readonly fabrica?: IdFabrica | null;
+  /** Um trator sem motorista. */
+  readonly trator?: boolean;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';
