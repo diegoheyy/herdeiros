@@ -42,7 +42,7 @@ test('a fazenda com a casa bem grande abre, com os ajudantes parados descansando
   const ajudante = { funcao: 'colher', cultura: 'alface', area: [], nivel: 0, vendeAcimaDe: 80, tarefa: null, terminaEm: antes, cursor: 0, feito: 0, contratadoEm: antes };
   // Aqui o relógio corre: parado, a foto sai antes de a folha do descanso ser desenhada.
   await page.emulateMedia({ reducedMotion: 'reduce' }); // ninguém anda: quem está à toa já aparece no canto
-  await comProgresso(page, { casa: 8, moedas: 5000, quartos: [true, true, true, true], gente: { ajudantes: Array(5).fill(ajudante), alojamento: 2 } });
+  await comProgresso(page, { casa: 8, moedas: 5000, quartos: [true, true, true, true], gente: { ajudantes: Array(8).fill(ajudante), alojamento: 2 } });
   await naSede(page);
   expect(await casa(page)).toBe(8);
   await page.waitForTimeout(5000);

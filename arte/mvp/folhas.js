@@ -12,7 +12,7 @@
   }
   const marca = im => { const d = new Uint32Array(im.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, im.width, im.height).data.buffer); let h = 2166136261; for (let i = 0; i < d.length; i += 1) h = Math.imul(h ^ d[i], 16777619); return im.width + 'x' + im.height + ':' + h; };
   // `depois`: folha à parte, que o jogo pode baixar com ele já aberto, e menor, porque o que está nela só aparece em movimento
-  const MENOR = .625; const encolhe = ({ im, apoio, ...r }) => { const w = Math.ceil(im.width * MENOR), h = Math.ceil(im.height * MENOR), c = tela(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, im.width * MENOR, im.height * MENOR); return { ...r, im: c, apoio: { x: apoio.x * MENOR, y: apoio.y * MENOR }, ...(r.sombra ? { sombra: encolhe(r.sombra) } : {}) }; };
+  const MENOR = .625; const encolhe = ({ im, apoio, ...r }) => { const w = Math.ceil(im.width * MENOR), h = Math.ceil(im.height * MENOR), c = tela(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, im.width * MENOR, im.height * MENOR); return { ...r, im: c, apoio: { x: apoio.x * MENOR, y: apoio.y * MENOR }, ...(r.sombra ? { sombra: encolhe(r.sombra) } : {}), ...(r.sobre ? { sobre: r.sobre.map(encolhe) } : {}) }; };
   const arr = v => Math.round(v * 100) / 100;
 
   /** Percorre todos os quadros de uma figura, inclusive os das móveis. */

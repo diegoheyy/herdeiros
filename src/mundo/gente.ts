@@ -39,11 +39,11 @@ const naSede = (p: Ponto): Ponto => ({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y
 const ROUPAS_DO_DESCANSO = ['movel/descanso1', 'movel/descanso2', 'movel/descanso3'] as const satisfies readonly NomeDaFigura[];
 
 /**
- * O canto de descanso, entre o alojamento e o ninho. Quem está sem serviço vai a pé até um lugar livre e fica lá
- * até o serviço chegar; são oito lugares, e quem não couber não é desenhado. É só o que se vê.
+ * O canto de descanso, no gramado aberto entre o paiol e o ninho. Quem está sem serviço vai a pé até um lugar livre e fica lá
+ * até o serviço chegar; são cinco lugares, e quem não couber não é desenhado. É só o que se vê.
  */
-const MESA: Ponto = { x: 4.6, y: 4.2 };
-const SINUCA: Ponto = { x: 6.2, y: 3.3 };
+const MESA: Ponto = { x: 5.15, y: 5.45 };
+const SINUCA: Ponto = { x: 5.2, y: 3.3 };
 interface Lugar {
   readonly em: Ponto;
   readonly olha: Ponto;
@@ -58,10 +58,7 @@ export const LUGARES_DO_DESCANSO: readonly Lugar[] = [
   noBanco(0.62, 0),
   { em: { x: SINUCA.x - 1.05, y: SINUCA.y + 0.08 }, olha: { x: 1, y: 0 }, fazendo: 'sinuca' },
   { em: { x: SINUCA.x + 1.05, y: SINUCA.y - 0.1 }, olha: { x: -1, y: 0 }, fazendo: 'parada' },
-  naCadeira(3.7, 2.7),
-  noBanco(0, -0.62),
-  naCadeira(4.7, 2.0),
-  noBanco(0, 0.62),
+  naCadeira(3.75, 4.05),
 ];
 const MOVEIS_DO_DESCANSO: readonly { readonly nome: NomeDaFigura; readonly em: Ponto; readonly lugar?: number }[] = [
   { nome: 'cenario/mesaCafe', em: MESA },
