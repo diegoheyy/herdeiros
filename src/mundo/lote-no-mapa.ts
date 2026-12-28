@@ -9,6 +9,7 @@ import {
   chaveDoLote,
   eEstrada,
   mesmoLugar,
+  noQuintalDaCasa,
   paraMundo,
   quadradoDoIndice,
   sortear,
@@ -30,7 +31,8 @@ import { alturaDoMato } from './gerador';
 import { ZOOM_DE_LONGE, lugarDoAviso, manchas, repartir } from './manchas';
 import { precoCurto, type NomeDaMiudeza } from './miudezas';
 import { encher } from './relogios';
-import { PORTEIRA, chaoDaSede, montarSede, type SedeNoMapa } from './sede';
+import { chaoDaSede, doQuintal } from './arrumacao';
+import { PORTEIRA, montarSede, type SedeNoMapa } from './sede';
 
 export type { Cerca, Terreno } from './cercas';
 
@@ -81,7 +83,7 @@ const S = { variacao: 201, lugar: 202, seco: 203 } as const;
 /** Quanto aparece o que não é do jogador. */
 const APAGADO = 0.62;
 /** Onde a porteira da sede já tem mourão. */
-const PORTOES: readonly Ponto[] = [-1, 1].map((d) => ({ x: (LOTE_DA_SEDE.x + 1) * LADO_DO_LOTE, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + PORTEIRA.y + d }));
+const PORTOES: readonly Ponto[] = [-1, 1].map((d) => ({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + PORTEIRA.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + PORTEIRA.y + d }));
 
 /** Do fundo para a frente. */
 const ORDEM = Array.from({ length: QUADRADOS_NO_LOTE }, (_, i) => i).sort((a, b) => profundidade(a) - profundidade(b));
@@ -138,7 +140,7 @@ export class LoteNoMapa {
     const por = (fundo: number, coisa: Container) => naOrdem.push({ fundo, coisa });
 
     const eSede = mesmoLugar(lote, LOTE_DA_SEDE);
-    for (const indice of ORDEM) this.#lugares[indice] = this.#criarLugar(indice, eSede, por);
+    for (const indice of ORDEM) this.#lugares[indice] = this.#criarLugar(indice, por);
     // Por cima de todo o chão, senão o quadrado vizinho come a linha.
     for (const indice of ORDEM) {
       const lugar = this.#lugares[indice];
@@ -346,18 +348,20 @@ export class LoteNoMapa {
     return sortear(this.ctx.semente, assunto, q.x, q.y, vez);
   }
 
-  #criarLugar(indice: number, eSede: boolean, por: (fundo: number, coisa: Container) => void): Lugar | null {
+  #criarLugar(indice: number, por: (fundo: number, coisa: Container) => void): Lugar | null {
     const quadrado = this.lote.quadrados[indice]!;
     const [coluna, linha] = [indice % LADO_DO_LOTE, Math.floor(indice / LADO_DO_LOTE)];
     const meio = paraMundo({ x: coluna + 0.5, y: linha + 0.5 });
     const fundo = coluna + linha + 1;
 
-    const naEstrada = eEstrada(quadradoDoIndice(this.lote, indice));
-    const chao = eSede || naEstrada || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
+    const onde = quadradoDoIndice(this.lote, indice);
+    const naEstrada = eEstrada(onde);
+    const daCasa = noQuintalDaCasa(onde);
+    const chao = daCasa || naEstrada || this.lote.dono || quadrado.chao !== 'mato' || this.#temSeco(indice) ? sprite(this.#vazio, meio) : null;
     if (chao) this.chao.addChild(chao);
-    if (eSede) {
-      // O quintal não é terra de plantar: tem cor e desenho próprios.
-      const nome = chaoDaSede(coluna, linha);
+    if (daCasa) {
+      // O quintal não é terra de plantar, nem no pedaço que fica nos lotes vizinhos: tem cor e desenho próprios.
+      const nome = chaoDaSede(...doQuintal(onde));
       const variacao = this.#sorte(S.variacao, indice);
       vestir(chao!, nome === 'terra/limpo' ? this.ctx.figuras.miudeza(variacao < 0.5 ? 'quintal1' : 'quintal2') : this.ctx.figuras.peca(nome, { variacao }));
       return null;
@@ -614,9 +618,14 @@ export function sprite(peca: Peca, em: Ponto, tamanho = 1): Sprite {
   return novo;
 }
 
+/** Nos lotes que já têm um pedaço no quintal da casa, a placa fica no que está à venda, encostada na cerca dele. */
+const NA_BEIRA_DO_QUINTAL: Readonly<Record<ChaveLote, Ponto>> = { '0,-2': { x: 6, y: 5.3 }, '1,-1': { x: 7.2, y: 5 }, '1,-2': { x: 7.2, y: 5.4 } };
+
 /** Onde fica a placa: junto da divisa com a terra do jogador, um passo para dentro. */
 export function lugarDaPlaca(lote: EnderecoLote, ehMeu: (lote: EnderecoLote) => boolean): Ponto {
   const m = LADO_DO_LOTE / 2;
+  const encostada = NA_BEIRA_DO_QUINTAL[chaveDoLote(lote)];
+  if (encostada) return encostada;
   if (ehMeu({ x: lote.x, y: lote.y + 1 })) return { x: m, y: LADO_DO_LOTE - 0.7 };
   if (ehMeu({ x: lote.x + 1, y: lote.y })) return { x: LADO_DO_LOTE - 0.7, y: m };
   if (ehMeu({ x: lote.x, y: lote.y - 1 })) return { x: m, y: 0.9 };

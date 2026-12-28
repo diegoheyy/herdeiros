@@ -57,6 +57,8 @@ export interface Figuras {
   chamarBichos(): void;
   /** E as do campo (Etapa 5), quando a fazenda usa. */
   chamarCampo(): void;
+  /** Só a folha em que está esta figura, sem o resto do grupo dela. */
+  chamar(nome: NomeDaFigura): void;
   /** Fábricas, café e produtos feitos: só baixa quando a fazenda usa. */
   chamarFabricas(): void;
   destruir(): void;
@@ -92,14 +94,20 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   const miudas = new Map<NomeDaMiudeza, Peca>();
 
   /** As folhas de enfeite baixam com o jogo já aberto. */
+  const pedidas = new Set<number>();
+  const baixarUma = (i: number): void => {
+    const folha = daArte?.folhas[i];
+    if (!folha?.depois || pedidas.has(i)) return;
+    pedidas.add(i);
+    void baixarFolha(folha.arquivo).then((imagem) => {
+      if (!imagem) return;
+      imagens![i] = imagem;
+      fontesDaArte[i] = fonte(imagem);
+    });
+  };
   const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso' | 'campo' | 'fabricas') =>
     daArte?.folhas.forEach((folha, i) => {
-      if (!folha.depois || (folha.grupo ?? (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite')) !== de) return;
-      void baixarFolha(folha.arquivo).then((imagem) => {
-        if (!imagem) return;
-        imagens![i] = imagem;
-        fontesDaArte[i] = fonte(imagem);
-      });
+      if (folha.depois && (folha.grupo ?? (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite')) === de) baixarUma(i);
     });
   baixarDepois('enfeite');
   let chamouAGente = false;
@@ -179,6 +187,10 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     chamarCampo() {
       if (!chamouOCampo) baixarDepois('campo');
       chamouOCampo = true;
+    },
+    chamar(nome) {
+      const figura = daArte?.figuras[nome];
+      if (figura) baixarUma(figura.folha);
     },
     chamarFabricas() {
       if (!chamouAsFabricas) baixarDepois('fabricas');

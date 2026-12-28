@@ -11,9 +11,16 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 
 ## Quintal
 
-- O jogador junta pedaços de 6 x 6 da própria terra, encostados na casa. Sem limite. Preço 1.500 x (n + 1) ^ 1,5; tirar devolve metade.
+- Toda fazenda tem de graça um quintal de 18 x 18: o lote da casa e mais cinco quartos dos lotes (0, -2), (1, -1) e (1, -2), mesmo sem ter comprado esses lotes. É chão da casa: não se planta nem se constrói nele (`noQuintalDaCasa`, em `src/contratos/sede.ts`).
+- Quem compra um desses três lotes paga só o resto: metade, metade e três quartos do preço.
+- A compra de pedaço acabou: `podeQuintal` é sempre falso, `aumentarQuintal` e `tirarQuintal` são recusadas. `sede.quintal` guarda só os pedaços fora do padrão de quem já tinha comprado.
+- Arrumação "a praça no meio", escolha do Diego em 2026-12-28 entre quatro: fonte no centro e, em volta, casinhas, descanso, galinhas e paiol. Os lugares estão em `src/mundo/arrumacao.ts`.
+- O que cresce tem lugar guardado, com canteiro ou árvore até chegar: uma casinha a cada 3 melhorias do alojamento (até 6, e o número continua contando), e a fonte no nível 11 da casa.
+- Colunas 12 a 17, linhas 6 a 8 e 11: pátio de máquinas, só chão. Linhas 9 e 10: estrada. A porteira fica na coluna 18.
+- Cerca branca em toda a volta; ela se abre onde uma rua do jogador chega. Rua que encosta no quintal chegou em casa.
+- Fazenda antiga com curral, fábrica, árvore, caixa, rua ou prédio em cima do quintal: nada disso se mexe. A coisa da casa vai para o lugar livre mais perto, e o enfeite some. Isso se decide ao abrir o jogo.
 - Paiol, alojamento e esterqueira mudam de lugar, de graça, para qualquer terra livre dele. Casa, galinheiro, quadro e caminhonete ficam.
-- Salvamento na versão 10 (`estado.sede`).
+- Salvamento na versão 11: a conversão devolve o que foi pago pelos pedaços, paga as plantas do chão novo pelo valor da colheita e tira esses quartos das áreas de trabalho.
 
 ## Lições
 

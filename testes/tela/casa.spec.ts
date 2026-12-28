@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { LOTE_DA_SEDE } from '../../src/contratos';
+import { paraCodigo } from '../../src/salvar/codigo';
 import { abrir, comProgresso, doisQuadros, expect, test } from './apoio';
 
 // A casa que cresce: passos curtos, nos quatro tamanhos, com o relógio do jogo parado.
@@ -60,4 +62,54 @@ test('no painel do ajudante os nomes das funções cabem no botão', async ({ pa
   await expect(page.locator('[data-escolha="galinhas"]')).toBeVisible();
   const sobra = await page.locator('[data-escolha]').evaluateAll((botoes) => botoes.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
   expect(sobra).toEqual([]);
+});
+
+test('fazenda nova já tem o quintal inteiro, e tocar nele é tocar em casa, não em lote à venda', async ({ page }) => {
+  await abrir(page);
+  await comProgresso(page, { quartos: [true, true, true, true], casa: 3, moedas: 50 });
+  await page.clock.setFixedTime(Date.now());
+  // O terreiro das galinhas, no chão do lote (1, -1), que ainda não é dele.
+  const em = { x: 13, y: -11 };
+  await page.evaluate((q) => window.herdeiros.mundo.irAteQuadrado(q), em);
+  await doisQuadros(page);
+  const p = await page.evaluate((q) => window.herdeiros.mundo.pontoNaTela(q), em);
+  if (test.info().project.use.hasTouch) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+  await doisQuadros(page);
+  await expect(page.locator('#painel')).toBeHidden();
+  expect(await page.evaluate(() => window.herdeiros.regras.eDoJogador(window.herdeiros.jogo.estado, { x: 13, y: -11 }))).toBe(false);
+  await foto(page, 'quintal-novo');
+});
+
+test('a fazenda do Diego abre com a praça, recebe as moedas de volta, e casinha, fonte e rua passam pela obra', async ({ page }) => {
+  test.slow(); // é a fazenda grande, com uma obra atrás da outra
+  await abrir(page);
+  const bruto = JSON.parse(readFileSync('testes/progressos/v10-exemplo.json', 'utf8')) as { salvoEm: number };
+  const codigo = await paraCodigo(bruto);
+  await page.clock.setFixedTime(bruto.salvoEm);
+  await page.evaluate((c) => window.herdeiros.salvamento.importar(c), codigo);
+  await abrir(page);
+  await naSede(page);
+  const estado = () => page.evaluate(() => { const { moedas, sede, gente, casa } = window.herdeiros.jogo.estado; return { moedas, sede, alojamento: gente!.alojamento, casa }; });
+  const antes = await estado();
+  expect(antes.moedas).toBeGreaterThanOrEqual(147_300);
+  expect(antes.sede).toEqual({ quintal: [], predios: {} });
+  await foto(page, 'praca');
+
+  // Com dinheiro para tudo: a 16ª melhoria traz a sexta casinha, e a casa no nível 11, a fonte.
+  await comProgresso(page, { moedas: 900_000_000 });
+  await naSede(page);
+  const fazer = (acao: object) => page.evaluate((a) => window.herdeiros.jogo.executar({ em: Date.now(), ...a } as never).map((e) => e.tipo), acao);
+  expect(await fazer({ tipo: 'melhorarAlojamento' })).toContain('melhorouAlojamento');
+  expect(await fazer({ tipo: 'melhorarCasa' })).toContain('melhorouCasa');
+  await page.waitForTimeout(1500);
+  await foto(page, 'praca-obra');
+  // Uma rua que encosta no quintal abre a cerca; o alojamento sai e volta.
+  expect(await fazer({ tipo: 'abrirEstrada', alvos: [{ x: 18, y: -12 }, { x: 19, y: -12 }] })).toContain('abriuEstrada');
+  expect(await fazer({ tipo: 'mudarPredio', predio: 'alojamento', canto: { x: 20, y: -8 } })).toContain('mudouPredio');
+  await page.waitForTimeout(500);
+  expect(await fazer({ tipo: 'mudarPredio', predio: 'alojamento', canto: null })).toContain('mudouPredio');
+  await page.waitForTimeout(3500); // as obras terminam
+  expect(await estado()).toMatchObject({ alojamento: 16, casa: 11, sede: { predios: {} } });
+  await foto(page, 'praca-pronta');
 });
