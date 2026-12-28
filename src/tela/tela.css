@@ -458,8 +458,9 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .tela .lado { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 2.5px solid #4a342a59; border-radius: 13px; background: none; font-size: 16px; }
 .lado .icone { width: 22px; height: 22px; }
 .tela .lado[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
-.folha .abas { grid-auto-columns: minmax(0, 1fr); margin-top: 3px; }
-.folha .tela .aba, .tela .folha .aba { font-size: 14px; }
+/* Cada aba do tamanho do seu nome: com cinco, larguras iguais cortariam a maior. */
+.folha .abas { grid-auto-columns: minmax(min-content, auto); margin-top: 3px; }
+.folha .tela .aba, .tela .folha .aba { padding: 0 2px; font-size: 14px; white-space: nowrap; }
 .tela h2.so-leitor { position: absolute; }
 
 /* Loja: um assunto por linha; o que dá para comprar já fica com o preço à mão. */
@@ -517,3 +518,6 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .resumo-dos-totais small { grid-column: 1 / -1; font-size: 14px; text-align: center; }
 .tela .grupo-dos-totais { margin: 8px 0 2px; font-size: 16px; }
 .tela .total { font-size: 18px; white-space: nowrap; }
+
+/* O nome do menu nunca se espreme quando a venda ao lado fica larga. */
+.linha .menu-de-baixo { flex: none; }

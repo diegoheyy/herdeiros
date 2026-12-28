@@ -128,6 +128,9 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     return { x: a.x + a.width / 2 - b.x, y: a.y + a.height / 2 - b.y };
   };
 
+  /** A ponta do dedo na beira de baixo: o nome do botão continua à vista. */
+  const embaixoDe = (alvo: HTMLElement) => ({ ...meioDe(alvo), y: meioDe(alvo).y + alvo.offsetHeight / 2 - 4 });
+
   /** O ponto a `ida` (0 a 1) do caminho, e o trecho já feito. */
   function noCaminho(pontos: readonly Ponto[], ida: number): { em: Ponto; feito: Ponto[] } {
     const trechos = pontos.slice(1).map((ate, i) => Math.hypot(ate.x - pontos[i]!.x, ate.y - pontos[i]!.y));
@@ -164,7 +167,7 @@ export function criarTutorial(o: OpcoesDoTutorial) {
     let aperto = parado ? 0 : Math.max(0, Math.sin(k * Math.PI * 2));
     // Com a confirmação aberta, o que falta é o botão dela.
     const confirmar = o.camada.querySelector<HTMLElement>('#arrumar-galinheiro');
-    if (gesto.tipo === 'tocar') em = confirmar ? meioDe(confirmar) : longe ? meioDe(mostrarLugar) : o.mundo.sedeNaTela(gesto.coisa);
+    if (gesto.tipo === 'tocar') em = confirmar ? meioDe(confirmar) : longe ? embaixoDe(mostrarLugar) : o.mundo.sedeNaTela(gesto.coisa);
     else if (gesto.tipo === 'vender') em = meioDe(o.vender);
     else if (gesto.tipo === 'arrastar') {
       if (o.ferramenta() !== gesto.ferramenta) em = meioDe(o.botoes[gesto.ferramenta]);

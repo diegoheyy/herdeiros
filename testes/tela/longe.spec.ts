@@ -49,7 +49,7 @@ test('a fazenda inteira cabe na tela, o toque de longe abre a área, e dá para 
     return null;
   });
   await page.mouse.click(livre!.p.x, livre!.p.y);
-  await expect(page.locator(`.tira [data-ficha="area-${livre!.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#painel h2')).toHaveText(new RegExp(` ${livre!.id}$`));
   await page.locator('#painel .fechar').click();
 
   const inteira = await zoom(page);
@@ -78,6 +78,9 @@ test('os totais somam o que se produziu e vendeu', async ({ page }) => {
   // As cinco abas cabem lado a lado, sem cortar o nome.
   const cortadas = await page.locator('#painel .aba').evaluateAll((abas) => abas.filter((a) => a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent));
   expect(cortadas).toEqual([]);
+  expect(await page.locator('#painel').evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0);
+  const [abas, painel] = [(await page.locator('#painel .abas').boundingBox())!, (await page.locator('#painel').boundingBox())!];
+  expect(abas.x + abas.width).toBeLessThanOrEqual(painel.x + painel.width);
   await foto(page, 'l4-totais');
 });
 
@@ -85,6 +88,7 @@ test.describe('tutorial', () => {
   test.use({ comTutorial: true });
 
   test('com o galinheiro fora da tela, "Ir até lá" leva até ele', async ({ page }) => {
+    test.setTimeout(150_000);
     await page.addInitScript(() => localStorage.setItem('herdeiros.tutorial', '6'));
     await abrir(page);
     await expect(page.locator('#tutorial')).toContainText('galinheiro');

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Setor } from '../../src/contratos';
-import { dePe } from '../../src/mundo/arrumacao';
-import { FAIXA_DA_ESTRADA, bate, caixaDe, faixas, moverFrota, rotaAte, tratorNaVaga, vagaDoTrator, vagas, type DaFrota } from '../../src/mundo/tratores';
+import { readFileSync } from 'node:fs';
+import { dePe, ocupadosDoQuintal } from '../../src/mundo/arrumacao';
+import { VAGA } from '../../src/mundo/viagem';
+import { FORMATO_ATUAL } from '../../src/salvar';
+import { desempacotar } from '../../src/salvar/formato';
+import { FAIXA_DA_ESTRADA, bate, caixaDe, faixas, moverFrota, rotaAte, tratorNaVaga, vagaDoTrator, vagas, type Caixa, type DaFrota } from '../../src/mundo/tratores';
 
 // O lote (1, 0) fica abaixo da estrada da caminhonete; a rua desce por x = 18.
 const setor: Setor = { id: 1, tipo: 'horta', nome: '', cor: 0, quartos: ['1,1:0'], cultura: 'alface' };
@@ -115,5 +119,41 @@ describe('trator na rua', () => {
     expect(chegou.size).toBe(4); // a área tem 4 fileiras: os outros esperam na vaga
     correr(f, 250, () => false);
     expect(f(() => false).every((m) => m.t.onde === 'vaga')).toBe(true);
+  }, 60_000);
+
+  it('na fazenda do Diego, com o quintal novo, os três se resolvem sem encostar em nada', () => {
+    const fazenda = desempacotar(JSON.parse(readFileSync('testes/progressos/v10-exemplo.json', 'utf8')), FORMATO_ATUAL);
+    const { estradas, setores } = fazenda.campo!;
+    const doQuintal = ocupadosDoQuintal(fazenda);
+    const quadrados = (c: Caixa): string[] => {
+      const lista: string[] = [];
+      for (let x = Math.floor(c.x - c.mx); x < c.x + c.mx; x++) for (let y = Math.floor(c.y - c.my); y < c.y + c.my; y++) lista.push(`${x},${y}`);
+      return lista;
+    };
+    const lugares = vagas(3, (c) => (c.x < 18 ? quadrados(c).some((q) => doQuintal.has(`${q.split(',')[0]},${Number(q.split(',')[1]) + 12}`)) : quadrados(c).some((q) => estradas.includes(q as never))));
+    expect(lugares.filter((p) => p.x < 18)).toHaveLength(2); // o pátio está livre
+    // A caminhonete parada na frente da casa.
+    const paradas = [caixaDe({ x: VAGA.x, y: VAGA.y - 12 }, { x: 1, y: 0 }, 1.9, 0.7)];
+    const quais = [10, 5, 3].map((id) => setores.find((s) => s.id === id)!);
+    for (const s of quais) {
+      const rota = rotaAte(estradas, s)!;
+      expect(rota, `área ${s.id}`).not.toBeNull();
+      expect(rota.map((p) => `${Math.floor(p.x)},${Math.floor(p.y) + 12}`).filter((q) => dePe().has(q))).toEqual([]);
+    }
+    const tratores = quais.map((_, n) => tratorNaVaga(n, lugares[n]));
+    const chegou = new Set<number>();
+    const passo = (tem: (n: number) => boolean) => {
+      const f = tratores.map((t, n): DaFrota => ({ t, vaga: lugares[n]!, nivel: 4, temServico: tem(n), setor: quais[n]!, faixa: faixas(quais[n]!) }));
+      moverFrota(f, 0.05, { estradas, paradas, passando: [] });
+      const caixas = [...tratores.map((t) => caixaDe(t.lugar, t.anda)), ...paradas];
+      caixas.forEach((a, i) => caixas.slice(i + 1).forEach((b, j) => { if (bate(a, b)) throw new Error(`${i} em cima de ${i + 1 + j}: ${JSON.stringify([a, b])}`); }));
+      tratores.forEach((t, n) => t.onde === 'servico' && chegou.add(n));
+    };
+    for (let s = 0; s < 120; s += 0.05) passo(() => true);
+    expect(chegou.size).toBe(3);
+    // Uns param e outros seguem, e no fim todos voltam para o seu lugar.
+    for (let volta = 0; volta < 6; volta++) for (let s = 0; s < 40; s += 0.05) passo((n) => (n + volta) % 3 !== 0);
+    for (let s = 0; s < 200; s += 0.05) passo(() => false);
+    expect(tratores.map((t) => [t.onde, t.lugar])).toEqual(lugares.map((l) => ['vaga', l]));
   }, 60_000);
 });

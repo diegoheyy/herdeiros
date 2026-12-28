@@ -92,7 +92,7 @@ const ZOOM_DO_VENTO = 0.35;
 /** Daqui para perto se veem os anéis, o contorno que chama e o balanço dos avisos. O celular em pé abre em 0,34. */
 const ZOOM_DE_PERTO = 0.3;
 /** Mais longe que isto se vê a fazenda inteira: o mato que não é dele nem está à venda vira um desenho só, que se repete. */
-const ZOOM_DA_FAZENDA = 0.17;
+const ZOOM_DA_FAZENDA = 0.18;
 /** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
 /** Sozinhas, as nuvens redesenham o mapa de tanto em tanto, e param quando ninguém mexe há um tempo: é bateria. */
