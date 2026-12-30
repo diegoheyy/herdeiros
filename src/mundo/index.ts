@@ -1258,7 +1258,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const achado = ajudante === null && !aFazenda ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
     const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
-    const trator = ajudante === null && !bicho && !fabrica && campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom);
+    const trator = ajudante === null && !bicho && !fabrica ? campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom) : null;
     let setor: number | null = null;
     if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
       const quarto = chaveDoQuarto(quadrado);

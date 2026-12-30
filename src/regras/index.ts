@@ -24,6 +24,7 @@ import {
   type Galinha,
   type Galinheiro,
   type IdCultura,
+  type IdFuncao,
   type IdProduto,
   type MotivoDaRecusa,
   type Quadrado,
@@ -54,7 +55,9 @@ import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, quartoSe
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
+import { tratoresParados } from './equipe';
 import { cotacao, fichaDaCultura } from './ficha';
+import { guardadoAgora } from './guardado';
 import { comBonus, precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { cabeNoPaiol, estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -72,6 +75,7 @@ import {
   temOLote,
   temTodosOsQuartos,
 } from './precos';
+import { painelDoSetor } from './painel-do-setor';
 import { podeEmPausa } from './pausa';
 import { comTotais, type Producao } from './totais';
 import { executarSede, podePredio, situacaoDaSede } from './sede';
@@ -79,10 +83,10 @@ import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
 import { executarSetores, previaDaLimpeza } from './setores';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
-import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
+import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
 import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } from './industria';
 import { executarIndustria, podeFabrica } from './industria-acoes';
-import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
+import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo } from './campo-acoes';
 
 /**
  * REGRAS E ECONOMIA. O contrato está em `src/contratos/regras.ts` e os números em `src/dados/`.
@@ -239,7 +243,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'criarSetor':
       case 'mudarSetor':
       case 'ajudanteNoSetor':
-      case 'escolherNoSetor':
       case 'abrirEstrada':
       case 'tirarEstrada':
       case 'plantarArvore':
@@ -353,11 +356,12 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'darFuncao': {
         const { funcao, cultura, vendeAcimaDe } = acao;
         if (cultura && !culturasLiberadas(estado).includes(cultura)) return recusar('culturaNaoLiberada');
-        if (funcao === 'trator' && estado.gente?.ajudantes[acao.ajudante]?.funcao !== 'trator' && tratoresLivres(estado) <= 0) return recusar('semTratorLivre');
+        const [parado] = funcao === 'trator' ? tratoresParados(estado) : [];
+        if (funcao === 'trator' && estado.gente?.ajudantes[acao.ajudante]?.funcao !== 'trator' && parado === undefined) return recusar('semTratorLivre');
         return comAjudante(estado, acao, (a) =>
           a.funcao === funcao && (!cultura || a.cultura === cultura) && (vendeAcimaDe === undefined || a.vendeAcimaDe === vendeAcimaDe)
             ? a
-            : { ...a, funcao, cultura: cultura ?? a.cultura, vendeAcimaDe: vendeAcimaDe ?? a.vendeAcimaDe },
+            : { ...doServico(a, funcao, parado), funcao, cultura: cultura ?? a.cultura, vendeAcimaDe: vendeAcimaDe ?? a.vendeAcimaDe },
         );
       }
 
@@ -567,6 +571,13 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
   };
 };
 
+/** Quem vai para os bichos, as vendas ou as fábricas deixa a área; quem deixa de dirigir larga o trator. */
+function doServico({ setor, trator, ...a }: Ajudante, funcao: IdFuncao, parado: number | undefined): Ajudante {
+  const daTerra = funcao !== 'galinhas' && funcao !== 'vender' && funcao !== 'fabrica';
+  const dele = funcao === 'trator' ? (trator ?? parado) : undefined;
+  return { ...a, ...(daTerra && setor !== undefined && { setor }), ...(dele !== undefined && { trator: dele }) };
+}
+
 function comAduboPronto(estado: Estado, agora: number): Estado {
   if (!estado.bichos) return estado;
   const bichos = curtir(estado.bichos, agora);
@@ -578,7 +589,7 @@ function comBichosComendo(estado: Estado, agora: TempoDeJogo, eventos: Evento[])
   const { bichos, negocio } = estado;
   if (!bichos || !negocio) return estado;
   const paiol: Record<string, number> = { ...negocio.paiol };
-  const depois = alimentarBichos(bichos, paiol, agora, (bicho, numero, comida) => eventos.push({ tipo: 'bichoComeu', bicho, numero, comida }));
+  const depois = alimentarBichos(bichos, paiol, agora, guardadoAgora(estado, agora).pedidos, (bicho, numero, comida) => eventos.push({ tipo: 'bichoComeu', bicho, numero, comida }));
   return depois === bichos ? estado : { ...estado, bichos: depois, negocio: { ...negocio, paiol } };
 }
 
@@ -587,7 +598,7 @@ function comFabricasTrabalhando(estado: Estado, agora: TempoDeJogo, eventos: Eve
   const { industria, negocio } = estado;
   if (!industria?.fabricas.length || !negocio) return estado;
   const paiol: Record<string, number> = { ...negocio.paiol };
-  const depois = trabalharNasFabricas(industria, paiol, cabeNoPaiol(negocio), agora, (fabrica, receita, quantidade) => eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade }));
+  const depois = trabalharNasFabricas(industria, paiol, cabeNoPaiol(negocio), agora, guardadoAgora(estado, agora).pedidos, (fabrica, receita, quantidade) => eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade }));
   return depois === industria ? estado : { ...estado, industria: depois, negocio: { ...negocio, paiol } };
 }
 

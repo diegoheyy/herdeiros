@@ -4,6 +4,7 @@ import {
   lotesDoJogador,
   abrirChave,
   comoTempoDeJogo,
+  daEquipe,
   eEstrada,
   QUINTAL_PADRAO,
   indiceNoLote,
@@ -17,7 +18,6 @@ import {
   type EnderecoQuadrado,
   type Estado,
   type Evento,
-  type IdFuncao,
   type IdLugar,
   type MotivoDaRecusa,
   type PreviaDaEstrada,
@@ -42,6 +42,7 @@ import {
 } from '../dados';
 import { curtir, quartoServe } from './bichos';
 import { arvoreEm, bonusDoSetor, casasDaArvore, chaveDoQuadrado, corNova, ocupadosPorObra, ligacao, loteDe, proximoId, quartoDe, ruasSoltas } from './campo';
+import { quemDirige, quemSobra, tratoresParados } from './equipe';
 import { reservaCheia } from './gente';
 import { culturasLiberadas } from './niveis';
 import { eDoJogador } from './precos';
@@ -52,18 +53,14 @@ export type AcaoDoCampo = Extract<
   Acao,
   {
     tipo:
-      | 'criarSetor' | 'mudarSetor' | 'ajudanteNoSetor' | 'escolherNoSetor' | 'abrirEstrada' | 'tirarEstrada' | 'plantarArvore' | 'arrancarArvore'
+      | 'criarSetor' | 'mudarSetor' | 'ajudanteNoSetor' | 'abrirEstrada' | 'tirarEstrada' | 'plantarArvore' | 'arrancarArvore'
       | 'comprarTrator' | 'melhorarTrator' | 'comprarCarreta' | 'melhorarCarreta' | 'melhorarLugar' | 'porOutroLugar' | 'melhorarEsterqueira';
   }
 >;
 
 export const porPotencia = (base: number, n: number, potencia: number) => Math.round((base * (n + 1) ** potencia) / 10) * 10;
-const DA_TERRA: readonly IdFuncao[] = ['limpar', 'plantar', 'colher', 'trator'];
 
 const outros = (estado: Estado, lugar: IdLugar) => (estado.bichos?.mais ?? []).filter((m) => m.lugar === lugar);
-
-export const tratoresLivres = ({ campo, gente }: Estado): number =>
-  (campo?.tratores.length ?? 0) - (gente?.ajudantes.filter((a) => a.funcao === 'trator').length ?? 0);
 
 export function situacaoDoCampo(estado: Estado): SituacaoDoCampo | null {
   const { campo, bichos } = estado;
@@ -77,7 +74,7 @@ export function situacaoDoCampo(estado: Estado): SituacaoDoCampo | null {
     precoDaCarreta: campo.carreta === null ? PRECO_DA_CARRETA : null,
     precoDoNivelDaCarreta: campo.carreta === null ? null : porPotencia(PRECO_DO_NIVEL_DA_CARRETA, campo.carreta, POTENCIA.nivel),
     temEstrada: ligacao(campo.estradas).passos.size > 0,
-    tratoresLivres: tratoresLivres(estado),
+    tratoresLivres: tratoresParados(estado).length,
     precoDoNivelDoLugar: { curral: doLugar('curral'), chiqueiro: doLugar('chiqueiro') },
     precoDoNivelDosOutros: (bichos?.mais ?? []).map((m) => porPotencia(PRECO_DO_NIVEL_DO_LUGAR, m.nivel, POTENCIA.nivel)),
     precoDeOutroLugar: { curral: outro('curral'), chiqueiro: outro('chiqueiro') },
@@ -121,8 +118,10 @@ export function comServico(estado: Estado, ajudante: number, mudou: Partial<Ajud
   const gente = estado.gente!;
   const quem = gente.ajudantes[ajudante]!;
   const chegou = quem.contratadoEm + SEGUNDOS_DE_CHEGADA * 1000;
-  const { setor: _, ...resto } = quem;
-  const novo: Ajudante = { ...(semSetor ? resto : quem), ...mudou, tarefa: null, cursor: 0, terminaEm: comoTempoDeJogo(Math.max(tempoDeJogo(estado.relogio, em), chegou)) };
+  const { setor, trator, ...resto } = quem;
+  // Quem deixa de dirigir larga o trator.
+  const fica = { ...(!semSetor && setor !== undefined && { setor }), ...((mudou.funcao ?? quem.funcao) === 'trator' && mudou.funcao !== null && trator !== undefined && { trator }) };
+  const novo: Ajudante = { ...resto, ...fica, ...mudou, tarefa: null, cursor: 0, terminaEm: comoTempoDeJogo(Math.max(tempoDeJogo(estado.relogio, em), chegou)) };
   return { ...estado, gente: { ...gente, ajudantes: gente.ajudantes.with(ajudante, novo) } };
 }
 
@@ -182,48 +181,23 @@ export function executarCampo(estado: Estado, acao: AcaoDoCampo, eventos: Evento
     case 'ajudanteNoSetor': {
       const setor = campo.setores.find((s) => s.id === acao.setor);
       const gente = estado.gente?.ajudantes ?? [];
-      if (!setor || !DA_TERRA.includes(acao.funcao)) return estado;
+      if (!setor || setor.tipo === 'pasto') return estado;
+      const noTrator = acao.quem === 'trator';
       if (acao.muda < 0) {
-        const qual = gente.findLastIndex((a) => a.setor === setor.id && a.funcao === acao.funcao);
-        return qual < 0 ? estado : comServico(estado, qual, { funcao: null, area: [] }, true, acao.em);
+        const qual = gente.findLastIndex((a) => a.setor === setor.id && (noTrator ? a.funcao === 'trator' : daEquipe(a)));
+        if (qual < 0) return estado;
+        // Quem desce do trator fica na área, na equipe.
+        return noTrator ? comServico(estado, qual, { funcao: 'colher' }, false, acao.em) : comServico(estado, qual, { funcao: null, area: [] }, true, acao.em);
       }
-      if (acao.funcao === 'trator') {
-        if (tratoresLivres(estado) <= 0) return recusar('semTratorLivre');
+      if (noTrator) {
         if (!bonusDoSetor(campo.estradas, setor)) return recusar('semEstrada');
       }
-      const livre = gente.findIndex((a) => a.funcao === null);
-      if (livre < 0) return recusar('semAjudanteLivre');
-      return comServico(estado, livre, { funcao: acao.funcao, setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, acao.em);
-    }
-
-    case 'escolherNoSetor': {
-      const setor = campo.setores.find((s) => s.id === acao.setor);
-      if (!setor || setor.tipo === 'pasto') return estado;
-      // Conta quem já cobre estes quartos, mesmo de outro setor, e só mexe no que falta: nunca tira o único que faz um serviço.
-      const cobre = (a: Ajudante) => a.setor === setor.id || a.area.some((q) => setor.quartos.includes(q));
-      const sujo = setor.tipo === 'horta' && setor.quartos.some((quarto) => {
-        const { x, y } = abrirChave(quarto);
-        return Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => estado.lotes[`${x},${y}`]?.quadrados[indiceNoLote(quadradoDoQuarto(quarto, i))]).some((q) => q && (q.chao !== 'preparado' || q.tralha));
-      });
-      const quer: IdFuncao[] = setor.tipo === 'pomar' ? ['colher'] : ['colher', 'plantar', ...(sujo ? (['limpar'] as const) : [])];
-      const dobro = setor.tipo === 'horta' && setor.quartos.length > 2;
-      let novo = estado;
-      let mudou = false;
-      const por = (i: number, funcao: IdFuncao) => {
-        novo = comServico(novo, i, { funcao, setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, acao.em);
-        mudou = true;
-      };
-      const quantos = (funcao: IdFuncao) => (novo.gente?.ajudantes ?? []).filter((a) => cobre(a) && (a.funcao === funcao || a.funcao === 'trator')).length;
-      const livre = () => (novo.gente?.ajudantes ?? []).findIndex((a) => a.funcao === null);
-      for (const funcao of [...quer, ...(dobro ? (['colher', 'plantar'] as const) : [])]) {
-        const precisa = quer.includes(funcao) && !quantos(funcao) ? 1 : dobro && quantos(funcao) < 2 ? 1 : 0;
-        if (!precisa) continue;
-        let i = livre();
-        // Sem parado: troca um dos dois do próprio setor que fazem a mesma coisa.
-        if (i < 0) i = (novo.gente?.ajudantes ?? []).findIndex((a) => a.setor === setor.id && a.funcao !== null && a.funcao !== funcao && a.funcao !== 'trator' && quantos(a.funcao) > 1);
-        if (i >= 0) por(i, funcao);
-      }
-      return mudou ? novo : recusar('semAjudanteLivre');
+      const parados = tratoresParados(estado);
+      const trator = acao.trator ?? parados[0];
+      if (noTrator && (trator === undefined || !parados.includes(trator))) return recusar('semTratorLivre');
+      const quem = acao.ajudante ?? (noTrator ? quemDirige(estado, setor.id) : quemSobra(estado, setor.id));
+      if (!gente[quem]) return recusar('semAjudanteLivre');
+      return comServico(estado, quem, { funcao: noTrator ? 'trator' : 'colher', ...(noTrator && { trator: trator! }), setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, acao.em);
     }
 
     case 'abrirEstrada': {

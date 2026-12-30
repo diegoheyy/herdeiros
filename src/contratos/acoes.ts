@@ -87,10 +87,11 @@ export type Acao =
   | (AcaoSimples<'criarSetor'> & { readonly setor: TipoDeSetor; readonly quartos: readonly ChaveQuarto[]; readonly cultura?: IdCultura })
   /** Troca os quartos ou o resto do setor. Sem quartos, ele acaba e quem estava nele fica sem serviço. */
   | (AcaoSimples<'mudarSetor'> & { readonly setor: number; readonly quartos?: readonly ChaveQuarto[]; readonly nome?: string; readonly cor?: number; readonly cultura?: IdCultura })
-  /** Um a mais (`muda` 1) ou a menos (-1) nesta função do setor. */
-  | (AcaoSimples<'ajudanteNoSetor'> & { readonly setor: number; readonly funcao: IdFuncao; readonly muda: 1 | -1 })
-  /** O jogo escolhe quem faz o quê no setor, com os dele e os parados. */
-  | (AcaoSimples<'escolherNoSetor'> & { readonly setor: number })
+  /**
+   * Um a mais (`muda` 1) ou a menos (-1) na equipe da área, ou num trator dela. Sem `trator`, vai o melhor parado. Sem `ajudante`, o jogo escolhe: quem está
+   * parado, quem sobra em outra área e, para dirigir, alguém da própria área. Quem desce do trator volta para a equipe.
+   */
+  | (AcaoSimples<'ajudanteNoSetor'> & { readonly setor: number; readonly quem: 'equipe' | 'trator'; readonly muda: 1 | -1; readonly ajudante?: number; readonly trator?: number })
   | AcaoNosQuadrados<'abrirEstrada'>
   /** Devolve metade. */
   | AcaoNosQuadrados<'tirarEstrada'>
@@ -124,8 +125,8 @@ export type Acao =
   | (AcaoSimples<'mandarParaSetor'> & { readonly ajudante: number; readonly setor: number })
   /** Quem trabalha na terra (nesta área, ou em todas) larga o serviço. Bichos, vendas e fábricas seguem. */
   | (AcaoSimples<'pararTodos'> & { readonly setor?: number })
-  /** Quem está sem serviço vai para as áreas, onde faz mais falta: planta e colhe. */
-  | AcaoSimples<'repartirPessoas'>
+  /** Quem é das áreas e quem está sem serviço vai para onde faz mais falta, e os tratores parados também. Com `soParados`, os outros ficam onde estão. */
+  | (AcaoSimples<'repartirPessoas'> & { readonly soParados?: true })
   /** Tira as plantas destes pedaços, com a semente de volta. A terra continua preparada. */
   | (AcaoSimples<'arrancarPlantas'> & { readonly quartos: readonly ChaveQuarto[] })
   /** De graça. `canto` nulo: volta para o lugar de nascença. */

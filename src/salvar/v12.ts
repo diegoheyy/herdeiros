@@ -51,7 +51,7 @@ import { DADOS_DAS_CULTURAS, SUCATA, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 11 do progresso salvo. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Também na 11 nasceu `totais`, que começa a contar vazio. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 12 do progresso salvo. Na 11 o motorista não dizia qual trator era o dele. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Também na 11 nasceu `totais`, que começa a contar vazio. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
@@ -105,8 +105,8 @@ interface QuadradoV2 {
   adubo?: number;
 }
 
-export const FORMATO_V11: FormatoDeProgresso = {
-  versao: 11,
+export const FORMATO_V12: FormatoDeProgresso = {
+  versao: 12,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -146,6 +146,16 @@ export const FORMATO_V11: FormatoDeProgresso = {
     9: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
     // O quintal vem de graça: volta o que se pagou por ele, e o chão novo da casa fica livre.
     10: comQuintalDeGraca,
+    // Cada motorista fica com o trator que já era o dele: até a 11, um para cada, na ordem da lista.
+    11: ({ cabecalho, lotes }) => {
+      const { gente, campo } = cabecalho as { gente?: { ajudantes: { funcao: string | null }[] }; campo?: { tratores: number[] } };
+      if (!gente) return { cabecalho, lotes };
+      const ha = campo?.tratores.length ?? 0;
+      let n = 0;
+      // Motorista a mais que trator não trabalhava: fica sem serviço.
+      const ajudantes = gente.ajudantes.map((a) => (a.funcao !== 'trator' ? a : n < ha ? { ...a, trator: n++ } : { ...a, funcao: null, area: [], tarefa: null, cursor: 0, setor: undefined }));
+      return { cabecalho: { ...(cabecalho as object), gente: { ...gente, ajudantes } }, lotes };
+    },
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
@@ -467,6 +477,7 @@ function abrirAjudante(salvo: unknown): Ajudante {
     contratadoEm: comoTempoDeJogo(numero(a['contratadoEm'], 'ajudante')),
     ...(a['aduba'] !== undefined && { aduba: a['aduba'] === true }),
     ...(a['setor'] !== undefined && { setor: inteiro(a['setor'], 'setor', 1) }),
+    ...(a['trator'] !== undefined && { trator: inteiro(a['trator'], 'trator') }),
   };
 }
 

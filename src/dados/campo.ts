@@ -22,6 +22,9 @@ export const QUADRADOS_DO_TRATOR = 24;
 /** Cada nível encurta a tarefa: DURA x FOLGA / (FOLGA + nível). */
 export const FOLGA_DO_TRATOR = 8;
 
+/** O jogo só põe trator onde ele poupa pelo menos tantas pessoas. */
+export const TRATOR_VALE_A_PENA = 1.5;
+
 export const PRECO_DA_CARRETA = 7000;
 export const PRECO_DO_NIVEL_DA_CARRETA = 2500;
 export const FOLGA_DA_CARRETA = 8;

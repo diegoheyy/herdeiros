@@ -1,5 +1,6 @@
 import {
   LADO_DO_QUARTO,
+  daEquipe,
   quadradoDoQuarto,
   type Acao,
   type ChaveQuarto,
@@ -13,6 +14,7 @@ import {
 import { DADOS_DAS_CULTURAS } from '../dados';
 import { AREA_DE_CASA, bonusDoSetor, corNova, proximoId, quartoDe } from './campo';
 import { comServico, quartoDoJogador } from './campo-acoes';
+import { repartir } from './equipe';
 import { culturasLiberadas } from './niveis';
 import { Rascunho } from './rascunho';
 
@@ -41,8 +43,7 @@ const meio = (g: Grupo) => {
 };
 
 /**
- * As áreas arrumadas: nenhuma por cima da outra, vizinhos com a mesma cultura juntos, e no máximo tantas quantas os
- * ajudantes dão conta (um que planta e um que colhe em cada).
+ * As áreas arrumadas: nenhuma por cima da outra, vizinhos com a mesma cultura juntos, e no máximo uma por pessoa.
  */
 export function gruposArrumados(estado: Estado): Grupo[] {
   const setores = estado.campo?.setores ?? [];
@@ -71,8 +72,7 @@ export function gruposArrumados(estado: Estado): Grupo[] {
     grupos.push({ quartos, cultura: cultura.get(comeco)! });
   }
 
-  const quantos = (f: IdFuncao) => gente.filter((a) => a.funcao === f).length;
-  const cabem = Math.max(1, Math.min(quantos('plantar'), quantos('colher') + quantos('trator')) || gente.length);
+  const cabem = Math.max(1, gente.length);
   while (grupos.length > cabem) {
     const menor = grupos.reduce((m, g) => (g.quartos.length < m.quartos.length ? g : m));
     grupos.splice(grupos.indexOf(menor), 1);
@@ -119,33 +119,23 @@ function arrumar(estado: Estado, em: number): Estado {
   });
   let novo: Estado = { ...estado, campo: { ...campo, setores } };
   if (!novos.length) return novo;
+  // Todos os da terra entram na área que mais conhecem, e dali se reparte.
+  (estado.gente?.ajudantes ?? []).forEach((a, i) => {
+    if (!daTerra(a.funcao) || (a.setor !== undefined && setores.some((s) => s.id === a.setor && s.tipo !== 'horta'))) return;
+    const s = novos.reduce((m, v) => (emComum(a.area, v.quartos) > emComum(a.area, m.quartos) ? v : m));
+    novo = comServico(novo, i, { setor: s.id, area: s.quartos, cultura: s.cultura }, false, em);
+  });
+  return repartidos(novo, em);
+}
 
-  const naHorta = (i: number) => {
+/** Cada um no posto que a conta deu; quem já está nele nem larga o que faz. */
+function repartidos(estado: Estado, em: number, soParados = false): Estado {
+  let novo = estado;
+  for (const [i, { setor, trator }] of repartir(estado, soParados)) {
     const a = estado.gente!.ajudantes[i]!;
-    return a.setor === undefined || campo.setores.find((s) => s.id === a.setor)?.tipo === 'horta';
-  };
-  for (const funcao of DA_TERRA) {
-    const livres = (estado.gente?.ajudantes ?? []).flatMap((a, i) => (a.funcao === funcao && naHorta(i) ? [i] : []));
-    const conta = new Map(novos.map((s) => [s.id, 0]));
-    const por = (i: number, s: Setor) => {
-      conta.set(s.id, conta.get(s.id)! + 1);
-      novo = comServico(novo, i, { setor: s.id, area: s.quartos, cultura: s.cultura }, false, em);
-    };
-    const conhece = (i: number, s: Setor) => {
-      const { area } = estado.gente!.ajudantes[i]!;
-      return emComum(area, s.quartos) / Math.max(1, area.length);
-    };
-    const tirar = (s: Setor) => livres.splice(livres.indexOf(livres.reduce((m, i) => (conhece(i, s) > conhece(m, s) ? i : m))), 1)[0]!;
-    if (funcao === 'plantar' || funcao === 'colher') {
-      for (const s of [...novos].sort((a, b) => b.quartos.length - a.quartos.length)) if (livres.length) por(tirar(s), s);
-      while (livres.length) {
-        const s = novos.reduce((m, v) => (v.quartos.length / (conta.get(v.id)! + 1) > m.quartos.length / (conta.get(m.id)! + 1) ? v : m));
-        por(tirar(s), s);
-      }
-      continue;
-    }
-    const servem = funcao === 'trator' ? novos.filter((s) => bonusDoSetor(campo.estradas, s) > 0) : novos;
-    for (const i of [...livres]) por(i, (servem.length ? servem : novos).reduce((m, s) => (conhece(i, s) > conhece(i, m) ? s : m)));
+    const jaEsta = a.setor === setor.id && (trator !== null ? a.trator === trator : daEquipe(a));
+    if (jaEsta) continue;
+    novo = comServico(novo, i, { ...(trator !== null ? { funcao: 'trator' as const, trator } : { funcao: daEquipe(a) ? a.funcao : ('colher' as const) }), setor: setor.id, area: setor.quartos, cultura: setor.cultura }, false, em);
   }
   return novo;
 }
@@ -160,11 +150,17 @@ export function executarSetores(estado: Estado, acao: AcaoDeSetores, eventos: Ev
       if (setores.length === campo.setores.length) return estado;
       const solto = { ...estado, campo: { ...campo, setores } };
       if (!estado.gente) return solto;
-      // Só deixam de ser da área: o serviço, o chão e a tarefa de agora ficam.
+      // Continuam no mesmo chão. Fora de área cada um faz um serviço só: quem era da mesma equipe se divide.
+      const plantam = new Map<number, number>();
       const ajudantes = estado.gente.ajudantes.map((a) => {
         if (a.setor === undefined || !fora.has(a.setor)) return a;
-        const { setor: _, ...resto } = a;
-        return resto;
+        const { setor, ...resto } = a;
+        if (!daEquipe(a) || campo.setores.find((s) => s.id === setor)?.tipo !== 'horta') return resto;
+        const equipe = estado.gente!.ajudantes.filter((b) => b.setor === setor && daEquipe(b));
+        if (equipe.length < 2 || new Set(equipe.map((b) => b.funcao)).size > 1) return resto;
+        const n = plantam.get(setor) ?? 0;
+        plantam.set(setor, n + 1);
+        return { ...resto, funcao: n % 2 ? ('plantar' as const) : ('colher' as const), tarefa: null };
       });
       return { ...solto, gente: { ...estado.gente, ajudantes } };
     }
@@ -190,19 +186,9 @@ export function executarSetores(estado: Estado, acao: AcaoDeSetores, eventos: Ev
     }
 
     case 'repartirPessoas': {
-      const areas = campo.setores.filter((s) => s.tipo !== 'pasto' && s.quartos.length);
-      if (!areas.length) return recusar('semArea');
-      if (!estado.gente?.ajudantes.some((a) => a.funcao === null)) return recusar('semAjudanteLivre');
-      let novo = estado;
-      const conta = new Map(areas.flatMap((s) => (s.tipo === 'pomar' ? (['colher'] as const) : (['plantar', 'colher'] as const)).map((f) => [`${s.id}:${f}`, { setor: s, funcao: f as IdFuncao, n: estado.gente!.ajudantes.filter((a) => a.funcao === f && a.setor === s.id).length }])));
-      estado.gente.ajudantes.forEach((a, i) => {
-        if (a.funcao !== null) return;
-        // Primeiro o serviço que ninguém faz; depois, onde há mais terra para cada um.
-        const falta = [...conta.values()].reduce((m, v) => (v.setor.quartos.length / v.n > m.setor.quartos.length / m.n || (v.n === 0 && m.n === 0 && v.setor.quartos.length > m.setor.quartos.length) ? v : m));
-        falta.n++;
-        novo = comServico(novo, i, { funcao: falta.funcao, setor: falta.setor.id, area: falta.setor.quartos, cultura: falta.setor.cultura }, false, acao.em);
-      });
-      return novo;
+      if (!campo.setores.some((s) => s.tipo !== 'pasto' && s.quartos.length)) return recusar('semArea');
+      if (!repartir(estado, acao.soParados).size) return recusar('semAjudanteLivre');
+      return repartidos(estado, acao.em, acao.soParados);
     }
 
     case 'arrancarPlantas': {

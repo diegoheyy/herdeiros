@@ -2,35 +2,25 @@ import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
   LADO_DO_PREDIO,
-  abrirChave,
   chaveDoLote,
   eEstrada,
-  indiceNoLote,
   loteDoQuadrado,
   noQuintalDaCasa,
   quadradoDoQuarto,
-  type Ajudante,
   type Arvore,
   type Campo,
   type ChaveQuarto,
   type EnderecoQuadrado,
   type Estado,
-  type GargaloDoSetor,
-  type PainelDoSetor,
   type Setor,
 } from '../contratos';
 import {
   BONUS_DA_ESTRADA,
   CORES_DOS_SETORES_NOVOS,
   DADOS_DAS_ARVORES,
-  DADOS_DAS_CULTURAS,
-  QUADRADOS_DO_TRATOR,
-  QUADRADOS_POR_TAREFA,
-  SEGUNDOS_DA_TAREFA,
 } from '../dados';
 import { ocupados } from './bichos';
 import { quadradosDasFabricas } from './industria';
-import { cabeNoPaiol, somar } from './paiol';
 
 /**
  * SETORES E ESTRADAS. Contas sobre o campo; quem muda é `campo-acoes.ts`.
@@ -184,68 +174,6 @@ export const corNova = (id: number): number => CORES_DOS_SETORES_NOVOS[(id - 1) 
  */
 export function comCampo(estado: Estado): Estado {
   return estado.campo || !estado.negocio ? estado : { ...estado, campo: CAMPO_NOVO };
-}
-
-export const casasDoTrator = QUADRADOS_DO_TRATOR;
-
-/** O que o setor rende por minuto, mais ou menos, e o que mais o segura. */
-export function painelDoSetor(estado: Estado, id: number, agora: number, prontaEm: (cultura: keyof typeof DADOS_DAS_CULTURAS, plantadaEm: number, regadaEm: number | null) => number): PainelDoSetor | null {
-  const setor = estado.campo?.setores.find((s) => s.id === id);
-  if (!setor) return null;
-  const gente = (estado.gente?.ajudantes ?? []).filter((a) => a.setor === id);
-  const porFuncao: PainelDoSetor['porFuncao'] = {};
-  for (const a of gente) if (a.funcao) porFuncao[a.funcao] = (porFuncao[a.funcao] ?? 0) + 1;
-  const bonus = bonusDoSetor(estado.campo!.estradas, setor);
-  const porTarefa = 60 / SEGUNDOS_DA_TAREFA;
-  const capacidade = (funcao: Ajudante['funcao']) =>
-    gente.filter((a) => a.funcao === funcao || a.funcao === 'trator').reduce((s, a) => s + (a.funcao === 'trator' ? casasDoTrator : QUADRADOS_POR_TAREFA + a.nivel) * porTarefa, 0);
-
-  let casas = 0;
-  let prontas = 0;
-  let vazias = 0;
-  let plantadas = 0;
-  let ganho = 0;
-  let tempo = 0;
-  const fora = foraDoUso(estado);
-  for (const quarto of setor.quartos) {
-    const { x, y } = abrirChave(quarto);
-    const lote = estado.lotes[`${x},${y}`];
-    if (!lote) continue;
-    for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
-      const onde = quadradoDoQuarto(quarto, i);
-      if (fora.has(chaveDoQuadrado(onde))) continue;
-      const q = lote.quadrados[indiceNoLote(onde)]!;
-      casas++;
-      if (q.planta) {
-        plantadas++;
-        if (prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm) <= agora) prontas++;
-      } else if (q.chao === 'preparado') vazias++;
-    }
-  }
-  const arvores = estado.campo!.arvores.filter((a) => setor.quartos.includes(quartoDe(a)));
-  let porMinuto = 0;
-  if (setor.tipo === 'pomar') {
-    if (capacidade('colher') > 0) for (const a of arvores) porMinuto += (DADOS_DAS_ARVORES[a.tipo].frutas * (1 + bonus / 100) * DADOS_DAS_ARVORES[a.tipo].venda) / (DADOS_DAS_ARVORES[a.tipo].cada / 60);
-  } else if (setor.tipo === 'horta') {
-    const c = DADOS_DAS_CULTURAS[setor.cultura];
-    ganho = c.venda * (1 + bonus / 100) - c.semente;
-    tempo = c.segundos / 60;
-    porMinuto = Math.min(casas / tempo, capacidade('colher'), capacidade('plantar')) * ganho;
-  }
-
-  const negocio = estado.negocio;
-  const muito = Math.max(6, casas * 0.25);
-  let gargalo: GargaloDoSetor = 'andando';
-  if (setor.tipo === 'pomar' && !arvores.length) gargalo = 'semArvores';
-  else if (setor.tipo !== 'pasto' && !gente.some((a) => a.funcao)) gargalo = 'semAjudantes';
-  else if (negocio && somar(negocio.paiol) >= cabeNoPaiol(negocio) - 2) gargalo = 'paiolCheio';
-  else if (setor.tipo === 'horta' && (prontas > muito || (prontas > 0 && !capacidade('colher')))) gargalo = 'maosParaColher';
-  else if (setor.tipo === 'horta' && (vazias > muito || (vazias > 0 && !capacidade('plantar'))))
-    gargalo = estado.moedas < DADOS_DAS_CULTURAS[setor.cultura].semente + 1 ? 'semDinheiro' : 'maosParaPlantar';
-  else if (gente.some((a) => a.aduba && a.funcao === 'plantar') && (estado.bichos?.adubo ?? 0) === 0) gargalo = 'faltaAdubo';
-  else if (setor.tipo !== 'pasto' && !bonus) gargalo = 'semEstrada';
-
-  return { setor, porMinuto: Math.round(porMinuto), gargalo, porFuncao, ajudantes: gente.length, bonus, casas, plantadas, prontas, vazias, arvores: arvores.length };
 }
 
 /** A chave do lote de um quadrado. */

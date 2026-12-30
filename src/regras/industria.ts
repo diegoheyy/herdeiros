@@ -38,6 +38,8 @@ import { somar } from './paiol';
 /** FÁBRICAS E MARCA. Contas; quem muda por ordem do jogador é `industria-acoes.ts`. */
 export const INDUSTRIA_NOVA: Industria = { fabricas: [], marca: null, fama: 0 };
 const DURA = SEGUNDOS_DA_FORNADA * 1000;
+/** O que falta num pedido passa na frente de qualquer outra receita. */
+const DO_PEDIDO = 1000;
 
 export const eFeito = (p: IdProduto): p is IdFeito => (FEITOS as readonly string[]).includes(p);
 export const porVez = (nivel: number): number => POR_FORNADA + POR_NIVEL_DA_FABRICA * nivel;
@@ -49,14 +51,14 @@ export const quadradosDasFabricas = (industria: Industria | undefined, menos?: I
 
 type Paiol = Readonly<Record<string, number>>;
 
-/** Quantas vezes dá para fazer com o que passa da reserva, e o que se usaria. */
-export function daPara(receita: IdFeito, paiol: Paiol, reserva: number): { vezes: number; usa: { produto: IdProduto; quanto: number }[] } {
+/** Quantas vezes dá para fazer com o que passa da reserva e do que é dos pedidos, e o que se usaria. */
+export function daPara(receita: IdFeito, paiol: Paiol, reserva: number, pedidos: Paiol = {}): { vezes: number; usa: { produto: IdProduto; quanto: number }[] } {
   let vezes = Infinity;
   const usa = RECEITAS[receita].usa.map((opcoes) => {
     let melhor = { produto: opcoes[0]![0], quanto: opcoes[0]![1] };
     let quantas = -1;
     for (const [produto, quanto] of opcoes) {
-      const n = Math.max(0, Math.floor(((paiol[produto] ?? 0) - reserva) / quanto));
+      const n = Math.max(0, Math.floor(((paiol[produto] ?? 0) - Math.max(reserva, pedidos[produto] ?? 0)) / quanto));
       if (n > quantas) [melhor, quantas] = [{ produto, quanto }, n];
     }
     vezes = Math.min(vezes, quantas);
@@ -81,6 +83,7 @@ export function trabalharNasFabricas(
   paiol: Record<string, number>,
   cabe: number,
   t: number,
+  pedidos: Paiol,
   avisar?: (fabrica: IdFabrica, receita: IdFeito, quantidade: number) => void,
 ): Industria {
   let { fabricas } = industria;
@@ -108,7 +111,7 @@ export function trabalharNasFabricas(
         continue;
       }
       if (f.reserva === null || !f.fila.length) continue;
-      const comecou = comecarFornada(f, paiol, t);
+      const comecou = comecarFornada(f, paiol, t, pedidos);
       if (!comecou) continue;
       cheio = -1;
       fabricas = fabricas.with(i, comecou);
@@ -119,10 +122,10 @@ export function trabalharNasFabricas(
 }
 
 /** O primeiro da fila que der para fazer: o que está sem ingrediente não segura os outros. */
-function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number): Fabrica | null {
+function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number, pedidos: Paiol): Fabrica | null {
   for (let n = 0; n < f.fila.length; n++) {
     const pedido = f.fila[n]!;
-    const { vezes: da, usa } = daPara(pedido.receita, paiol, f.reserva!);
+    const { vezes: da, usa } = daPara(pedido.receita, paiol, f.reserva!, pedidos);
     const vezes = Math.min(da, pedido.vezes, porVez(f.nivel));
     if (vezes <= 0) continue;
     const usou: Record<string, number> = {};
@@ -142,18 +145,18 @@ function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number): F
 export const ganhoDaReceita = (receita: IdFeito, usa: readonly { produto: IdProduto; quanto: number }[]): number =>
   RECEITAS[receita].venda - usa.reduce((s, u) => s + precoComum(u.produto) * u.quanto, 0);
 
-/** O que o ajudante poria na fila desta fábrica: o que mais rende agora. `null`: já tem serviço, ou não há com quê. */
-export function oQueFazer(f: Fabrica, paiol: Paiol): { receita: IdFeito; vezes: number } | null {
+/** O que o ajudante poria na fila desta fábrica: o que falta num pedido, ou o que mais rende agora. `null`: já tem serviço, ou não há com quê. */
+export function oQueFazer(f: Fabrica, paiol: Paiol, pedidos: Paiol): { receita: IdFeito; vezes: number } | null {
   if (f.reserva === null || f.fornada?.pronta) return null;
   const max = porVez(f.nivel);
   // Já tem o que fazer em seguida.
-  if (f.fila.some((p) => daPara(p.receita, paiol, f.reserva!).vezes > 0)) return null;
+  if (f.fila.some((p) => daPara(p.receita, paiol, f.reserva!, pedidos).vezes > 0)) return null;
   let melhor: { receita: IdFeito; vezes: number } | null = null;
   let rende = 0;
   for (const receita of DADOS_DAS_FABRICAS[f.tipo].receitas) {
-    const { vezes, usa } = daPara(receita, paiol, f.reserva);
+    const { vezes, usa } = daPara(receita, paiol, f.reserva, pedidos);
     const n = Math.min(vezes, max);
-    const ganho = n * ganhoDaReceita(receita, usa);
+    const ganho = n * ganhoDaReceita(receita, usa) * ((pedidos[receita] ?? 0) > (paiol[receita] ?? 0) ? DO_PEDIDO : 1);
     if (n > 0 && ganho > rende) [melhor, rende] = [{ receita, vezes: n }, ganho];
   }
   return melhor;
