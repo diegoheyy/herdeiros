@@ -3,12 +3,14 @@ name: Conferir
 on:
   push:
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: conferir-${{ github.ref }}
+  group: conferir-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,8 +29,40 @@ jobs:
       - run: npm run teste
       - run: npm run build
 
+  # A cada envio: celular em pé inteiro, e nos outros tamanhos só o que confere o desenho da tela.
   tela:
-    name: Tela (${{ matrix.tamanho }}, parte ${{ matrix.parte }})
+    name: Tela (${{ matrix.tamanho }}${{ matrix.parte && format(', parte {0}', matrix.parte) || '' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tamanho: [celular-em-pe-390x844]
+        parte: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+        include:
+          - { tamanho: celular-pequeno-360x640, filtro: 'nada se sobrepõe|nada sai da borda' }
+          - { tamanho: celular-deitado-844x390, filtro: 'nada se sobrepõe|nada sai da borda' }
+          - { tamanho: computador-1920x1080, filtro: 'nada se sobrepõe|nada sai da borda' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run teste:tela -- --project=${{ matrix.tamanho }} ${{ matrix.parte && format('--shard={0} --workers=2', matrix.parte) || format('--grep="{0}" --workers=1', matrix.filtro) }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.tamanho }}-${{ strategy.job-index }}
+          path: playwright-report/
+          retention-days: 7
+
+  # Todos os testes em todos os tamanhos: toda madrugada, ou à mão em Actions > Conferir > Run workflow.
+  tela-completa:
+    if: github.event_name != 'push'
+    name: Tela completa (${{ matrix.tamanho }}, parte ${{ matrix.parte }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Um trabalho por tamanho de tela: juntos, passam do limite de tempo.
@@ -62,7 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ matrix.tamanho }}-${{ strategy.job-index }}
+          name: playwright-report-completa-${{ matrix.tamanho }}-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7
 
