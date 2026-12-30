@@ -106,7 +106,8 @@ jobs:
   publicar:
     name: Publicar no GitHub Pages
     if: github.ref == 'refs/heads/main' && vars.PUBLICAR == 'sim'
-    needs: [regras, tela]
+    # Não espera os testes de tela: só o Diego usa, e ele preferiu publicar logo (2026-12-30).
+    needs: [regras]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
