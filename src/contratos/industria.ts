@@ -84,12 +84,13 @@ export interface Industria {
   readonly fama: number;
 }
 
-export type MotivoDaFabrica = 'andando' | 'escolher' | 'semFila' | 'falta' | 'paiolCheio';
+/** `guardado`: o ingrediente está no paiol, mas é de um pedido. */
+export type MotivoDaFabrica = 'andando' | 'escolher' | 'semFila' | 'falta' | 'guardado' | 'paiolCheio';
 
 export interface SituacaoDaFabrica {
   readonly fabrica: Fabrica;
   readonly motivo: MotivoDaFabrica;
-  /** O que falta no paiol, quando o motivo é `falta`. */
+  /** O que falta no paiol, quando o motivo é `falta` ou `guardado`. */
   readonly falta: IdProduto | null;
   readonly precoDoNivel: number;
   /** Quantos faz de uma vez, neste nível e no próximo. */

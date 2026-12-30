@@ -9,6 +9,7 @@ import {
   type IdProduto,
   type Negocio,
   type Pedido,
+  type ItemDoPedido,
   type PedidoNoQuadro,
   type Produtos,
   type TempoDeJogo,
@@ -31,6 +32,7 @@ import {
 import { bonusDaFama, eFeito, faltaNaReceita, fatorDaFama } from './industria';
 import { comBonus, precoComum } from './mercado';
 import { culturasLiberadas } from './niveis';
+import { guardadoAgora, produzindo } from './guardado';
 import { cabeNoPaiol, estoque } from './paiol';
 
 /** Cada pedido nasce da semente e do seu número: repetindo as mesmas ações, sai o mesmo quadro. */
@@ -135,5 +137,16 @@ export function faltaPara(estado: Estado, itens: Produtos): Produtos {
 }
 
 export function pedidosNoQuadro(estado: Estado, agora: TempoDeJogo): readonly PedidoNoQuadro[] {
-  return (estado.negocio?.quadro ?? []).map((v) => ({ ...v, pedido: { ...v.pedido, moedas: comBonus(estado, v.pedido.moedas) }, jaChegou: agora >= v.chegaEm, falta: faltaPara(estado, v.pedido.itens) }));
+  const { vagas } = guardadoAgora(estado, agora);
+  const faz = produzindo(estado);
+  const tem = estoque(estado);
+  const itensDe = (itens: Produtos): ItemDoPedido[] =>
+    PRODUTOS.flatMap((produto) => {
+      const pede = itens[produto] ?? 0;
+      if (!pede) return [];
+      const ha = Math.min(pede, tem[produto] ?? 0);
+      const setor = estado.campo?.setores.find((s) => s.tipo === 'horta' && s.cultura === produto)?.id ?? null;
+      return [{ produto, pede, tem: ha, situacao: ha >= pede ? 'tem' : faz.has(produto) ? 'vem' : 'ninguem', setor } as const];
+    });
+  return (estado.negocio?.quadro ?? []).map((v, vaga) => ({ ...v, itens: itensDe(v.pedido.itens), naFila: vagas.includes(vaga) ? vagas.indexOf(vaga) : null, pedido: { ...v.pedido, moedas: comBonus(estado, v.pedido.moedas) }, jaChegou: agora >= v.chegaEm, falta: faltaPara(estado, v.pedido.itens) }));
 }

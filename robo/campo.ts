@@ -52,7 +52,7 @@ export function medirCampo(): void {
     if (!quartos.length) break;
     fazer({ tipo: 'criarSetor', setor: 'horta', quartos, cultura: 'batata' });
     fazer({ tipo: 'comprarTrator' });
-    fazer({ tipo: 'ajudanteNoSetor', setor: e.campo!.setores.at(-1)!.id, funcao: 'trator', muda: 1 });
+    fazer({ tipo: 'ajudanteNoSetor', setor: e.campo!.setores.at(-1)!.id, quem: 'trator', muda: 1 });
     for (let nivel = 0; nivel < 4; nivel++) fazer({ tipo: 'melhorarTrator', trator: n });
   }
   const porMinuto = (r: typeof regras, inicio: Estado) => {

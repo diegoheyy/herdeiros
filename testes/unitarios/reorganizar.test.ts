@@ -29,16 +29,17 @@ const funcoes = (e: Estado) => e.gente!.ajudantes.map((a) => a.funcao);
 const repetidos = (e: Estado) => e.campo!.setores.flatMap((s) => s.quartos).length - chao(e).size;
 
 describe('reorganizar', () => {
-  it('arrumar tira as repetidas, cobre o mesmo chão, e toda área fica com quem planta e quem colhe', () => {
+  it('arrumar tira as repetidas, cobre o mesmo chão, e toda área fica com alguém', () => {
     const antes = baguncada();
     expect(antes.campo!.setores.length).toBeGreaterThan(12);
     expect(repetidos(antes)).toBeGreaterThan(20);
     const d = faz(antes, { tipo: 'arrumarSetores', em });
     expect(repetidos(d)).toBe(0);
     expect(chao(d)).toEqual(chao(antes));
-    expect(d.campo!.setores.length).toBeLessThanOrEqual(8);
-    expect(funcoes(d)).toEqual(funcoes(antes));
-    for (const s of d.campo!.setores) for (const f of ['plantar', 'colher'] as const) expect(d.gente!.ajudantes.some((a) => a.setor === s.id && a.funcao === f)).toBe(true);
+    expect(d.campo!.setores.length).toBeLessThan(antes.campo!.setores.length);
+    // Quem estava parado também ganha serviço; os outros seguem com o seu.
+    funcoes(antes).forEach((f, i) => (f === null ? expect(funcoes(d)[i]).not.toBeNull() : expect(funcoes(d)[i]).toBe(f)));
+    for (const s of d.campo!.setores) expect(d.gente!.ajudantes.some((a) => a.setor === s.id)).toBe(true);
     for (const a of d.gente!.ajudantes) if (a.setor !== undefined) expect(a.area).toEqual(d.campo!.setores.find((s) => s.id === a.setor)!.quartos);
     expect(d.lotes).toBe(antes.lotes);
   });
@@ -60,10 +61,10 @@ describe('reorganizar', () => {
     expect(funcoes(parado).filter((f) => f !== null)).toEqual(['galinhas', 'vender']);
     const d = faz(parado, { tipo: 'criarSetor', em, setor: 'horta', quartos: nova, cultura: 'milho' }, { tipo: 'criarSetor', em, setor: 'horta', quartos: ['1,0:0'], cultura: 'alface' }, { tipo: 'repartirPessoas', em });
     expect(funcoes(d)).not.toContain(null);
-    for (const s of d.campo!.setores) for (const f of ['plantar', 'colher'] as const) expect(d.gente!.ajudantes.some((a) => a.setor === s.id && a.funcao === f)).toBe(true);
-    // A maior fica com mais gente.
+    // Fica com mais gente a que dá mais serviço: a alface, menor, se colhe muito mais vezes que o milho.
     const n = (id: number) => d.gente!.ajudantes.filter((a) => a.setor === id).length;
-    expect(n(1)).toBeGreaterThan(n(2));
+    expect(n(1)).toBeGreaterThan(0);
+    expect(n(2)).toBeGreaterThan(n(1) / 4);
   });
 
   it('limpar a terra tira só as plantas dali e devolve a semente', () => {

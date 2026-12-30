@@ -1,5 +1,6 @@
 import type { IdCultura } from './planta';
-import { LADO_DO_LOTE, type EnderecoQuadrado } from './medidas';
+import type { Estado } from './estado';
+import { LADO_DO_LOTE, indiceNoLote, type EnderecoQuadrado } from './medidas';
 import { LADO_DO_QUARTO } from './quarto';
 import type { TempoDeJogo } from './tempo';
 
@@ -22,6 +23,9 @@ import type { TempoDeJogo } from './tempo';
  */
 export const FUNCOES = ['limpar', 'plantar', 'colher', 'galinhas', 'vender', 'trator', 'fabrica'] as const;
 export type IdFuncao = (typeof FUNCOES)[number];
+
+/** O que a equipe de uma área faz. */
+export const DA_EQUIPE: readonly IdFuncao[] = ['limpar', 'plantar', 'colher'];
 
 export type ChaveQuarto = `${number},${number}:${number}`;
 
@@ -56,6 +60,8 @@ export interface Ajudante {
   readonly aduba?: boolean;
   /** O setor em que está (Etapa 5); a área dele é a do setor. */
   readonly setor?: number;
+  /** Qual trator dirige: a posição em `campo.tratores`. Só com a função trator. */
+  readonly trator?: number;
   /** Só quando o jogador troca; sem ele vale o de nascença (`nomes.ts`). */
   readonly nome?: string;
 }
@@ -77,6 +83,22 @@ export interface SituacaoDaGente {
 
 /** Parou porque não há moeda para o salário (e não por falta do que fazer). */
 export const paradoSemMoeda = ({ funcao, tarefa }: Ajudante, moedas: number, salario: number): boolean => funcao !== null && tarefa === null && moedas < salario;
+
+/**
+ * Quem está numa área é da EQUIPE dela: colhe, planta e limpa, o que houver, e ajuda as outras áreas quando a sua está
+ * em dia. A função guardada não importa. Fora de área, cada um faz só a sua função.
+ */
+export const daEquipe = ({ funcao, setor }: Ajudante): boolean => setor !== undefined && funcao !== null && DA_EQUIPE.includes(funcao);
+
+/** O serviço da tarefa de agora. Da equipe, se lê no chão: planta se colhe, terra pronta se planta, o resto se limpa. */
+export function servicoDeAgora(a: Ajudante, { lotes, campo }: Pick<Estado, 'lotes' | 'campo'>): IdFuncao | null {
+  const { tarefa } = a;
+  if (!daEquipe(a) || !tarefa || !tarefa.onde.includes(':')) return a.funcao;
+  const { x, y } = abrirChave(tarefa.onde);
+  const onde = quadradoDoQuarto(tarefa.onde as ChaveQuarto, tarefa.casas[0] ?? 0);
+  const q = lotes[`${x},${y}`]?.quadrados[indiceNoLote(onde)];
+  return !q || q.planta || campo?.arvores.some((v) => v.x === onde.x && v.y === onde.y) ? 'colher' : q.chao === 'preparado' ? 'plantar' : 'limpar';
+}
 
 /** Os quadrados de um quarto, na ordem das posições 0 a 35. */
 export function quadradoDoQuarto(chave: ChaveQuarto, casa: number): EnderecoQuadrado {

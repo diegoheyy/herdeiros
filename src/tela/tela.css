@@ -293,6 +293,18 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .item-pedido { display: inline-flex; align-items: center; gap: 3px; }
 .item-pedido .icone { width: 21px; height: 21px; }
 .item-pedido.falta { color: var(--vermelho); }
+.aviso-do-pedido { flex-basis: 100%; font-size: 14px; }
+/* O pedido da vez: cada item com quanto já há e de onde vem o resto. */
+.pedido.aberto { padding-bottom: 6px; }
+.da-vez { display: grid; gap: 5px; }
+.titulo-da-vez { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: 14px; }
+.titulo-da-vez strong { font-size: 17px; }
+.andamento { display: flex; align-items: center; gap: 8px; }
+.andamento > .icone { width: 30px; height: 30px; }
+.andamento .quanto { display: flex; justify-content: space-between; gap: 8px; }
+.andamento .trilho { height: 9px; }
+.andamento .enchimento { transition: none; }
+.andamento:not(.pronto) .enchimento { background: var(--amarelo); }
 .pe-do-pedido { display: flex; align-items: center; gap: 8px; }
 .premio { display: flex; flex: 1; flex-wrap: wrap; gap: 2px 10px; }
 .tela .trocar { min-height: 44px; padding: 0 10px; border: 2px solid #4a342a59; border-radius: 12px; background: none; font-size: 14px; }
@@ -478,8 +490,15 @@ body:has(#medidor) .topo { margin-top: 88px; }
 /* Áreas: o que falta em cada uma, e o remédio do lado. */
 .area { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .area + .area { border-top: 2px dashed #4a342a33; }
-.area > .forte { flex: none; min-width: 70px; padding: 0 9px; }
-.resumo-das-areas { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.resumo-das-areas { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding-bottom: 4px; border-bottom: 2px solid var(--traco); }
+.resumo-das-areas > .forte { flex: none; min-height: 48px; padding: 0 14px; }
+.resumo-das-areas .ganho strong { white-space: normal; }
+/* Sobra, falta ou está completa: a cor ajuda, e a palavra diz. */
+.etiqueta { flex: none; padding: 4px 8px; border: 2px solid var(--traco); border-radius: 10px; font-size: 14px; white-space: nowrap; }
+.etiqueta.sobra { background: #c3d6da; }
+.etiqueta.falta { background: #f6cdbd; }
+.etiqueta.completa { background: #d3dab2; }
+.mais-menos .quantos { align-self: center; min-width: 26px; font-size: 19px; text-align: center; }
 
 /* Gente: os serviços do lado, as pessoas na lista, e o que fazer com os marcados embaixo. */
 .gente { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px; align-items: start; padding-top: 3px; }

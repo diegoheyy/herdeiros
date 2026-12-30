@@ -32,6 +32,10 @@ async function fazendaDele(page: Page): Promise<void> {
 
 test('a fazenda dele, arrumada, avisa quem está parado e resolve num toque', async ({ page }) => {
   await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    for (let n = 0; n < 2; n++) jogo.executar({ tipo: 'ajudanteNoSetor', em: Date.now() as never, setor: jogo.estado.gente!.ajudantes.find((a) => a.setor !== undefined)!.setor!, quem: 'equipe', muda: -1 });
+  });
   const antes = await estado(page);
   expect(antes.campo!.setores.length).toBeGreaterThan(2);
   await expect(page.locator('#tutorial')).toBeHidden();
@@ -90,10 +94,7 @@ test('o trator anda na estrada e os bichos passam do limite', async ({ page }) =
     // Cultura rápida primeiro: na cana, meia hora passa sem nada para o trator fazer.
     const rapida = (c: string) => Number(['alface', 'tomate', 'feijao', 'batata'].includes(c));
     for (const s of [...jogo.estado.campo!.setores].sort((a, b) => rapida(b.cultura) - rapida(a.cultura))) {
-      if (jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 }).some((e) => e.tipo === 'recusou')) {
-        jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'colher', muda: -1 });
-        jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 });
-      }
+      jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, quem: 'trator', muda: 1 });
       if (jogo.estado.gente!.ajudantes.some((a) => a.funcao === 'trator')) return { trator: s.id, temEstrada: situacao.temEstrada };
     }
     return { trator: 0, temEstrada: situacao.temEstrada };
@@ -147,7 +148,7 @@ test('fazenda nova: "Minha fazenda" só aparece quando há o que mandar, e com n
     const alvos = Array.from({ length: 24 }, (_, x) => ({ x, y: -1 })).concat(Array.from({ length: 12 }, (_, y) => ({ x: 18, y })));
     const semEstrada = recusou({ tipo: 'abrirEstrada', em, alvos });
     const semTrator = recusou({ tipo: 'comprarTrator', em });
-    const semMotorista = recusou({ tipo: 'ajudanteNoSetor', em, setor: jogo.estado.campo!.setores[0]!.id, funcao: 'trator', muda: 1 });
+    const semMotorista = recusou({ tipo: 'ajudanteNoSetor', em, setor: jogo.estado.campo!.setores[0]!.id, quem: 'trator', muda: 1 });
     return { lotes: Object.keys(jogo.estado.lotes).length, semEstrada, semTrator, semMotorista };
   });
   expect(feito).toEqual({ lotes: 9, semEstrada: false, semTrator: false, semMotorista: false });

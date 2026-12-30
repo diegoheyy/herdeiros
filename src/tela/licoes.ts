@@ -15,7 +15,7 @@ import { guardar, lembrar } from './memoria';
  * O passo não se guarda: é o ÚLTIMO da lista que já vale agora. Fechou o painel no meio? A lição volta para o passo
  * que abre ele de novo, e ninguém fica preso.
  */
-export type IdLicao = 'pausa' | 'areas' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca';
+export type IdLicao = 'pausa' | 'areas' | 'equipe' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca';
 
 export interface OpcoesDasLicoes extends Pick<OpcoesDaApresentacao, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'camada'> {
   assunto(): Assunto | null;
@@ -108,7 +108,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       id: 'areas',
       nome: 'Áreas da fazenda',
       icone: 'setor',
-      convite: 'Sua horta é dividida em áreas. Cada uma planta uma coisa e tem os seus ajudantes.',
+      convite: 'Sua horta é dividida em áreas. Cada uma planta uma coisa e tem a sua equipe.',
       cabe: (e) => Boolean(e.campo && jaAdiantada(e)),
       oferece: (e) => Boolean(e.campo?.setores.length),
       passos: [
@@ -120,6 +120,21 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       ],
       feita: () => assunto('setor')(),
       fim: 'Em cima estão as outras áreas. Aqui você troca a cultura, traz pessoas e muda o tamanho.',
+    },
+    {
+      id: 'equipe',
+      nome: 'Quantas pessoas pôr',
+      icone: 'setor',
+      convite: 'Agora cada área tem uma equipe, que planta e colhe. O jogo diz quantas pessoas ela pede.',
+      cabe: (e) => Boolean(e.campo?.setores.length && e.gente?.ajudantes.length),
+      oferece: (e) => Boolean((e.campo?.setores.length ?? 0) > 1 && (e.gente?.ajudantes.length ?? 0) > 3),
+      passos: [
+        pausar,
+        { quando: pausado, texto: 'Toque em Áreas.', alvo: em('#organizar-areas') },
+        { quando: assunto('areas'), texto: 'Cada área diz se sobra ou falta gente. Toque em Repartir: pessoas e tratores vão para onde fazem falta.', alvo: em('#painel [data-campo="repartir"]') },
+      ],
+      feita: (ev) => ev.some((x) => x.tipo === 'repartiu'),
+      fim: 'Pronto. Quem termina a sua área ajuda a vizinha. Para mudar uma só, toque nela.',
     },
     {
       id: 'ajudantes',
@@ -187,7 +202,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       id: 'trator',
       nome: 'Usar o trator',
       icone: 'trator',
-      convite: 'Um ajudante no trator faz o serviço de quatro.',
+      convite: 'O trator colhe, prepara e planta sozinho, pelo serviço de quatro pessoas.',
       cabe: (e) => Boolean(campoDe(e)?.temEstrada),
       oferece: (e) => Boolean(e.campo && !e.campo.tratores.length && campoDe(e)?.temEstrada && campoDe(e)!.precoDoTrator <= livre(e)),
       passos: [
@@ -196,7 +211,7 @@ export function criarLicoes(o: OpcoesDasLicoes) {
         { quando: noAssunto('maquinas'), texto: 'Toque no preço do Trator.', alvo: em('#painel [data-foco="Comprar trator"]') },
       ],
       feita: comprou('trator'),
-      fim: 'Falta o motorista: abra uma área ligada à estrada e toque no + do Trator.',
+      fim: 'Agora toque no trator, no pátio, e escolha a área. O jogo acha quem dirige.',
     },
     {
       id: 'pomar',

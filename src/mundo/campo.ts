@@ -87,7 +87,7 @@ const GANHO_MS = 7000;
 /** Quantos tratores sem motorista e quantos trechos soltos ganham aviso. */
 const PARADOS_A_VISTA = 3;
 const LETRA = 'Trebuchet MS, Arial, sans-serif';
-const PARADO: ReadonlySet<PainelDoSetor['gargalo']> = new Set(['semAjudantes', 'maosParaColher', 'maosParaPlantar', 'semDinheiro', 'paiolCheio', 'faltaAdubo', 'semArvores']);
+const PARADO: ReadonlySet<PainelDoSetor['gargalo']> = new Set(['semAjudantes', 'faltaGente', 'semDinheiro', 'paiolCheio', 'faltaAdubo', 'semArvores']);
 
 export interface CenaDoCampo {
   /** Relógio do desenho, em ms. */
@@ -170,7 +170,7 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     return em;
   }
   /** Os tratores parados na porteira sem ninguém: o toque neles leva às áreas. */
-  let semMotorista: Ponto[] = [];
+  let semMotorista: { n: number; em: Ponto }[] = [];
   const motivos = new Map<number, { em: number; texto: string }>();
   let avisosDosTratores: { em: Ponto; texto: string }[] = [];
   let ganhos: { setor: number; texto: string; ate: number }[] = [];
@@ -329,6 +329,7 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     motoristas.clear();
     if (campo) {
       const dirigem = (estado.gente?.ajudantes ?? []).flatMap((a, i): [Ajudante, number][] => (a.funcao === 'trator' ? [[a, i]] : []));
+      const motorista = new Map(dirigem.map(([a, i]) => [a.trator, [a, i] as const]));
       // Na pausa a hora do desenho para, e eles param junto.
       const passou = Math.min(1, Math.max(0, (cena.t - quando) / 1000));
       quando = cena.t;
@@ -353,16 +354,17 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
         }
       }
 
-      // Um trator por motorista e, sem ninguém, até alguns parados na vaga.
-      const quantos = Math.max(dirigem.length, Math.min(campo.tratores.length, dirigem.length + PARADOS_A_VISTA));
+      // Todos os que têm motorista e, sem ninguém, até alguns parados. Cada trator tem sempre a mesma vaga.
+      const quantos = campo.tratores.length;
+      const parados = campo.tratores.flatMap((_, n) => (motorista.has(n) ? [] : [n])).slice(0, PARADOS_A_VISTA);
+      const aVista = campo.tratores.flatMap((_, n) => (motorista.has(n) || parados.includes(n) || tratores.get(n)?.onde === 'voltando' ? [n] : []));
       const lugares = lugaresDosTratores(estado, quantos);
       const frota: DaFrota[] = [];
-      const setorDe = (n: number) => campo.setores.find((s) => s.id === dirigem[n]?.[0].setor) ?? null;
-      for (let n = 0; n < quantos; n++) {
-        const a = dirigem[n]?.[0];
-        const setor = setorDe(n);
+      for (const n of aVista) {
+        const a = motorista.get(n)?.[0];
+        const setor = campo.setores.find((s) => s.id === a?.setor) ?? null;
         // Na mesma área, cada um fica com um pedaço.
-        const colegas = setor ? dirigem.flatMap(([b], m) => (b.setor === setor.id ? [m] : [])) : [];
+        const colegas = setor ? dirigem.flatMap(([b]) => (b.setor === setor.id ? [b.trator] : [])) : [];
         const faixa = setor ? faixas(setor, colegas.indexOf(n), colegas.length) : [];
         const temServico = !!a && a.tarefa !== null && faixa.length > 0;
         const vaga = lugares[n]!;
@@ -370,20 +372,21 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
         if (!t || calmo()) tratores.set(n, (t = setor && temServico && (calmo() || !abriu) ? tratorNaArea(setor, faixa) : tratorNaVaga(n, vaga)));
         frota.push({ t, vaga, setor, faixa, temServico, nivel: campo.tratores[n] ?? 0 });
       }
-      for (const n of [...tratores.keys()]) if (n >= quantos) tratores.delete(n);
+      for (const n of [...tratores.keys()]) if (!aVista.includes(n)) tratores.delete(n);
       if (!calmo()) moverFrota(frota, passou, { estradas: campo.estradas, ...carros });
       abriu = true;
 
       semMotorista = [];
-      frota.forEach(({ t, setor, temServico }, n) => {
+      frota.forEach(({ t, setor, temServico }, k) => {
+        const n = aVista[k]!;
         const chave = `trator${n}`;
         vivos.add(chave);
-        const [a, i] = dirigem[n] ?? [undefined, -1];
+        const [a, i] = motorista.get(n) ?? [undefined, -1];
         if (a) motoristas.set(i, t.lugar);
         const andando = !calmo() && t.onde !== 'vaga' && (temServico || t.onde !== 'servico') && t.preso === 0;
         if (!a) {
           if (t.onde === 'vaga') {
-            semMotorista.push(t.lugar);
+            semMotorista.push({ n, em: t.lugar });
             avisosDosTratores.push({ em: t.lugar, texto: 'Sem motorista' });
           }
         } else if (setor && !temServico && !andando) avisosDosTratores.push({ em: t.lugar, texto: porQueParou(i, setor.id, cena) });
@@ -526,12 +529,15 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     ganhou(setores: readonly { readonly id: number; readonly depois: number }[]): void {
       ganhos = setores.map((s) => ({ setor: s.id, texto: `Rua ligada: +${s.depois}%`, ate: performance.now() + GANHO_MS }));
     },
-    /** O dedo está num trator sem motorista (ou no balão dele). */
-    tratorParado: (toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): boolean =>
-      zoom >= ZOOM_DE_LONGE &&
-      semMotorista.some((em) => {
-        const p = naTela(paraMundo(em));
-        return Math.abs(toque.x - p.x) < Math.max(24, 80 * zoom) && toque.y < p.y + 20 * zoom && toque.y > p.y - 175 * zoom;
-      }),
+    /** Em qual trator sem motorista (ou no balão dele) está o dedo. */
+    tratorParado: (toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): number | null => {
+      if (zoom < ZOOM_DE_LONGE) return null;
+      const longe = ({ em }: { em: Ponto }) => Math.abs(toque.x - naTela(paraMundo(em)).x);
+      const debaixo = semMotorista.filter((s) => {
+        const p = naTela(paraMundo(s.em));
+        return longe(s) < Math.max(24, 80 * zoom) && toque.y < p.y + 20 * zoom && toque.y > p.y - 175 * zoom;
+      });
+      return debaixo.length ? debaixo.reduce((m, s) => (longe(s) < longe(m) ? s : m)).n : null;
+    },
   };
 }

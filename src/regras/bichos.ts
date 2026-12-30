@@ -143,13 +143,13 @@ export function produzir(b: Bichos, t: number, avisar?: (bicho: IdCriacao, numer
 }
 
 /** A comida que sobra acima da reserva: primeiro a preferida de que há mais. */
-function comidaDe(qual: IdCriacao, paiol: Readonly<Record<string, number>>, reserva: number): IdCultura | null {
+function comidaDe(qual: IdCriacao, paiol: Readonly<Record<string, number>>, reserva: number, pedidos: Readonly<Record<string, number>>): IdCultura | null {
   const come = CRIACAO[qual].come;
   const melhor = (lista: readonly IdCultura[]) => {
     let achou: IdCultura | null = null;
     for (const c of lista) {
       const tem = paiol[c] ?? 0;
-      if (tem - reserva >= come && (achou === null || tem > paiol[achou]!)) achou = c;
+      if (tem - Math.max(reserva, pedidos[c] ?? 0) >= come && (achou === null || tem > paiol[achou]!)) achou = c;
     }
     return achou;
   };
@@ -165,6 +165,7 @@ export function alimentarBichos(
   b: Bichos,
   paiol: Record<string, number>,
   t: number,
+  pedidos: Readonly<Record<string, number>>,
   avisar?: (bicho: IdCriacao, numero: number, comida: IdCultura) => void,
 ): Bichos {
   let novo = b;
@@ -177,7 +178,7 @@ export function alimentarBichos(
     for (const bicho of lista) if (bicho.comeu !== null) vagas--;
     for (let numero = 0; numero < lista.length && vagas > 0; numero++) {
       if (novo[LISTA[qual]][numero]!.comeu !== null) continue;
-      const comida = comidaDe(qual, paiol, reserva);
+      const comida = comidaDe(qual, paiol, reserva, pedidos);
       if (!comida) break;
       paiol[comida]! -= come;
       if (!paiol[comida]) delete paiol[comida];

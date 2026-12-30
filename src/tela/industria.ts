@@ -69,6 +69,8 @@ export function dizerDaFabrica({ motivo, falta, fabrica }: SituacaoDaFabrica): s
       return 'Parada: escolha o que fazer';
     case 'falta':
       return `Parada: falta ${falta ? minusculo(falta) : 'ingrediente'} no paiol`;
+    case 'guardado':
+      return `Esperando: ${falta ? minusculo(falta) : 'o ingrediente'} está guardado para um pedido`;
     case 'paiolCheio':
       return 'Parada: paiol cheio';
   }
@@ -225,7 +227,7 @@ function travaDa(cadeia: Cadeia, o: OpcoesDoPainel): { texto: string; botao: HTM
   if (!fabrica) return { texto: `Falta ${minusculo(produto)}: plante ou guarde mais`, botao: botao('Ir', chave, () => o.industria.irAoCampo(produto), true) };
   const nome = NOME_DA_FABRICA[fabrica];
   if (motivo === 'semFabrica') return { texto: `Falta a fábrica: ${nome.toLowerCase()}`, botao: botao('Ver', chave, () => o.industria.aba(), true) };
-  const texto = { escolher: `${nome}: diga o que pode usar`, semFila: `${nome} sem nada na fila de ${minusculo(produto)}`, falta: `${nome}: falta ingrediente`, paiolCheio: 'Paiol cheio', pouco: `Falta ${minusculo(produto)}: faça mais`, naoProduz: '', andando: '' }[motivo];
+  const texto = { escolher: `${nome}: diga o que pode usar`, semFila: `${nome} sem nada na fila de ${minusculo(produto)}`, falta: `${nome}: falta ingrediente`, guardado: `${nome}: o ingrediente é de um pedido`, paiolCheio: 'Paiol cheio', pouco: `Falta ${minusculo(produto)}: faça mais`, naoProduz: '', andando: '' }[motivo];
   return { texto, botao: botao('Abrir', chave, () => o.industria.abrir(fabrica), true) };
 }
 

@@ -30,14 +30,14 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 ## Trator e rua à vista
 
 - O trator é só desenho (`src/mundo/tratores.ts`): sai da porteira, vai pela rua até a área, faz as faixas e volta depois de 5 s sem serviço. Quem trabalha são as regras.
-- Balões: "Sem motorista" (o toque leva às áreas), "Esperando crescer", "Paiol cheio", "Faltam moedas", "Sem serviço".
+- Balões: "Sem motorista" (o toque pergunta para qual área ele vai), "Esperando crescer", "Paiol cheio", "Faltam moedas", "Sem serviço".
 - Rua que não chega na casa (`regras.ruasSoltas`) aparece apagada, com "Não chega na casa". Ao abrir uma rua, cada área ligada mostra o ganho.
 
 ## Pessoas e áreas
 
 - Nenhuma área nasce sozinha (antes nascia uma por pedaço que um ajudante cuidava). As que já existem não mudam sem ordem dele.
 - Painel da pessoa e da área: fileira de cima troca de uma para outra; "Voltar" aparece quando se veio de outro painel. "Ajudantes", na pausa, abre direto na pessoa.
-- Reorganizar, no alto de "Áreas": Repartir, Arrumar para mim, Parar todos, Limpar a terra, Apagar áreas (`src/regras/setores.ts`). Tudo volta com Desfazer.
+- Reorganizar, em "Áreas": Repartir, Arrumar para mim, Parar todos, Limpar a terra, Apagar áreas (`src/regras/setores.ts`). Tudo volta com Desfazer.
 - "Pasto" saiu das opções: não fazia nada. Continua abrindo nas fazendas que têm.
 
 ## Mão, curral a mais e carreta (pedidos do Diego em 2026-12-28)
@@ -45,3 +45,17 @@ Pedido do Diego em 2026-12-28: a horta ficou pintada e confusa, mexer com tudo a
 - A Mão só toca e move o mapa. Tocar na terra nunca limpa, ara, planta nem colhe: diz o que é e que ferramenta usar. Nenhuma luva aparece com ela.
 - "Outro curral" (ou chiqueiro) usa a mesma escolha de lugar das fábricas: prévia, "Pôr aqui", e só então paga. Planta sai, com a semente de volta. Todos se desenham (`lugaresNoMapa`, em `src/mundo/bichos.ts`), os bichos se dividem entre eles, e cada um abre com um toque, muda de lugar e se vende.
 - A carreta não estaciona. Com vendedor, uma venda vai na caminhonete e a seguinte na carreta: ela vem pela estrada, carrega no portão e vai embora. Com a caminhonete fora, o botão Vender chama a carreta.
+
+## Equipe da área, trator e pedido da vez (escolha do Diego em 2026-12-30)
+
+A fazenda dele (`testes/progressos/v11-exemplo.json`) tinha 35 ajudantes, 8 tratores e nenhum pedido saindo há 18 horas de jogo: quem vendia nivelava tudo em umas 20 unidades, fábricas e bichos comiam o que os pedidos pediam, e o ovo enchia o paiol. Entre quatro caminhos ele escolheu a equipe da área, com o pedido da vez à vista.
+
+- **Equipe.** Quem está numa área colhe, planta e limpa, nesta ordem, e ajuda as outras quando a sua está em dia. A função guardada (`plantar`, `colher`, `limpar`) não importa ali: vale `daEquipe`, em `src/contratos/gente.ts`. Fora de área cada um continua com um serviço só.
+- **Quantas pessoas.** `src/regras/equipe.ts` divide o serviço da área (cada quadrado colhido e plantado uma vez por safra) pelo que uma pessoa faz por minuto. A lista de áreas diz quanto sobra ou falta em cada uma.
+- **Repartir** leva pessoas e tratores para onde fazem falta. Não mexe em bichos, vendas, fábricas nem em quem tem lugar pintado só dele. O aviso de parados reparte só os parados.
+- **Trator.** Um toque em "Pôr trator", ou num trator parado, e o jogo acha quem dirige: quem está parado, quem sobra em outra área ou alguém da própria. Diz quem foi. Quem desce volta para a equipe. Cada motorista tem o seu trator (`Ajudante.trator`, versão 12 do progresso): pôr um novo não troca os outros de lugar.
+- **O paiol guarda o que é dos pedidos** (`src/regras/guardado.ts`): o mais adiantado primeiro, até 55% do paiol, pulando o que ninguém produz. Vendedor, fábrica, bicho e galinha não pegam o que é deles, e o que sobra na fazenda não toma o lugar do que falta. Os números estão em `src/dados/negocio.ts`.
+- **Pedido da vez**: aberto, com quanto já há de cada coisa e de onde vem o resto.
+- Medida: `npm run robo dele`.
+
+Fica para depois, a pedido dele: rever o preço do paiol, que no nível 48 já custa perto de 1 milhão por melhoria.

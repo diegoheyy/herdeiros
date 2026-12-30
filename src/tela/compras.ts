@@ -23,7 +23,7 @@ import {
   NIVEL_DO_SOBRADO,
 } from '../contratos';
 import { CESTO_DO_CAMINHAO, SEGUNDOS_DO_CAMINHAO, bonusDaCasa, vagasDaCasa } from '../dados';
-import { painelDaArvore, painelDasAreas, painelDosPredios, painelDoSetorNaTela, type AcoesDoCampo } from './campo';
+import { painelDaArvore, painelDasAreas, painelDosPredios, painelDoSetorNaTela, painelDoTrator, type AcoesDoCampo } from './campo';
 import { el } from './elementos';
 import { painelDoBicho, type Posto } from './bichos';
 import { painelDoAjudante } from './gente';
@@ -58,6 +58,7 @@ export type Assunto =
   | { readonly tipo: 'areas' }
   /** `modo`: escolhendo com qual área juntar, ou quem trazer para esta. */
   | { readonly tipo: 'setor'; readonly setor: number; readonly modo?: 'juntar' | 'trazer' }
+  | { readonly tipo: 'trator'; readonly trator: number }
   | { readonly tipo: 'fabrica'; readonly fabrica: IdFabrica }
   | { readonly tipo: 'marca' }
   | { readonly tipo: 'producao' }
@@ -126,6 +127,7 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
   if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o, assunto.modo);
+  if (assunto.tipo === 'trator') return painelDoTrator(assunto.trator, o);
   if (assunto.tipo === 'areas') {
     const areas = painelDasAreas(o);
     return areas && comAbasDaFazenda(areas, 'areas', o);

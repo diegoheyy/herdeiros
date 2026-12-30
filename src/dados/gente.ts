@@ -9,6 +9,8 @@ import type { NivelDaCasa } from '../contratos';
 export const SEGUNDOS_DA_TAREFA = 10;
 /** Quem não achou o que fazer olha de novo depois disto. */
 export const SEGUNDOS_DE_ESPERA = 40;
+/** Quem acabou de vender volta a olhar o paiol logo: parado, ele segura a colheita de todos. */
+export const SEGUNDOS_ENTRE_VENDAS = 2;
 export const QUADRADOS_POR_TAREFA = 6;
 export const NIVEIS_DO_AJUDANTE = 6;
 /** Moedas por tarefa que rendeu. Sem isto, senta e descansa. */

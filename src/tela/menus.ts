@@ -1,4 +1,4 @@
-import { FUNCOES, MELHORIAS, type Estado, type IdFuncao, type IdMelhoria, type Setor } from '../contratos';
+import { DA_EQUIPE, daEquipe, FUNCOES, MELHORIAS, type Estado, type IdFuncao, type IdMelhoria, type Setor } from '../contratos';
 import { linhasDosBichos, type LinhasSeparadas } from './bichos';
 import { corDoSetor, iconeDoSetor, linhasDasMaquinas, linhasDasPlantas, linhasDosLugares, linhasDosPredios, mandaNoCampo, nomeDoSetor } from './campo';
 import { botaoDePreco, ficha, linha, moldura, type OpcoesDoPainel } from './compras';
@@ -178,7 +178,8 @@ export function painelDaProducaoDaFazenda(o: OpcoesDoPainel): HTMLElement | null
 
 // ---------------------------------------------------------------- gente
 
-export type Grupo = 'parados' | IdFuncao;
+/** `equipe`: quem é de uma área, faça o que fizer agora. */
+export type Grupo = 'parados' | 'equipe' | IdFuncao;
 
 export interface EscolhaDeGente {
   readonly grupo?: Grupo | undefined;
@@ -188,14 +189,14 @@ export interface EscolhaDeGente {
 }
 
 // Em função, e não em tabela: `gente.ts` e este arquivo se importam em roda.
-const nomeDoGrupo = (g: Grupo): string => (g === 'parados' ? 'Parados' : g === 'galinhas' ? 'Bichos' : NOME_DA_FUNCAO[g]);
+export const nomeDoGrupo = (g: Grupo): string => (g === 'parados' ? 'Parados' : g === 'equipe' ? 'Áreas' : g === 'galinhas' ? 'Bichos' : NOME_DA_FUNCAO[g]);
 
 /** A ordem dos grupos na lateral: quem está parado vem antes de todos. */
-const GRUPOS: readonly Grupo[] = ['parados', 'colher', 'plantar', 'fabrica', 'trator', 'galinhas', 'vender', 'limpar'];
+const GRUPOS: readonly Grupo[] = ['parados', 'equipe', 'colher', 'plantar', 'fabrica', 'trator', 'galinhas', 'vender', 'limpar'];
 
 function quemEstaNoGrupo(o: OpcoesDoPainel, grupo: Grupo): number[] {
   const gente = o.estado.gente?.ajudantes ?? [];
-  return gente.flatMap((a, i) => ((grupo === 'parados' ? motivoDeParado(a, o.estado, o.regras) !== null : a.funcao === grupo) ? [i] : []));
+  return gente.flatMap((a, i) => ((grupo === 'parados' ? motivoDeParado(a, o.estado, o.regras) !== null : grupo === 'equipe' ? daEquipe(a) : a.funcao === grupo && !daEquipe(a)) ? [i] : []));
 }
 
 const setoresDeGente = (estado: Estado): readonly Setor[] => (estado.campo?.setores ?? []).filter((s) => s.tipo !== 'pasto');
@@ -206,7 +207,7 @@ function ondeEsta(o: OpcoesDoPainel, i: number): string {
   const parado = motivoDeParado(a, o.estado, o.regras);
   if (parado) return parado;
   const setor = setoresDeGente(o.estado).find((s) => s.id === a.setor);
-  if (setor) return a.funcao === 'plantar' ? `${nomeDoSetor(setor)} · ${NOME_DA_CULTURA[a.cultura].toLowerCase()}` : nomeDoSetor(setor);
+  if (setor) return setor.tipo === 'horta' ? `${nomeDoSetor(setor)} · ${NOME_DA_CULTURA[setor.cultura].toLowerCase()}` : nomeDoSetor(setor);
   if (a.funcao === 'plantar') return NOME_DA_CULTURA[a.cultura];
   if (a.funcao === 'colher' || a.funcao === 'limpar') return a.area.length ? 'Área pintada' : 'Perto da casa';
   return nomeDoGrupo(a.funcao!);
@@ -228,8 +229,9 @@ export function painelDaGente(escolha: EscolhaDeGente, o: OpcoesDoPainel): HTMLE
   if (escolha.modo && marcados.length) {
     const cancelar = botao('Cancelar', 'cancelar-mudanca', 'trocar', com({}));
     if (escolha.modo === 'funcao') {
-      // O trator se escolhe no painel da área, que é onde ele anda.
-      const funcoes = FUNCOES.filter((f) => f !== 'trator' && (f !== 'fabrica' || !!o.estado.industria?.fabricas.length));
+      // Com áreas, o serviço da terra é um só: a equipe. O trator se escolhe na área, que é onde ele anda.
+      const temAreas = setoresDeGente(o.estado).length > 0;
+      const funcoes = FUNCOES.filter((f) => f !== 'trator' && !(temAreas && DA_EQUIPE.includes(f)) && (f !== 'fabrica' || !!o.estado.industria?.fabricas.length));
       painel = moldura(
         'Gente',
         o,
@@ -237,6 +239,7 @@ export function painelDaGente(escolha: EscolhaDeGente, o: OpcoesDoPainel): HTMLE
         el(
           'div',
           { class: 'escolhas funcoes', role: 'group', 'aria-label': 'Serviço' },
+          temAreas ? el('button', { type: 'button', class: 'escolha', 'data-escolha': 'equipe', 'data-foco': 'equipe', aoClicar: com({ modo: 'area' }) }, icone('setor'), el('span', {}, 'Uma área')) : null,
           ...funcoes.map((f) => el('button', { type: 'button', class: 'escolha', 'data-escolha': f, 'data-foco': f, aoClicar: () => o.aoMudarVarios(marcados, { funcao: f }) }, icone(ICONE_DA_FUNCAO[f]), el('span', {}, nomeDoGrupo(f)))),
         ),
       );
@@ -257,7 +260,7 @@ export function painelDaGente(escolha: EscolhaDeGente, o: OpcoesDoPainel): HTMLE
         el(
           'button',
           { type: 'button', class: g === 'parados' ? 'grupo alerta' : 'grupo', 'data-grupo': g, 'data-foco': `grupo ${g}`, 'aria-pressed': String(g === grupo), aoClicar: () => o.aoEscolherGente({ grupo: g }) },
-          icone(g === 'parados' ? 'livre' : ICONE_DA_FUNCAO[g]),
+          icone(g === 'parados' ? 'livre' : g === 'equipe' ? 'setor' : ICONE_DA_FUNCAO[g]),
           el('span', {}, `${nomeDoGrupo(g)} ${numero(deles.length)}`),
         ),
       ),

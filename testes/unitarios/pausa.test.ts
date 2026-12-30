@@ -52,7 +52,7 @@ describe('pausa', () => {
     const rica = { ...plantada(), casa: 3, moedas: 10_000_000, quartos: [true, true, true, true] } as Estado;
     const parado = aplica(rica, { tipo: 'passarTempo', em }, { tipo: 'contratar', em }, { tipo: 'pausar', em });
     const depois = em + 5 * HORA;
-    const arrumado = aplica(parado, { tipo: 'comprarLote', em: depois, lote: { x: -1, y: 0 } }, { tipo: 'criarSetor', em: depois, setor: 'horta', quartos: ['0,0:0'] }, { tipo: 'ajudanteNoSetor', em: depois, setor: 1, funcao: 'colher', muda: 1 });
+    const arrumado = aplica(parado, { tipo: 'comprarLote', em: depois, lote: { x: -1, y: 0 } }, { tipo: 'criarSetor', em: depois, setor: 'horta', quartos: ['0,0:0'] }, { tipo: 'ajudanteNoSetor', em: depois, setor: 1, quem: 'equipe', muda: 1 });
     expect(arrumado.lotes['-1,0']?.dono).toBe(true);
     expect(arrumado.campo!.setores).toHaveLength(1);
     expect(arrumado.relogio).toEqual(parado.relogio);

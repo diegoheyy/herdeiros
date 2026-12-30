@@ -57,7 +57,21 @@ export interface SituacaoDoPaiol {
   readonly precoDaMelhoria: number | null;
 }
 
+export interface ItemDoPedido {
+  readonly produto: IdProduto;
+  readonly pede: number;
+  /** No cesto e no paiol, sem passar do que se pede. */
+  readonly tem: number;
+  /** `ninguem`: não há quem faça isto na fazenda. */
+  readonly situacao: 'tem' | 'vem' | 'ninguem';
+  /** A área que planta isto. */
+  readonly setor: number | null;
+}
+
 export interface PedidoNoQuadro extends VagaDoQuadro {
+  readonly itens: readonly ItemDoPedido[];
+  /** O lugar dele na fila do paiol: 0 é o pedido da vez; `null`, o paiol ainda não guarda para ele. */
+  readonly naFila: number | null;
   readonly jaChegou: boolean;
   /** O que ainda não há no cesto e no paiol juntos. */
   readonly falta: Produtos;

@@ -137,9 +137,11 @@ test('marca duas pessoas, muda o serviço e a área de uma vez, e um Desfazer vo
 
   await marcarDuas();
   await page.locator('#mudar-servico').click();
-  await page.locator('#painel [data-escolha="colher"]').click();
-  await expect(page.locator('#recado')).toContainText('2 pessoas foram para Colher');
-  expect((await gente()).slice(0, 3)).toEqual(['colher -', 'colher -', 'limpar -']);
+  // Com áreas, o serviço da terra é um só: plantar e colher separados não aparecem.
+  await expect(page.locator('#painel [data-escolha="colher"]')).toHaveCount(0);
+  await page.locator('#painel [data-escolha="galinhas"]').click();
+  await expect(page.locator('#recado')).toContainText('2 pessoas foram para Bichos');
+  expect((await gente()).slice(0, 3)).toEqual(['galinhas -', 'galinhas -', 'limpar -']);
   await page.locator('#desfazer').click();
   await expect.poll(gente).toEqual(antes);
 
@@ -160,7 +162,8 @@ test('a área sem gente mostra o remédio ali mesmo: um toque põe quem está li
   await comProgresso(page, { gente: { ajudantes: [livre], alojamento: 0 } });
   await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'criarSetor', em: Date.now(), setor: 'horta', quartos: ['0,0:0'] } as never));
   await naFazenda(page, 'areas');
-  await page.locator('#painel [data-campo^="resolver-"]').click();
+  await expect(page.locator('#painel [data-campo^="setor-"]')).toContainText('Falta');
+  await page.locator('#painel [data-campo="repartir"]').click();
   await expect.poll(() => page.evaluate(() => window.herdeiros.jogo.estado.gente!.ajudantes[0]!.setor !== undefined)).toBe(true);
 });
 
