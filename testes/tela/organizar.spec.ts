@@ -133,7 +133,7 @@ test('a rua diz quanto cada área ganhou, o trecho solto avisa, e o trator parad
   await doisQuadros(page);
   await foto(page, 't2-ganho');
 
-  // Comprado, espera no pátio; o toque nele leva às áreas.
+  // Comprado, espera no pátio; o toque nele pergunta para qual área ele vai, e o jogo acha quem dirige.
   await page.evaluate(() => {
     const { jogo, mundo } = window.herdeiros;
     jogo.executar({ tipo: 'comprarTrator', em: Date.now() as never });
@@ -143,12 +143,18 @@ test('a rua diz quanto cada área ganhou, o trecho solto avisa, e o trator parad
   await foto(page, 't3-porteira');
   const p = await ondeEsta(page, 13, -6);
   await page.mouse.click(p.x, p.y - 15);
-  await expect(page.locator('#painel')).toContainText('Nova área');
-  await expect(page.locator('#recado')).toContainText('Falta motorista');
+  await expect(page.locator('#painel')).toContainText('Para qual área?');
+  await page.locator('#painel [data-campo^="trator-em-"]').first().click();
+  await expect(page.locator('#recado')).toContainText('vai dirigir o trator');
+  await expect(page.locator('#painel h2')).toContainText('Horta');
 });
 
 test('de uma pessoa para outra sem voltar ao menu, e a área muda num toque', async ({ page }) => {
   await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    jogo.executar({ tipo: 'ajudanteNoSetor', em: Date.now() as never, setor: jogo.estado.gente!.ajudantes.find((a) => a.setor !== undefined)!.setor!, quem: 'equipe', muda: -1 });
+  });
   await page.locator('#pausar').click();
   await page.locator('#organizar-gente').click();
   // Abre em quem está sem serviço: um toque na área e já tem o que fazer.
