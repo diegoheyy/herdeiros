@@ -109,8 +109,14 @@ export function quadradoDoQuarto(chave: ChaveQuarto, casa: number): EnderecoQuad
   };
 }
 
-export function abrirChave(chave: string): { x: number; y: number; q: number } {
+const chaves = new Map<string, { readonly x: number; readonly y: number; readonly q: number }>();
+export function abrirChave(chave: string): { readonly x: number; readonly y: number; readonly q: number } {
+  // São poucos quartos, lidos milhares de vezes.
+  const antes = chaves.get(chave);
+  if (antes) return antes;
   const [lote, q] = chave.split(':') as [string, string];
   const [x, y] = lote.split(',').map(Number) as [number, number];
-  return { x, y, q: Number(q) };
+  const aberta = { x, y, q: Number(q) };
+  chaves.set(chave, aberta);
+  return aberta;
 }

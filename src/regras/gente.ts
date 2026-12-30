@@ -158,6 +158,39 @@ interface Grade {
 const TIPOS = 5;
 const quartoDe = (i: number) => (i % LADO_DO_LOTE < LADO_DO_QUARTO ? 0 : 1) + (i < 72 ? 0 : 2);
 
+interface Chao {
+  readonly fora: ReadonlySet<string>;
+  readonly quartos: Estado['quartos'] | null;
+  readonly tipo: Uint8Array;
+  readonly pronta: Float64Array;
+  readonly ultima: number;
+}
+const abertos = new WeakMap<Lote, Chao>();
+/**
+ * O lote em listas de números. Com o jogo aberto a conta recomeça a cada passo, e quase nenhum lote mudou: o mesmo lote,
+ * com as mesmas obras em volta, já está aberto. Quem usa copia, porque a conta escreve por cima.
+ */
+function abrirLote(lote: Lote, fora: ReadonlySet<string>, quartos: Estado['quartos'] | null): Chao {
+  const antes = abertos.get(lote);
+  if (antes?.fora === fora && antes.quartos === quartos) return antes;
+  const tipo = new Uint8Array(lote.quadrados.length);
+  const pronta = new Float64Array(lote.quadrados.length);
+  let ultima = 0;
+  for (let i = 0; i < tipo.length; i++) {
+    const onde = quadradoDoIndice(lote, i);
+    if (eEstrada(onde) || (quartos && !quartos[quartoDe(i)]) || (fora.size && fora.has(`${onde.x},${onde.y}`))) continue;
+    const q = lote.quadrados[i]!;
+    tipo[i] = tipoDe(q);
+    if (q.planta) {
+      pronta[i] = prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm);
+      ultima = Math.max(ultima, pronta[i]!);
+    }
+  }
+  const chao: Chao = { fora, quartos, tipo, pronta, ultima };
+  abertos.set(lote, chao);
+  return chao;
+}
+
 /** Os 36 índices de cada quarto dentro do lote. */
 const INDICES: readonly (readonly number[])[] = [0, 1, 2, 3].map((q) =>
   Array.from({ length: NO_QUARTO }, (_, i) => {
@@ -450,23 +483,10 @@ class Conta {
     const lote = this.estado.lotes[chave];
     grade = null;
     if (lote?.dono) {
-      const tipo = new Uint8Array(lote.quadrados.length);
-      const pronta = new Float64Array(lote.quadrados.length);
-      const daSede = x === 0 && y === 0;
-      for (let i = 0; i < tipo.length; i++) {
-        if (eEstrada(quadradoDoIndice(lote, i))) continue;
-        if (daSede && !this.estado.quartos[(i % LADO_DO_LOTE < 6 ? 0 : 1) + (i < 72 ? 0 : 2)]) continue;
-        const q = lote.quadrados[i]!;
-        if (this.fora.size) {
-          const onde = quadradoDoIndice(lote, i);
-          if (this.fora.has(`${onde.x},${onde.y}`)) continue;
-        }
-        tipo[i] = tipoDe(q);
-        if (q.planta) {
-          pronta[i] = prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm);
-          this.ultimaPronta = Math.max(this.ultimaPronta, pronta[i]!);
-        }
-      }
+      const chao = abrirLote(lote, this.fora, x === 0 && y === 0 ? this.estado.quartos : null);
+      const tipo = chao.tipo.slice();
+      const pronta = chao.pronta.slice();
+      this.ultimaPronta = Math.max(this.ultimaPronta, chao.ultima);
       // A árvore vale como uma planta no canto dela; os outros três quadrados ficam fora.
       const arvores = new Map<number, number>();
       this.arvores.forEach((a, n) => {
@@ -505,7 +525,7 @@ class Conta {
     if (tarefa && pedaco) for (const casa of tarefa.casas) pedaco.grade.reservado[pedaco.indices[casa]!] = 1;
   }
 
-  private serve(vivo: Vivo, grade: Grade, i: number, t: number): boolean {
+  private serve(vivo: Vivo, grade: Grade, i: number, t: number, quarto: ChaveQuarto): boolean {
     const tipo = grade.tipo[i]!;
     switch (vivo.funcao) {
       case 'limpar':
@@ -515,7 +535,7 @@ class Conta {
       case 'colher':
         return tipo === PLANTADO && grade.pronta[i]! <= t && (this.folgado > 0 || this.lugarDe(this.daqui(grade, i)) > 0);
       case 'trator':
-        return (tipo === LIMPO || tipo === PREPARADO || (tipo === PLANTADO && grade.pronta[i]! <= t && !grade.arvores.has(i) && (this.folgado > 0 || this.lugarDe(this.daqui(grade, i)) > 0))) && this.ligada.bonus.has(quartoDoIndice(grade, i));
+        return (tipo === LIMPO || tipo === PREPARADO || (tipo === PLANTADO && grade.pronta[i]! <= t && !grade.arvores.has(i) && (this.folgado > 0 || this.lugarDe(this.daqui(grade, i)) > 0))) && this.ligada.bonus.has(quarto);
       default:
         return false;
     }
@@ -657,7 +677,7 @@ class Conta {
       const max = vivo.funcao === 'trator' ? QUADRADOS_DO_TRATOR : casasPorTarefa(vivo.base);
       for (; casa < NO_QUARTO && (casas?.length ?? 0) < max; casa++, vistos++) {
         const i = indices[casa]!;
-        if (grade.reservado[i] || !this.serve(vivo, grade, i, t)) continue;
+        if (grade.reservado[i] || !this.serve(vivo, grade, i, t, pedaco.chave)) continue;
         (casas ??= []).push(casa);
         grade.reservado[i] = 1;
       }
@@ -689,7 +709,7 @@ class Conta {
         grade.reservado[i] = 0;
         // O que a equipe ia fazer se lê no chão: não precisa ficar no progresso salvo.
         if (vivo.equipe) vivo.funcao = grade.tipo[i] === PLANTADO ? 'colher' : grade.tipo[i] === PREPARADO ? 'plantar' : 'limpar';
-        if (this.serve(vivo, grade, i, t) && (vivo.funcao === 'trator' ? this.passarOTrator(vivo, grade, i, t) : this.fazer(vivo, grade, i, t))) {
+        if (this.serve(vivo, grade, i, t, vivo.pedaco.chave) && (vivo.funcao === 'trator' ? this.passarOTrator(vivo, grade, i, t) : this.fazer(vivo, grade, i, t))) {
           fez++;
           if (agora - t <= RECENTE) (quadrados ??= []).push(quadradoDoIndice(grade.lote, i));
         }
@@ -722,7 +742,7 @@ class Conta {
 
   private fazer(vivo: Vivo, grade: Grade, i: number, t: number): boolean {
     const arvore = grade.arvores.get(i);
-    if (arvore !== undefined) return this.colherArvore(grade, i, arvore, t);
+    if (arvore !== undefined) return this.colherArvore(vivo, grade, i, arvore, t);
     const quadrado = grade.mexidos.get(i) ?? grade.lote.quadrados[i]!;
     let novo: Quadrado;
     if (vivo.funcao === 'limpar') {
@@ -757,7 +777,7 @@ class Conta {
       const { x, y } = quadradoDoIndice(grade.lote, i);
       const { quantidade: colhida, mel } = rendimento(this.bichos?.colmeias, planta, !!adubo, x, y);
       // Com estrada, sai uma a mais de tantas em tantas.
-      const quantidade = colhida + (sobraDaEstrada(this.ligada.bonus.get(quartoDoIndice(grade, i)) ?? 0, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0);
+      const quantidade = colhida + (sobraDaEstrada(this.ligada.bonus.get(vivo.pedaco!.chave) ?? 0, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0);
       if (!this.cabemMais(planta.cultura, quantidade)) return false;
       this.guardar(planta.cultura, quantidade);
       if (mel && this.bichos) this.bichos = comMel(this.bichos, mel);
@@ -772,9 +792,9 @@ class Conta {
     return true;
   }
 
-  private colherArvore(grade: Grade, i: number, n: number, t: number): boolean {
+  private colherArvore(vivo: Vivo, grade: Grade, i: number, n: number, t: number): boolean {
     const arvore = this.arvores[n]!;
-    const quantidade = frutasDaArvore(arvore.tipo, this.ligada.bonus.get(quartoDoIndice(grade, i)) ?? 0);
+    const quantidade = frutasDaArvore(arvore.tipo, this.ligada.bonus.get(vivo.pedaco!.chave) ?? 0);
     if (!this.cabemMais(arvore.tipo, quantidade)) return false;
     this.guardar(arvore.tipo, quantidade);
     const prontaEm = comoTempoDeJogo(t + DADOS_DAS_ARVORES[arvore.tipo].cada * 1000);
@@ -1024,7 +1044,6 @@ class Conta {
   }
 }
 
-const quartoDoIndice = (grade: Grade, i: number): ChaveQuarto => `${grade.lote.x},${grade.lote.y}:${quartoDe(i) as 0 | 1 | 2 | 3}`;
 
 function tipoDe({ chao, tralha, planta }: Quadrado): number {
   if (tralha || chao === 'mato') return SUJO;
