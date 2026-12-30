@@ -178,7 +178,7 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
   const daCasa = () => o.mundo.sedeNaTela('casa');
   const campoDe = (e: Estado) => o.regras.situacaoDoCampo(e);
   const etapa5: readonly Novidade[] = [
-    { id: 'motorista', texto: 'Trator sem motorista: abra uma área na estrada e toque no + do Trator.', serve: (e) => Boolean(campoDe(e)?.tratoresLivres), feita: () => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao === 'trator')), alvo: daCasa },
+    { id: 'motorista', texto: 'Trator parado: toque nele e escolha a área. O jogo acha quem dirige.', serve: (e) => Boolean(campoDe(e)?.tratoresLivres), feita: () => Boolean(o.jogo.estado.gente?.ajudantes.some((a) => a.funcao === 'trator')), alvo: daCasa },
   ];
   const etapa6: readonly Novidade[] = [
     { id: 'ajudante-fabrica', texto: 'Um ajudante na função Fábrica enche as filas sozinho. Toque num ajudante para trocar.', serve: (e) => Boolean(e.gente?.ajudantes.length && (e.industria?.fabricas.length ?? 0) > 1 && !e.gente.ajudantes.some((a) => a.funcao === 'fabrica')), feita: (ev) => o.assunto() === 'ajudante' || ev.some((x) => x.tipo === 'ajudanteFez' && x.funcao === 'fabrica'), alvo: daCasa },

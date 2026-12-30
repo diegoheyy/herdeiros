@@ -33,17 +33,17 @@ import { type IdMelhoria,
 import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { tocarSom } from '../som';
 import { criarRenomeio } from './nome';
-import { NOME_DA_FUNCAO, POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
+import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto } from './contas';
-import { criarDesenho, mandaNoCampo, nomeDoSetor, ondeAjudar, semServico, type PedidoDeDesenho } from './campo';
+import { criarDesenho, mandaNoCampo, nomeDoSetor, semServico, type PedidoDeDesenho } from './campo';
 import { criarLicoes, type IdLicao } from './licoes';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { NOME_DO_LUGAR, NOME_DO_PREDIO, criarColocacao, criarRegas, ePredio, quartoDe, type Posta, type Posto } from './bichos';
 import { eFabrica } from './industria';
 import { criarApresentacoes, jaAdiantada } from './apresentar';
 import { marcaDoRelogio, nomeDoProduto } from './negocio';
-import { partesDaFazenda, type Parte } from './menus';
+import { nomeDoGrupo, partesDaFazenda, type Parte } from './menus';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -284,6 +284,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   /** Mudança grande: diz o que aconteceu, e o Desfazer fica à mão. */
   function reorganizar(acao: Acao): void {
     const antes = jogo.estado;
+    const doTrator = assunto?.tipo === 'trator';
     const eventos = fazer(acao);
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     const { campo, gente } = jogo.estado;
@@ -293,7 +294,16 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     const parados = (e: typeof antes) => e.gente?.ajudantes.filter((a) => a.funcao === null).length ?? 0;
     if (acao.tipo === 'pararTodos') return responder(`${numero(parados(jogo.estado) - parados(antes))} pessoas largaram o serviço. Bichos, vendas e fábricas seguem.`);
-    if (acao.tipo === 'repartirPessoas') return responder(`${numero(parados(antes) - parados(jogo.estado))} pessoas voltaram ao serviço.`);
+    const repartiu = eventos.find((e) => e.tipo === 'repartiu');
+    if (repartiu) {
+      const { mudaram, tratores } = repartiu;
+      return responder(mudaram ? `${numero(mudaram)} ${mudaram === 1 ? 'pessoa mudou' : 'pessoas mudaram'} de lugar${tratores > 0 ? `, e ${numero(tratores)} ${tratores === 1 ? 'trator foi trabalhar' : 'tratores foram trabalhar'}` : ''}. Não gostou? Desfazer.` : 'Já está tudo bem repartido.');
+    }
+    if (acao.tipo === 'ajudanteNoSetor') {
+      // O trator saiu do pátio, e o painel dele fechou: segue no da área.
+      if (doTrator) abrirPainel({ tipo: 'setor', setor: acao.setor });
+      return contarQuemMudou(antes, acao);
+    }
     if (acao.tipo === 'arrumarSetores') return responder(`De ${antes.campo?.setores.length ?? 0} para ${campo!.setores.length} áreas, com as pessoas repartidas. Não gostou? Desfazer.`);
     if (acao.tipo === 'apagarSetores') {
       if (acao.setores) abrirPainel({ tipo: 'areas' });
@@ -301,26 +311,29 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
-  /** Põe cada parado onde mais faz falta; sem setor precisando, abre o painel dele para escolher. */
+  /** O jogo escolheu a pessoa: diz quem foi e de onde veio, para não parecer que alguém sumiu. */
+  function contarQuemMudou(antes: typeof jogo.estado, { setor, quem, muda }: Extract<Acao, { tipo: 'ajudanteNoSetor' }>): void {
+    const areas = jogo.estado.campo!.setores;
+    const i = jogo.estado.gente!.ajudantes.findIndex((a, n) => a !== antes.gente?.ajudantes[n]);
+    const era = antes.gente?.ajudantes[i];
+    if (!era) return;
+    const nome = nomeDoAjudante(jogo.estado, i);
+    const aqui = nomeDoSetor(areas.find((s) => s.id === setor)!);
+    const veio = era.setor !== undefined && era.setor !== setor ? areas.find((s) => s.id === era.setor) : undefined;
+    if (muda < 0) return responder(quem === 'trator' ? `${nome} desceu do trator e ficou na equipe da ${aqui}.` : `${nome} saiu da ${aqui} e está sem serviço.`);
+    const deOnde = veio ? ` Veio da ${nomeDoSetor(veio)}.` : '';
+    if (quem === 'equipe') return responder(`${nome} entrou na equipe da ${aqui}.${deOnde}`);
+    responder(`${nome} vai dirigir o trator na ${aqui}.${deOnde}`);
+  }
+
+  /** Põe cada parado onde mais faz falta; sem área nenhuma, abre o painel dele para escolher. */
   function resolverParados(): void {
     if (jogo.estado.campo?.setores.some((s) => s.tipo !== 'pasto')) {
-      reorganizar({ tipo: 'repartirPessoas', em: hora() });
+      reorganizar({ tipo: 'repartirPessoas', em: hora(), soParados: true });
       return mostrarParados();
     }
-    jogo.comecarGesto();
-    const postos: string[] = [];
-    for (const i of semServico(jogo.estado)) {
-      const onde = ondeAjudar(regras, jogo.estado, tempoDeJogo(jogo.estado.relogio, hora()));
-      if (!onde) break;
-      if (jogo.executar({ tipo: 'ajudanteNoSetor', em: hora(), setor: onde.setor, funcao: onde.funcao, muda: 1 }).some((e) => e.tipo === 'recusou')) break;
-      const setor = jogo.estado.campo!.setores.find((s) => s.id === onde.setor)!;
-      postos.push(`${nomeDoAjudante(jogo.estado, i)} foi ${onde.funcao === 'colher' ? 'colher' : 'plantar'} em ${nomeDoSetor(setor)}`);
-    }
-    if (postos.length) responder(`${postos.join('. ')}.`);
-    else {
-      const [primeiro] = semServico(jogo.estado);
-      if (primeiro !== undefined) abrirPainel({ tipo: 'ajudante', ajudante: primeiro });
-    }
+    const [primeiro] = semServico(jogo.estado);
+    if (primeiro !== undefined) abrirPainel({ tipo: 'ajudante', ajudante: primeiro });
     mostrarParados();
   }
   const resumo = criarResumo(camada);
@@ -843,6 +856,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
             colocacao.comecar(predio);
           },
           abrirSetor: (id) => abrirPainel({ tipo: 'setor', setor: id }),
+          verMaquinas: () => abrirLoja('maquinas'),
           renomear: (inicial, salvar) => renomeio.abrirTexto(inicial, salvar),
           verDeLonge: () => {
             abrirPainel(null);
@@ -1088,12 +1102,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       const acao: Acao = 'funcao' in mudanca ? { tipo: 'darFuncao', em: hora(), ajudante, funcao: mudanca.funcao } : { tipo: 'mandarParaSetor', em: hora(), ajudante, setor: mudanca.setor };
       if (!jogo.executar(acao).some((e) => e.tipo === 'recusou')) mudaram++;
     }
-    assunto = { tipo: 'gente', ...('funcao' in mudanca && { grupo: mudanca.funcao }) };
+    assunto = { tipo: 'gente', grupo: 'funcao' in mudanca ? mudanca.funcao : 'equipe' };
     mostrarPainel();
     mostrarEscolhas();
     if (!mudaram) return;
     const setor = 'setor' in mudanca ? jogo.estado.campo?.setores.find((s) => s.id === mudanca.setor) : undefined;
-    const para = 'funcao' in mudanca ? NOME_DA_FUNCAO[mudanca.funcao] : setor ? nomeDoSetor(setor) : '';
+    const para = 'funcao' in mudanca ? nomeDoGrupo(mudanca.funcao) : setor ? nomeDoSetor(setor) : '';
     responder(`${numero(mudaram)} ${mudaram === 1 ? 'pessoa foi' : 'pessoas foram'} para ${para}.`);
   }
 
@@ -1268,10 +1282,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
     if (fabrica) return abrirPainel({ tipo: 'fabrica', fabrica });
-    if (trator) {
-      abrirPainel({ tipo: 'areas' });
-      return avisar(regras.situacaoDoCampo(jogo.estado)?.temEstrada ? 'Falta motorista: abra uma área com rua e toque no + do Trator. Precisa de um ajudante sem serviço.' : 'Primeiro ligue uma área à casa com uma rua. Depois ponha o motorista nela.');
-    }
+    if (trator != null) return abrirPainel({ tipo: 'trator', trator });
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (jogo.estado.campo?.arvores.some((a) => quadrado.x >= a.x && quadrado.x < a.x + 2 && quadrado.y >= a.y && quadrado.y < a.y + 2)) return abrirPainel({ tipo: 'arvore', quadrado });
@@ -1420,7 +1431,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     licoes.conferir(eventos);
     const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria || estado.sede !== antes.sede || estado.campo !== antes.campo;
     if (obra) mostrarEscolhas();
-    if (assunto && (obra || (['ajudante', 'gente', 'areas'].includes(assunto.tipo) && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
+    if (assunto && (obra || (['ajudante', 'gente', 'areas', 'setor', 'trator'].includes(assunto.tipo) && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
       mostrarEscolhas();
     }

@@ -55,6 +55,15 @@ type ComObras = Pick<Estado, 'bichos' | 'campo' | 'industria' | 'sede'>;
 
 /** Onde não se planta: tudo o que está construído, e os pedaços a mais do quintal (o da casa nem é terra do jogador). */
 export function foraDoUso(estado: ComObras): ReadonlySet<string> {
+  // Pergunta-se isto a cada painel, e a resposta só muda com obra: guarda a última. Bicho que come, fruta colhida e fornada não contam.
+  const { bichos, campo, industria, sede } = estado;
+  const de = [bichos?.lugares, bichos?.mais, bichos?.colmeias, campo?.estradas, sede, campo?.arvores.map((a) => `${a.x},${a.y}`).join(' '), industria?.fabricas.map((f) => `${f.tipo}${f.x},${f.y}`).join(' ')];
+  if (!ultimoFora?.de.every((x, i) => x === de[i])) ultimoFora = { de, casas: contarFora(estado) };
+  return ultimoFora!.casas;
+}
+let ultimoFora: { readonly de: readonly unknown[]; readonly casas: ReadonlySet<string> } | null = null;
+
+function contarFora(estado: ComObras): ReadonlySet<string> {
   const obras = ocupadosPorObra(estado);
   if (!estado.sede?.quintal.length) return obras;
   const casas = new Set(obras);

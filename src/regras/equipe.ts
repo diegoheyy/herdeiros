@@ -48,6 +48,14 @@ export function servicoDaArea(estado: Estado, setor: Setor, fora: ReadonlySet<st
     return (estado.campo?.arvores ?? []).filter((a) => setor.quartos.includes(quartoDe(a))).reduce((s, a) => s + 60 / DADOS_DAS_ARVORES[a.tipo].cada, 0);
   }
   if (setor.tipo !== 'horta') return 0;
+  return (casasDaHorta(estado, setor, fora) * 2 * 60) / (DADOS_DAS_CULTURAS[setor.cultura].segundos * (1 - PRESSA_DA_REGA) + ENTRE_SAFRAS);
+}
+
+/** Quantos quadrados a área tem livres: só muda com o desenho dela ou com obra. */
+const contadas = new WeakMap<Setor, { readonly fora: ReadonlySet<string>; readonly casas: number }>();
+function casasDaHorta(estado: Estado, setor: Setor, fora: ReadonlySet<string>): number {
+  const antes = contadas.get(setor);
+  if (antes?.fora === fora) return antes.casas;
   let casas = 0;
   for (const quarto of setor.quartos) {
     const { x, y } = abrirChave(quarto);
@@ -58,7 +66,8 @@ export function servicoDaArea(estado: Estado, setor: Setor, fora: ReadonlySet<st
       if (lote.quadrados[indiceNoLote(onde)] && !fora.has(chaveDoQuadrado(onde))) casas++;
     }
   }
-  return (casas * 2 * 60) / (DADOS_DAS_CULTURAS[setor.cultura].segundos * (1 - PRESSA_DA_REGA) + ENTRE_SAFRAS);
+  contadas.set(setor, { fora, casas });
+  return casas;
 }
 
 /** O que quem está na área dá conta por minuto, sem contar a ajuda de fora. */

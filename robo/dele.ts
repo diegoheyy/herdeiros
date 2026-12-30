@@ -6,7 +6,7 @@ import { cabeNoPaiol, somar } from '../src/regras/paiol';
 import { FORMATO_ATUAL } from '../src/salvar';
 import { desempacotar } from '../src/salvar/formato';
 
-/** `npm run robo dele [minutos] [hoje|repartir]`: a fazenda grande do Diego (versão 11), como está e depois de Repartir. */
+/** `npm run robo dele`: a fazenda grande do Diego (versão 11), como está e depois de Repartir. */
 const regras = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true, etapa6: true });
 const bruto = JSON.parse(readFileSync('testes/progressos/v11-exemplo.json', 'utf8')) as { salvoEm: number };
 

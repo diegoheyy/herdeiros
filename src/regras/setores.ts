@@ -14,7 +14,7 @@ import {
 import { DADOS_DAS_CULTURAS } from '../dados';
 import { AREA_DE_CASA, bonusDoSetor, corNova, proximoId, quartoDe } from './campo';
 import { comServico, quartoDoJogador } from './campo-acoes';
-import { repartir } from './equipe';
+import { repartir, tratoresParados } from './equipe';
 import { culturasLiberadas } from './niveis';
 import { Rascunho } from './rascunho';
 
@@ -188,7 +188,10 @@ export function executarSetores(estado: Estado, acao: AcaoDeSetores, eventos: Ev
     case 'repartirPessoas': {
       if (!campo.setores.some((s) => s.tipo !== 'pasto' && s.quartos.length)) return recusar('semArea');
       if (!repartir(estado, acao.soParados).size) return recusar('semAjudanteLivre');
-      return repartidos(estado, acao.em, acao.soParados);
+      const novo = repartidos(estado, acao.em, acao.soParados);
+      const mudaram = novo.gente!.ajudantes.filter((a, i) => a !== estado.gente!.ajudantes[i]).length;
+      eventos.push({ tipo: 'repartiu', mudaram, tratores: tratoresParados(estado).length - tratoresParados(novo).length });
+      return novo;
     }
 
     case 'arrancarPlantas': {

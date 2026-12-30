@@ -1,7 +1,7 @@
-import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
+import { DA_EQUIPE, FUNCOES, daEquipe, nomeDoAjudante, servicoDeAgora, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, type Setor, tempoDeJogo } from '../contratos';
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
 import { botaoDePreco, comTira, ficha, linha, moldura, type Ficha, type OpcoesDoPainel } from './compras';
-import { corDoSetor, iconeDoSetor, nomeDoSetor } from './campo';
+import { areasDoTrator, corDoSetor, iconeDoSetor, nomeDoSetor } from './campo';
 import { el } from './elementos';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
@@ -29,9 +29,11 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
   if (semSemente(a, estado, regras)) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa && a.funcao === 'fabrica') return !estado.industria?.fabricas.length ? 'Descansando: ainda não há fábrica' : estado.industria.fabricas.every((f) => f.reserva === null) ? 'Descansando: diga o que as fábricas podem usar' : 'De olho nas fábricas: nada para pôr agora';
-  if (!a.tarefa) return 'Descansando: nada para fazer agora';
+  const setor = estado.campo?.setores.find((s) => s.id === a.setor);
+  if (daEquipe(a) && setor) return daEquipeEm(a, setor, estado);
+  if (!a.tarefa) return a.funcao === 'trator' ? 'No trator: esperando a planta crescer' : 'Descansando: nada para fazer agora';
   return {
-    trator: 'No trator: prepara, planta e colhe em faixas',
+    trator: `No trator ${(a.trator ?? 0) + 1}: colhe, prepara e planta em faixas`,
     limpar: 'Limpando e preparando a terra',
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
@@ -39,6 +41,16 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
     vender: 'Cuidando das vendas',
     fabrica: 'Pondo na fila das fábricas o que rende mais',
   }[a.funcao];
+}
+
+/** O que alguém da equipe faz agora, e se está ajudando outra área. */
+function daEquipeEm(a: Ajudante, setor: Setor, estado: Estado): string {
+  if (!a.tarefa) return `Equipe da ${nomeDoSetor(setor)}: tudo em dia, esperando crescer`;
+  const { onde } = a.tarefa;
+  const outra = a.area.some((q) => q === onde) ? undefined : estado.campo!.setores.find((s) => s.quartos.some((q) => q === onde));
+  const la = outra ?? setor;
+  const faz = { colher: 'Colhendo', plantar: `Plantando ${NOME_DA_CULTURA[la.cultura].toLowerCase()}`, limpar: 'Preparando a terra' }[servicoDeAgora(a, estado) as 'colher' | 'plantar' | 'limpar'];
+  return outra ? `${faz} na ${nomeDoSetor(outra)}: a sua área está em dia, e foi ajudar` : `${faz} na ${nomeDoSetor(setor)}`;
 }
 
 function termina(a: Ajudante, { estado, hora }: OpcoesDoPainel): string {
@@ -61,7 +73,7 @@ export function motivoDeParado(a: Ajudante, estado: Estado, regras: Regras): str
 
 /** Quem planta não mexe no salário guardado para comprar semente cara. */
 const semSemente = (a: Ajudante, estado: Estado, regras: Regras): boolean =>
-  !a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado));
+  !a.tarefa && a.funcao === 'plantar' && !daEquipe(a) && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado));
 
 /** Na Loja: contratar mais um e o alojamento. */
 export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
@@ -88,11 +100,25 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       icone(desenho),
       el('span', {}, nome),
     );
+  const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  const setores = (o.estado.campo?.setores ?? []).filter((v) => v.tipo !== 'pasto');
+  const naEquipe = daEquipe(a);
+  // Com áreas, o serviço da terra é um só. Limpar, plantar e colher separados ficam para quem tem um lugar só dele.
+  const soDele = !setores.length || (a.funcao !== null && DA_EQUIPE.includes(a.funcao) && !naEquipe);
+  const precisaMais = () => setores.map((v) => o.regras.painelDoSetor(o.estado, v.id, agora)!).sort((x, y) => y.equipe.precisa - y.equipe.tem - (x.equipe.precisa - x.equipe.tem))[0]!.setor.id;
+  const paraATerra = setores.length ? [escolha('equipe', 'setor', 'Área', naEquipe, () => void (naEquipe || o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: precisaMais() })))] : [];
+  const paraOTrator = () => {
+    const [melhor] = areasDoTrator(o.regras, o.estado, agora);
+    if (!melhor) return o.aoAvisar('O trator só chega onde há rua: ligue uma horta à casa.');
+    o.campo.reorganizar({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: a.setor !== undefined && areasDoTrator(o.regras, o.estado, agora).some((p) => p.setor.id === a.setor) ? a.setor : melhor.setor.id, quem: 'trator', muda: 1, ajudante: i });
+  };
   const funcoes = el(
     'div',
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
-    // O trator se escolhe no painel do setor, que é onde ele anda.
-    ...FUNCOES.filter((f) => (f !== 'trator' || a.funcao === 'trator') && (f !== 'fabrica' || a.funcao === 'fabrica' || !!o.estado.industria?.fabricas.length)).map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+    ...paraATerra,
+    ...FUNCOES.filter((f) => (f === 'trator' ? !!o.estado.campo?.tratores.length : f === 'fabrica' ? a.funcao === 'fabrica' || !!o.estado.industria?.fabricas.length : soDele || !DA_EQUIPE.includes(f))).map((f) =>
+      escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f && !naEquipe, () => (f === 'trator' ? a.funcao === 'trator' || paraOTrator() : o.aoDarFuncao(i, f))),
+    ),
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
@@ -101,12 +127,11 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     funcoes,
   ];
   const bichos = o.estado.bichos;
-  if (bichos && a.funcao === 'plantar' && Object.keys(bichos.lugares).length) {
+  if (bichos && (a.funcao === 'plantar' || (naEquipe && setores.some((v) => v.id === a.setor && v.tipo === 'horta'))) && Object.keys(bichos.lugares).length) {
     const aduba = a.aduba === true;
     partes.push(linha('adubo', 'Adubar junto', 'Usa o adubo da esterqueira ao regar', el('button', { type: 'button', class: aduba ? 'forte' : 'trocar', id: 'adubar-junto', 'data-foco': 'adubar', 'aria-pressed': String(aduba), aoClicar: () => o.aoDeixarAdubar(i, !aduba) }, aduba ? 'Ligado' : 'Ligar')));
   }
-  if (a.funcao === 'plantar') {
-    const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  if (a.funcao === 'plantar' && !naEquipe) {
     const fichaDe = (c: IdCultura) => o.regras.fichaDaCultura(o.estado, c, agora);
     partes.push(
       el('p', { class: 'detalhe' }, detalheDaSemente(NOME_DA_CULTURA[a.cultura], fichaDe(a.cultura), (o.estado.bichos?.adubo ?? 0) > 0)),
@@ -134,7 +159,6 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       ),
     );
   }
-  const setores = (o.estado.campo?.setores ?? []).filter((v) => v.tipo !== 'pasto');
   const naTerra = a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher';
   // Quem está sem serviço também: um toque na área já põe para trabalhar.
   if (setores.length && (naTerra || a.funcao === null || a.funcao === 'trator')) {

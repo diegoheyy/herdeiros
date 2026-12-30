@@ -1,18 +1,21 @@
 import {
   CORES_DE_SETOR,
   LADO_DO_QUARTO,
+  daEquipe,
+  nomeDoAjudante,
   quadradoDoQuarto,
   tempoDeJogo,
   type Acao,
   type ChaveQuarto,
   type EnderecoQuadrado,
+  type EquipeDaArea,
   type Estado,
   type GargaloDoSetor,
   type IdCultura,
-  type IdFuncao,
   type IdPredio,
   type Jogo,
   type Mundo,
+  type PainelDoSetor,
   type Regras,
   type Setor,
   type TipoDeSetor,
@@ -47,6 +50,8 @@ export interface AcoesDoCampo {
   /** Faz e conta o que aconteceu, com o Desfazer à mão. */
   reorganizar(acao: Acao): void;
   modoDoSetor(id: number, modo?: 'juntar' | 'trazer'): void;
+  /** Na Loja, as máquinas. */
+  verMaquinas(): void;
 }
 
 const NOME_DO_TIPO: Record<TipoDeSetor, string> = { horta: 'Horta', pomar: 'Pomar', pasto: 'Pasto' };
@@ -56,10 +61,9 @@ const NOME_DA_ARVORE = { laranja: 'laranjeira', banana: 'bananeira' } as const;
 const GARGALO: Record<GargaloDoSetor, string> = {
   andando: 'Tudo andando',
   semAjudantes: 'Ninguém trabalha aqui',
-  maosParaColher: 'Faltam mãos para colher',
-  maosParaPlantar: 'Faltam mãos para plantar',
+  faltaGente: 'Falta gente para dar conta',
   semDinheiro: 'Faltam moedas para o salário ou a semente',
-  paiolCheio: 'Paiol cheio',
+  paiolCheio: 'Sem lugar no paiol',
   faltaAdubo: 'Falta adubo',
   semEstrada: 'Sem estrada',
   semArvores: 'Sem árvores: plante no pomar',
@@ -94,54 +98,66 @@ const botao = (texto: string, chave: string, aoClicar: () => void, forte = false
 const agora = (o: OpcoesDoPainel) => tempoDeJogo(o.estado.relogio, o.hora());
 
 // ---------------------------------------------------------------- aba "Áreas"
-/** O que dá para fazer ali mesmo pela área que está faltando alguma coisa. */
-function remedio(o: OpcoesDoPainel, setor: Setor, gargalo: GargaloDoSetor): HTMLButtonElement | null {
-  const acao = (texto: string, aoClicar: () => void) => botao(texto, `resolver-${setor.id}`, aoClicar, true);
-  if (gargalo === 'maosParaColher' || gargalo === 'maosParaPlantar' || gargalo === 'semAjudantes') {
-    if (!o.estado.gente?.ajudantes.length) return null;
-    const funcao: IdFuncao = gargalo === 'maosParaPlantar' && setor.tipo === 'horta' ? 'plantar' : 'colher';
-    const livre = o.estado.gente.ajudantes.some((a) => a.funcao === null);
-    if (!livre) return acao('Trazer', () => { o.campo.abrirSetor(setor.id); o.campo.modoDoSetor(setor.id, 'trazer'); });
-    return acao('Pôr 1', () => void o.campo.fazer({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: setor.id, funcao, muda: 1 }));
-  }
-  if (gargalo === 'paiolCheio') return acao('Paiol', o.aoVerPaiol);
-  if (gargalo === 'semEstrada') return acao('Estrada', () => o.campo.desenhar({ o: 'estrada' }));
-  return null;
+const pessoas = (n: number): string => `${numero(n)} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+
+/** Quem está na área e quantos ela pede: "Trator e 2 pessoas · o trator dá conta". */
+function quemEQuantos({ precisa, tem, tratores }: EquipeDaArea): string {
+  const quem = [tratores.length ? (tratores.length === 1 ? 'Trator' : `${tratores.length} tratores`) : '', tem ? pessoas(tem) : ''].filter(Boolean).join(' e ') || 'Ninguém';
+  if (!tratores.length) return `${quem} · precisa de ${precisa}`;
+  if (!tem && !precisa) return tratores.length === 1 ? 'O trator dá conta sozinho' : `${tratores.length} tratores dão conta sozinhos`;
+  return `${quem} · ${precisa ? `precisa de ${precisa} além dele` : tratores.length === 1 ? 'o trator dá conta' : 'eles dão conta'}`;
 }
 
-/** As áreas que já existem, com o que falta em cada uma, e as que dá para criar. */
+/** Sobra, falta ou está completa. */
+function etiqueta({ precisa, tem }: EquipeDaArea): HTMLElement {
+  const n = Math.abs(tem - precisa);
+  const [classe, texto] = tem > precisa ? ['sobra', `${n === 1 ? 'Sobra' : 'Sobram'} ${n}`] : tem < precisa ? ['falta', `${n === 1 ? 'Falta' : 'Faltam'} ${n}`] : ['completa', 'Completa'];
+  return el('span', { class: `etiqueta ${classe}` }, texto);
+}
+
+/** As áreas que já existem, com quem trabalha e quantos ela pede, e as que dá para criar. */
 function linhasDasAreas(o: OpcoesDoPainel): HTMLElement[] {
   const linhas: HTMLElement[] = [];
-  const gente = o.estado.gente?.ajudantes ?? [];
-  let pedindo = 0;
+  let [precisam, tem] = [0, 0];
   for (const setor of o.estado.campo!.setores) {
     const p = o.regras.painelDoSetor(o.estado, setor.id, agora(o));
     if (!p) continue;
-    const andando = p.gargalo === 'andando';
-    if (!andando) pedindo++;
-    const quantos = gente.filter((a) => a.setor === setor.id).length;
+    precisam += p.equipe.precisa;
+    tem += p.equipe.tem;
+    // Falta de gente já está na etiqueta; o resto se diz com palavras.
+    const outro = p.gargalo !== 'andando' && p.gargalo !== 'faltaGente' && p.gargalo !== 'semAjudantes';
     const abrir = el(
       'button',
       { type: 'button', class: 'abrir-area', 'data-foco': `setor-${setor.id}`, 'data-campo': `setor-${setor.id}`, aoClicar: () => o.campo.abrirSetor(setor.id) },
       icone(iconeDoSetor(setor)),
-      el(
-        'span',
-        { class: 'ganho' },
-        el('strong', {}, `${nomeDoSetor(setor)} · ${numero(quantos)} ${quantos === 1 ? 'pessoa' : 'pessoas'}`),
-        el('span', { class: andando ? '' : 'parado' }, GARGALO[p.gargalo]),
-      ),
+      el('span', { class: 'ganho' }, el('strong', {}, nomeDoSetor(setor)), el('span', {}, quemEQuantos(p.equipe)), outro ? el('span', { class: 'parado' }, GARGALO[p.gargalo]) : null),
+      setor.tipo === 'pasto' ? null : etiqueta(p.equipe),
       el('i', { class: 'seguir', 'aria-hidden': 'true' }, '›'),
     );
-    const uma = el('div', { class: 'area' }, abrir, andando ? null : remedio(o, setor, p.gargalo));
+    const uma = el('div', { class: 'area' }, abrir);
     uma.style.boxShadow = `inset 4px 0 0 ${css(COR_DO_SETOR[setor.cor % COR_DO_SETOR.length]!)}`;
     linhas.push(uma);
   }
-  if (linhas.length) {
-    const resumo = pedindo ? `${numero(pedindo)} ${pedindo === 1 ? 'área pede' : 'áreas pedem'} atenção` : 'Todas andando';
-    linhas.unshift(el('div', { class: 'resumo-das-areas' }, el('strong', { class: pedindo ? 'parado' : '' }, resumo), botao('Ver de longe', 'longe', o.campo.verDeLonge)));
+  const parados = semServico(o.estado).length;
+  const livres = o.regras.situacaoDoCampo(o.estado)?.tratoresLivres ?? 0;
+  if (linhas.length && o.estado.gente?.ajudantes.length) {
+    const falta = precisam - tem - parados;
+    linhas.unshift(
+      el(
+        'div',
+        { class: 'resumo-das-areas' },
+        el(
+          'span',
+          { class: 'ganho', id: 'quantas-pessoas' },
+          el('strong', { class: falta > 0 ? 'parado' : '' }, `As áreas pedem ${pessoas(precisam)}`),
+          el('span', {}, `Trabalham ${numero(tem)}${parados ? `, e ${numero(parados)} sem serviço` : ''}${livres ? `. ${numero(livres)} ${livres === 1 ? 'trator parado' : 'tratores parados'}` : ''}`),
+        ),
+        botao('Repartir', 'repartir', () => o.campo.reorganizar({ tipo: 'repartirPessoas', em: o.hora() }), true),
+      ),
+    );
   }
   const novos = el('div', { class: 'dupla' }, botao('Horta', 'novo-horta', () => o.campo.desenhar({ o: 'setor', tipo: 'horta' })), botao('Pomar', 'novo-pomar', () => o.campo.desenhar({ o: 'setor', tipo: 'pomar' })));
-  linhas.push(linha('setor', 'Nova área', 'Horta: planta, rega e colhe. Pomar: só colhe as árvores que você plantou', novos));
+  linhas.push(linha('setor', 'Nova área', 'Horta: a equipe planta e colhe. Pomar: só colhe as árvores que você plantou', novos));
   return linhas;
 }
 
@@ -150,19 +166,18 @@ function linhasDeReorganizar(o: OpcoesDoPainel): HTMLElement[] {
   const { setores } = o.estado.campo!;
   const gente = o.estado.gente?.ajudantes ?? [];
   const daTerra = gente.filter((a) => a.funcao === 'plantar' || a.funcao === 'colher' || a.funcao === 'limpar' || a.funcao === 'trator').length;
-  const parados = gente.filter((a) => a.funcao === null).length;
   const quartos = setores.flatMap((s) => s.quartos);
   const repetidos = quartos.length - new Set(quartos).size;
   const linhas: HTMLElement[] = [];
   if (repetidos) linhas.push(el('p', { class: 'gargalo parado', id: 'repetidas' }, `${setores.length} áreas, e ${numero(repetidos)} pedaços estão em mais de uma.`));
-  if (parados && setores.length) linhas.push(linha('livre', 'Repartir as pessoas', `${numero(parados)} sem serviço vão para as áreas, onde faz mais falta`, botao('Repartir', 'repartir', () => o.campo.reorganizar({ tipo: 'repartirPessoas', em: o.hora() }), true)));
-  if (daTerra) linhas.push(linha('setor', setores.length ? 'Arrumar para mim' : 'Criar áreas para mim', 'Junta o que é vizinho e igual, sem uma por cima da outra, e reparte as pessoas', botao('Arrumar', 'arrumar', () => o.campo.reorganizar({ tipo: 'arrumarSetores', em: o.hora() }), !parados)));
+  if (daTerra) linhas.push(linha('setor', setores.length ? 'Arrumar para mim' : 'Criar áreas para mim', 'Junta o que é vizinho e igual, sem uma por cima da outra, e reparte as pessoas', botao('Arrumar', 'arrumar', () => o.campo.reorganizar({ tipo: 'arrumarSetores', em: o.hora() }))));
   linhas.push(
     el(
       'div',
       { class: 'tres reorganizar' },
       daTerra ? botao('Parar todos', 'parar-todos', () => o.campo.reorganizar({ tipo: 'pararTodos', em: o.hora() })) : null,
       botao('Limpar a terra', 'limpar-terra', () => o.campo.desenhar({ o: 'limpar' })),
+      setores.length ? botao('Ver de longe', 'longe', o.campo.verDeLonge) : null,
       setores.length ? botao('Apagar áreas', 'apagar-todas', () => o.campo.reorganizar({ tipo: 'apagarSetores', em: o.hora() })) : null,
     ),
   );
@@ -183,7 +198,7 @@ export function linhasDasMaquinas(o: OpcoesDoPainel): HTMLElement[] {
   const s = o.regras.situacaoDoCampo(o.estado);
   if (!campo || !s || !mandaNoCampo(o.estado)) return [];
   const linhas: HTMLElement[] = [];
-  linhas.push(linha('trator', `Trator${campo.tratores.length ? ` · ${campo.tratores.length}` : ''}`, s.temEstrada ? 'Um ajudante dirige e faz o serviço de 4' : 'Precisa de estrada ligada à casa', botaoDePreco(s.precoDoTrator, 'Comprar trator', o, () => o.campo.comprar({ tipo: 'comprarTrator', em: o.hora() }, 'O trator chegou! Abra uma área na estrada e ponha um motorista.'))));
+  linhas.push(linha('trator', `Trator${campo.tratores.length ? ` · ${campo.tratores.length}` : ''}`, s.temEstrada ? 'Colhe, prepara e planta sozinho, pelo serviço de 4' : 'Precisa de estrada ligada à casa', botaoDePreco(s.precoDoTrator, 'Comprar trator', o, () => o.campo.comprar({ tipo: 'comprarTrator', em: o.hora() }, 'O trator chegou! Abra uma área na estrada e ponha um motorista.'))));
   campo.tratores.forEach((nivel, trator) => {
     linhas.push(linha('trator', `Trator ${trator + 1} · nível ${nivel + 1}`, 'Melhorar: anda mais rápido', botaoDePreco(s.precoDoNivelDoTrator[trator]!, `Melhorar trator ${trator + 1}`, o, () => o.campo.comprar({ tipo: 'melhorarTrator', em: o.hora(), trator }, 'O trator ficou melhor.'))));
   });
@@ -237,6 +252,65 @@ export function linhasDosLugares(o: OpcoesDoPainel): HTMLElement[] {
   return linhas;
 }
 
+// ---------------------------------------------------------------- equipe e trator
+const maisOuMenos = (n: number, chave: string, de: string, muda: (quanto: 1 | -1) => void, podeMais = true): HTMLElement => {
+  const menos = botao('−', `menos-${chave}`, () => muda(-1));
+  menos.setAttribute('aria-label', `Tirar ${de}`);
+  if (!n) menos.setAttribute('disabled', '');
+  const mais = botao('+', `mais-${chave}`, () => muda(1));
+  mais.setAttribute('aria-label', `Pôr mais ${de}`);
+  if (!podeMais) mais.setAttribute('disabled', '');
+  return el('div', { class: 'mais-menos' }, menos, el('strong', { class: 'quantos' }, numero(n)), mais);
+};
+
+function linhaDaEquipe({ setor, equipe }: PainelDoSetor, o: OpcoesDoPainel): HTMLElement {
+  const { precisa, tratores } = equipe;
+  const faz = setor.tipo === 'pomar' ? 'Colhe as frutas' : 'Planta, colhe e limpa';
+  const quantos = precisa ? `Precisa de ${pessoas(precisa)}${tratores.length ? ' além do trator' : ''}` : tratores.length ? 'O trator dá conta' : 'Não precisa de ninguém';
+  return linha('livre', 'Equipe', `${faz}. ${quantos}`, maisOuMenos(equipe.tem, 'equipe', 'uma pessoa', (muda) => o.campo.reorganizar({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: setor.id, quem: 'equipe', muda })));
+}
+
+const FAZ_SOZINHO = 'Colhe, prepara e planta sozinho';
+/** Um toque põe o trator: o jogo acha quem dirige. */
+function linhaDoTrator({ setor, equipe, bonus }: PainelDoSetor, o: OpcoesDoPainel): HTMLElement[] {
+  const quantos = o.estado.campo!.tratores.length;
+  if (setor.tipo !== 'horta' || !quantos) return [];
+  const { tratores, tratorVale } = equipe;
+  const muda = (quanto: 1 | -1) => o.campo.reorganizar({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: setor.id, quem: 'trator', muda: quanto });
+  if (tratores.length) {
+    const vale = tratores.reduce((n, t) => n + t.vale, 0);
+    const quem = tratores.map((t) => nomeDoAjudante(o.estado, t.ajudante));
+    return [linha('trator', 'Trator', `${quem.length > 2 ? `${quem.length} pessoas dirigem` : `${quem.join(' e ')} ${quem.length === 1 ? 'dirige' : 'dirigem'}`}. Faz o serviço de ${numero(vale)}`, maisOuMenos(tratores.length, 'trator', 'um trator', muda, tratorVale !== null))];
+  }
+  if (!bonus) return [linha('trator', 'Trator', 'Só chega onde há rua até a casa', botao('Abrir rua', 'rua-do-trator', () => o.campo.desenhar({ o: 'estrada' })))];
+  if (tratorVale === null) return [linha('trator', 'Trator', `${quantos === 1 ? 'O seu está' : `Os ${numero(quantos)} estão`} em outras áreas`, botao('Comprar', 'comprar-trator', () => o.campo.verMaquinas()))];
+  return [linha('trator', 'Trator', `${FAZ_SOZINHO}, por ${pessoas(tratorVale)}`, botao('Pôr trator', 'mais-trator', () => muda(1), true))];
+}
+
+/** As áreas aonde o trator chega, a que mais precisa primeiro. */
+export function areasDoTrator(regras: Regras, estado: Estado, quando: ReturnType<typeof tempoDeJogo>): PainelDoSetor[] {
+  return (estado.campo?.setores ?? [])
+    .flatMap((s) => (s.tipo === 'horta' ? (regras.painelDoSetor(estado, s.id, quando) ?? []) : []))
+    .filter((p) => p.bonus > 0)
+    .sort((a, b) => Number(b.equipe.pedeTrator) - Number(a.equipe.pedeTrator) || b.equipe.precisa - a.equipe.precisa);
+}
+
+/** Tocou num trator parado: aonde ele vai? */
+export function painelDoTrator(trator: number, o: OpcoesDoPainel): HTMLElement | null {
+  const nivel = o.estado.campo?.tratores[trator];
+  if (nivel === undefined || o.estado.gente?.ajudantes.some((a) => a.trator === trator)) return null;
+  const titulo = `Trator ${trator + 1} · nível ${nivel + 1}`;
+  if (!o.estado.gente?.ajudantes.length) return moldura(titulo, o, el('p', { class: 'pergunta' }, 'Ele precisa de alguém para dirigir.'), botao('Contratar', 'contratar-motorista', o.aoVerGente, true));
+  const areas = areasDoTrator(o.regras, o.estado, agora(o));
+  if (!areas.length) return moldura(titulo, o, el('p', { class: 'pergunta' }, 'Ele só chega onde há rua: ligue uma horta à casa.'), botao('Abrir rua', 'rua-do-trator', () => o.campo.desenhar({ o: 'estrada' }), true));
+  return moldura(
+    titulo,
+    o,
+    el('p', { class: 'pergunta' }, `Para qual área? ${FAZ_SOZINHO}, e o jogo acha quem dirige.`),
+    ...areas.map((p) => linha(iconeDoSetor(p.setor), nomeDoSetor(p.setor), quemEQuantos(p.equipe), botao('Pôr aqui', `trator-em-${p.setor.id}`, () => o.campo.reorganizar({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: p.setor.id, quem: 'trator', muda: 1, trator }), p.equipe.pedeTrator))),
+  );
+}
+
 // ---------------------------------------------------------------- painel do setor
 export function painelDoSetorNaTela(id: number, o: OpcoesDoPainel, modo?: 'juntar' | 'trazer'): HTMLElement | null {
   const p = o.regras.painelDoSetor(o.estado, id, agora(o));
@@ -253,31 +327,15 @@ export function painelDoSetorNaTela(id: number, o: OpcoesDoPainel, modo?: 'junta
     }
     // Quem está sem serviço vem primeiro.
     const fora = gente.flatMap((a, i) => (a.setor === id || a.funcao === 'galinhas' || a.funcao === 'vender' || a.funcao === 'fabrica' ? [] : [i])).sort((a, b) => Number(gente[a]!.funcao !== null) - Number(gente[b]!.funcao !== null));
-    return moldura(nomeDoSetor(setor), o, el('p', { class: 'pergunta' }, 'Quem vem para cá? Cada um mantém o serviço que já faz.'), el('div', { class: 'fichas' }, ...fora.map((i) => ficha(fichaDaPessoa(o, i, () => void o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: id }))))), pronto);
+    return moldura(nomeDoSetor(setor), o, el('p', { class: 'pergunta' }, 'Quem vem para cá?'), el('div', { class: 'fichas' }, ...fora.map((i) => ficha(fichaDaPessoa(o, i, () => void o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: id }))))), pronto);
   }
-  const situacao = o.regras.situacaoDoCampo(o.estado)!;
   const resumo = el('p', { class: 'gargalo' + (p.gargalo === 'andando' ? '' : ' parado'), id: 'gargalo' }, GARGALO[p.gargalo]);
   const conta = el('p', { class: 'conta-do-setor' }, `Uns ${numero(Math.round(p.porMinuto))} por minuto · ${p.bonus ? `estrada +${p.bonus}%` : 'sem estrada'} · ${setor.tipo === 'pomar' ? `${numero(p.arvores)} árvores` : `${numero(p.plantadas)} de ${numero(p.casas)} plantados`}`);
   const linhas: HTMLElement[] = [resumo, conta];
 
-  if (setor.tipo !== 'pasto') {
-    const funcoes: IdFuncao[] = setor.tipo === 'pomar' ? ['colher'] : ['colher', 'plantar', 'limpar', ...(situacao.precoDoTrator && o.estado.campo.tratores.length ? (['trator'] as const) : [])];
-    const nomes: Partial<Record<IdFuncao, readonly [NomeDoIcone, string]>> = { colher: ['cesto', 'Colher'], plantar: ['semente', 'Plantar'], limpar: ['foice', 'Limpar'], trator: ['trator', 'Trator'] };
-    for (const funcao of funcoes) {
-      const [desenho, nome] = nomes[funcao]!;
-      const n = p.porFuncao[funcao] ?? 0;
-      const muda = (quanto: 1 | -1) => () => void o.campo.fazer({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: id, funcao, muda: quanto });
-      const menos = botao('−', `menos-${funcao}`, muda(-1));
-      menos.setAttribute('aria-label', `Tirar um de ${nome.toLowerCase()}`);
-      if (!n) menos.setAttribute('disabled', '');
-      const mais = botao('+', `mais-${funcao}`, muda(1));
-      mais.setAttribute('aria-label', `Pôr mais um para ${nome.toLowerCase()}`);
-      linhas.push(linha(desenho, nome, `${n} ${n === 1 ? 'ajudante' : 'ajudantes'}`, el('div', { class: 'mais-menos' }, menos, mais)));
-    }
-    linhas.push(botao('O jogo escolhe', 'escolher', () => void o.campo.fazer({ tipo: 'escolherNoSetor', em: o.hora(), setor: id }), true));
-  }
+  if (setor.tipo !== 'pasto') linhas.push(linhaDaEquipe(p, o), ...linhaDoTrator(p, o));
   if (setor.tipo !== 'pasto' && gente.length) {
-    const daqui = gente.flatMap((a, i) => (a.setor === id ? [i] : []));
+    const daqui = gente.flatMap((a, i) => (a.setor === id && (daEquipe(a) || a.funcao === 'trator') ? [i] : []));
     linhas.push(el('div', { class: 'fichas', role: 'group', 'aria-label': 'Quem trabalha aqui' }, ...daqui.map((i) => ficha(fichaDaPessoa(o, i, () => o.aoVerAjudante(i)))), ficha({ chave: 'trazer', desenho: 'melhorar', nome: 'Trazer', aoClicar: () => o.campo.modoDoSetor(id, 'trazer') })));
   }
   if (setor.tipo === 'horta') {
@@ -489,13 +547,7 @@ export function criarDesenho(o: OpcoesDoDesenho) {
   };
 }
 
-/** Quem está parado por não ter serviço, e o setor em que ele ajudaria mais. */
+/** Quem está parado por não ter serviço. */
 export function semServico(estado: Estado): number[] {
   return (estado.gente?.ajudantes ?? []).flatMap((a, i) => (a.funcao === null ? [i] : []));
-}
-
-export function ondeAjudar(regras: Regras, estado: Estado, agora_: ReturnType<typeof tempoDeJogo>): { setor: number; funcao: IdFuncao } | null {
-  const paineis = (estado.campo?.setores ?? []).map((s) => regras.painelDoSetor(estado, s.id, agora_)!).filter(Boolean);
-  const com = (g: GargaloDoSetor, funcao: IdFuncao) => paineis.filter((p) => p.gargalo === g).sort((a, b) => b.casas - a.casas).map((p) => ({ setor: p.setor.id, funcao }))[0];
-  return com('maosParaColher', 'colher') ?? com('semAjudantes', 'colher') ?? com('maosParaPlantar', 'plantar') ?? null;
 }

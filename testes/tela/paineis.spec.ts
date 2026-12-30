@@ -160,7 +160,8 @@ test('a área sem gente mostra o remédio ali mesmo: um toque põe quem está li
   await comProgresso(page, { gente: { ajudantes: [livre], alojamento: 0 } });
   await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'criarSetor', em: Date.now(), setor: 'horta', quartos: ['0,0:0'] } as never));
   await naFazenda(page, 'areas');
-  await page.locator('#painel [data-campo^="resolver-"]').click();
+  await expect(page.locator('#painel [data-campo^="setor-"]')).toContainText('Falta');
+  await page.locator('#painel [data-campo="repartir"]').click();
   await expect.poll(() => page.evaluate(() => window.herdeiros.jogo.estado.gente!.ajudantes[0]!.setor !== undefined)).toBe(true);
 });
 

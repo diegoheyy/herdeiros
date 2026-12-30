@@ -32,8 +32,8 @@ export function painelDoSetor(estado: Estado, id: number, agora: number, prontaE
     if (!lote) continue;
     for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
       const onde = quadradoDoQuarto(quarto, i);
-      if (fora.has(chaveDoQuadrado(onde))) continue;
       const q = lote.quadrados[indiceNoLote(onde)]!;
+      if (fora.has(chaveDoQuadrado(onde))) continue;
       casas++;
       if (q.planta) {
         plantadas++;
@@ -43,13 +43,14 @@ export function painelDoSetor(estado: Estado, id: number, agora: number, prontaE
   }
   const arvores = estado.campo!.arvores.filter((a) => setor.quartos.includes(quartoDe(a)));
   const semNinguem = !equipe.tem && !equipe.tratores.length;
-  const parte = Math.min(1, capacidadeDaArea(estado, setor) / Math.max(0.001, servicoDaArea(estado, setor, fora)));
+  const servico = servicoDaArea(estado, setor, fora);
+  const parte = Math.min(1, capacidadeDaArea(estado, setor) / Math.max(0.001, servico));
   let porMinuto = 0;
   if (setor.tipo === 'pomar') {
     for (const a of arvores) porMinuto += (parte * (DADOS_DAS_ARVORES[a.tipo].frutas * (1 + bonus / 100) * DADOS_DAS_ARVORES[a.tipo].venda)) / (DADOS_DAS_ARVORES[a.tipo].cada / 60);
   } else if (setor.tipo === 'horta') {
     const c = DADOS_DAS_CULTURAS[setor.cultura];
-    porMinuto = ((parte * servicoDaArea(estado, setor, fora)) / 2) * (c.venda * (1 + bonus / 100) - c.semente);
+    porMinuto = ((parte * servico) / 2) * (c.venda * (1 + bonus / 100) - c.semente);
   }
 
   const { negocio } = estado;

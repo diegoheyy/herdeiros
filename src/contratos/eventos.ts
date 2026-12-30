@@ -95,6 +95,8 @@ export type Evento =
   /** Uma fornada saiu há pouco e foi para o paiol. */
   | { readonly tipo: 'fabricou'; readonly fabrica: IdFabrica; readonly receita: IdFeito; readonly quantidade: number }
   | { readonly tipo: 'mudouAMarca' }
+  /** Quantas pessoas mudaram de lugar, e quantos tratores saíram do pátio. */
+  | { readonly tipo: 'repartiu'; readonly mudaram: number; readonly tratores: number }
   | { readonly tipo: 'arrumouSetores'; readonly antes: number }
   | { readonly tipo: 'arrancouPlantas'; readonly plantas: number; readonly moedas: number }
   | { readonly tipo: 'mudouPredio'; readonly predio: IdPredio }

@@ -31,6 +31,7 @@ import {
   RECEITAS,
   SEGUNDOS_DA_FORNADA,
 } from '../dados';
+import { guardadoAgora } from './guardado';
 import { precoComum } from './mercado';
 import { produtosDoJogador } from './pedidos';
 import { somar } from './paiol';
@@ -187,14 +188,16 @@ export function comFama(industria: Industria | undefined, itens: Produtos, avisa
 }
 
 // ---------------------------------------------------------------- o que a tela pergunta
-export function motivoDaFabrica(f: Fabrica, paiol: Paiol): { motivo: MotivoDaFabrica; falta: IdProduto | null } {
+export function motivoDaFabrica(f: Fabrica, paiol: Paiol, pedidos: Paiol = {}): { motivo: MotivoDaFabrica; falta: IdProduto | null } {
   if (f.fornada) return { motivo: f.fornada.pronta ? 'paiolCheio' : 'andando', falta: null };
   if (f.reserva === null) return { motivo: 'escolher', falta: null };
   const primeiro = f.fila[0];
   if (!primeiro) return { motivo: 'semFila', falta: null };
   const { usa } = daPara(primeiro.receita, paiol, f.reserva);
   const falta = usa.find((u) => (paiol[u.produto] ?? 0) - f.reserva! < u.quanto);
-  return falta ? { motivo: 'falta', falta: falta.produto } : { motivo: 'andando', falta: null };
+  if (falta) return { motivo: 'falta', falta: falta.produto };
+  const preso = daPara(primeiro.receita, paiol, f.reserva, pedidos).usa.find((u) => (paiol[u.produto] ?? 0) - Math.max(f.reserva!, pedidos[u.produto] ?? 0) < u.quanto);
+  return preso ? { motivo: 'guardado', falta: preso.produto } : { motivo: 'andando', falta: null };
 }
 
 /** O primeiro ingrediente que o jogador ainda não sabe produzir, na receita mais perto de dar. */
@@ -215,6 +218,7 @@ export function situacaoDaIndustria(estado: Estado): SituacaoDaIndustria | null 
   const { industria = INDUSTRIA_NOVA, negocio } = estado;
   if (!negocio) return null;
   const produz = produtosDoJogador(estado);
+  const { pedidos } = guardadoAgora(estado, estado.relogio.ultimaHora + estado.relogio.ajuste);
   const tem = new Set(industria.fabricas.map((f) => f.tipo));
   const bonus = bonusDaFama(industria);
   const porcento = Math.floor(bonus * 100 + 1e-9);
@@ -222,7 +226,7 @@ export function situacaoDaIndustria(estado: Estado): SituacaoDaIndustria | null 
     ofertas: FABRICAS.filter((tipo) => !tem.has(tipo)).map((tipo) => ({ tipo, preco: DADOS_DAS_FABRICAS[tipo].preco, falta: faltaSaber(tipo, produz) })),
     fabricas: industria.fabricas.map((f): SituacaoDaFabrica => ({
       fabrica: f,
-      ...motivoDaFabrica(f, negocio.paiol),
+      ...motivoDaFabrica(f, negocio.paiol, pedidos),
       precoDoNivel: precoDoNivel(f),
       porVez: porVez(f.nivel),
       porVezDepois: porVez(f.nivel + 1),
