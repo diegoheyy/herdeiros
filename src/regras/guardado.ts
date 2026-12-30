@@ -48,15 +48,12 @@ export function produzindo(estado: Estado): ReadonlySet<IdProduto> {
   return faz;
 }
 
-/** Quanto do pedido já está no paiol, de 0 a 1. */
-function pronto(itens: Produtos, paiol: Paiol): number {
-  let tem = 0;
-  let pede = 0;
-  for (const [p, n] of Object.entries(itens)) {
-    tem += Math.min(n, paiol[p] ?? 0);
-    pede += n;
-  }
-  return pede ? tem / pede : 0;
+/** Os itens de cada pedido em lista: a conta passa por eles a cada tarefa. */
+const emLista = new WeakMap<Produtos, { readonly lista: readonly (readonly [string, number])[]; readonly total: number }>();
+function abrir(itens: Produtos) {
+  let aberto = emLista.get(itens);
+  if (!aberto) emLista.set(itens, (aberto = { lista: Object.entries(itens), total: somar(itens) }));
+  return aberto;
 }
 
 export function guardado(negocio: Negocio, industria: Industria | undefined, faz: ReadonlySet<IdProduto>, t: number): Guardado {
@@ -65,17 +62,25 @@ export function guardado(negocio: Negocio, industria: Industria | undefined, faz
   const pedidos: Record<string, number> = {};
   const vagas: number[] = [];
   let livre = cabe * PARTE_DOS_PEDIDOS;
-  const da = negocio.quadro
-    .map((v, vaga) => ({ vaga, itens: v.pedido.itens, chegou: v.chegaEm <= t, parte: pronto(v.pedido.itens, paiol) }))
-    .filter((v) => v.chegou && Object.entries(v.itens).every(([p, n]) => faz.has(p as IdProduto) || (paiol[p] ?? 0) >= n))
-    .sort((a, b) => b.parte - a.parte || a.vaga - b.vaga);
-  for (const { vaga, itens } of da) {
-    const n = somar(itens);
+  const da: { vaga: number; parte: number; lista: readonly (readonly [string, number])[]; total: number }[] = [];
+  negocio.quadro.forEach((v, vaga) => {
+    if (v.chegaEm > t) return;
+    const { lista, total } = abrir(v.pedido.itens);
+    let tem = 0;
+    for (const [p, n] of lista) {
+      const ha = paiol[p] ?? 0;
+      if (ha < n && !faz.has(p as IdProduto)) return;
+      tem += Math.min(n, ha);
+    }
+    da.push({ vaga, parte: tem / Math.max(1, total), lista, total });
+  });
+  da.sort((a, b) => b.parte - a.parte || a.vaga - b.vaga);
+  for (const { vaga, lista, total } of da) {
     // O primeiro vale mesmo que seja grande: senão, nunca sairia.
-    if (n > livre && vagas.length) continue;
-    livre -= n;
+    if (total > livre && vagas.length) continue;
+    livre -= total;
     vagas.push(vaga);
-    for (const [p, quanto] of Object.entries(itens)) pedidos[p] = (pedidos[p] ?? 0) + quanto;
+    for (const [p, quanto] of lista) pedidos[p] = (pedidos[p] ?? 0) + quanto;
   }
 
   const ingredientes = new Map<string, readonly [reserva: number, usa: number]>();
