@@ -32,6 +32,10 @@ async function fazendaDele(page: Page): Promise<void> {
 
 test('a fazenda dele, arrumada, avisa quem está parado e resolve num toque', async ({ page }) => {
   await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    for (let n = 0; n < 2; n++) jogo.executar({ tipo: 'ajudanteNoSetor', em: Date.now() as never, setor: jogo.estado.gente!.ajudantes.find((a) => a.setor !== undefined)!.setor!, quem: 'equipe', muda: -1 });
+  });
   const antes = await estado(page);
   expect(antes.campo!.setores.length).toBeGreaterThan(2);
   await expect(page.locator('#tutorial')).toBeHidden();
