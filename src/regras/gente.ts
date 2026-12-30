@@ -46,6 +46,7 @@ import {
   RENDE_RACAO,
   SALARIO,
   SEGUNDOS_DA_TAREFA,
+  SEGUNDOS_ENTRE_VENDAS,
   SEGUNDOS_ATE_NOVO_PEDIDO,
   segundosDaViagem,
   SEGUNDOS_DE_ESPERA,
@@ -84,8 +85,8 @@ const ESPERA = SEGUNDOS_DE_ESPERA * 1000;
 const RECENTE = 3000;
 const NO_QUARTO = LADO_DO_QUARTO * LADO_DO_QUARTO;
 
-/** Quem vende só leva o que passa do limite, de pouco em pouco: ele e quem colhe olham o paiol a cada tarefa. */
-const esperaDe = ({ base }: Pick<Vivo, 'base'>) => (base.funcao === 'vender' || base.funcao === 'colher' || base.funcao === 'fabrica' || daEquipe(base) ? DURA : ESPERA);
+/** Quem vende só leva o que passa do limite, de pouco em pouco: ele, quem colhe e quem dirige olham de novo a cada tarefa. */
+const esperaDe = ({ base }: Pick<Vivo, 'base'>) => (base.funcao === 'vender' || base.funcao === 'trator' || base.funcao === 'colher' || base.funcao === 'fabrica' || daEquipe(base) ? DURA : ESPERA);
 
 export const casasPorTarefa = ({ nivel }: Ajudante): number => QUADRADOS_POR_TAREFA + nivel;
 /** Quem cuida das fábricas arruma a fila de uma por vez, e com a prática, de mais. */
@@ -147,6 +148,9 @@ interface Grade {
   readonly quantos: Int32Array;
   /** Por quarto, quando a primeira planta fica pronta (pode ser mais cedo que isso, nunca mais tarde). */
   readonly cedo: Float64Array;
+  /** Por quarto: até quando não adianta olhar de novo para colher, se o paiol for o mesmo (`paiol`). */
+  readonly nada: Float64Array;
+  readonly paiol: Float64Array;
   /** Posição do canto de cada árvore e qual é ela na lista. */
   readonly arvores: Map<number, number>;
 }
@@ -238,6 +242,9 @@ class Conta {
   private velha = true;
   /** `lugarDe` de cada produto, até o paiol mudar. */
   private readonly lugares = new Map<IdProduto, number>();
+  /** Muda junto com o que cabe no paiol. */
+  private vezDoPaiol = 1;
+  private dosBichos: { readonly de: Bichos; readonly quando: number } | null = null;
 
   constructor(private readonly estado: Estado, private readonly gente: Gente, private readonly producao: Producao) {
     this.reserva = reservaCheia(estado);
@@ -279,7 +286,7 @@ class Conta {
     this.agora = agora;
     this.eventos = eventos;
     if (this.bichos) {
-      const acaba = proximoDosBichos(this.bichos);
+      const acaba = this.proximoBicho();
       if (acaba !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, acaba);
     }
     const sai = proximaFornada(this.industria);
@@ -302,7 +309,7 @@ class Conta {
       }
       this.conferirGuarda(t);
       this.comecar(vivo, t);
-      vivo.terminaEm = t + (vivo.tarefa ? (vivo.funcao === 'trator' ? this.duraDoTrator(vivo) : DURA) : esperaDe(vivo));
+      vivo.terminaEm = t + (vivo.tarefa ? (vivo.funcao === 'trator' ? this.duraDoTrator(vivo) : DURA) : fez && vivo.funcao === 'vender' ? SEGUNDOS_ENTRE_VENDAS * 1000 : esperaDe(vivo));
       this.descer();
       if (fez || vivo.tarefa) parados.clear();
       else parados.add(i);
@@ -326,7 +333,7 @@ class Conta {
   private bichosAte(t: number): void {
     for (;;) {
       const sai = proximaFornada(this.industria);
-      const quando = this.bichos ? proximoDosBichos(this.bichos) : Infinity;
+      const quando = this.bichos ? this.proximoBicho() : Infinity;
       if (Math.min(sai, quando) > t) return;
       if (sai < quando) {
         this.fabricar(sai);
@@ -337,6 +344,12 @@ class Conta {
       });
       this.alimentar(quando);
     }
+  }
+
+  private proximoBicho(): number {
+    if (!this.bichos) return Infinity;
+    if (this.dosBichos?.de !== this.bichos) this.dosBichos = { de: this.bichos, quando: proximoDosBichos(this.bichos) };
+    return this.dosBichos.quando;
   }
 
   private fabricar(t: number): void {
@@ -387,7 +400,7 @@ class Conta {
     this.comeram = true;
     this.mexeu();
     this.guardado = somar(this.negocio.paiol);
-    this.ultimaPronta = Math.max(this.ultimaPronta, proximoDosBichos(depois));
+    this.ultimaPronta = Math.max(this.ultimaPronta, this.proximoBicho());
     this.fabricar(t); // a comida que saiu abriu lugar
   }
 
@@ -467,7 +480,7 @@ class Conta {
         quantos[q * TIPOS + tipo[i]!]!++;
         if (tipo[i] === PLANTADO) cedo[q] = Math.min(cedo[q]!, pronta[i]!);
       }
-      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo, arvores };
+      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo, nada: new Float64Array(4), paiol: new Float64Array(4), arvores };
     }
     this.grades.set(chave, grade);
     return grade;
@@ -518,18 +531,25 @@ class Conta {
     }
   }
 
-  private anotarCedo(grade: Grade, q: number): void {
+  private anotarCedo(grade: Grade, q: number, t: number): void {
     let cedo = Infinity;
+    let proxima = Infinity;
     for (const i of INDICES[q]!) {
-      if (grade.tipo[i] === PLANTADO) cedo = Math.min(cedo, grade.pronta[i]!);
+      if (grade.tipo[i] !== PLANTADO) continue;
+      const pronta = grade.pronta[i]!;
+      cedo = Math.min(cedo, pronta);
+      if (pronta > t) proxima = Math.min(proxima, pronta);
     }
     grade.cedo[q] = cedo;
+    grade.nada[q] = proxima;
+    grade.paiol[q] = this.vezDoPaiol;
   }
 
   /** O paiol mudou: o que ele guarda se refaz no começo do próximo acontecimento, nunca no meio de um. */
   private mexeu(): void {
     this.velha = true;
     this.lugares.clear();
+    this.vezDoPaiol++;
   }
 
   /** Chamada no começo de cada acontecimento. */
@@ -538,6 +558,7 @@ class Conta {
     this.guarda = guardado(this.negocio, this.industria, this.faz, t);
     this.velha = false;
     this.lugares.clear();
+    this.vezDoPaiol++;
     this.guardaAte = Infinity;
     for (const v of this.negocio.quadro) if (v.chegaEm > t) this.guardaAte = Math.min(this.guardaAte, v.chegaEm);
   }
@@ -611,8 +632,9 @@ class Conta {
       const pedaco = area[Math.floor(posicao / NO_QUARTO)]!;
       const { grade, indices, q } = pedaco;
       let casa = posicao % NO_QUARTO;
-      const pula = equipe && vivo.funcao !== 'colher' && (this.donos.get(pedaco.chave)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.culturaEm(vivo, pedaco.chave))));
-      if (pula || !this.temServico(vivo, grade, q, t)) {
+      const pula = () => equipe && vivo.funcao !== 'colher' && (this.donos.get(pedaco.chave)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.culturaEm(vivo, pedaco.chave))));
+      const olhado = vivo.funcao === 'colher' && grade.nada[q]! > t && grade.paiol[q] === this.vezDoPaiol;
+      if (olhado || !this.temServico(vivo, grade, q, t) || pula()) {
         vistos += NO_QUARTO - casa;
         posicao = (posicao + NO_QUARTO - casa) % total;
         continue;
@@ -634,7 +656,7 @@ class Conta {
         return;
       }
       // Olhou o quarto todo sem achar planta pronta: não adianta olhar de novo antes da próxima.
-      if (daqui === 0 && vivo.funcao === 'colher') this.anotarCedo(grade, q);
+      if (daqui === 0 && vivo.funcao === 'colher') this.anotarCedo(grade, q, t);
     }
   }
 
@@ -647,7 +669,8 @@ class Conta {
     else if (tarefa.onde === 'galinheiro') fez = this.recolherDosBichos() + this.cuidarDasGalinhas(t);
     else if (tarefa.onde === 'fabrica') fez = this.encherAsFilas(vivo);
     else if (vivo.pedaco) {
-      const { grade, indices } = vivo.pedaco;
+      const { grade, indices, q } = vivo.pedaco;
+      grade.nada[q] = 0;
       for (const casa of tarefa.casas) {
         const i = indices[casa]!;
         grade.reservado[i] = 0;

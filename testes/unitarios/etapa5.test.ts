@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chaveDoLote, lotesDoJogador, type Acao, type ChaveQuarto, type EnderecoQuadrado, type Estado } from '../../src/contratos';
+import { chaveDoLote, comoTempoDeJogo, lotesDoJogador, type Acao, type ChaveQuarto, type EnderecoQuadrado, type Estado } from '../../src/contratos';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
 import { ligacao } from '../../src/regras/campo';
@@ -109,11 +109,11 @@ describe('etapa 5 na fazenda de verdade', () => {
     expect(e.campo!.tratores).toEqual([0]);
     expect(e.campo!.carreta).toBe(0);
 
-    // O motorista sai da colheita do primeiro setor e pega o trator.
-    const setor = e.campo!.setores.find((s) => e.gente!.ajudantes.some((a) => a.setor === s.id && a.funcao === 'colher'))!;
-    fazer({ tipo: 'ajudanteNoSetor', setor: setor.id, funcao: 'colher', muda: -1 });
-    fazer({ tipo: 'ajudanteNoSetor', setor: setor.id, funcao: 'trator', muda: 1 });
-    expect(e.gente!.ajudantes.some((a) => a.funcao === 'trator')).toBe(true);
+    // Todos ocupados: o motorista sai de alguma equipe, com um pedido só.
+    const setor = e.campo!.setores.find((s) => regras.painelDoSetor(e, s.id, comoTempoDeJogo(em))!.bonus > 0)!;
+    expect(e.gente!.ajudantes.some((a) => a.funcao === null)).toBe(false);
+    fazer({ tipo: 'ajudanteNoSetor', setor: setor.id, quem: 'trator', muda: 1 });
+    expect(e.gente!.ajudantes.find((a) => a.funcao === 'trator')).toMatchObject({ setor: setor.id, trator: 0 });
 
     // Pomar num quarto, com uma laranjeira.
     const lote = lotesDoJogador(e).find((l) => l.x !== 0 || l.y !== 0)!;
@@ -123,7 +123,8 @@ describe('etapa 5 na fazenda de verdade', () => {
     e = { ...e, lotes: { ...e.lotes, [chaveDoLote(lote)]: { ...e.lotes[chaveDoLote(lote)]!, quadrados: e.lotes[chaveDoLote(lote)]!.quadrados.map((q) => ({ ...q, planta: null })) } } };
     fazer({ tipo: 'plantarArvore', arvore: 'laranja', quadrado: canto });
     expect(e.campo!.arvores).toHaveLength(1);
-    fazer({ tipo: 'escolherNoSetor', setor: e.campo!.setores.at(-1)!.id });
+    fazer({ tipo: 'repartirPessoas' });
+    expect(e.gente!.ajudantes.some((a) => a.setor === e.campo!.setores.at(-1)!.id)).toBe(true);
 
     const aoVivo = passar(regras, e, em, 3600);
     const deUmaVez = regras.aplicar(e, { tipo: 'passarTempo', em: em + 3600_000 }).estado;

@@ -28,7 +28,7 @@ export const PARTE_DOS_PEDIDOS = 0.55;
 /** Quanto do paiol, no total, quem vende deixa de ingrediente para as fábricas, além do que o jogador mandou guardar. */
 export const PARTE_DAS_FABRICAS = 0.25;
 /** Com fábrica, o que não é de pedido nunca toma este último pedaço: é por onde sai o que elas fazem. */
-export const FOLGA_DO_PAIOL = 0.1;
+export const FOLGA_DO_PAIOL = 0.05;
 
 export const PAIOL_NO_COMECO = 60;
 export const PAIOL_POR_NIVEL = 20;
