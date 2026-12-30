@@ -629,6 +629,11 @@ class Conta {
     }
   }
 
+  /** No pomar ninguém ara nem planta; e sem moeda para a semente dali, se deixa para depois. */
+  private naoPlanta(vivo: Vivo, quarto: ChaveQuarto): boolean {
+    return this.donos.get(quarto)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.culturaEm(vivo, quarto)));
+  }
+
   /** O próximo pedaço de serviço da função dele nesta área. */
   private procurar(vivo: Vivo, area: readonly Pedaco[], t: number): void {
     if (vivo.funcao === 'colher' && this.lugar() <= 0) return;
@@ -641,9 +646,8 @@ class Conta {
       const pedaco = area[Math.floor(posicao / NO_QUARTO)]!;
       const { grade, indices, q } = pedaco;
       let casa = posicao % NO_QUARTO;
-      const pula = () => equipe && vivo.funcao !== 'colher' && (this.donos.get(pedaco.chave)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.culturaEm(vivo, pedaco.chave))));
       const olhado = vivo.funcao === 'colher' && grade.nada[q]! > t && grade.paiol[q] === this.vezDoPaiol;
-      if (olhado || !this.temServico(vivo, grade, q, t) || pula()) {
+      if (olhado || !this.temServico(vivo, grade, q, t) || (equipe && vivo.funcao !== 'colher' && this.naoPlanta(vivo, pedaco.chave))) {
         vistos += NO_QUARTO - casa;
         posicao = (posicao + NO_QUARTO - casa) % total;
         continue;
