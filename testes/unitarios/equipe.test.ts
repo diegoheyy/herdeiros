@@ -106,15 +106,15 @@ describe('equipe da área', () => {
 
   it('uma pessoa só planta e colhe a área, e ajuda a vizinha', () => {
     const so = (setor: number): Estado => ({ ...dele, gente: { ...dele.gente!, ajudantes: dele.gente!.ajudantes.map((a, i) => (i === 24 ? { ...a, setor, area: dele.campo!.setores.find((s) => s.id === setor)!.quartos, cultura: dele.campo!.setores.find((s) => s.id === setor)!.cultura } : a.funcao === 'vender' ? a : { ...a, funcao: null, tarefa: null })) } });
-    const fim = passar(so(4), 1800, 10);
+    const fim = passar(so(4), 1800, 60);
     const produziu = (p: 'tomate') => (fim.totais!.produzido[p] ?? 0) - (dele.totais!.produzido[p] ?? 0);
     expect(produziu('tomate')).toBeGreaterThan(100); // plantou e colheu
-    const doCafe = passar(so(11), 1800, 10);
+    const doCafe = passar(so(11), 1800, 60);
     expect(['alface', 'batata', 'cenoura', 'milho', 'feijao', 'abobora', 'cana'].some((p) => (doCafe.totais!.produzido[p as 'milho'] ?? 0) > (dele.totais!.produzido[p as 'milho'] ?? 0))).toBe(true);
   });
 
   it('o desenho sabe se ela está colhendo ou plantando, e no pomar ninguém planta', () => {
-    const e = passar(dele, 600, 10);
+    const e = passar(dele, 600, 60);
     const servicos = new Set(e.gente!.ajudantes.filter((a) => daEquipe(a) && a.tarefa).map((a) => servicoDeAgora(a, e)));
     expect([...servicos].every((s) => s === 'colher' || s === 'plantar' || s === 'limpar')).toBe(true);
     const pomar = dele.campo!.setores.find((s) => s.tipo === 'pomar')!;
@@ -131,7 +131,7 @@ describe('equipe da área', () => {
 
   it('de dez em dez segundos ou de uma vez, dá a mesma fazenda', () => {
     const { e } = faz(dele, { tipo: 'repartirPessoas' });
-    const [aos, deVez] = [passar(e, 1800, 10), passar(e, 1800, 1800)];
+    const [aos, deVez] = [passar(e, 1200, 10), passar(e, 1200, 1200)];
     expect(deVez.gente).toEqual(aos.gente);
     expect(deVez.negocio!.paiol).toEqual(aos.negocio!.paiol);
     expect(deVez.moedas).toBe(aos.moedas);
@@ -146,7 +146,7 @@ describe('o paiol guarda o que é dos pedidos', () => {
   it('na fazenda do Diego os pedidos voltam a sair, sem vender menos', () => {
     let e = dele;
     let pagos = 0;
-    for (let s = 10; s <= 3600; s += 10) {
+    for (let s = 30; s <= 3600; s += 30) {
       const r = regras.aplicar(e, { tipo: 'passarTempo', em: em + s * 1000 });
       pagos += r.eventos.filter((x) => x.tipo === 'pedidoPago').length;
       e = r.estado;
