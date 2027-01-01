@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { LOTE_DA_SEDE, type CoisaDaSede, type IdCultura } from '../../src/contratos';
+import { type CoisaDaSede, type IdCultura } from '../../src/contratos';
 import { deCodigo, paraCodigo } from '../../src/salvar/codigo';
 import { abrir, comProgresso, doisQuadros, expect, test } from './apoio';
 
@@ -26,7 +26,7 @@ const passar = async (page: Page, ms: number) => {
 
 /** Toca numa coisa da sede, trazendo-a para a tela antes. */
 async function tocarEm(page: Page, coisa: CoisaDaSede): Promise<void> {
-  await page.evaluate((lote) => window.herdeiros.mundo.irPara(lote), LOTE_DA_SEDE);
+  await page.evaluate((c) => window.herdeiros.mundo.irAteCoisa(c), coisa);
   await doisQuadros(page);
   const em = await page.evaluate((c) => window.herdeiros.mundo.sedeNaTela(c), coisa);
   await page.mouse.click(em.x, em.y);

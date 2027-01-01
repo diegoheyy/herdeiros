@@ -21,7 +21,7 @@ export const NOME_DA_FERRAMENTA: Record<IdFerramenta, string> = {
 
 /** Para quem usa leitor de tela, e para o balão do mouse. */
 export const USO_DA_FERRAMENTA: Record<IdFerramenta, string> = {
-  livre: 'mover o mapa',
+  livre: 'tocar nas coisas e mover o mapa',
   foice: 'cortar o mato e tirar a tralha',
   enxada: 'preparar a terra',
   semente: 'plantar',
@@ -48,7 +48,7 @@ export const NOME_DA_MELHORIA: Record<IdMelhoria, string> = {
 };
 
 export const RECUSAS: Record<MotivoDaRecusa, string> = {
-  pausado: 'Jogo pausado',
+  pausado: 'O tempo está parado. Toque em Continuar para plantar, colher e vender.',
   faltaDinheiro: 'Faltam moedas',
   cestoCheio: 'Cesto cheio. Toque em Vender.',
   cestoVazio: 'O cesto está vazio',
@@ -79,10 +79,11 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   semVagaDeBicho: 'Não cabe mais nenhum por enquanto',
   semAdubo: 'Acabou o adubo',
   nadaNosBichos: 'Ainda não há nada para recolher',
+  semArea: 'Crie uma área primeiro',
   faltaLote: 'Precisa de mais lotes primeiro',
-  semAjudanteLivre: 'Ninguém está livre. Contrate ou tire alguém de outro serviço.',
-  semEstrada: 'O setor precisa encostar na estrada',
-  semTratorLivre: 'Não há trator livre. Compre um.',
+  semAjudanteLivre: 'Ninguém está sobrando nas áreas. Contrate, ou use Trazer para escolher quem vem.',
+  semEstrada: 'O trator só chega onde há rua até a casa',
+  semTratorLivre: 'Todos os tratores já têm motorista. Compre mais um na Loja.',
   semVeiculo: 'Ainda não há esse veículo',
   filaCheia: 'A fila está cheia. Tire algo ou espere.',
   semFabrica: 'Ponha uma fábrica primeiro',

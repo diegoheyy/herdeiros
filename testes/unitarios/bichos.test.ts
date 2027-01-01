@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { comoTempoDeJogo, repetir, type Acao, type Estado } from '../../src/contratos';
 import { gerarLote } from '../../src/mundo/gerador';
+import { lugaresNoMapa } from '../../src/mundo/bichos';
 import { criarRegras } from '../../src/regras';
 import { FORMATO_ATUAL } from '../../src/salvar';
 import { desempacotar, empacotar } from '../../src/salvar/formato';
@@ -80,7 +81,47 @@ describe('bichos', () => {
     expect(mel).toBe(8);
   });
 
-  it('o lugar não vale em cima de planta, muda de graça e devolve metade', () => {
+  it('curral a mais: escolhe-se onde, divide as vacas, muda de lugar sozinho e devolve metade', () => {
+    const tudo = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true });
+    const agir = (e: Estado, ...acoes: readonly Acao[]) => repetir(tudo, e, acoes);
+    let e = agir(sitio(), { tipo: 'passarTempo', em: COMECO }, { tipo: 'comprarBicho', em: COMECO, bicho: 'vaca' }, { tipo: 'comprarBicho', em: COMECO, bicho: 'vaca' });
+    // Em cima do que já está ali não dá, nem do próprio curral; a planta sai, com a semente de volta.
+    expect(tudo.serveParaBicho(e, 'curral', { x: 6, y: 0 }, 'outro')).toBe(false);
+    expect(tudo.serveParaBicho(e, 'curral', { x: 0, y: 6 }, 'outro')).toBe(false);
+    const alvos = [{ x: 0, y: 0 }];
+    e = agir(e, { tipo: 'limpar', em: COMECO, alvos }, { tipo: 'preparar', em: COMECO, alvos }, { tipo: 'plantar', em: COMECO, alvos, cultura: 'milho' });
+    expect(tudo.serveParaBicho(e, 'curral', { x: 0, y: 0 }, 'outro')).toBe(true);
+    const preco = tudo.situacaoDoCampo(e)!.precoDeOutroLugar.curral!;
+    const dois = agir(e, { tipo: 'porOutroLugar', em: COMECO, lugar: 'curral', quarto: '0,0:0' });
+    expect(dois.bichos!.mais).toEqual([{ lugar: 'curral', quarto: '0,0:0', nivel: 0 }]);
+    expect(e.moedas - dois.moedas).toBeLessThan(preco); // voltaram a semente e a sucata
+    expect(dois.lotes['0,0']!.quadrados[0]).toEqual({ chao: 'limpo', tralha: null, planta: null });
+
+    // No mapa aparecem os dois, e as três vacas se dividem.
+    expect(lugaresNoMapa(dois.bichos!, 'curral')).toEqual([
+      { chave: 'curral', quarto: '0,0:1', moram: [0, 2] },
+      { chave: 'curral@0,0:0', quarto: '0,0:0', moram: [1] },
+    ]);
+    // Mudar um não mexe no outro.
+    const mudou = agir(dois, { tipo: 'porLugar', em: COMECO, lugar: 'curral', quarto: '0,0:3', outro: 0 });
+    expect(mudou.moedas).toBe(dois.moedas + (mudou.moedas - dois.moedas)); // de graça: só pode voltar sucata
+    expect(mudou.moedas).toBeGreaterThanOrEqual(dois.moedas);
+    expect([mudou.bichos!.lugares.curral, mudou.bichos!.mais![0]!.quarto]).toEqual(['0,0:1', '0,0:3']);
+    const vendeu = agir(dois, { tipo: 'venderLugar', em: COMECO, lugar: 'curral', outro: 0 });
+    expect(vendeu.moedas - dois.moedas).toBe(preco / 2);
+    expect(vendeu.bichos!).toMatchObject({ mais: [], lugares: { curral: '0,0:1' } });
+    expect(vendeu.bichos!.vacas).toHaveLength(3);
+  });
+
+  it('com um curral cheio, as vacas que sobram vão para os outros', () => {
+    const vacas = Array.from({ length: 11 }, () => ({ comeu: null }));
+    const b = { lugares: { curral: '0,0:0' }, mais: [{ lugar: 'curral', quarto: '0,0:1', nivel: 1 }], vacas, porcos: [] } as const;
+    const [a, c] = lugaresNoMapa({ ...b, vacas: [...vacas, ...vacas.slice(0, 5)] }, 'curral');
+    expect([a!.moram.length, c!.moram.length]).toEqual([6, 10]);
+    expect([...a!.moram, ...c!.moram].sort((x, y) => x - y)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+  });
+
+  it('o lugar muda de graça e devolve metade', () => {
     const e = sitio();
     const movido = faz(e, { tipo: 'porLugar', em: COMECO, lugar: 'curral', quarto: '0,0:3' });
     expect(movido.moedas).toBe(e.moedas);

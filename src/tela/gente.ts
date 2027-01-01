@@ -1,6 +1,7 @@
-import { FUNCOES, nomeDoAjudante, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, tempoDeJogo } from '../contratos';
+import { DA_EQUIPE, FUNCOES, daEquipe, nomeDoAjudante, servicoDeAgora, paradoSemMoeda, type Ajudante, type Evento, type Regras, type TempoDeJogo, type ChaveQuarto, type Estado, type IdCultura, type IdFuncao, type Jogo, type Mundo, type Setor, tempoDeJogo } from '../contratos';
 import { LIMITES_DE_VENDA, SALARIO, SEGUNDOS_DA_TAREFA } from '../dados';
-import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
+import { botaoDePreco, comTira, ficha, linha, moldura, type Ficha, type OpcoesDoPainel } from './compras';
+import { areasDoTrator, corDoSetor, iconeDoSetor, nomeDoSetor } from './campo';
 import { el } from './elementos';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
@@ -20,18 +21,19 @@ export const POR_MINUTO = (SALARIO * 60) / SEGUNDOS_DA_TAREFA;
 export const SOBRE_O_SALARIO = `Ganha ${POR_MINUTO} moedas por minuto de trabalho. Só recebe enquanto trabalha.`;
 export const parado = (a: Ajudante, estado: Estado): boolean => paradoSemMoeda(a, estado.moedas, SALARIO);
 
-const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator', fabrica: 'Fábrica' };
-const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator', fabrica: 'fabrica' };
+export const NOME_DA_FUNCAO: Record<IdFuncao, string> = { limpar: 'Limpar', plantar: 'Plantar', colher: 'Colher', galinhas: 'Galinhas', vender: 'Vender', trator: 'Trator', fabrica: 'Fábrica' };
+export const ICONE_DA_FUNCAO: Record<IdFuncao, NomeDoIcone> = { limpar: 'foice', plantar: 'semente', colher: 'cesto', galinhas: 'galinha', vender: 'caminhonete', trator: 'trator', fabrica: 'fabrica' };
 
 function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (a.funcao === null) return 'Sem serviço ainda';
   if (parado(a, estado)) return 'Parado: faltam moedas para o salário';
-  // Quem planta não mexe no salário guardado para comprar semente cara.
-  if (!a.tarefa && a.funcao === 'plantar' && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado))) return 'Parado: sem moeda livre para a semente';
+  if (semSemente(a, estado, regras)) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa && a.funcao === 'fabrica') return !estado.industria?.fabricas.length ? 'Descansando: ainda não há fábrica' : estado.industria.fabricas.every((f) => f.reserva === null) ? 'Descansando: diga o que as fábricas podem usar' : 'De olho nas fábricas: nada para pôr agora';
-  if (!a.tarefa) return 'Descansando: nada para fazer agora';
+  const setor = estado.campo?.setores.find((s) => s.id === a.setor);
+  if (daEquipe(a) && setor) return daEquipeEm(a, setor, estado);
+  if (!a.tarefa) return a.funcao === 'trator' ? 'No trator: esperando a planta crescer' : 'Descansando: nada para fazer agora';
   return {
-    trator: 'No trator: prepara, planta e colhe em faixas',
+    trator: `No trator ${(a.trator ?? 0) + 1}: colhe, prepara e planta em faixas`,
     limpar: 'Limpando e preparando a terra',
     plantar: `Plantando ${NOME_DA_CULTURA[a.cultura].toLowerCase()}`,
     colher: estado.negocio ? 'Colhendo e levando ao paiol' : 'Colhendo para o cesto',
@@ -41,24 +43,44 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   }[a.funcao];
 }
 
+/** O que alguém da equipe faz agora, e se está ajudando outra área. */
+function daEquipeEm(a: Ajudante, setor: Setor, estado: Estado): string {
+  if (!a.tarefa) return `Equipe da ${nomeDoSetor(setor)}: tudo em dia, esperando crescer`;
+  const { onde } = a.tarefa;
+  const outra = a.area.some((q) => q === onde) ? undefined : estado.campo!.setores.find((s) => s.quartos.some((q) => q === onde));
+  const la = outra ?? setor;
+  const faz = { colher: 'Colhendo', plantar: `Plantando ${NOME_DA_CULTURA[la.cultura].toLowerCase()}`, limpar: 'Preparando a terra' }[servicoDeAgora(a, estado) as 'colher' | 'plantar' | 'limpar'];
+  return outra ? `${faz} na ${nomeDoSetor(outra)}: a sua área está em dia, e foi ajudar` : `${faz} na ${nomeDoSetor(setor)}`;
+}
+
 function termina(a: Ajudante, { estado, hora }: OpcoesDoPainel): string {
   const falta = a.terminaEm - tempoDeJogo(estado.relogio, hora());
   return a.tarefa && falta > 0 ? `: termina em ${duracao(falta)}` : '';
 }
 
-/** No painel da casa: quem já trabalha, contratar mais um e o alojamento. */
+/** Uma ficha por pessoa: o desenho é o serviço dela. */
+export const fichaDaPessoa = (o: OpcoesDoPainel, i: number, aoClicar: () => void, marcada?: boolean): Ficha => {
+  const a = o.estado.gente!.ajudantes[i]!;
+  return { chave: `pessoa-${i}`, desenho: a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre', nome: nomeDoAjudante(o.estado, i), alerta: a.funcao === null || parado(a, o.estado), aoClicar, ...(marcada !== undefined && { marcada }) };
+};
+
+/** O motivo, em poucas palavras, de quem está parado de verdade; descansar por um instante não conta. */
+export function motivoDeParado(a: Ajudante, estado: Estado, regras: Regras): string | null {
+  if (a.funcao === null) return 'Sem serviço';
+  if (parado(a, estado)) return 'Faltam moedas para o salário';
+  return semSemente(a, estado, regras) ? 'Sem moeda para a semente' : null;
+}
+
+/** Quem planta não mexe no salário guardado para comprar semente cara. */
+const semSemente = (a: Ajudante, estado: Estado, regras: Regras): boolean =>
+  !a.tarefa && a.funcao === 'plantar' && !daEquipe(a) && !(estado.sementes[a.cultura] ?? 0) && regras.precoDaSemente(a.cultura) > Math.max(regras.precoDaSemente('alface'), estado.moedas - regras.reservado(estado));
+
+/** Na Loja: contratar mais um e o alojamento. */
 export function linhasDaGente(o: OpcoesDoPainel): HTMLElement[] {
   const situacao = o.regras.situacaoDaGente(o.estado);
   const ajudantes = o.estado.gente?.ajudantes ?? [];
   if (!situacao) return [];
-  const linhas = ajudantes.map((a, i) =>
-    linha(
-      a.funcao ? ICONE_DA_FUNCAO[a.funcao] : 'livre',
-      nomeDoAjudante(o.estado, i),
-      oQueFaz(a, o.estado, o.regras),
-      el('button', { type: 'button', class: 'forte', 'data-ajudante': String(i), 'data-foco': `ajudante ${i}`, aoClicar: () => o.aoVerAjudante(i) }, 'Ver'),
-    ),
-  );
+  const linhas: HTMLElement[] = [];
   if (situacao.precoDoAjudante !== null) {
     linhas.push(linha('livre', ajudantes.length ? 'Mais um ajudante' : 'Um ajudante', SOBRE_O_SALARIO, botaoDePreco(situacao.precoDoAjudante, 'Contratar ajudante', o, o.aoContratar)));
   }
@@ -78,11 +100,25 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       icone(desenho),
       el('span', {}, nome),
     );
+  const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  const setores = (o.estado.campo?.setores ?? []).filter((v) => v.tipo !== 'pasto');
+  const naEquipe = daEquipe(a);
+  // Com áreas, o serviço da terra é um só. Limpar, plantar e colher separados ficam para quem tem um lugar só dele.
+  const soDele = !setores.length || (a.funcao !== null && DA_EQUIPE.includes(a.funcao) && !naEquipe);
+  const precisaMais = () => setores.map((v) => o.regras.painelDoSetor(o.estado, v.id, agora)!).sort((x, y) => y.equipe.precisa - y.equipe.tem - (x.equipe.precisa - x.equipe.tem))[0]!.setor.id;
+  const paraATerra = setores.length ? [escolha('equipe', 'setor', 'Área', naEquipe, () => void (naEquipe || o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: precisaMais() })))] : [];
+  const paraOTrator = () => {
+    const [melhor] = areasDoTrator(o.regras, o.estado, agora);
+    if (!melhor) return o.aoAvisar('O trator só chega onde há rua: ligue uma horta à casa.');
+    o.campo.reorganizar({ tipo: 'ajudanteNoSetor', em: o.hora(), setor: a.setor !== undefined && areasDoTrator(o.regras, o.estado, agora).some((p) => p.setor.id === a.setor) ? a.setor : melhor.setor.id, quem: 'trator', muda: 1, ajudante: i });
+  };
   const funcoes = el(
     'div',
     { class: 'escolhas', role: 'group', 'aria-label': 'Serviço' },
-    // O trator se escolhe no painel do setor, que é onde ele anda.
-    ...FUNCOES.filter((f) => (f !== 'trator' || a.funcao === 'trator') && (f !== 'fabrica' || a.funcao === 'fabrica' || !!o.estado.industria?.fabricas.length)).map((f) => escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f, () => o.aoDarFuncao(i, f))),
+    ...paraATerra,
+    ...FUNCOES.filter((f) => (f === 'trator' ? !!o.estado.campo?.tratores.length : f === 'fabrica' ? a.funcao === 'fabrica' || !!o.estado.industria?.fabricas.length : soDele || !DA_EQUIPE.includes(f))).map((f) =>
+      escolha(f, ICONE_DA_FUNCAO[f], f === 'galinhas' && o.estado.bichos ? 'Bichos' : NOME_DA_FUNCAO[f], a.funcao === f && !naEquipe, () => (f === 'trator' ? a.funcao === 'trator' || paraOTrator() : o.aoDarFuncao(i, f))),
+    ),
   );
   const sem = parado(a, o.estado);
   const partes: HTMLElement[] = [
@@ -91,12 +127,11 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
     funcoes,
   ];
   const bichos = o.estado.bichos;
-  if (bichos && a.funcao === 'plantar' && Object.keys(bichos.lugares).length) {
+  if (bichos && (a.funcao === 'plantar' || (naEquipe && setores.some((v) => v.id === a.setor && v.tipo === 'horta'))) && Object.keys(bichos.lugares).length) {
     const aduba = a.aduba === true;
     partes.push(linha('adubo', 'Adubar junto', 'Usa o adubo da esterqueira ao regar', el('button', { type: 'button', class: aduba ? 'forte' : 'trocar', id: 'adubar-junto', 'data-foco': 'adubar', 'aria-pressed': String(aduba), aoClicar: () => o.aoDeixarAdubar(i, !aduba) }, aduba ? 'Ligado' : 'Ligar')));
   }
-  if (a.funcao === 'plantar') {
-    const agora = tempoDeJogo(o.estado.relogio, o.hora());
+  if (a.funcao === 'plantar' && !naEquipe) {
     const fichaDe = (c: IdCultura) => o.regras.fichaDaCultura(o.estado, c, agora);
     partes.push(
       el('p', { class: 'detalhe' }, detalheDaSemente(NOME_DA_CULTURA[a.cultura], fichaDe(a.cultura), (o.estado.bichos?.adubo ?? 0) > 0)),
@@ -124,9 +159,17 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
       ),
     );
   }
-  if (a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher') {
-    const area = a.area.length ? `${numero(a.area.length)} ${a.area.length === 1 ? 'pedaço pintado' : 'pedaços pintados'}` : 'A horta perto da casa';
-    partes.push(linha('lote', 'Onde trabalha', area, el('button', { type: 'button', class: 'forte', id: 'pintar-area', 'data-foco': 'pintar', aoClicar: () => o.aoPintar(i) }, 'Pintar')));
+  const naTerra = a.funcao === 'limpar' || a.funcao === 'plantar' || a.funcao === 'colher';
+  // Quem está sem serviço também: um toque na área já põe para trabalhar.
+  if (setores.length && (naTerra || a.funcao === null || a.funcao === 'trator')) {
+    partes.push(
+      el('p', { class: 'pergunta' }, 'Trabalha em qual área?'),
+      el('div', { class: 'fichas', role: 'group', 'aria-label': 'Área' }, ...setores.map((v) => ficha({ chave: `area-${v.id}`, desenho: iconeDoSetor(v), nome: nomeDoSetor(v), cor: corDoSetor(v), marcada: a.setor === v.id, aoClicar: () => void o.campo.fazer({ tipo: 'mandarParaSetor', em: o.hora(), ajudante: i, setor: v.id }) }))),
+    );
+  }
+  if (naTerra) {
+    const area = a.setor !== undefined ? 'Só dele, fora das áreas' : a.area.length ? `${numero(a.area.length)} ${a.area.length === 1 ? 'pedaço pintado' : 'pedaços pintados'}` : 'A horta perto da casa';
+    partes.push(linha('lote', a.setor !== undefined ? 'Outro lugar' : 'Onde trabalha', area, el('button', { type: 'button', class: setores.length ? 'trocar' : 'forte', id: 'pintar-area', 'data-foco': 'pintar', aoClicar: () => o.aoPintar(i) }, 'Pintar')));
   }
   const preco = o.regras.precoDaVelocidade(o.estado, i);
   partes.push(
@@ -139,7 +182,8 @@ export function painelDoAjudante(i: number, o: OpcoesDoPainel): HTMLElement | nu
   painel.querySelector('h2')!.after(
     el('button', { type: 'button', class: 'lapis', id: 'trocar-nome', 'data-foco': 'nome', 'aria-label': 'Trocar o nome', title: 'Trocar o nome', aoClicar: () => o.aoRenomear(i) }, icone('lapis')),
   );
-  return painel;
+  const todos = o.estado.gente!.ajudantes.map((_, n) => fichaDaPessoa(o, n, () => o.aoVerAjudante(n), n === i));
+  return comTira(painel, 'pessoas', [...todos, { chave: 'contratar', desenho: 'melhorar', nome: 'Contratar', aoClicar: o.aoVerGente }]);
 }
 
 export interface OpcoesDaGenteNaTela {
@@ -149,6 +193,8 @@ export interface OpcoesDaGenteNaTela {
   readonly lugar: HTMLElement;
   hora(): number;
   aoMudarPintura(): void;
+  /** Tocou em "Pronto": volta à pessoa. */
+  aoPintar(ajudante: number): void;
 }
 
 /** A pintura da área: o dedo marca (ou desmarca) quartos até tocar em "Pronto". */
@@ -160,7 +206,7 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     'div',
     { class: 'tutorial pintura papel', id: 'pintura', role: 'status' },
     texto,
-    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => parar() }, 'Pronto')),
+    el('div', {}, el('button', { type: 'button', class: 'forte', id: 'pintura-pronta', aoClicar: () => pronto() }, 'Pronto')),
   );
   cartao.hidden = true;
   o.lugar.prepend(cartao);
@@ -176,6 +222,12 @@ export function criarPintura(o: OpcoesDaGenteNaTela) {
     if (tem === marcando) return;
     const area = marcando ? [...a.area, quarto] : a.area.filter((q) => q !== quarto);
     o.jogo.executar({ tipo: 'pintarArea', em: o.hora(), ajudante: quem!, area });
+  }
+
+  function pronto(): void {
+    const de = quem;
+    parar();
+    if (de !== null) o.aoPintar(de);
   }
 
   function parar(): void {
@@ -247,6 +299,10 @@ export function criarResumo(camada: HTMLElement) {
   return {
     get aberto() {
       return !cartao.hidden;
+    },
+    /** Abrindo um menu, o aviso sai da frente: os dois não dividem a tela. */
+    fechar(): void {
+      cartao.hidden = true;
     },
     mostrar(linhas: readonly string[]): void {
       if (!linhas.length) return;

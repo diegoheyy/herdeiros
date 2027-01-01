@@ -1,3 +1,4 @@
+import type { IdPredio } from './sede';
 import type { IdLugar } from './bichos';
 import type { IndiceDeFiguras } from './figuras';
 import type { IdFabrica } from './industria';
@@ -47,6 +48,8 @@ export interface Mundo {
   readonly caminhonete: { readonly naEstrada: boolean; readonly aVista: boolean };
   /** Onde está o desenho de uma coisa da sede, em px do CSS. */
   sedeNaTela(coisa: CoisaDaSede): Ponto;
+  /** Põe esta coisa da casa no meio da tela. O quintal não cabe inteiro no celular. */
+  irAteCoisa(coisa: CoisaDaSede): void;
   /** Onde está o ajudante `i`, em px do CSS. */
   ajudanteNaTela(i: number): Ponto;
   /** Mostra a área do ajudante (o do painel aberto); `null` some com ela. `nomes` vai na plaquinha. */
@@ -73,13 +76,13 @@ export interface VistaDoCampo {
   readonly marcas: readonly { readonly quadrado: EnderecoQuadrado; readonly lado: number; readonly cor: number }[];
   /** Estrada ainda não confirmada. */
   readonly estrada: readonly EnderecoQuadrado[];
-  /** Setores coloridos mesmo de perto. */
+  /** Setores coloridos e com nome, de perto e de longe. Sem isto, de longe só há as placas. */
   readonly setores: boolean;
 }
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
 export interface PreviaDeBicho {
-  readonly o: IdLugar | 'colmeia' | IdFabrica;
+  readonly o: IdLugar | 'colmeia' | IdFabrica | IdPredio;
   readonly quadrado: EnderecoQuadrado;
   readonly serve: boolean;
 }
@@ -122,6 +125,8 @@ export interface Toque {
   readonly bicho: { readonly o: IdLugar | 'colmeia' | 'esterqueira'; readonly quadrado: EnderecoQuadrado } | null;
   /** A fábrica debaixo do dedo, ou o balão dela. */
   readonly fabrica?: IdFabrica | null;
+  /** Um trator sem motorista: a posição em `campo.tratores`. */
+  readonly trator?: number | null;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';

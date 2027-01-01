@@ -53,7 +53,7 @@ interface Desenho {
 }
 
 const meioDa = (f: Pick<Fabrica, 'x' | 'y'>): Ponto => ({ x: f.x + LADO_DA_FABRICA / 2, y: f.y + LADO_DA_FABRICA / 2 });
-const dizer: Record<Exclude<SituacaoDaFabrica['motivo'], 'andando'>, string> = { escolher: 'Pode usar o paiol?', semFila: 'O que fazer?', falta: 'Falta', paiolCheio: 'Paiol cheio' };
+const dizer: Record<Exclude<SituacaoDaFabrica['motivo'], 'andando'>, string> = { escolher: 'Pode usar o paiol?', semFila: 'O que fazer?', falta: 'Falta', guardado: 'Guardado para pedido', paiolCheio: 'Paiol cheio' };
 
 /** O rótulo: um círculo da cor da marca com o desenho dela. */
 export function desenharSelo(marca: Marca, raio: number): Container {

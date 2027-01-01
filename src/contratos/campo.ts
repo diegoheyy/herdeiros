@@ -1,5 +1,5 @@
 import type { IdLugar } from './bichos';
-import type { ChaveQuarto, IdFuncao } from './gente';
+import type { ChaveQuarto } from './gente';
 import type { EnderecoQuadrado } from './medidas';
 import type { IdCultura } from './planta';
 import type { TempoDeJogo } from './tempo';
@@ -41,11 +41,22 @@ export interface Arvore {
   readonly prontaEm: TempoDeJogo;
 }
 
+export interface EquipeDaArea {
+  /** Quantas pessoas dão conta da área, além dos tratores que já estão nela. */
+  readonly precisa: number;
+  readonly tem: number;
+  /** `vale`: o serviço de quantas pessoas ele faz. */
+  readonly tratores: readonly { readonly ajudante: number; readonly trator: number; readonly nivel: number; readonly vale: number }[];
+  /** Quantas pessoas vale o próximo trator parado; `null` se não há nenhum. */
+  readonly tratorVale: number | null;
+  /** Há serviço aqui para mais um trator. */
+  readonly pedeTrator: boolean;
+}
+
 export type GargaloDoSetor =
   | 'andando'
   | 'semAjudantes'
-  | 'maosParaColher'
-  | 'maosParaPlantar'
+  | 'faltaGente'
   | 'semDinheiro'
   | 'paiolCheio'
   | 'faltaAdubo'
@@ -57,8 +68,7 @@ export interface PainelDoSetor {
   /** Moedas por minuto, mais ou menos. */
   readonly porMinuto: number;
   readonly gargalo: GargaloDoSetor;
-  readonly porFuncao: Partial<Record<IdFuncao, number>>;
-  readonly ajudantes: number;
+  readonly equipe: EquipeDaArea;
   /** Quanto a estrada acrescenta, em %. */
   readonly bonus: number;
   readonly casas: number;
@@ -91,6 +101,8 @@ export interface PreviaDaEstrada {
   /** Plantas que saem do caminho (a semente volta). */
   readonly plantas: number;
   readonly setores: readonly { readonly id: number; readonly antes: number; readonly depois: number }[];
+  /** Dos quadrados novos, os que não chegam na casa: ali a rua não vale nada ainda. */
+  readonly soltos: number;
 }
 
 export interface Campo {

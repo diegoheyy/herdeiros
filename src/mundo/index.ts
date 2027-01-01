@@ -11,12 +11,17 @@ import {
   NIVEL_DO_SOBRADO,
   MELHORIAS,
   LOTE_DA_SEDE,
+  PREDIOS,
+  QUINTAL_PADRAO,
   QUARTOS,
+  abrirChave,
   chaveDoLote,
   indiceNoLote,
   loteDoQuadrado,
   loteGuardado,
+  lotesDoJogador,
   mesmoLugar,
+  noQuintalDaCasa,
   paraMundo,
   quadradoDoIndice,
   quadradoNoLote,
@@ -49,12 +54,15 @@ import { RODA } from '../mao/suavidade';
 import { quadradosNoCaminho } from '../mao/trajeto';
 import { FUMACA_MS, cercar, erguer, fumacar, reformar, type Marco } from './obras';
 import { RASTRO_MS, montarCaminhonete } from './caminhonete';
-import { CameraDoMapa, ZOOM_MINIMO, cantoDoLote, lotesVisiveis } from './camera';
+import { CameraDoMapa, cantoDoLote, linhaVisivel, loteAparece, lotesVisiveis } from './camera';
+import { montarMatoDeLonge } from './mato-de-longe';
+import { aqui, arrumarPara, passaPeloRamo, saidaDoPatio, quantasCasinhas, GUARDA_DA_CASINHA } from './arrumacao';
 import { comTom, montarNuvens, TOM } from './clima';
 import { Efeitos } from './efeitos';
 import { abrirFiguras, type Peca } from './figuras';
 import { GALINHAS, ondeAnda } from './galinhas';
-import { ALTURA_DO_CONSERTO, CASA, COMEDOURO, ESTERQUEIRA, GALINHEIRO, NINHO, PAIOL, QUADRO, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
+import { montarPredios, ondeFica } from './predios';
+import { ALTURA_DO_CONSERTO, PORTEIRA, comedouro, ninho, tamanhoDoPaiol, type Construcao, type VidaNaSede } from './sede';
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 import { montarContornos } from './contorno';
@@ -83,6 +91,8 @@ const LONGE_DA_ANCORA = 24;
 const ZOOM_DO_VENTO = 0.35;
 /** Daqui para perto se veem os anéis, o contorno que chama e o balanço dos avisos. O celular em pé abre em 0,34. */
 const ZOOM_DE_PERTO = 0.3;
+/** Mais longe que isto se vê a fazenda inteira: o mato que não é dele nem está à venda vira um desenho só, que se repete. */
+const ZOOM_DA_FAZENDA = 0.18;
 /** Ritmo da fumaça, das galinhas e do vento. Devagar de propósito: poupa bateria e tem cara de desenho. */
 const VIDA_MS = 130;
 /** Sozinhas, as nuvens redesenham o mapa de tanto em tanto, e param quando ninguém mexe há um tempo: é bateria. */
@@ -127,6 +137,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   raiz.append(tela);
 
   const figuras = await abrirFiguras(indice);
+  arrumarPara(jogo.estado);
+  // Os canteiros e as árvores do quintal, que toda fazenda tem desde o primeiro dia.
+  for (const { figura } of [...aqui.enfeites, ...GUARDA_DA_CASINHA]) figuras.chamar(figura);
   const agora = () => performance.now();
   const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
   const calmo = () => menosMovimento.matches;
@@ -139,7 +152,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const chao = new Container({ isRenderGroup: true });
   const sombras = new Container({ isRenderGroup: true });
   const coisas = new Container({ isRenderGroup: true });
-  const efeitos = new Efeitos(figuras, calmo, horaDaVida); // a obra e a poeira param na pausa
+  const efeitos = new Efeitos(figuras, calmo, agora); // na pausa se constrói: a obra termina mesmo com o tempo parado
   const porCima = new Container({ isRenderGroup: true });
   const alvo = new Container({ visible: false });
   const alertas = new Container();
@@ -173,14 +186,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   app.stage.addChildAt(gente.areas, 1); // no chão, debaixo das sombras
   app.stage.addChildAt(gente.beiras, app.stage.getChildIndex(coisas) + 1); // por cima das plantas
   alertas.addChild(gente.baloes);
-  const criacao = montarBichos(figuras, efeitos, calmo, (e) => regras.avisosDosBichos(e), naSede(ESTERQUEIRA));
+  const criacao = montarBichos(figuras, efeitos, calmo, (e) => regras.avisosDosBichos(e), () => naSede(ondeFica(jogo.estado, 'esterqueira')));
+  const predios = montarPredios(figuras, efeitos, calmo);
   app.stage.addChildAt(criacao.chao, 1); // a prévia marca o chão
   alertas.addChild(criacao.baloes);
   porCima.addChild(criacao.fantasma);
   const campo = montarCampo(figuras, efeitos, calmo);
   app.stage.addChildAt(campo.estradas, 1); // no chão, por cima da terra
   porCima.addChildAt(campo.marcas, 0);
-  porCima.addChild(campo.nomes);
+  porCima.addChild(campo.nomes, campo.baloes);
   const camadasDoMapa = [campo.estradas, chao, criacao.chao, gente.areas, sombras, coisas, gente.beiras, nuvens.camada, porCima];
   /** A área que o painel pede, e a do ajudante debaixo do ponteiro. */
   let areaDoPainel: number | null = null;
@@ -194,6 +208,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const industria = montarIndustria(figuras, efeitos, calmo, caminhonete.rua, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
   alertas.addChild(industria.baloes);
   const desenhados = new Map<ChaveLote, LoteNoMapa>();
+  const mato = montarMatoDeLonge(app.renderer, (lote) => new LoteNoMapa({ figuras, regras, semente: jogo.estado.semente }, regras.lote(jogo.estado, lote), arredoresDe(lote), tempo()));
+  mato.camada.tint = TOM;
+  app.stage.addChildAt(mato.camada, 0);
+  tela.addEventListener('webglcontextrestored', () => {
+    mato.esquecer();
+    sujo = true;
+  });
   let ancora: EnderecoLote = { x: 0, y: 0 };
   let selecao: Selecao = { ferramenta: 'livre', cultura: 'alface' };
   let sujo = true;
@@ -203,10 +224,21 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const eMeu = (lote: EnderecoLote) => loteGuardado(jogo.estado, lote)?.dono ?? false;
   const aVenda = (lote: EnderecoLote) => regras.precoDoLote(jogo.estado, lote) !== null;
 
+  /** As ruas do jogador, para a cerca do quintal se abrir onde uma chega. */
+  let ruasDe: readonly string[] | undefined;
+  let asRuas: ReadonlySet<string> = new Set();
+  function ruas({ campo: c }: Estado): ReadonlySet<string> {
+    if (c?.estradas !== ruasDe) [ruasDe, asRuas] = [c?.estradas, new Set(c?.estradas)];
+    return asRuas;
+  }
+
   function arredoresDe(lote: EnderecoLote): Arredores {
     const terreno: Terreno = {
-      meu: (q) => mesmoLugar(loteDoQuadrado(q), LOTE_DA_SEDE) || regras.eDoJogador(jogo.estado, q),
+      meu: (q) => noQuintalDaCasa(q) || regras.eDoJogador(jogo.estado, q),
       aVenda,
+      quintal: noQuintalDaCasa,
+      saida: saidaDoPatio,
+      passagem: (q) => passaPeloRamo(q) || ruas(jogo.estado).has(`${q.x},${q.y}`),
     };
     return {
       preco: regras.precoDoLote(jogo.estado, lote),
@@ -235,7 +267,24 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     desenhados.delete(item.chave);
   }
 
+  /** De quantos lotes dele, e de que tela, é a conta do mais longe. */
+  let enquadrado = '';
+  /** Os lotes que se desenham inteiros de qualquer distância: os dele, os que tocam o quintal e os que estão à venda. */
+  let deSempre: readonly EnderecoLote[] = [];
+  function enquadrar(): void {
+    const { estado } = jogo;
+    const dele: readonly EnderecoLote[] = lotesDoJogador(estado);
+    const chave = [dele.length, estado.quartos, camera.largura, camera.altura].join();
+    if (chave === enquadrado) return;
+    enquadrado = chave;
+    const daCasa: EnderecoLote[] = [LOTE_DA_SEDE, ...QUINTAL_PADRAO.map((q) => ({ x: abrirChave(q).x, y: abrirChave(q).y }))];
+    camera.enquadrar([LOTE_DA_SEDE, ...dele]);
+    const volta = [...dele, ...daCasa].flatMap(({ x, y }) => [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }]);
+    deSempre = [...new Map([...dele, ...daCasa, ...volta.filter(aVenda)].map((l) => [chaveDoLote(l), { x: l.x, y: l.y }])).values()];
+  }
+
   function arrumarLotes(): void {
+    enquadrar();
     const { zoom, centro } = camera;
     const meio = loteDoQuadrado(camera.noChao({ x: camera.largura / 2, y: camera.altura / 2 }));
     if (Math.max(Math.abs(meio.x - ancora.x), Math.abs(meio.y - ancora.y)) > LONGE_DA_ANCORA) {
@@ -245,7 +294,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       if (alvo.visible) marcarAlvo(null);
     }
 
-    const visiveis = lotesVisiveis(centro, camera.largura / zoom, camera.altura / zoom, ALTURA_DAS_COISAS);
+    const naTela = [centro, camera.largura / zoom, camera.altura / zoom, ALTURA_DAS_COISAS] as const;
+    const deLonge = zoom < ZOOM_DA_FAZENDA;
+    const visiveis = deLonge ? deSempre.filter((l) => loteAparece(l, ...naTela)) : lotesVisiveis(...naTela);
+    if (deLonge) {
+      const inteiros = new Set(visiveis.map(chaveDoLote));
+      mato.mostrar(camera, linhaVisivel(LOTE_DA_SEDE.y, ...naTela).filter((l) => !inteiros.has(chaveDoLote(l))));
+    } else mato.mostrar(null);
+    // Quem desenha o quintal todo é o lote da casa, mesmo com só a beira dele na tela.
+    if (visiveis.some((v) => LOTES_DO_QUINTAL.has(chaveDoLote(v))) && !visiveis.some((v) => mesmoLugar(v, LOTE_DA_SEDE))) visiveis.push(LOTE_DA_SEDE);
     const ficam = new Set(visiveis.map(chaveDoLote));
     for (const item of desenhados.values()) if (!ficam.has(item.chave)) tirar(item);
 
@@ -266,8 +323,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       entrou = true;
     }
     if (entrou) {
-      // Lotes do fundo primeiro, para os da frente cobrirem.
-      const ordem = [...desenhados.values()].sort((a, b) => a.canto.y - b.canto.y);
+      // Lotes do fundo primeiro, para os da frente cobrirem. O da casa vem depois do que está ao lado, porque o quintal avança nele.
+      const ordem = [...desenhados.values()].sort((a, b) => a.canto.y - b.canto.y || Number(a.sede !== null) - Number(b.sede !== null));
       ordem.forEach((item, i) => {
         chao.setChildIndex(item.chao, i);
         coisas.setChildIndex(item.coisas, i);
@@ -321,7 +378,9 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       ovos: regras.ovosNoNinho(jogo.estado, t),
       alojamento: jogo.estado.gente?.alojamento ?? 0,
       esterqueira: Object.keys(criacao?.lugares ?? {}).length > 0,
-      folhaNova: !!criacao && figuras.enfeite('cenario/esterqueira') !== null,
+      folhaNova: figuras.enfeite('cenario/alojamento') !== null,
+      jardim: GUARDA_DA_CASINHA.every((g) => figuras.enfeite(g.figura) !== null),
+      fora: PREDIOS.filter((p) => jogo.estado.sede?.predios[p]),
       folhaGrande: casa >= NIVEL_DO_SOBRADO && figuras.enfeite('cenario/sobrado') !== null,
     };
   }
@@ -330,7 +389,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function mostrarSede(): void {
     const item = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
     if (item?.sede?.mostrar(vidaNaSede())) sujo = item.avisosVelhos = true;
+    if (viverPredios()) sujo = true;
   }
+
+  const viverPredios = (): boolean => jogo.estado.sede !== undefined && predios.mover(jogo.estado, vidaNaSede(), (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null);
 
   /** Os avisos de colher desviam das placas e construções de todos os lotes na tela. */
   function porAvisos(): void {
@@ -358,7 +420,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   };
 
   function longeDaTela(): number {
-    for (let x = LONGE_MINIMO; x < LONGE_MAXIMO; x += 2) {
+    for (let x = Math.max(LONGE_MINIMO, PORTEIRA.x + 6); x < LONGE_MAXIMO; x += 2) {
       const p = camera.naTela(naSede({ x, y: VAGA.y }));
       if (p.x > camera.largura + 150 || p.y > camera.altura + 150) return x + 3;
     }
@@ -416,15 +478,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const t = agora();
     const vida = vidaNaSede();
     const alvos: [CoisaDaSede, Ponto, number, number][] = [
-      ['casa', CASA, 110, 170],
-      ['galinheiro', GALINHEIRO, 70, 130],
+      ['casa', aqui.casa, 110, 170],
+      ['galinheiro', aqui.galinheiro, 70, 130],
       // O balão de "Arrumar" também é o galinheiro.
-      ...(vida.arrumado ? [] : ([['galinheiro', GALINHEIRO, ALTURA_DO_CONSERTO + 38, 90]] as [CoisaDaSede, Ponto, number, number][])),
-      ['ninho', NINHO, 20, 62],
-      ['comedouro', COMEDOURO, 16, 70],
+      ...(vida.arrumado ? [] : ([['galinheiro', aqui.galinheiro, ALTURA_DO_CONSERTO + 38, 90]] as [CoisaDaSede, Ponto, number, number][])),
+      ['ninho', ninho(), 20, 62],
+      ['comedouro', comedouro(), 16, 70],
       ['caminhonete', VAGA, 50, 110],
-      ...(vida.paiol ? ([['paiol', PAIOL, 70, 120], ['quadro', QUADRO, 55, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
-      ...(vida.esterqueira ? ([['esterqueira', ESTERQUEIRA, 30, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
+      ...(vida.paiol ? ([['paiol', ondeFica(jogo.estado, 'paiol'), 70, 120], ['quadro', aqui.quadro, 55, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
+      ...(vida.esterqueira ? ([['esterqueira', ondeFica(jogo.estado, 'esterqueira'), 30, 80]] as [CoisaDaSede, Ponto, number, number][]) : []),
       ...vida.galinhas.map((s, i): [CoisaDaSede, Ponto, number, number] => ['galinha', ondeAnda(i, t, s).lugar, 25, 48]),
     ];
     let melhor: CoisaDaSede | null = null;
@@ -443,6 +505,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   let medirCusto = false;
   let ruaMudou = false;
 
+  let arrumados = 0;
   function quadro(): void {
     const t = agora();
     if (medirCusto) custo = t - desenhouEm;
@@ -454,7 +517,11 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (viverBichos()) ruaMudou = true;
     if (viverCampo()) ruaMudou = true;
     if (viverIndustria()) ruaMudou = true;
-    if (efeitos.ativos && !emPausa()) sujo = true;
+    if (t - arrumados > GENTE_MS) {
+      arrumados = t;
+      if (viverPredios()) ruaMudou = true;
+    }
+    if (efeitos.ativos) sujo = true;
     const antes = seguido;
     seguido = null;
     if (!sujo) {
@@ -476,7 +543,6 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     relogios.visible = camera.zoom >= ZOOM_DE_PERTO;
     // Com "reduzir movimento" nada passa; em aparelho sem fôlego, cedem a vez ao jogo.
-    app.canvas.classList.toggle('sem-cor', emPausa());
     comNuvem = nuvens.mover(horaDaVida(), camera, !calmo() && !nivel.qualidade.noUltimo, naCamada);
     const viagem = viagemNoEstado(jogo.estado);
     const andou = viagem && tempo() < viagem.saiu + viagem.dura ? (tempo() - viagem.saiu) / viagem.dura : null;
@@ -493,7 +559,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos && !emPausa();
+    sujo = efeitos.ativos;
   }
 
   let gentes = 0;
@@ -578,6 +644,29 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   /** A fazenda usa algum desenho do campo, ou está para usar. */
   const usaOCampo = (e: Estado) =>
     campo.vista !== null || !!(e.campo && (e.campo.estradas.length || e.campo.arvores.length || e.campo.tratores.length || e.campo.carreta !== null)) || !!(e.bichos && (e.bichos.esterqueira || e.bichos.niveis || e.bichos.mais));
+  let trechosDe: readonly string[] | null = null;
+  let achados: Ponto[] = [];
+  /** Cada trecho de rua que não chega na casa ganha um aviso só, até quatro. */
+  function trechos(): { soltas: readonly string[]; trechosSoltos: readonly Ponto[] } {
+    const soltas = regras.ruasSoltas(jogo.estado);
+    if (soltas !== trechosDe) {
+      trechosDe = soltas;
+      achados = [];
+      const resta = new Set(soltas);
+      for (const comeco of soltas) {
+        if (!resta.delete(comeco) || achados.length >= 4) continue;
+        const [x, y] = comeco.split(',').map(Number) as [number, number];
+        achados.push({ x: x + 0.5, y: y + 0.5 });
+        const fila = [comeco];
+        for (const texto of fila) {
+          const [a, b] = texto.split(',').map(Number) as [number, number];
+          for (const v of [`${a + 1},${b}`, `${a - 1},${b}`, `${a},${b + 1}`, `${a},${b - 1}`]) if (resta.delete(v)) fila.push(v);
+        }
+      }
+    }
+    return { soltas, trechosSoltos: achados };
+  }
+
   function viverCampo(): boolean {
     const t = agora();
     if (!jogo.estado.campo || t - cuidados < GENTE_MS) return false;
@@ -591,6 +680,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       naCamada: (p) => naCamada(p),
       ancora: chaveDoLote(ancora),
       painel: (setor) => regras.painelDoSetor(jogo.estado, setor, tempo()),
+      ...trechos(),
       carretaVolta: regras.carretaVoltaEm(jogo.estado),
     });
   }
@@ -605,6 +695,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   function figuraDa(coisa: CoisaDaSede): Sprite | null {
     if (coisa === 'caminhonete') return caminhonete.corpo;
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE))?.sede;
+    if (coisa === 'paiol' || coisa === 'esterqueira') {
+      const fora = predios.figura(coisa);
+      if (fora) return fora.corpo;
+    }
     if (!sede) return null;
     if (coisa === 'ninho') return sede.ninho;
 
@@ -673,7 +767,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const chave: ChaveQuarto = `${lote.x},${lote.y}:${(x < LADO_DO_QUARTO ? 0 : 1) + (y < LADO_DO_QUARTO ? 0 : 2)}`;
     if (!comeco && chave === pintado) return;
     pintado = chave;
-    if (eMeu(lote)) pintura?.aoPassar(chave, comeco);
+    if (eMeu(lote) && !QUINTAL_PADRAO.includes(chave)) pintura?.aoPassar(chave, comeco);
     sujo = true;
     gentes = 0;
   }
@@ -742,11 +836,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     sujo = true;
   }
 
+  const chamarGente = (): void => {
+    figuras.chamarGente();
+    figuras.chamar('cenario/alojamento');
+  };
+
   // ---------- o jogo mudou ----------
   function aoMudar({ acao, antes, estado, eventos }: Mudanca): void {
     const voltou = acao.tipo === 'desfazer';
     if (estado.casa >= NIVEL_DA_FOLHA) figuras.chamarSede();
-    if (estado.gente) figuras.chamarGente();
+    if (estado.gente) chamarGente();
     if (estado.gente !== antes.gente) gentes = 0;
     if (estado.campo !== antes.campo) {
       cuidados = 0;
@@ -763,6 +862,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       sujo = true;
     }
     for (const evento of eventos) anotarObra(evento);
+    for (const evento of eventos) if (evento.tipo === 'abriuEstrada') campo.ganhou(regras.previaDaEstrada(antes, evento.quadrados).setores.filter((s) => s.depois > s.antes));
     if (!calmo()) {
       for (const e of eventos) {
         if (e.tipo === 'ajudanteFez') for (const q of e.quadrados ?? []) efeitos.poeira(naCamada(centroDo(q)));
@@ -784,8 +884,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       efeitos.limpar();
     }
     const comprouTerra = !calmo() && eventos.some((e) => e.tipo === 'comprouQuarto' || e.tipo === 'comprouLote');
-    if (comprouTerra) refazerComObra();
-    else if (estado.quartos !== antes.quartos) {
+    // Uma rua que chega no quintal, ou sai dele, abre ou fecha a cerca.
+    const mudouABeira = estado.campo?.estradas !== antes.campo?.estradas && ruasNaBeira(estado) !== ruasNaBeira(antes);
+    if (comprouTerra || (mudouABeira && !calmo() && !voltou)) refazerComObra();
+    else if (estado.quartos !== antes.quartos || mudouABeira) {
       efeitos.limpar();
       for (const item of [...desenhados.values()]) tirar(item);
     } else if (estado.lotes !== antes.lotes) {
@@ -806,13 +908,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         eventos.forEach((evento, i) => responder(evento, visuais[i]!));
       }
     }
-    const obras = calmo() ? [] : eventos.filter((e) => e.tipo === 'comprouGalinha' || OBRA[e.tipo] !== undefined);
+    const obras = calmo() ? [] : eventos.filter((e) => e.tipo === 'comprouGalinha' || OBRA[e.tipo] !== undefined || (e.tipo === 'mudouPredio' && !estado.sede?.predios[e.predio]));
     // A foto de antes, para a construção velha encolher.
     const sede = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
     const fotos = obras.map((e) => {
       const qual = obraDe(e);
-      return qual && e.tipo !== 'abriuOsPedidos' && sede?.sede ? foto(sede.sede.construcao(qual).corpo) : null;
+      return qual && e.tipo !== 'abriuOsPedidos' && sede?.sede ? foto(predioFora(qual)?.corpo ?? sede.sede.construcao(qual).corpo) : null;
     });
+    const desenho = sede?.sede;
+    const guardavam = desenho && eventos.some((e) => e.tipo === 'abriuOsPedidos') ? (['paiol', 'quadro'] as const).map((q) => foto(desenho.construcao(q).corpo)) : null;
     const caminhaoNovo = !calmo() && eventos.some((e) => e.tipo === 'melhorouCasa' && e.nivel === NIVEL_DO_CAMINHAO) && !naRua;
     const caminhonetaVelha = caminhaoNovo ? foto(caminhonete.corpo) : null;
     mostrarSede();
@@ -822,7 +926,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       dirigir();
       fumacar(efeitos, caminhonete.corpo, caminhonete.corpo, caminhonetaVelha, naCamada(naSede(VAGA)), figuras.miudeza('nuvem'), 280);
     }
-    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null));
+    if (sede?.sede) obras.forEach((e, i) => construir(sede, e, fotos[i] ?? null, guardavam));
     // A esterqueira chega junto com o primeiro lugar de bicho.
     if (sede?.sede && !calmo() && !voltou && !Object.keys(antes.bichos?.lugares ?? {}).length && Object.keys(estado.bichos?.lugares ?? {}).length) {
       const { corpo, sombra } = sede.sede.construcao('esterqueira');
@@ -843,22 +947,37 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     abriuOsPedidos: 'paiol',
     melhorouPaiol: 'paiol',
     trocouPedido: 'quadro',
-    melhorouAlojamento: 'alojamento',
+    melhorouAlojamento: 'casinha0',
   };
 
+  /** A última casinha: é nela que se vê o alojamento crescer. */
+  const casinhaNova = (): Construcao => `casinha${Math.max(0, quantasCasinhas(jogo.estado.gente?.alojamento ?? 0, aqui.casinhas.length) - 1)}`;
+
   /** Do nível 6 em diante a obra é no detalhe que chega, e não na casa. */
-  const obraDe = (e: Evento): Construcao | undefined => (e.tipo === 'melhorouCasa' && e.nivel > NIVEL_DO_CAMINHAO ? `detalhe${(e.nivel - NIVEL_DO_CAMINHAO - 1) % DETALHES_DA_CASA}` : OBRA[e.tipo]);
+  const obraDe = (e: Evento): Construcao | undefined => e.tipo === 'melhorouAlojamento' ? casinhaNova() : (e.tipo === 'melhorouCasa' && e.nivel > NIVEL_DO_CAMINHAO ? `detalhe${(e.nivel - NIVEL_DO_CAMINHAO - 1) % DETALHES_DA_CASA}` : OBRA[e.tipo]);
 
   /** O que é novo no lugar dos bichos sobe do chão quando o desenho for criado. */
   function anotarObra(evento: Evento): void {
     if (evento.tipo === 'posFabrica') industria.construir(evento.fabrica);
+    if (evento.tipo === 'mudouPredio') predios.construir(evento.predio);
     if (evento.tipo === 'comprouBicho') criacao.bichoNovo(evento.bicho, evento.numero);
     if (evento.tipo !== 'pos') return;
-    criacao.construir(evento.lugar === 'colmeia' ? `colmeia:${evento.onde.x},${evento.onde.y}` : evento.lugar);
-    if (evento.lugar !== 'colmeia' && !evento.mudou) criacao.bichoNovo(evento.lugar === 'curral' ? 'vaca' : 'porco', 0);
+    const quarto = chaveDoQuarto(evento.onde);
+    const primeiro = evento.lugar !== 'colmeia' && jogo.estado.bichos?.lugares[evento.lugar] === quarto;
+    criacao.construir(evento.lugar === 'colmeia' ? `colmeia:${evento.onde.x},${evento.onde.y}` : primeiro ? evento.lugar : `${evento.lugar}@${quarto}`);
+    if (primeiro && !evento.mudou) criacao.bichoNovo(evento.lugar === 'curral' ? 'vaca' : 'porco', 0);
   }
 
-  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null): void {
+  const predioFora = (qual: Construcao) => (qual.startsWith('casinha') ? predios.figura('alojamento') : qual === 'paiol' || qual === 'esterqueira' ? predios.figura(qual) : null);
+  /** Os desenhos de uma construção e o lugar dela na camada, esteja ou não no lote da casa. */
+  function daObra(item: LoteNoMapa, qual: Construcao): { corpo: Sprite; sombra: Sprite; em: Ponto } {
+    const fora = predioFora(qual);
+    const { corpo, sombra } = fora ?? item.sede!.construcao(qual);
+    const { coisas: dono } = fora?.dono ?? item;
+    return { corpo, sombra, em: { x: corpo.x + dono.x, y: corpo.y + dono.y } };
+  }
+
+  function construir(item: LoteNoMapa, evento: Evento, velha: ReturnType<typeof foto> | null, guardavam: readonly ReturnType<typeof foto>[] | null): void {
     const sede = item.sede!;
     // Depois da última que se desenha, quem sai pela porta é ela: a chegada sempre se vê.
     const galinhaSai = (i: number, ms: number, espera = 0) => {
@@ -867,17 +986,32 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     };
     if (evento.tipo === 'comprouGalinha') return galinhaSai(evento.galinha, 1600);
     const levantar = (qual: Construcao) => {
-      const { corpo, sombra } = sede.construcao(qual);
-      erguer(efeitos, corpo, sombra, { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y });
+      const { corpo, sombra, em } = daObra(item, qual);
+      erguer(efeitos, corpo, sombra, em);
     };
     if (evento.tipo === 'abriuOsPedidos') {
-      levantar('paiol');
-      return levantar('quadro');
+      // A árvore e o canteiro que guardavam os lugares saem debaixo da fumaça.
+      (['paiol', 'quadro'] as const).forEach((qual, i) => {
+        const { corpo, sombra, em } = daObra(item, qual);
+        if (guardavam) fumacar(efeitos, corpo, sombra, guardavam[i]!, em, figuras.miudeza('nuvem'), qual === 'paiol' ? 200 : 120);
+        else levantar(qual);
+      });
+      return;
     }
     if (evento.tipo === 'trocouPedido') return levantar('quadro');
-    if (evento.tipo === 'melhorouAlojamento') return levantar('alojamento');
-    const { corpo, sombra } = sede.construcao(obraDe(evento)!);
-    const em = { x: corpo.x + item.coisas.x, y: corpo.y + item.coisas.y };
+    if (evento.tipo === 'melhorouAlojamento') {
+      // Casinha nova: a fumaça cobre o canteiro que guardava o lugar. Nas outras melhorias, a última se levanta de novo.
+      const qual = casinhaNova();
+      const { corpo, sombra, em } = daObra(item, qual);
+      return velha && velha.textura !== corpo.texture ? fumacar(efeitos, corpo, sombra, velha, em, figuras.miudeza('nuvem'), 170) : levantar(qual);
+    }
+    if (evento.tipo === 'mudouPredio') {
+      const prontas = quantasCasinhas(jogo.estado.gente?.alojamento ?? 0, aqui.casinhas.length);
+      if (evento.predio !== 'alojamento') levantar(evento.predio);
+      else for (let i = 0; i < prontas; i++) levantar(`casinha${i}`);
+      return;
+    }
+    const { corpo, sombra, em } = daObra(item, obraDe(evento)!);
     if (velha) {
       if (evento.tipo === 'melhorouPaiol') reformar(efeitos, corpo, sombra, velha, em);
       else fumacar(efeitos, corpo, sombra, velha, em, figuras.miudeza('nuvem'), evento.tipo !== 'melhorouCasa' ? 250 : evento.nivel > NIVEL_DO_CAMINHAO ? 150 : evento.nivel >= NIVEL_DO_SOBRADO ? 340 : 300);
@@ -945,17 +1079,17 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     }
     if (evento.tipo === 'guardou') {
       const produtos = Object.entries(evento.itens).flatMap(([p, n]) => Array.from({ length: Math.min(2, n) }, () => p as IdProduto));
-      voar(produtos, naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.72 })), () => naCamada(naSede(PAIOL)));
-      efeitos.racao(naCamada(naSede(PAIOL)), false);
+      voar(produtos, naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.72 })), () => naCamada(naSede(ondeFica(jogo.estado, 'paiol'))));
+      efeitos.racao(naCamada(naSede(ondeFica(jogo.estado, 'paiol'))), false);
     }
     if (evento.tipo === 'pegou') {
       const produtos = Object.entries(evento.itens).flatMap(([p, n]) => Array.from({ length: Math.min(3, n) }, () => p as IdProduto));
-      voar(produtos, naCamada(naSede(PAIOL)), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 40 })));
+      voar(produtos, naCamada(naSede(ondeFica(jogo.estado, 'paiol'))), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: 40 })));
     }
     if (evento.tipo === 'comprouLicenca') {
       voar([evento.cultura, evento.cultura, evento.cultura], naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura * 0.4 })), () => naCamada(camera.noMundo({ x: camera.largura / 2, y: camera.altura - 40 })));
     }
-    if (evento.tipo === 'alimentou') efeitos.racao(naCamada(naSede(COMEDOURO)));
+    if (evento.tipo === 'alimentou') efeitos.racao(naCamada(naSede(comedouro())));
       }
 
   function mostrarVolta(item: LoteNoMapa, havia: Lote): void {
@@ -1006,7 +1140,8 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   let trabalho: { ponto: Ponto; ultimo: EnderecoQuadrado | null; parou: boolean } | null = null;
 
   const alcance = (ferramenta: Selecao['ferramenta']) => regras.alcance(jogo.estado, ferramenta);
-  const eMeuQuadrado = (q: EnderecoQuadrado) => regras.eDoJogador(jogo.estado, q);
+  /** Terra dele, ou uma árvore antiga que ficou no quintal da casa: a fruta dela se colhe. */
+  const eMeuQuadrado = (q: EnderecoQuadrado) => regras.eDoJogador(jogo.estado, q) || (noQuintalDaCasa(q) && !!jogo.estado.campo?.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1));
 
   function marcarAlvo(ponto: Ponto | null): void {
     const { ferramenta } = selecao;
@@ -1115,17 +1250,21 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function avisarToque(naTela: Ponto, coisa: CoisaDaSede | null): void {
     const quadrado = inteiro(camera.noChao(naTela));
-    const ajudante = gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
+    // Com a fazenda inteira na tela, gente e bicho são menores que o dedo: o toque é na área ou no lote.
+    const aFazenda = camera.zoom < ZOOM_DA_FAZENDA;
+    if (aFazenda) coisa = null;
+    const ajudante = aFazenda ? null : gente.quemEsta(naTela, (p) => camera.naTela(paraMundo(p)), camera.zoom);
     // O balão é desenhado por cima de tudo: ele ganha da casa e da caminhonete que estiverem atrás.
-    const achado = ajudante === null ? bichoEm(naTela) : null;
+    const achado = ajudante === null && !aFazenda ? bichoEm(naTela) : null;
     const bicho = achado && (achado.balao || !coisa) ? { o: achado.o, quadrado: achado.quadrado } : null;
     const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
+    const trator = ajudante === null && !bicho && !fabrica ? campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom) : null;
     let setor: number | null = null;
     if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
       const quarto = chaveDoQuarto(quadrado);
       setor = jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
     }
-    const toque: Toque = { quadrado, setor, lote: loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null };
+    const toque: Toque = { quadrado, setor, lote: noQuintalDaCasa(quadrado) ? LOTE_DA_SEDE : loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null, trator };
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 
@@ -1185,7 +1324,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   /** Com a luva na tela, a seta do mouse atrapalha. */
   function mostrarCursor(): void {
-    tela.style.cursor = selecao.ferramenta !== 'livre' || gesto.dedos > 0 ? 'none' : 'grab';
+    tela.style.cursor = selecao.ferramenta !== 'livre' ? 'none' : gesto.dedos > 0 ? 'grabbing' : 'grab';
   }
 
   // Encostar em qualquer lugar, mesmo num botão, para o mapa na hora.
@@ -1220,11 +1359,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   camera.zoom = Math.min(CameraDoMapa.zoomAoAbrir(camera.largura, camera.altura), camera.largura / CABE_AO_ABRIR);
   app.renderer.on('resize', medir);
   if (jogo.estado.casa >= NIVEL_DA_FOLHA) figuras.chamarSede();
-  if (jogo.estado.gente) figuras.chamarGente();
+  if (jogo.estado.gente) chamarGente();
   if (jogo.estado.bichos) figuras.chamarBichos();
   encherOCesto(); // quem já jogava abre com o que tinha colhido
   const pararDeOuvir = jogo.aoMudar(aoMudar);
   app.ticker.add(quadro);
+
+  /** O pé de cada coisa da casa, em quadrados do quintal. */
+  const ondeEstaACoisa = (coisa: CoisaDaSede): Ponto => ({ esterqueira: ondeFica(jogo.estado, 'esterqueira'), paiol: ondeFica(jogo.estado, 'paiol'), quadro: aqui.quadro, casa: aqui.casa, galinheiro: aqui.galinheiro, ninho: ninho(), comedouro: comedouro(), caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar })[coisa];
 
   return {
     get camera() {
@@ -1243,8 +1385,13 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camera.centro = paraMundo({ x: (lote.x + 0.5) * LADO_DO_LOTE, y: (lote.y + 0.5) * LADO_DO_LOTE });
       sujo = true;
     },
+    irAteCoisa(coisa) {
+      pararOMapa();
+      camera.centro = naSede(ondeEstaACoisa(coisa));
+      sujo = true;
+    },
     sedeNaTela(coisa) {
-      const em = { esterqueira: ESTERQUEIRA, paiol: PAIOL, quadro: QUADRO, casa: CASA, galinheiro: GALINHEIRO, ninho: NINHO, comedouro: COMEDOURO, caminhonete: VAGA, galinha: ondeAnda(0, agora(), vidaNaSede().galinhas[0]).lugar }[coisa];
+      const em = ondeEstaACoisa(coisa);
       const p = camera.naTela(naSede(em));
       const sobe = { esterqueira: 30, paiol: 70, quadro: 55, casa: 110, galinheiro: 70, ninho: 20, comedouro: 16, caminhonete: 50, galinha: 25 }[coisa];
       return { x: p.x, y: p.y - sobe * camera.zoom };
@@ -1291,17 +1438,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     },
     verDeLonge() {
       pararOMapa();
-      const quartos = jogo.estado.campo?.setores.flatMap((s) => s.quartos) ?? [];
-      if (quartos.length) {
-        const meios = quartos.map((q) => paraMundo({ x: quadradoDoQuarto(q, 0).x + 3, y: quadradoDoQuarto(q, 0).y + 3 }));
-        camera.centro = { x: meios.reduce((s, p) => s + p.x, 0) / meios.length, y: meios.reduce((s, p) => s + p.y, 0) / meios.length };
-      }
-      camera.zoom = ZOOM_MINIMO * 1.05;
+      enquadrar();
+      camera.centro = camera.fazenda.centro;
+      camera.zoom = camera.fazenda.zoom;
       cuidados = 0;
       sujo = true;
     },
     previa(nova) {
-      if (nova && nova.o !== 'colmeia' && nova.o !== 'curral' && nova.o !== 'chiqueiro') figuras.chamarFabricas();
+      if (nova && nova.o !== 'colmeia' && nova.o !== 'curral' && nova.o !== 'chiqueiro' && !(PREDIOS as readonly string[]).includes(nova.o)) figuras.chamarFabricas();
       criacao.previa(nova);
       criados = 0;
     },
@@ -1345,6 +1489,16 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 /** Lugar da sede, em ponto do mundo. */
 const naSede = (p: Ponto): Ponto => paraMundo({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
 const centroDo = (q: EnderecoQuadrado): Ponto => paraMundo({ x: q.x + 0.5, y: q.y + 0.5 });
+const LOTES_DO_QUINTAL: ReadonlySet<ChaveLote> = new Set(QUINTAL_PADRAO.map((q) => q.split(':')[0] as ChaveLote));
+/** As ruas do jogador que encostam na cerca do quintal, por dentro ou por fora. */
+const ruasNaBeira = ({ campo }: Estado): string =>
+  (campo?.estradas ?? [])
+    .filter((e) => {
+      const [x, y] = e.split(',').map(Number) as [number, number];
+      const dentro = noQuintalDaCasa({ x, y });
+      return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => noQuintalDaCasa({ x: x + dx!, y: y + dy! }) !== dentro);
+    })
+    .join(' ');
 /** Se algum lote mudou de dono, comprando ou desfazendo a compra. */
 function terrasMudaram(antes: Estado, depois: Estado): boolean {
   const ganhou = (de: Estado, para: Estado) => {

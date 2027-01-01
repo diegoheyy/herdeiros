@@ -8,7 +8,7 @@ test('pausar para o relógio, continua depois de reabrir, e agir lembra da pausa
   await abrir(page);
   await comProgresso(page, { moedas: 123_456 });
   await page.locator('#pausar').click();
-  await expect(page.locator('#pausado')).toContainText('Jogo pausado');
+  await expect(page.locator('#pausado')).toContainText('Pausado');
   const relogio = () => page.evaluate(() => window.herdeiros.jogo.estado.relogio);
   const parado = (await relogio()).pausadoEm;
   expect(parado).toBeDefined();
@@ -26,11 +26,13 @@ test('pausar para o relógio, continua depois de reabrir, e agir lembra da pausa
   expect((await relogio()).pausadoEm).toBe(parado);
 
   const moedas = await page.evaluate(() => window.herdeiros.jogo.estado.moedas);
-  await page.locator('[data-ferramenta="foice"]').click();
+  // As ferramentas dão lugar aos botões de organizar, e a horta não se mexe.
+  await expect(page.locator('#ferramentas')).toBeHidden();
   const q = await ondeEsta(page, 5, 5);
   if (hasTouch) await page.touchscreen.tap(q.x, q.y);
   else await page.mouse.click(q.x, q.y);
   await doisQuadros(page);
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'limpar', em: Date.now() as never, alvos: [{ x: 5, y: 5 }] }));
   await expect(page.locator('#pausado')).toHaveClass(/chama/);
   expect(await page.evaluate(() => window.herdeiros.jogo.estado.moedas)).toBe(moedas);
   // Painéis abrem e se leem em pausa.

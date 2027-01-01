@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { doMundo, loteDoQuadrado, paraMundo } from '../../src/contratos';
-import { CameraDoMapa, ZOOM_MAXIMO, ZOOM_MINIMO, lotesVisiveis } from '../../src/mundo/camera';
-import { GALINHAS, QUINTAL, ondeAnda } from '../../src/mundo/galinhas';
+import { CameraDoMapa, ZOOM_MAXIMO, ZOOM_MINIMO, linhaVisivel, loteAparece, lotesVisiveis } from '../../src/mundo/camera';
+import { DO_GALINHEIRO, PRACA } from '../../src/mundo/arrumacao';
+import { GALINHAS, ondeAnda } from '../../src/mundo/galinhas';
+
+const { ninho, cocho, terreiro } = DO_GALINHEIRO;
+const { x: gx, y: gy } = PRACA.galinheiro;
 import { precoCurto } from '../../src/mundo/miudezas';
 
 function camera(largura = 390, altura = 844): CameraDoMapa {
@@ -38,6 +42,41 @@ describe('câmera', () => {
       expect(agora.y).toBeCloseTo(para.y, 4);
       expect(c.zoom).toBeGreaterThanOrEqual(ZOOM_MINIMO);
       expect(c.zoom).toBeLessThanOrEqual(ZOOM_MAXIMO);
+    }
+  });
+
+  it.each([
+    [360, 640],
+    [390, 844],
+    [844, 390],
+    [1920, 1080],
+  ])('em %i x %i a fazenda inteira cabe em "Ver de longe", e ainda dá para afastar bem mais', (largura, altura) => {
+    const c = camera(largura, altura);
+    const lotes = [{ x: -3, y: -2 }, { x: 2, y: -2 }, { x: -3, y: 2 }, { x: 2, y: 2 }];
+    c.enquadrar(lotes);
+    c.centro = c.fazenda.centro;
+    c.zoom = c.fazenda.zoom;
+    for (const l of lotes) {
+      for (const [x, y] of [[0, 0], [12, 0], [0, 12], [12, 12]] as const) {
+        const p = c.naTela(paraMundo({ x: l.x * 12 + x, y: l.y * 12 + y }));
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.x).toBeLessThanOrEqual(largura);
+        expect(p.y).toBeGreaterThanOrEqual(0);
+        expect(p.y).toBeLessThanOrEqual(altura);
+      }
+    }
+    c.mover({ x: 0, y: 0 }, { x: 0, y: 0 }, 0.0001);
+    expect(c.zoom).toBeLessThanOrEqual(c.fazenda.zoom / 3.9);
+    // Uma fazenda de um lote só também se vê de bem longe.
+    c.enquadrar([{ x: 0, y: 0 }]);
+    expect(c.minimo).toBe(ZOOM_MINIMO);
+  });
+
+  it('a linha da estrada traz os mesmos lotes que a conta inteira', () => {
+    for (const cx of [0, 5000, -80_000]) {
+      const naTela = [{ x: cx, y: 300 }, 9000, 6000, 230] as const;
+      expect(linhaVisivel(-1, ...naTela).map((l) => l.x)).toEqual(lotesVisiveis(...naTela).filter((l) => l.y === -1).map((l) => l.x).sort((a, b) => a - b));
+      expect(lotesVisiveis(...naTela).every((l) => loteAparece(l, ...naTela))).toBe(true);
     }
   });
 
@@ -80,9 +119,9 @@ describe('galinhas', () => {
     for (let ms = 0; ms < 60_000; ms += 130) {
       const onde = Array.from({ length: GALINHAS }, (_, g) => ondeAnda(g, ms, situacoes[(g + Math.floor(ms / 9000)) % 3]).lugar);
       for (const [i, a] of onde.entries()) {
-        expect(Math.hypot(a.x - 7, a.y - 5)).toBeGreaterThan(0.7); // ninho
-        expect(a.x > 8.7 && a.x < 10.3 && a.y > 5.2 && a.y < 6).toBe(false); // cocho
-        expect(a.y).toBeGreaterThan(4.5); // galinheiro
+        expect(Math.hypot(a.x - gx - ninho.x, a.y - gy - ninho.y)).toBeGreaterThan(0.7); // ninho
+        expect(Math.abs(a.x - gx - cocho.x) < 0.8 && Math.abs(a.y - gy - cocho.y) < 0.4).toBe(false); // cocho
+        expect(a.y).toBeGreaterThan(gy + 1.5); // galinheiro
         for (const b of onde.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.2);
       }
     }
@@ -94,8 +133,8 @@ describe('galinhas', () => {
       for (let ms = 100; ms < 120_000; ms += 100) {
         const { lugar } = ondeAnda(g, ms);
         expect(Math.hypot(lugar.x - antes.x, lugar.y - antes.y)).toBeLessThan(0.3);
-        expect(lugar.x).toBeGreaterThanOrEqual(QUINTAL.x);
-        expect(lugar.x).toBeLessThanOrEqual(QUINTAL.x + QUINTAL.largura);
+        expect(lugar.x).toBeGreaterThanOrEqual(gx + terreiro.x);
+        expect(lugar.x).toBeLessThanOrEqual(gx + terreiro.x + terreiro.largura);
         antes = lugar;
       }
     }

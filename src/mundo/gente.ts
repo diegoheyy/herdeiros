@@ -4,8 +4,10 @@ import {
   LOTE_DA_SEDE,
   direcaoDoPasso,
   loteDoQuadrado,
+  noQuintalDaCasa,
   paradoSemMoeda,
   quadradoDoQuarto,
+  servicoDeAgora,
   type Ajudante,
   type EnderecoLote,
   type Estado,
@@ -16,10 +18,11 @@ import {
 } from '../contratos';
 import { SALARIO, SEGUNDOS_DA_TAREFA, SEGUNDOS_DE_CHEGADA } from '../dados';
 import { montarAreas } from './areas';
+import { aqui, type Arrumacao } from './arrumacao';
 import type { Figuras } from './figuras';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { encher } from './relogios';
-import { GALINHEIRO, PORTEIRA } from './sede';
+import { PORTEIRA } from './sede';
 import { VAGA } from './viagem';
 
 /**
@@ -36,14 +39,14 @@ const PASSO = 2.6;
 const ROUPAS = ['movel/ajudante1', 'movel/ajudante2', 'movel/ajudante3'] as const satisfies readonly NomeDaFigura[];
 
 const naSede = (p: Ponto): Ponto => ({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
+/** No quintal todo se entra na camada da casa: é lá que estão as coisas que tapam, ou são tapadas. */
+const loteDe = (q: Ponto): EnderecoLote => (noQuintalDaCasa(q) ? LOTE_DA_SEDE : loteDoQuadrado(q));
 const ROUPAS_DO_DESCANSO = ['movel/descanso1', 'movel/descanso2', 'movel/descanso3'] as const satisfies readonly NomeDaFigura[];
 
 /**
- * O canto de descanso, no gramado aberto entre o paiol e o ninho. Quem está sem serviço vai a pé até um lugar livre e fica lá
+ * O canto de descanso, entre a casa e a praça. Quem está sem serviço vai a pé até um lugar livre e fica lá
  * até o serviço chegar; são cinco lugares, e quem não couber não é desenhado. É só o que se vê.
  */
-const MESA: Ponto = { x: 5.15, y: 5.45 };
-const SINUCA: Ponto = { x: 5.2, y: 3.3 };
 interface Lugar {
   readonly em: Ponto;
   readonly olha: Ponto;
@@ -51,23 +54,19 @@ interface Lugar {
   /** O que se vê ali sem ninguém. */
   readonly movel?: NomeDaFigura;
 }
-const noBanco = (dx: number, dy: number): Lugar => ({ em: { x: MESA.x + dx, y: MESA.y + dy }, olha: { x: -dx, y: -dy }, fazendo: 'cafe', movel: 'cenario/banquinho' });
-const naCadeira = (x: number, y: number): Lugar => ({ em: { x, y }, olha: { x: 0, y: 1 }, fazendo: 'balanco', movel: 'cenario/cadeiraBalanco' });
-export const LUGARES_DO_DESCANSO: readonly Lugar[] = [
-  noBanco(-0.62, 0),
-  noBanco(0.62, 0),
-  { em: { x: SINUCA.x - 1.05, y: SINUCA.y + 0.08 }, olha: { x: 1, y: 0 }, fazendo: 'sinuca' },
-  { em: { x: SINUCA.x + 1.05, y: SINUCA.y - 0.1 }, olha: { x: -1, y: 0 }, fazendo: 'parada' },
-  naCadeira(3.75, 4.05),
-];
-const MOVEIS_DO_DESCANSO: readonly { readonly nome: NomeDaFigura; readonly em: Ponto; readonly lugar?: number }[] = [
-  { nome: 'cenario/mesaCafe', em: MESA },
-  { nome: 'cenario/sinuca', em: SINUCA },
-  ...LUGARES_DO_DESCANSO.flatMap((l, lugar) => (l.movel ? [{ nome: l.movel, em: l.em, lugar }] : [])),
-];
+function lugaresDoDescanso({ mesa, sinuca, cadeira }: Arrumacao): readonly Lugar[] {
+  const noBanco = (dx: number): Lugar => ({ em: { x: mesa.x + dx, y: mesa.y }, olha: { x: -dx, y: 0 }, fazendo: 'cafe', movel: 'cenario/banquinho' });
+  return [
+    noBanco(-0.62),
+    noBanco(0.62),
+    { em: { x: sinuca.x - 1.05, y: sinuca.y + 0.08 }, olha: { x: 1, y: 0 }, fazendo: 'sinuca' },
+    { em: { x: sinuca.x + 1.05, y: sinuca.y - 0.1 }, olha: { x: -1, y: 0 }, fazendo: 'parada' },
+    { em: cadeira, olha: { x: 0, y: 1 }, fazendo: 'balanco', movel: 'cenario/cadeiraBalanco' },
+  ];
+}
 
-/** Onde espera quem acabou de chegar: na frente da casa, em fila. */
-const espera = (i: number): Ponto => naSede({ x: 4.7 + (i % 6) * 0.95, y: 7.9 - (Math.floor(i / 6) % 3) * 0.55 });
+/** Onde espera quem acabou de chegar: em fila de dois, no caminho que vai da estrada à praça. */
+const espera = (i: number): Ponto => naSede({ x: 8.15 + (i % 2) * 0.75, y: 8.4 - (Math.floor(i / 2) % 7) * 0.85 });
 
 export interface CenaDaGente {
   /** Relógio do desenho, em ms. */
@@ -106,11 +105,12 @@ interface Meta {
 }
 
 /** Aonde vai e o que faz. `null`: fica onde está. */
-function meta(a: Ajudante, i: number, tempo: number, fabricas: readonly Ponto[]): Meta {
+function meta(a: Ajudante, i: number, tempo: number, estado: Estado): Meta {
+  const fabricas = estado.industria?.fabricas ?? [];
   const olha = { x: 0, y: 1 };
   const chegada = (tempo - a.contratadoEm) / (SEGUNDOS_DE_CHEGADA * 1000);
   if (chegada < 1) {
-    // Vem pela estrada, entra pela porteira e para na frente da casa.
+    // Vem pela estrada, entra pela porteira e para no caminho da praça.
     const k = Math.max(0, chegada);
     const pontos = [naSede({ x: PORTEIRA.x + 9, y: 9.6 }), naSede({ x: PORTEIRA.x - 0.5, y: 9.6 }), espera(i)];
     const [de, ate, u] = k < 0.7 ? [pontos[0]!, pontos[1]!, k / 0.7] : [pontos[1]!, pontos[2]!, (k - 0.7) / 0.3];
@@ -123,7 +123,7 @@ function meta(a: Ajudante, i: number, tempo: number, fabricas: readonly Ponto[])
     const onde = chave ? quadradoDoQuarto(chave, 0) : null;
     return { para: onde ? { x: onde.x + 0.6 + (i % 5) * 0.8, y: onde.y + 0.6 } : espera(i), fazendo: 'descansando', olha };
   }
-  if (tarefa.onde === 'galinheiro') return { para: naSede({ x: GALINHEIRO.x - 0.6, y: GALINHEIRO.y + 2.4 }), fazendo: 'galinhas', olha: { x: 0, y: -1 } };
+  if (tarefa.onde === 'galinheiro') return { para: naSede({ x: aqui.galinheiro.x - 0.6, y: aqui.galinheiro.y + 2.4 }), fazendo: 'galinhas', olha: { x: 0, y: -1 } };
   if (tarefa.onde === 'porteira') return { para: naSede({ x: VAGA.x - 1.2, y: VAGA.y - 0.7 }), fazendo: 'vender', olha: { x: 1, y: 0 } };
   if (tarefa.onde === 'fabrica') {
     const f = fabricas[(i + a.feito) % Math.max(1, fabricas.length)];
@@ -132,19 +132,25 @@ function meta(a: Ajudante, i: number, tempo: number, fabricas: readonly Ponto[])
   const parte = Math.min(0.999, Math.max(0, 1 - (a.terminaEm - tempo) / (SEGUNDOS_DA_TAREFA * 1000)));
   const casa = tarefa.casas[Math.floor(parte * tarefa.casas.length)] ?? 0;
   const q = quadradoDoQuarto(tarefa.onde, casa);
-  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao === 'trator' || a.funcao === 'fabrica' ? 'parada' : a.funcao, olha: { x: -1, y: 0 } };
+  return { para: { x: q.x + 0.82, y: q.y + 0.82 }, fazendo: a.funcao === 'trator' || a.funcao === 'fabrica' ? 'parada' : (servicoDeAgora(a, estado) as 'colher' | 'plantar' | 'limpar'), olha: { x: -1, y: 0 } };
 }
 
 export function montarGente(figuras: Figuras, calmo: () => boolean) {
   const areas = montarAreas();
+  const descanso = lugaresDoDescanso(aqui);
+  const moveisDoDescanso: readonly { readonly nome: NomeDaFigura; readonly em: Ponto; readonly lugar?: number }[] = [
+    { nome: 'cenario/mesaCafe', em: aqui.mesa },
+    { nome: 'cenario/sinuca', em: aqui.sinuca },
+    ...descanso.flatMap((l, lugar) => (l.movel ? [{ nome: l.movel, em: l.em, lugar }] : [])),
+  ];
   const bonecos: Boneco[] = [];
   const relogios = new Container();
-  const moveis: ({ corpo: Sprite; sombra: Sprite } | null)[] = MOVEIS_DO_DESCANSO.map(() => null);
+  const moveis: ({ corpo: Sprite; sombra: Sprite } | null)[] = moveisDoDescanso.map(() => null);
 
   /** Mesa, sinuca e assentos, desde o primeiro contratado. O assento ocupado já vem no desenho de quem senta. */
   function mobiliar(ha: boolean, cena: CenaDaGente, ocupados: ReadonlySet<number>): boolean {
     let mudou = false;
-    MOVEIS_DO_DESCANSO.forEach((m, i) => {
+    moveisDoDescanso.forEach((m, i) => {
       const em = naSede(m.em);
       const item = ha && !(m.lugar !== undefined && ocupados.has(m.lugar)) ? cena.lote(LOTE_DA_SEDE) : null;
       const peca = item && figuras.enfeite(m.nome);
@@ -226,15 +232,15 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
       const ocupados = new Set(bonecos.flatMap((b, i) => (folga[i] && b.lugar !== undefined ? [b.lugar] : [])));
       const sentados = new Set<number>();
       lista.forEach((a, i) => {
-        let { para, fazendo, olha } = meta(a, i, cena.tempo, estado.industria?.fabricas ?? []);
+        let { para, fazendo, olha } = meta(a, i, cena.tempo, estado);
         const chegando = fazendo === 'andando';
         const boneco = (bonecos[i] ??= { x: para.x, y: para.y, visto: cena.t, desenho: null });
         if (!folga[i]) boneco.lugar = undefined;
         else if (boneco.lugar === undefined) {
-          const livre = LUGARES_DO_DESCANSO.findIndex((_, n) => !ocupados.has(n));
+          const livre = descanso.findIndex((_, n) => !ocupados.has(n));
           if (livre >= 0) ocupados.add((boneco.lugar = livre));
         }
-        const lugar = boneco.lugar === undefined ? null : LUGARES_DO_DESCANSO[boneco.lugar]!;
+        const lugar = boneco.lugar === undefined ? null : descanso[boneco.lugar]!;
         const semLugar = folga[i] && !lugar;
         if (lugar) [para, fazendo, olha] = [naSede(lugar.em), lugar.fazendo, lugar.olha];
         // No trator ele vai desenhado junto com a máquina: aqui só o lugar, para o toque e o balão.
@@ -257,7 +263,7 @@ export function montarGente(figuras: Figuras, calmo: () => boolean) {
         const em = cena.naCamada(boneco);
         anel.position.set(em.x, em.y - 112);
         if (encher(figuras, anel, a.tarefa && cena.aVista(boneco) ? 1 - (a.terminaEm - cena.tempo) / (SEGUNDOS_DA_TAREFA * 1000) : null)) mudou = true;
-        const item = !semLugar && !dirige && cena.aVista(boneco) ? cena.lote(loteDoQuadrado({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
+        const item = !semLugar && !dirige && cena.aVista(boneco) ? cena.lote(loteDe({ x: Math.floor(boneco.x), y: Math.floor(boneco.y) })) : null;
         const pedido = { ms: cena.t + i * 137, sequencia, direcao: direcaoDoPasso(anda.x, anda.y) };
         // Chegou ao lugar: senta, joga ou balança. Até a folha chegar, fica de pé.
         const parado = lugar && sequencia !== 'andando' ? figuras.enfeite(ROUPAS_DO_DESCANSO[i % ROUPAS.length]!, pedido) : null;

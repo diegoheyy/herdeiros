@@ -1,3 +1,5 @@
+import type { ChaveQuarto } from './gente';
+import type { IdPredio, SituacaoDaSede } from './sede';
 import type { Acao } from './acoes';
 import type { AvisoDeBicho, IdLugar, SituacaoDosBichos } from './bichos';
 import type { NivelDaCasa, OQueACasaLibera } from './casa';
@@ -106,7 +108,8 @@ export interface Regras {
   /** O que dos bichos está parado agora, um aviso por lugar. */
   avisosDosBichos(estado: Estado): readonly AvisoDeBicho[];
   /** Se dá para pôr (ou mudar) para ali. No lugar, vale o quarto do quadrado; `colmeia` é a caixa que se muda. */
-  serveParaBicho(estado: Estado, o: IdLugar | 'colmeia', quadrado: EnderecoQuadrado, colmeia?: number): boolean;
+  /** `qual`: a caixa que muda de lugar, a posição em `bichos.mais` do que muda, ou 'outro' para um a mais. */
+  serveParaBicho(estado: Estado, o: IdLugar | 'colmeia', quadrado: EnderecoQuadrado, qual?: number | 'outro'): boolean;
   /** `null` no máximo ou sem esse ajudante. */
   precoDaVelocidade(estado: Estado, ajudante: number): number | null;
   /** Moedas guardadas para o salário: as compras só usam o que passa disso. */
@@ -126,6 +129,10 @@ export interface Regras {
   painelDoSetor(estado: Estado, setor: number, agora: TempoDeJogo): PainelDoSetor | null;
   /** O que a estrada desenhada faria, antes de confirmar. */
   previaDaEstrada(estado: Estado, alvos: readonly EnderecoQuadrado[]): PreviaDaEstrada;
+  /** Os quadrados de rua que não chegam na casa, e por isso não valem. */
+  ruasSoltas(estado: Estado): readonly string[];
+  /** O que sai ao limpar estes pedaços, e quanto volta. */
+  previaDaLimpeza(estado: Estado, quartos: readonly ChaveQuarto[]): { readonly plantas: number; readonly moedas: number };
   podeArvore(estado: Estado, canto: EnderecoQuadrado): boolean;
 
   /** `null` sem a Etapa 6 ou antes dos pedidos. */
@@ -136,6 +143,10 @@ export interface Regras {
   cadeias(estado: Estado): readonly Cadeia[];
   /** Se a fábrica cabe com o canto ali. A própria, ao mudar de lugar, não atrapalha. */
   podeFabrica(estado: Estado, fabrica: IdFabrica, canto: EnderecoQuadrado): boolean;
+
+  /** `null` antes dos pedidos. */
+  situacaoDaSede(estado: Estado): SituacaoDaSede | null;
+  podePredio(estado: Estado, predio: IdPredio, canto: EnderecoQuadrado): boolean;
 }
 
 export interface Resultado {

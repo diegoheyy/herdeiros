@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Estado } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, comProgresso, doisQuadros, expect, ondeEsta, test } from './apoio';
+import { abrir, comProgresso, doisQuadros, expect, naFazenda, naLoja, ondeEsta, test } from './apoio';
 
 // A fazenda de verdade, com o relógio do jogo parado: o que se vê não depende da máquina.
 const BRUTO = JSON.parse(readFileSync('testes/progressos/etapa-4.json', 'utf8')) as { salvoEm: number };
@@ -24,17 +24,20 @@ async function fazendaDele(page: Page): Promise<void> {
   const codigo = await paraCodigo(BRUTO as never);
   await page.evaluate((c) => window.herdeiros.salvamento.importar(c), codigo);
   await abrir(page);
+  // Nenhuma área nasce sozinha.
+  expect((await estado(page)).campo?.setores ?? []).toEqual([]);
+  // As áreas de quem já arrumou as suas.
+  await page.evaluate(() => window.herdeiros.jogo.executar({ tipo: 'arrumarSetores', em: Date.now() as never }));
 }
 
-async function abaCampo(page: Page): Promise<void> {
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="campo"]').click();
-}
-
-test('a fazenda dele vira setores, avisa quem está parado e resolve num toque', async ({ page }) => {
+test('a fazenda dele, arrumada, avisa quem está parado e resolve num toque', async ({ page }) => {
   await fazendaDele(page);
+  await page.evaluate(() => {
+    const { jogo } = window.herdeiros;
+    for (let n = 0; n < 2; n++) jogo.executar({ tipo: 'ajudanteNoSetor', em: Date.now() as never, setor: jogo.estado.gente!.ajudantes.find((a) => a.setor !== undefined)!.setor!, quem: 'equipe', muda: -1 });
+  });
   const antes = await estado(page);
-  expect(antes.campo!.setores.length).toBeGreaterThan(5);
+  expect(antes.campo!.setores.length).toBeGreaterThan(2);
   await expect(page.locator('#tutorial')).toBeHidden();
   await expect(page.locator('#sem-servico')).toContainText('2 ajudantes sem serviço');
   await foto(page, '1-abriu');
@@ -45,22 +48,20 @@ test('a fazenda dele vira setores, avisa quem está parado e resolve num toque',
 
 test('de longe os setores aparecem e o toque abre o painel com o gargalo', async ({ page }) => {
   await fazendaDele(page);
-  await abaCampo(page);
+  await naFazenda(page, 'areas');
   await foto(page, '2-aba-campo');
   await page.locator('[data-campo="longe"]').click();
   await foto(page, '3-de-longe');
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="campo"]').click();
+  await naFazenda(page, 'areas');
   await page.locator('[data-campo="setor-2"]').click();
   await expect(page.locator('#gargalo')).not.toBeEmpty();
   await foto(page, '4-setor');
 });
 
-test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do limite', async ({ page }) => {
+test('a estrada mostra o ganho antes de confirmar', async ({ page }) => {
   await fazendaDele(page);
-  await abaCampo(page);
+  await naLoja(page, 'plantas');
   await page.locator('[data-campo="estrada"]').click();
-  // O traçado por toques é testado abaixo; aqui a estrada grande vem pronta, coluna a coluna.
   // Um quadrado de um lote plantado, trazido para o meio de qualquer tela.
   await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 1, y: 0 }));
   await doisQuadros(page);
@@ -68,7 +69,11 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#ganho')).toContainText('1 quadrados');
   await page.locator('#cancelar-desenho').click();
+});
 
+test('o trator anda na estrada e os bichos passam do limite', async ({ page }) => {
+  await fazendaDele(page);
+  // A estrada grande vem pronta, coluna a coluna.
   const feito = await page.evaluate(() => {
     const { jogo } = window.herdeiros;
     const em = Date.now() as never;
@@ -86,11 +91,10 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
     // Vaca além do limite antigo: enche o curral até a regra recusar.
     for (let i = 0; i < 20 && !jogo.executar({ tipo: 'comprarBicho', em, bicho: 'vaca' }).some((x) => x.tipo === 'recusou'); i++);
     const situacao = window.herdeiros.regras.situacaoDoCampo(jogo.estado)!;
-    for (const s of jogo.estado.campo!.setores) {
-      if (jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 }).some((e) => e.tipo === 'recusou')) {
-        jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'colher', muda: -1 });
-        jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, funcao: 'trator', muda: 1 });
-      }
+    // Cultura rápida primeiro: na cana, meia hora passa sem nada para o trator fazer.
+    const rapida = (c: string) => Number(['alface', 'tomate', 'feijao', 'batata'].includes(c));
+    for (const s of [...jogo.estado.campo!.setores].sort((a, b) => rapida(b.cultura) - rapida(a.cultura))) {
+      jogo.executar({ tipo: 'ajudanteNoSetor', em, setor: s.id, quem: 'trator', muda: 1 });
       if (jogo.estado.gente!.ajudantes.some((a) => a.funcao === 'trator')) return { trator: s.id, temEstrada: situacao.temEstrada };
     }
     return { trator: 0, temEstrada: situacao.temEstrada };
@@ -109,14 +113,13 @@ test('a estrada mostra o ganho antes, o trator anda nela e os bichos passam do l
   if (await resumo.isVisible()) await resumo.click();
   await doisQuadros(page);
   await foto(page, '5-estrada');
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="bichos"]').click();
+  await naLoja(page, 'bichos');
   await foto(page, '6-bichos');
 });
 
 test('pintar um setor novo e plantar uma árvore com o dedo', async ({ page }) => {
   await fazendaDele(page);
-  await abaCampo(page);
+  await naFazenda(page, 'areas');
   await page.locator('[data-campo="novo-pomar"]').click();
   const p = await ondeEsta(page, 3, 3);
   await page.mouse.click(p.x, p.y);
@@ -126,13 +129,12 @@ test('pintar um setor novo e plantar uma árvore com o dedo', async ({ page }) =
   await foto(page, '7-pomar');
 });
 
-test('fazenda nova: a aba Campo só aparece quando há o que mandar, e com nove lotes há estrada, trator e curral maior', async ({ page }) => {
+test('fazenda nova: "Minha fazenda" só aparece quando há o que mandar, e com nove lotes há estrada, trator e curral maior', async ({ page }) => {
   test.setTimeout(150_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(BRUTO.salvoEm);
   await abrir(page);
-  await page.locator('#melhorar').click();
-  await expect(page.locator('[role="tab"][data-aba="campo"]')).toHaveCount(0);
+  await expect(page.locator('#fazenda')).toBeHidden();
   await comProgresso(page, { moedas: 1_000_000_000, casa: 3, quartos: [true, true, true, true] });
   const feito = await page.evaluate(() => {
     const { jogo } = window.herdeiros;
@@ -146,12 +148,11 @@ test('fazenda nova: a aba Campo só aparece quando há o que mandar, e com nove 
     const alvos = Array.from({ length: 24 }, (_, x) => ({ x, y: -1 })).concat(Array.from({ length: 12 }, (_, y) => ({ x: 18, y })));
     const semEstrada = recusou({ tipo: 'abrirEstrada', em, alvos });
     const semTrator = recusou({ tipo: 'comprarTrator', em });
-    const semMotorista = recusou({ tipo: 'ajudanteNoSetor', em, setor: jogo.estado.campo!.setores[0]!.id, funcao: 'trator', muda: 1 });
+    const semMotorista = recusou({ tipo: 'ajudanteNoSetor', em, setor: jogo.estado.campo!.setores[0]!.id, quem: 'trator', muda: 1 });
     return { lotes: Object.keys(jogo.estado.lotes).length, semEstrada, semTrator, semMotorista };
   });
   expect(feito).toEqual({ lotes: 9, semEstrada: false, semTrator: false, semMotorista: false });
-  await page.locator('#melhorar').click();
-  await page.locator('[role="tab"][data-aba="campo"]').click();
+  await naFazenda(page, 'areas');
   await foto(page, '8-nova');
 });
 
@@ -176,10 +177,12 @@ test.describe('aparelho que já tinha aberto o jogo', () => {
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Trocar a minha fazenda' }).click()]);
     await page.waitForFunction(() => window.herdeiros?.mundo.lotesDesenhados > 0);
     expect(Object.keys((await estado(page)).lotes).length).toBeGreaterThan(9);
-    // Só a novidade desta versão, que é nova para ela.
-    await expect(page.locator('#novidade')).toContainText('virou setores');
+    // Só o convite das lições, que são novas para ela, e uma de cada vez.
+    await expect(page.locator('#licao')).toContainText('a pausa serve para organizar');
+    await expect(page.locator('#novidade')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
-    await page.locator('#entendi').click();
+    await page.locator('#licao-depois').click();
+    await expect(page.locator('#licao')).toBeHidden();
     await expect(page.locator('#tutorial')).toBeHidden();
     await expect(page.locator('#recado')).toBeHidden();
     const guardadas = await page.evaluate(() => (localStorage.getItem('herdeiros.novidades') ?? '').split(','));

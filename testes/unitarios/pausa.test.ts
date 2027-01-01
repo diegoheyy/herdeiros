@@ -45,6 +45,26 @@ describe('pausa', () => {
     }
   });
 
+  it('organizar vale com o tempo parado, e quem foi mandado só começa ao continuar', () => {
+    const todas = criarRegras({ gerarLote, etapa2: true, etapa3: true, etapa4: true, etapa5: true, etapa6: true });
+    const aplica = (estado: Estado, ...acoes: Acao[]) => acoes.reduce((s, a) => todas.aplicar(s, a).estado, estado);
+    const em = COMECO + 1000;
+    const rica = { ...plantada(), casa: 3, moedas: 10_000_000, quartos: [true, true, true, true] } as Estado;
+    const parado = aplica(rica, { tipo: 'passarTempo', em }, { tipo: 'contratar', em }, { tipo: 'pausar', em });
+    const depois = em + 5 * HORA;
+    const arrumado = aplica(parado, { tipo: 'comprarLote', em: depois, lote: { x: -1, y: 0 } }, { tipo: 'criarSetor', em: depois, setor: 'horta', quartos: ['0,0:0'] }, { tipo: 'ajudanteNoSetor', em: depois, setor: 1, quem: 'equipe', muda: 1 });
+    expect(arrumado.lotes['-1,0']?.dono).toBe(true);
+    expect(arrumado.campo!.setores).toHaveLength(1);
+    expect(arrumado.relogio).toEqual(parado.relogio);
+    expect(arrumado.gente!.ajudantes[0]).toMatchObject({ funcao: 'colher', feito: 0 });
+    // Vender e colher continuam de fora.
+    expect(todas.aplicar(arrumado, { tipo: 'vender', em: depois }).eventos).toEqual([{ tipo: 'recusou', acao: 'vender', motivo: 'pausado' }]);
+    // As cinco horas paradas não rendem serviço nenhum: ele só chega e trabalha com o tempo andando.
+    const voltou = aplica(arrumado, { tipo: 'continuar', em: depois }, { tipo: 'passarTempo', em: depois + 1000 });
+    expect(voltou.gente!.ajudantes[0]!.feito).toBe(0);
+    expect(voltou.relogio.pausadoEm).toBeUndefined();
+  });
+
   it('continua em pausa depois de salvo e reaberto', () => {
     const e = faz(plantada(), { tipo: 'pausar', em: COMECO + 1000 });
     const reaberto = desempacotar(JSON.parse(JSON.stringify(empacotar(e, COMECO + 1000, FORMATO_ATUAL))), FORMATO_ATUAL);

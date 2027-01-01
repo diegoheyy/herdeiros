@@ -7,9 +7,11 @@ import {
   comLote,
   comoTempoDeJogo,
   eEstrada,
+  QUINTAL_PADRAO,
   loteDoQuadrado,
   loteGuardado,
   mesmoLugar,
+  noQuintalDaCasa,
   quartoDoQuadrado,
   sortear,
   tempoDeJogo,
@@ -22,6 +24,7 @@ import {
   type Galinha,
   type Galinheiro,
   type IdCultura,
+  type IdFuncao,
   type IdProduto,
   type MotivoDaRecusa,
   type Quadrado,
@@ -52,7 +55,9 @@ import { alimentarBichos, avisosDosBichos, bichosNovos, comMel, curtir, quartoSe
 import { executarBicho, quadradoServe } from './bichos-acoes';
 import { criarCrescimento } from './crescimento';
 import { SEMENTE_MAIS_BARATA, avancarGente, podeSemear, precoDaVelocidade, reservaCheia, reservado, situacaoDaGente } from './gente';
+import { tratoresParados } from './equipe';
 import { cotacao, fichaDaCultura } from './ficha';
+import { guardadoAgora } from './guardado';
 import { comBonus, precoComum, precoDeHoje, valorDaVenda, vendasDepois } from './mercado';
 import { comExperiencia, culturasLiberadas, ofertaDeLicenca, situacaoDoNivel } from './niveis';
 import { cabeNoPaiol, estoque, guardarNoPaiol, pegarDoPaiol, precoDoPaiol, semOsItens, situacaoDoPaiol, somar } from './paiol';
@@ -70,13 +75,18 @@ import {
   temOLote,
   temTodosOsQuartos,
 } from './precos';
+import { painelDoSetor } from './painel-do-setor';
+import { podeEmPausa } from './pausa';
+import { comTotais, type Producao } from './totais';
+import { executarSede, podePredio, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
 import { levarRelogio } from './relogio';
+import { executarSetores, previaDaLimpeza } from './setores';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
-import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, painelDoSetor, quartoDe, sobraDaEstrada } from './campo';
+import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
 import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } from './industria';
 import { executarIndustria, podeFabrica } from './industria-acoes';
-import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLivres } from './campo-acoes';
+import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo } from './campo-acoes';
 
 /**
  * REGRAS E ECONOMIA. O contrato está em `src/contratos/regras.ts` e os números em `src/dados/`.
@@ -93,6 +103,9 @@ import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo, tratoresLi
  * | `mercado.ts` | preço que varia e procura do dia (Etapa 2) |
  * | `niveis.ts` | experiência, níveis e licenças (Etapa 2) |
  * | `industria.ts` | fábricas, fama e onde cada cadeia trava (Etapa 6) |
+ * | `sede.ts` | prédios da casa que mudam de lugar |
+ * | `totais.ts` | o que já se produziu e vendeu |
+ * | `pausa.ts` | o que se pode fazer com o tempo parado |
  * | `relogio.ts` | jogo fechado e relógio do aparelho mudado |
  */
 export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = false, etapa4 = false, etapa5 = false, etapa6 = false }) => {
@@ -166,7 +179,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { negocio } = estado;
         if (!etapa2 || !negocio) return recusar('pedidoIndisponivel');
         const custo = precoDoPaiol(negocio);
-        if (custo === null) return recusar('paiolNoMaximo');
         if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const nivel = negocio.nivelDoPaiol + 1;
         eventos.push({ tipo: 'melhorouPaiol', nivel, custo });
@@ -230,7 +242,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'criarSetor':
       case 'mudarSetor':
       case 'ajudanteNoSetor':
-      case 'escolherNoSetor':
       case 'abrirEstrada':
       case 'tirarEstrada':
       case 'plantarArvore':
@@ -252,6 +263,18 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'reservarFabrica':
       case 'porMarca':
         return etapa6 ? executarIndustria(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'juntarSetores':
+      case 'apagarSetores':
+      case 'arrumarSetores':
+      case 'mandarParaSetor':
+      case 'pararTodos':
+      case 'repartirPessoas':
+      case 'arrancarPlantas':
+        return etapa5 ? executarSetores(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
+
+      case 'mudarPredio':
+        return etapa5 ? executarSede(estado, acao, eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'comprarLote': {
         const custo = precoDoLote(estado, acao.lote);
@@ -332,16 +355,17 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'darFuncao': {
         const { funcao, cultura, vendeAcimaDe } = acao;
         if (cultura && !culturasLiberadas(estado).includes(cultura)) return recusar('culturaNaoLiberada');
-        if (funcao === 'trator' && estado.gente?.ajudantes[acao.ajudante]?.funcao !== 'trator' && tratoresLivres(estado) <= 0) return recusar('semTratorLivre');
+        const [parado] = funcao === 'trator' ? tratoresParados(estado) : [];
+        if (funcao === 'trator' && estado.gente?.ajudantes[acao.ajudante]?.funcao !== 'trator' && parado === undefined) return recusar('semTratorLivre');
         return comAjudante(estado, acao, (a) =>
           a.funcao === funcao && (!cultura || a.cultura === cultura) && (vendeAcimaDe === undefined || a.vendeAcimaDe === vendeAcimaDe)
             ? a
-            : { ...a, funcao, cultura: cultura ?? a.cultura, vendeAcimaDe: vendeAcimaDe ?? a.vendeAcimaDe },
+            : { ...doServico(a, funcao, parado), funcao, cultura: cultura ?? a.cultura, vendeAcimaDe: vendeAcimaDe ?? a.vendeAcimaDe },
         );
       }
 
       case 'pintarArea':
-        return comAjudante(estado, acao, ({ setor: _, ...a }) => ({ ...a, area: [...new Set(acao.area)] }));
+        return comAjudante(estado, acao, ({ setor: _, ...a }) => ({ ...a, area: [...new Set(acao.area)].filter((q) => !QUINTAL_PADRAO.includes(q)) }));
 
       case 'melhorarAjudante': {
         const custo = precoDaVelocidade(estado, acao.ajudante);
@@ -452,26 +476,36 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         galinheiro: { arrumado: false, galinhas: [], ovosGuardados: 0 },
         viagem: null,
         lotes: { [chaveDoLote(primeiro)]: primeiro },
+        sede: { quintal: [], predios: {} },
+        totais: { desde: em, produzido: {}, vendido: {}, recebido: 0 },
       };
     },
 
     aplicar(estado, acao) {
       const eventos: Evento[] = [];
-      // Em pausa o relógio não anda e nada acontece. O tempo parado some no ajuste ao continuar: não
+      // Em pausa o relógio não anda, e só se organiza (`pausa.ts`). O tempo parado some no ajuste ao continuar: não
       // conta nem para as horas de jogo fechado, e mexer no relógio do aparelho não rende nada.
       const parou = estado.relogio.pausadoEm;
       if (parou !== undefined) {
         if (acao.tipo === 'continuar') return { estado: { ...estado, relogio: { ultimaHora: acao.em, ajuste: parou - acao.em } }, eventos };
-        if (acao.tipo !== 'passarTempo' && acao.tipo !== 'pausar') eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
-        return { estado, eventos };
+        if (acao.tipo === 'passarTempo' || acao.tipo === 'pausar') return { estado, eventos };
+        if (!podeEmPausa(acao.tipo)) {
+          eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: 'pausado' });
+          return { estado, eventos };
+        }
+        // Organizar vale na hora; ajudante, bicho e fábrica só começam quando o tempo voltar.
+        const arrumado = executar(etapa5 ? comCampo(estado) : estado, acao, eventos);
+        return { estado: arrumado, eventos };
       }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
       const agora = tempoDeJogo(noHorario.relogio, acao.em);
+      const producao: Producao = {};
       // Primeiro os ajudantes fazem o que terminou até agora; o gesto vem depois.
-      const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos) : noHorario;
+      const trabalhado = etapa3 || etapa4 ? avancarGente(noHorario, agora, eventos, producao) : noHorario;
+      const doGesto = eventos.length;
       const comMoeda = comCarretaDeVolta(comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos), agora, duracaoDaViagem(estado), eventos);
       const depois = comFabricasTrabalhando(comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos), agora, eventos);
-      const fim = comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos);
+      const fim = comTotais(comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos), producao, eventos, doGesto);
       // Pausa depois de tudo o que já venceu até agora.
       return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
@@ -492,15 +526,15 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     ofertaDeLicenca: oferta,
     situacaoDosBichos: (estado, agora) => (etapa4 ? situacaoDosBichos(estado, agora) : null),
     avisosDosBichos: (estado) => (etapa4 ? avisosDosBichos(estado) : []),
-    serveParaBicho(estado, o, quadrado, colmeia) {
+    serveParaBicho(estado, o, quadrado, qual) {
       if (o === 'colmeia') {
-        const atual = colmeia === undefined ? undefined : estado.bichos?.colmeias[colmeia];
+        const atual = typeof qual === 'number' ? estado.bichos?.colmeias[qual] : undefined;
         return (atual?.x === quadrado.x && atual.y === quadrado.y) || quadradoServe(estado, quadrado);
       }
       const lote = loteDoQuadrado(quadrado);
       const [x, y] = [quadrado.x - lote.x * 12, quadrado.y - lote.y * 12];
       const quarto = `${lote.x},${lote.y}:${(x < 6 ? 0 : 1) + (y < 6 ? 0 : 2)}` as `${number},${number}:${0 | 1 | 2 | 3}`;
-      return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q));
+      return quartoServe(estado, quarto, o, (q) => eDoJogador(estado, q), qual);
     },
     viagemVoltaEm: (estado) => estado.viagem && voltaEm(estado.viagem, duracaoDaViagem(estado)),
     carretaVoltaEm: (estado) => (estado.campo?.viagemDaCarreta ? voltaEm(estado.campo.viagemDaCarreta, duracaoDaCarreta(duracaoDaViagem(estado), estado.campo.carreta!)) : null),
@@ -523,14 +557,25 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     situacaoDoCampo: (estado) => (etapa5 ? situacaoDoCampo(estado) : null),
     painelDoSetor: (estado, setor, agora) => painelDoSetor(estado, setor, agora, (cultura, plantadaEm, regadaEm) => crescimento.prontaEm({ cultura, plantadaEm: comoTempoDeJogo(plantadaEm), regadaEm: regadaEm === null ? null : comoTempoDeJogo(regadaEm) })),
     previaDaEstrada,
+    previaDaLimpeza,
+    ruasSoltas: (estado) => ruasSoltas(estado.campo?.estradas),
     podeArvore,
     situacaoDaIndustria: (estado) => (etapa6 ? situacaoDaIndustria(estado) : null),
     receitasDe: (fabrica) => DADOS_DAS_FABRICAS[fabrica].receitas,
     fichaDaReceita,
     cadeias: (estado) => (etapa6 && estado.negocio ? cadeias(estado) : []),
     podeFabrica,
+    situacaoDaSede: (estado) => (etapa5 ? situacaoDaSede(estado) : null),
+    podePredio,
   };
 };
+
+/** Quem vai para os bichos, as vendas ou as fábricas deixa a área; quem deixa de dirigir larga o trator. */
+function doServico({ setor, trator, ...a }: Ajudante, funcao: IdFuncao, parado: number | undefined): Ajudante {
+  const daTerra = funcao !== 'galinhas' && funcao !== 'vender' && funcao !== 'fabrica';
+  const dele = funcao === 'trator' ? (trator ?? parado) : undefined;
+  return { ...a, ...(daTerra && setor !== undefined && { setor }), ...(dele !== undefined && { trator: dele }) };
+}
 
 function comAduboPronto(estado: Estado, agora: number): Estado {
   if (!estado.bichos) return estado;
@@ -543,7 +588,7 @@ function comBichosComendo(estado: Estado, agora: TempoDeJogo, eventos: Evento[])
   const { bichos, negocio } = estado;
   if (!bichos || !negocio) return estado;
   const paiol: Record<string, number> = { ...negocio.paiol };
-  const depois = alimentarBichos(bichos, paiol, agora, (bicho, numero, comida) => eventos.push({ tipo: 'bichoComeu', bicho, numero, comida }));
+  const depois = alimentarBichos(bichos, paiol, agora, guardadoAgora(estado, agora).pedidos, (bicho, numero, comida) => eventos.push({ tipo: 'bichoComeu', bicho, numero, comida }));
   return depois === bichos ? estado : { ...estado, bichos: depois, negocio: { ...negocio, paiol } };
 }
 
@@ -552,7 +597,7 @@ function comFabricasTrabalhando(estado: Estado, agora: TempoDeJogo, eventos: Eve
   const { industria, negocio } = estado;
   if (!industria?.fabricas.length || !negocio) return estado;
   const paiol: Record<string, number> = { ...negocio.paiol };
-  const depois = trabalharNasFabricas(industria, paiol, cabeNoPaiol(negocio), agora, (fabrica, receita, quantidade) => eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade }));
+  const depois = trabalharNasFabricas(industria, paiol, cabeNoPaiol(negocio), agora, guardadoAgora(estado, agora).pedidos, (fabrica, receita, quantidade) => eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade }));
   return depois === industria ? estado : { ...estado, industria: depois, negocio: { ...negocio, paiol } };
 }
 
@@ -617,7 +662,8 @@ function trabalhar(
 
   for (const alvo of acao.alvos) {
     const quadrado = rascunho.ler(alvo);
-    if (!quadrado) continue;
+    // No quintal da casa não se trabalha, mas a fruta da árvore que já estava lá se colhe.
+    if (!quadrado && !(noQuintalDaCasa(alvo) && arvores && arvoreEm(arvores, alvo) >= 0)) continue;
     emTerraDoJogador = true;
     if (fora.has(`${alvo.x},${alvo.y}`)) {
       const n = acao.tipo === 'colher' && arvores ? arvoreEm(arvores, alvo) : -1;
@@ -633,19 +679,21 @@ function trabalhar(
       eventos.push({ tipo: 'colheuFruta', arvore: arvore.tipo, onde: { x: arvore.x, y: arvore.y }, quantidade });
       continue;
     }
+    if (!quadrado) continue;
     const motivo = noQuadrado(rascunho, quadrado, alvo, acao, faseDaPlanta, agora, cabe, bolsa, eventos, ligada.bonus.get(quartoDe(alvo)) ?? 0);
     recusa ??= motivo;
   }
 
   // Mão grande na beirada pega um pedaço do vizinho: só reclama se NADA do que tocou é do jogador.
-  // Na sede não há o que comprar, então também não reclama.
+  // No quintal da casa não há o que comprar, então também não reclama.
   // Na estrada também não: ela não é de ninguém.
-  if (!emTerraDoJogador && acao.alvos.some((a) => !eEstrada(a) && !mesmoLugar(loteDoQuadrado(a), LOTE_DA_SEDE))) {
+  if (!emTerraDoJogador && acao.alvos.some((a) => !eEstrada(a) && !noQuintalDaCasa(a))) {
     recusa = acao.alvos.some((a) => quartoDoQuadrado(a) !== null) ? 'quartoDeOutro' : 'loteDeOutro';
   }
   if (recusa) eventos.push({ tipo: 'recusou', acao: acao.tipo, motivo: recusa });
   const trabalhado = rascunho.pronto();
-  const pronto = arvores === estado.campo?.arvores ? trabalhado : { ...trabalhado, campo: { ...estado.campo!, arvores: arvores! } };
+  // Só fruta não muda quadrado nenhum, e o rascunho devolveria o cesto de antes.
+  const pronto = arvores === estado.campo?.arvores ? trabalhado : { ...trabalhado, cesto: rascunho.cesto, campo: { ...estado.campo!, arvores: arvores! } };
   const { bichos } = pronto;
   if (!bichos || (bolsa.adubo === bichos.adubo && !bolsa.mel)) return pronto;
   return { ...pronto, bichos: comMel({ ...bichos, adubo: bolsa.adubo }, bolsa.mel) };

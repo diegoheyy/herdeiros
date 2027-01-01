@@ -19,6 +19,8 @@ export * from './planta';
 export * from './quarto';
 export * from './regras';
 export * from './salvamento';
+export * from './sede';
+export * from './totais';
 export * from './sorteio';
 export * from './telas';
 export * from './tempo';

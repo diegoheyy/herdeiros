@@ -9,6 +9,7 @@ import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, IdFeito, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
+import type { IdPredio } from './sede';
 import type { TempoDeJogo } from './tempo';
 import type { IdTralha } from './tralha';
 
@@ -94,6 +95,11 @@ export type Evento =
   /** Uma fornada saiu há pouco e foi para o paiol. */
   | { readonly tipo: 'fabricou'; readonly fabrica: IdFabrica; readonly receita: IdFeito; readonly quantidade: number }
   | { readonly tipo: 'mudouAMarca' }
+  /** Quantas pessoas mudaram de lugar, e quantos tratores saíram do pátio. */
+  | { readonly tipo: 'repartiu'; readonly mudaram: number; readonly tratores: number }
+  | { readonly tipo: 'arrumouSetores'; readonly antes: number }
+  | { readonly tipo: 'arrancouPlantas'; readonly plantas: number; readonly moedas: number }
+  | { readonly tipo: 'mudouPredio'; readonly predio: IdPredio }
   | { readonly tipo: 'ganhouFama'; readonly quanto: number }
   /** A ação esbarrou em algo que o jogador precisa saber. No máximo uma por ação. */
   | { readonly tipo: 'recusou'; readonly acao: TipoDeAcao; readonly motivo: MotivoDaRecusa };
@@ -147,6 +153,7 @@ export type MotivoDaRecusa =
   | 'semVeiculo'
   /** A estrada abre quando a fazenda cresce. */
   | 'faltaLote'
+  | 'semArea'
   | 'filaCheia'
   | 'semFabrica'
   | 'semNome';

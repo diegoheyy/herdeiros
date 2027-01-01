@@ -1,5 +1,6 @@
 import {
   LADO_DO_LOTE,
+  LADO_DO_PREDIO,
   LADO_DO_QUARTO,
   LUGAR_DO_BICHO,
   TODAS_AS_CULTURAS,
@@ -142,13 +143,13 @@ export function produzir(b: Bichos, t: number, avisar?: (bicho: IdCriacao, numer
 }
 
 /** A comida que sobra acima da reserva: primeiro a preferida de que há mais. */
-function comidaDe(qual: IdCriacao, paiol: Readonly<Record<string, number>>, reserva: number): IdCultura | null {
+function comidaDe(qual: IdCriacao, paiol: Readonly<Record<string, number>>, reserva: number, pedidos: Readonly<Record<string, number>>): IdCultura | null {
   const come = CRIACAO[qual].come;
   const melhor = (lista: readonly IdCultura[]) => {
     let achou: IdCultura | null = null;
     for (const c of lista) {
       const tem = paiol[c] ?? 0;
-      if (tem - reserva >= come && (achou === null || tem > paiol[achou]!)) achou = c;
+      if (tem - Math.max(reserva, pedidos[c] ?? 0) >= come && (achou === null || tem > paiol[achou]!)) achou = c;
     }
     return achou;
   };
@@ -164,6 +165,7 @@ export function alimentarBichos(
   b: Bichos,
   paiol: Record<string, number>,
   t: number,
+  pedidos: Readonly<Record<string, number>>,
   avisar?: (bicho: IdCriacao, numero: number, comida: IdCultura) => void,
 ): Bichos {
   let novo = b;
@@ -176,7 +178,7 @@ export function alimentarBichos(
     for (const bicho of lista) if (bicho.comeu !== null) vagas--;
     for (let numero = 0; numero < lista.length && vagas > 0; numero++) {
       if (novo[LISTA[qual]][numero]!.comeu !== null) continue;
-      const comida = comidaDe(qual, paiol, reserva);
+      const comida = comidaDe(qual, paiol, reserva, pedidos);
       if (!comida) break;
       paiol[comida]! -= come;
       if (!paiol[comida]) delete paiol[comida];
@@ -197,7 +199,7 @@ const precoDaCaixa = (n: number): number =>
 export const precoDaColmeia = (b: Bichos, semFim = false): number | null =>
   b.licencas.includes('abelha') && (semFim || b.colmeias.length < MAX_DE_COLMEIAS) ? precoDaCaixa(b.colmeias.length) : null;
 
-const precoDaCabeca = (qual: IdCriacao, n: number): number =>
+export const precoDaCabeca = (qual: IdCriacao, n: number): number =>
   n <= BICHOS_POR_LUGAR - 1
     ? preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, n - 1)
     : Math.round(preco(CRIACAO[qual].precoDoBicho, SUBIDA_DO_BICHO, BICHOS_POR_LUGAR - 2) * (n / (BICHOS_POR_LUGAR - 1)) ** POTENCIA.extra);
@@ -233,22 +235,33 @@ export function situacaoDosBichos({ bichos, campo }: Estado, agora: TempoDeJogo)
   };
 }
 
-/** Um quarto de um lote do jogador onde caiba um lugar de bicho: dele, sem planta, sem outro lugar ou caixa. */
-export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar, eDoJogador: (q: EnderecoQuadrado) => boolean): boolean {
+/**
+ * Um quarto de um lote do jogador onde caiba um lugar de bicho: dele, sem outro lugar, caixa, rua, árvore ou prédio.
+ * Planta sai, com a semente de volta. O que vai mudar de lugar não atrapalha a si mesmo: o primeiro, ou, com `qual`,
+ * o que está nessa posição de `bichos.mais`; 'outro' é um a mais, e aí todos contam.
+ */
+export function quartoServe(estado: Estado, quarto: ChaveQuarto, lugar: IdLugar, eDoJogador: (q: EnderecoQuadrado) => boolean, qual?: number | 'outro'): boolean {
   const { x, y } = abrirChave(quarto);
   const lote = estado.lotes[`${x},${y}`];
   if (!lote) return false;
   const b = estado.bichos;
-  const usados = ocupados(b && { ...b, lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) });
+  const usados = ocupados(
+    b && {
+      ...b,
+      ...(qual === undefined && { lugares: Object.fromEntries(Object.entries(b.lugares).filter(([l]) => l !== lugar)) }),
+      ...(typeof qual === 'number' && { mais: (b.mais ?? []).filter((_, i) => i !== qual) }),
+    },
+  );
   const fabricas = quadradosDasFabricas(estado.industria);
+  const predios = Object.values(estado.sede?.predios ?? {});
+  if (estado.sede?.quintal.includes(quarto)) return false; // o quintal é dos prédios
   for (let i = 0; i < LADO_DO_QUARTO * LADO_DO_QUARTO; i++) {
     const q = quadradoDoQuarto(quarto, i);
     if (fabricas.some((f) => f.x === q.x && f.y === q.y)) return false;
+    if (predios.some((p) => q.x >= p.x && q.x < p.x + LADO_DO_PREDIO && q.y >= p.y && q.y < p.y + LADO_DO_PREDIO)) return false;
     if (!eDoJogador(q) || usados.has(`${q.x},${q.y}`)) return false;
     const c = estado.campo;
     if (c && (c.estradas.includes(`${q.x},${q.y}`) || c.arvores.some((a) => q.x - a.x >= 0 && q.x - a.x <= 1 && q.y - a.y >= 0 && q.y - a.y <= 1))) return false;
-    const dentro = (((q.y % 12) + 12) % 12) * 12 + (((q.x % 12) + 12) % 12);
-    if (lote.quadrados[dentro]!.planta) return false;
   }
   return true;
 }

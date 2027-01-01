@@ -7,6 +7,7 @@ import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
 import type { IdCultura, IdFeito, IdProduto, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
+import type { IdPredio } from './sede';
 import type { HoraDoAparelho } from './tempo';
 
 /**
@@ -70,11 +71,11 @@ export type Acao =
   /** Etapa 4. */
   | (AcaoSimples<'comprarLicencaDeBicho'> & { readonly bicho: IdBicho })
   /** Põe o curral ou o chiqueiro num quarto, com o primeiro bicho; se já existe, muda de lugar de graça. */
-  | (AcaoSimples<'porLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto })
+  | (AcaoSimples<'porLugar'> & { readonly lugar: IdLugar; readonly quarto: ChaveQuarto; readonly outro?: number })
   /** Caixa de abelha nova; com `colmeia` (posição na lista), muda essa de lugar. */
   | (AcaoSimples<'porColmeia'> & { readonly quadrado: EnderecoQuadrado; readonly colmeia?: number })
   /** Vende o lugar e os bichos dele: devolve metade. */
-  | (AcaoSimples<'venderLugar'> & { readonly lugar: IdLugar })
+  | (AcaoSimples<'venderLugar'> & { readonly lugar: IdLugar; readonly outro?: number })
   | (AcaoSimples<'venderColmeia'> & { readonly colmeia: number })
   | (AcaoSimples<'comprarBicho'> & { readonly bicho: IdCriacao })
   | (AcaoSimples<'reservarRacao'> & { readonly bicho: IdCriacao; readonly reserva: number | null })
@@ -86,10 +87,11 @@ export type Acao =
   | (AcaoSimples<'criarSetor'> & { readonly setor: TipoDeSetor; readonly quartos: readonly ChaveQuarto[]; readonly cultura?: IdCultura })
   /** Troca os quartos ou o resto do setor. Sem quartos, ele acaba e quem estava nele fica sem serviço. */
   | (AcaoSimples<'mudarSetor'> & { readonly setor: number; readonly quartos?: readonly ChaveQuarto[]; readonly nome?: string; readonly cor?: number; readonly cultura?: IdCultura })
-  /** Um a mais (`muda` 1) ou a menos (-1) nesta função do setor. */
-  | (AcaoSimples<'ajudanteNoSetor'> & { readonly setor: number; readonly funcao: IdFuncao; readonly muda: 1 | -1 })
-  /** O jogo escolhe quem faz o quê no setor, com os dele e os parados. */
-  | (AcaoSimples<'escolherNoSetor'> & { readonly setor: number })
+  /**
+   * Um a mais (`muda` 1) ou a menos (-1) na equipe da área, ou num trator dela. Sem `trator`, vai o melhor parado. Sem `ajudante`, o jogo escolhe: quem está
+   * parado, quem sobra em outra área e, para dirigir, alguém da própria área. Quem desce do trator volta para a equipe.
+   */
+  | (AcaoSimples<'ajudanteNoSetor'> & { readonly setor: number; readonly quem: 'equipe' | 'trator'; readonly muda: 1 | -1; readonly ajudante?: number; readonly trator?: number })
   | AcaoNosQuadrados<'abrirEstrada'>
   /** Devolve metade. */
   | AcaoNosQuadrados<'tirarEstrada'>
@@ -113,9 +115,25 @@ export type Acao =
   | (AcaoSimples<'tirarDaFila'> & { readonly fabrica: IdFabrica; readonly posicao: number })
   | (AcaoSimples<'reservarFabrica'> & { readonly fabrica: IdFabrica; readonly reserva: number | null })
   | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
+  /** `com` entra em `setor`, com o chão e as pessoas. Do mesmo tipo. */
+  | (AcaoSimples<'juntarSetores'> & { readonly setor: number; readonly com: number })
+  /** Sem `setores`, todas. Quem trabalhava nelas continua no mesmo chão. */
+  | (AcaoSimples<'apagarSetores'> & { readonly setores?: readonly number[] })
+  /** Refaz as hortas sem uma por cima da outra, e reparte as pessoas entre elas. */
+  | AcaoSimples<'arrumarSetores'>
+  /** Muda a pessoa de área, com o serviço que ela já fazia. */
+  | (AcaoSimples<'mandarParaSetor'> & { readonly ajudante: number; readonly setor: number })
+  /** Quem trabalha na terra (nesta área, ou em todas) larga o serviço. Bichos, vendas e fábricas seguem. */
+  | (AcaoSimples<'pararTodos'> & { readonly setor?: number })
+  /** Quem é das áreas e quem está sem serviço vai para onde faz mais falta, e os tratores parados também. Com `soParados`, os outros ficam onde estão. */
+  | (AcaoSimples<'repartirPessoas'> & { readonly soParados?: true })
+  /** Tira as plantas destes pedaços, com a semente de volta. A terra continua preparada. */
+  | (AcaoSimples<'arrancarPlantas'> & { readonly quartos: readonly ChaveQuarto[] })
+  /** De graça. `canto` nulo: volta para o lugar de nascença. */
+  | (AcaoSimples<'mudarPredio'> & { readonly predio: IdPredio; readonly canto: EnderecoQuadrado | null })
   /** Só acerta o relógio. Mandada ao abrir o jogo e ao voltar para ele. */
   | AcaoSimples<'passarTempo'>
-  /** Pausa: o relógio do jogo para. Em pausa, só `continuar` muda alguma coisa. */
+  /** Pausa: o relógio do jogo para. Em pausa dá para organizar (áreas, estradas, ajudantes, prédios, compras), e não para trabalhar na horta nem vender. */
   | AcaoSimples<'pausar'>
   | AcaoSimples<'continuar'>
   /** Nome vazio volta ao de nascença. */

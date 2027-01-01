@@ -58,22 +58,27 @@ test('zoom com dois dedos ou roda do mouse, preso no ponto tocado', async ({ pag
 
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(zoom, { timeout: 20_000 }).toBe(0.175);
+  await expect.poll(zoom, { timeout: 20_000 }).toBeLessThanOrEqual(0.04);
 });
 
-test('toque muda a fazenda, e ela continua lá depois de recarregar', async ({ page, hasTouch }) => {
+test('a ferramenta muda a fazenda, e ela continua lá depois de recarregar', async ({ page, hasTouch }) => {
   await abrir(page);
   const { x, y } = await ondeEsta(page, 5, 5);
   const tocarNoQuadrado = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const quadrado = () => page.evaluate(() => window.herdeiros.jogo.estado.lotes['0,0']!.quadrados[5 * 12 + 5]!);
 
-  await tocarNoQuadrado();
+  const com = async (ferramenta: string) => {
+    await page.locator(`[data-ferramenta=${ferramenta}]`).click();
+    if (ferramenta === 'semente') await page.locator('[data-cultura=alface]').click();
+    await tocarNoQuadrado();
+  };
+  await com('foice');
   await expect.poll(async () => (await quadrado()).chao).toBe('limpo');
-  await tocarNoQuadrado();
+  await com('enxada');
   await expect.poll(async () => (await quadrado()).chao).toBe('preparado');
   // Se o quadrado sorteado tinha tralha, a sucata já rendeu alguma coisa.
   const comPlantar = await page.evaluate(() => window.herdeiros.jogo.estado.moedas - window.herdeiros.regras.precoDaSemente('alface'));
-  await tocarNoQuadrado();
+  await com('semente');
   await expect.poll(async () => (await quadrado()).planta?.cultura).toBe('alface');
   await expect(page.locator('#numeros')).toContainText(`${comPlantar} moedas`);
 

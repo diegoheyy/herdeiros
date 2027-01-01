@@ -6,7 +6,7 @@ import { FORMATO_ATUAL, abrirProgresso, type OpcoesDoSalvamento } from '../../sr
 import { Banco } from '../../src/salvar/banco';
 import { desempacotar, type FormatoDeProgresso, type ProgressoBruto } from '../../src/salvar/formato';
 import { fazendaInteira, COMECO, fazendaJogada, partida, regras } from './apoio';
-import { FORMATO_V10_DE_MENTIRA } from './versao-de-mentira';
+import { FORMATO_V13_DE_MENTIRA } from './versao-de-mentira';
 
 let nome: string;
 let contador = 0;
@@ -159,28 +159,28 @@ describe('versões', () => {
     expect(deNovo.leitura?.convertidoDe).toBeNull();
     expect(deNovo.jogo.estado).toEqual(esperado);
     const depois = await Banco.abrir(FORMATO_ATUAL, nome);
-    expect(await depois.lerCopia('antes-da-versao-9')).toMatchObject({ versao: 1, cabecalho: antigo.cabecalho });
+    expect(await depois.lerCopia('antes-da-versao-12')).toMatchObject({ versao: 1, cabecalho: antigo.cabecalho });
   });
 
-  it('versão de hoje no aparelho abre na versão 10 de mentira, com cópia do original', async () => {
+  it('versão de hoje no aparelho abre na versão 13 de mentira, com cópia do original', async () => {
     const naHoje = await abrir();
     jogar(naHoje.jogo, partida(2000));
     await naHoje.salvamento.salvarAgora();
 
-    const naV9 = await abrir({ formato: FORMATO_V10_DE_MENTIRA });
-    expect(naV9.leitura?.convertidoDe).toBe(FORMATO_ATUAL.versao);
-    expect(naV9.jogo.estado).toEqual(naHoje.jogo.estado);
-    await naV9.salvamento.salvarAgora();
+    const naV13 = await abrir({ formato: FORMATO_V13_DE_MENTIRA });
+    expect(naV13.leitura?.convertidoDe).toBe(FORMATO_ATUAL.versao);
+    expect(naV13.jogo.estado).toEqual(naHoje.jogo.estado);
+    await naV13.salvamento.salvarAgora();
 
-    const deNovo = await abrir({ formato: FORMATO_V10_DE_MENTIRA });
+    const deNovo = await abrir({ formato: FORMATO_V13_DE_MENTIRA });
     expect(deNovo.leitura?.convertidoDe).toBeNull();
     expect(deNovo.jogo.estado).toEqual(naHoje.jogo.estado);
-    const banco = await Banco.abrir(FORMATO_V10_DE_MENTIRA, nome);
-    expect(await banco.lerCopia('antes-da-versao-10')).toMatchObject({ versao: FORMATO_ATUAL.versao });
+    const banco = await Banco.abrir(FORMATO_V13_DE_MENTIRA, nome);
+    expect(await banco.lerCopia('antes-da-versao-13')).toMatchObject({ versao: FORMATO_ATUAL.versao });
   });
 
   it('jogo antigo não abre nem apaga progresso de versão mais nova', async () => {
-    const nova = await abrir({ formato: FORMATO_V10_DE_MENTIRA });
+    const nova = await abrir({ formato: FORMATO_V13_DE_MENTIRA });
     jogar(nova.jogo, partida(100));
     await nova.salvamento.salvarAgora();
 
@@ -189,7 +189,7 @@ describe('versões', () => {
     expect(velha.salvamento.situacao).toBe('desligado');
     jogar(velha.jogo, partida(100, 2));
     await velha.salvamento.salvarAgora();
-    expect((await abrir({ formato: FORMATO_V10_DE_MENTIRA })).jogo.estado).toEqual(nova.jogo.estado);
+    expect((await abrir({ formato: FORMATO_V13_DE_MENTIRA })).jogo.estado).toEqual(nova.jogo.estado);
   });
 });
 

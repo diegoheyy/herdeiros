@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { LOTE_DA_SEDE, type Bichos } from '../../src/contratos';
-import { abrir, arrastar, comProgresso, doisQuadros, expect, ondeEsta, test } from './apoio';
+import { abrir, arrastar, comProgresso, doisQuadros, expect, naLoja, ondeEsta, test } from './apoio';
 
 // Passos curtos, nos quatro tamanhos: a fazenda já abre no ponto, sem esperar o tempo passar.
 test.use({ comNovidades: true });
@@ -57,22 +57,16 @@ async function tocarEm(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.click(p.x, p.y);
 }
 
-async function melhorar(page: Page, aba: 'licencas' | 'bichos'): Promise<void> {
-  if (!(await page.locator('#painel').isVisible())) await page.locator('#melhorar').click();
-  await page.locator(`[data-aba="${aba}"]`).click();
-}
-
 test('licença, curral posto com o dedo e ração: a vaca come, e tudo se desfaz', async ({ page }) => {
   await fazendaRica(page, { bichos: criacao({ licencas: ['abelha'] }), casa: 2 });
   await irPara(page, LOTE_DA_SEDE);
   await expect(page.locator('#novidade')).toContainText('bicho');
 
-  await melhorar(page, 'licencas');
+  await naLoja(page, 'fabricas');
   await page.getByRole('button', { name: /^Licença de vaca/ }).click();
   expect((await bichos(page))!.licencas).toContain('vaca');
-  // Já abre na aba Bichos, e as cinco abas cabem de lado.
+  // Já abre na Loja, em Bichos.
   await expect(page.locator('#painel')).toHaveAttribute('data-aba', 'bichos');
-  expect(await page.locator('.abas').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   expect(await page.locator('#painel').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   await foto(page, 'aba-bichos');
 
@@ -139,7 +133,7 @@ test('a caixa de abelha mostra o alcance e muda de lugar; o ajudante aduba', asy
   await page.evaluate(() => {
     for (const alvo of [{ x: 3, y: 3 }, { x: 5, y: 5 }]) window.herdeiros.jogo.executar({ tipo: 'limpar', em: Date.now() as never, alvos: [alvo] });
   });
-  await melhorar(page, 'bichos');
+  await naLoja(page, 'bichos');
   await page.getByRole('button', { name: /^Pôr caixa/ }).click();
   await tocarEm(page, 3, 3);
   await foto(page, 'alcance-da-abelha');
@@ -210,11 +204,11 @@ test('abelha sem flor e adubo parado também têm balão', async ({ page }) => {
   await fecharPainel(page);
 
   // A esterqueira fica na sede. O balão abre o Regador já com a escolha do adubo.
-  await irPara(page, { x: 0.42, y: -1.42 }); // a esterqueira no meio da tela
+  await irPara(page, { x: 0.917, y: -1.883 }); // a esterqueira no meio da tela
   await page.waitForTimeout(500);
   await foto(page, 'balao-adubo');
   await expect(async () => {
-    await tocarNoBalao(page, { x: 10, y: -11 }, { x: 32, y: 10 }, 130);
+    await tocarNoBalao(page, { x: 16, y: -17 }, { x: 38, y: 13 }, 130);
     await expect(page.locator('#regar-adubo')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 });

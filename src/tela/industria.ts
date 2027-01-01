@@ -15,6 +15,7 @@ import {
   type SituacaoDaFabrica,
 } from '../contratos';
 import { RESERVAS_DA_FABRICA } from '../dados';
+import type { LinhasSeparadas } from './bichos';
 import { botaoDePreco, linha, moldura, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
@@ -68,6 +69,8 @@ export function dizerDaFabrica({ motivo, falta, fabrica }: SituacaoDaFabrica): s
       return 'Parada: escolha o que fazer';
     case 'falta':
       return `Parada: falta ${falta ? minusculo(falta) : 'ingrediente'} no paiol`;
+    case 'guardado':
+      return `Esperando: ${falta ? minusculo(falta) : 'o ingrediente'} está guardado para um pedido`;
     case 'paiolCheio':
       return 'Parada: paiol cheio';
   }
@@ -82,12 +85,13 @@ export function selo(marca: Pick<Marca, 'cor' | 'desenho'>, classe = ''): HTMLEl
   return caixa;
 }
 
-// ---------------------------------------------------------------- aba "Fábricas"
-export function linhasDaIndustria(o: OpcoesDoPainel): HTMLElement[] {
+// ---------------------------------------------------------------- fábricas: as suas e as à venda
+export function linhasDaIndustria(o: OpcoesDoPainel): LinhasSeparadas {
   const s = o.regras.situacaoDaIndustria(o.estado);
-  if (!s || !o.estado.campo) return [];
-  if (!s.fabricas.length && Object.keys(o.estado.lotes).length < LOTES_PARA_A_ABA) return [];
   const linhas: HTMLElement[] = [];
+  const comprar: HTMLElement[] = [];
+  if (!s || !o.estado.campo) return { cuidar: linhas, comprar };
+  if (!s.fabricas.length && Object.keys(o.estado.lotes).length < LOTES_PARA_A_ABA) return { cuidar: linhas, comprar };
   if (s.fabricas.length) {
     const travadas = o.regras.cadeias(o.estado).filter((c) => c.trava !== null).length;
     linhas.push(linha('producao', 'Produção', travadas ? `Do campo ao pote: ${travadas} ${travadas === 1 ? 'parada' : 'paradas'}` : 'Do campo ao pote: tudo andando', botao('Ver', 'producao', () => o.industria.ver('producao'), true)));
@@ -102,13 +106,13 @@ export function linhasDaIndustria(o: OpcoesDoPainel): HTMLElement[] {
     linhas.push(uma);
   }
   for (const { tipo, preco, falta } of s.ofertas) {
-    linhas.push(
+    comprar.push(
       falta
         ? linha(tipo, NOME_DA_FABRICA[tipo], FAZ[tipo], el('span', { class: 'completo' }, `Precisa de ${minusculo(falta)}`))
         : linha(tipo, NOME_DA_FABRICA[tipo], FAZ[tipo], botaoDePreco(preco, `Pôr ${NOME_DA_FABRICA[tipo].toLowerCase()}`, o, () => o.industria.por(tipo))),
     );
   }
-  return linhas;
+  return { cuidar: linhas, comprar };
 }
 
 // ---------------------------------------------------------------- painel de uma fábrica
@@ -223,7 +227,7 @@ function travaDa(cadeia: Cadeia, o: OpcoesDoPainel): { texto: string; botao: HTM
   if (!fabrica) return { texto: `Falta ${minusculo(produto)}: plante ou guarde mais`, botao: botao('Ir', chave, () => o.industria.irAoCampo(produto), true) };
   const nome = NOME_DA_FABRICA[fabrica];
   if (motivo === 'semFabrica') return { texto: `Falta a fábrica: ${nome.toLowerCase()}`, botao: botao('Ver', chave, () => o.industria.aba(), true) };
-  const texto = { escolher: `${nome}: diga o que pode usar`, semFila: `${nome} sem nada na fila de ${minusculo(produto)}`, falta: `${nome}: falta ingrediente`, paiolCheio: 'Paiol cheio', pouco: `Falta ${minusculo(produto)}: faça mais`, naoProduz: '', andando: '' }[motivo];
+  const texto = { escolher: `${nome}: diga o que pode usar`, semFila: `${nome} sem nada na fila de ${minusculo(produto)}`, falta: `${nome}: falta ingrediente`, guardado: `${nome}: o ingrediente é de um pedido`, paiolCheio: 'Paiol cheio', pouco: `Falta ${minusculo(produto)}: faça mais`, naoProduz: '', andando: '' }[motivo];
   return { texto, botao: botao('Abrir', chave, () => o.industria.abrir(fabrica), true) };
 }
 

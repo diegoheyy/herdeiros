@@ -194,9 +194,22 @@ describe('quem já jogava', () => {
     expect(estado.lotes).toBe(antes.lotes);
     expect(estado.melhorias).toEqual(antes.melhorias);
     if (antes.casa < 3) return expect(estado.negocio).toBeUndefined();
-    expect(estado.negocio!.quadro).toHaveLength(3);
+    expect(estado.negocio!.quadro).toHaveLength(antes.negocio?.quadro.length ?? 3);
     const lotes = Object.values(antes.lotes).filter((l) => l.dono).length;
     if (lotes > 5) expect(regras.situacaoDoNivel(estado)!.nivel).toBeGreaterThan(1);
+  });
+
+  it('o paiol não tem nível máximo, e do 60 em diante o pedido para de crescer', () => {
+    const pedidoNoNivel = (nivelDoPaiol: number) => {
+      const e = com(aberta({ moedas: 10_000_000 }), { nivelDoPaiol });
+      expect(regras.aplicar(e, { tipo: 'melhorarPaiol', em: COMECO }).estado.negocio!.nivelDoPaiol).toBe(nivelDoPaiol + 1);
+      return regras.aplicar(e, { tipo: 'trocarPedido', vaga: 0, em: COMECO }).estado;
+    };
+    const noSessenta = pedidoNoNivel(60);
+    const noDuzentos = pedidoNoNivel(200);
+    expect(regras.situacaoDoPaiol(noDuzentos)!.cabe).toBeGreaterThan(regras.situacaoDoPaiol(noSessenta)!.cabe);
+    const depois = (e: Estado) => regras.aplicar(e, { tipo: 'passarTempo', em: COMECO + 600_000 }).estado.negocio!.quadro[0]!.pedido;
+    expect(depois(noDuzentos)).toEqual(depois(noSessenta));
   });
 
   it('quem está no máximo tem o que comprar além de terra', () => {

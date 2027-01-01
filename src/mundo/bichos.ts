@@ -9,6 +9,8 @@ import {
   sortear,
   type AvisoDeBicho,
   type Bicho,
+  type Bichos,
+  type ChaveQuarto,
   type EnderecoLote,
   type EnderecoQuadrado,
   type Estado,
@@ -19,8 +21,10 @@ import {
   type Ponto,
   type PreviaDeBicho,
   type TempoDeJogo,
+  PREDIOS,
+  type IdPredio,
 } from '../contratos';
-import { ALCANCE_DA_ABELHA } from '../dados';
+import { ALCANCE_DA_ABELHA, BICHOS_DESENHADOS, BICHOS_POR_LUGAR, VAGAS_POR_NIVEL_DO_LUGAR } from '../dados';
 import type { Efeitos } from './efeitos';
 import type { Figuras } from './figuras';
 import { mourao, sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
@@ -79,6 +83,35 @@ function ondeAnda(i: number, semente: number, ms: number, tempo: number, { comeu
   return { lugar: { x: de.x + (ate.x - de.x) * k, y: de.y + (ate.y - de.y) * k }, anda: { x: ate.x - de.x, y: ate.y - de.y }, sequencia: parte < 0.4 ? 'andando' : 'parada' };
 }
 
+/** Um curral ou chiqueiro no mapa: o primeiro tem a chave do nome; os outros, também a do quarto. */
+export interface LugarNoMapa {
+  readonly chave: string;
+  readonly quarto: ChaveQuarto;
+  /** Quais bichos, pela posição na lista, moram aqui. */
+  readonly moram: readonly number[];
+}
+
+/** Todos os lugares deste tipo. Os bichos se dividem: um para cada lugar, dando a volta enquanto houver vaga. */
+export function lugaresNoMapa({ lugares, mais, niveis, vacas, porcos }: Pick<Bichos, 'lugares' | 'mais' | 'niveis' | 'vacas' | 'porcos'>, lugar: IdLugar): LugarNoMapa[] {
+  const primeiro = lugares[lugar];
+  if (!primeiro) return [];
+  const todos = [
+    { chave: lugar as string, quarto: primeiro, nivel: niveis?.[lugar] ?? 0 },
+    ...(mais ?? []).filter((m) => m.lugar === lugar).map(({ quarto, nivel }) => ({ chave: `${lugar}@${quarto}`, quarto, nivel })),
+  ].map((l) => ({ ...l, vagas: BICHOS_POR_LUGAR + l.nivel * VAGAS_POR_NIVEL_DO_LUGAR, moram: [] as number[] }));
+  const quantos = (lugar === 'curral' ? vacas : porcos).length;
+  for (let i = 0, n = 0, cheios = 0; i < quantos && cheios < todos.length; n++) {
+    const l = todos[n % todos.length]!;
+    if (l.moram.length >= l.vagas) {
+      cheios++;
+      continue;
+    }
+    cheios = 0;
+    l.moram.push(i++);
+  }
+  return todos.map(({ chave, quarto, moram }) => ({ chave, quarto, moram }));
+}
+
 export interface CenaDosBichos {
   /** Relógio do desenho, em ms. */
   readonly t: number;
@@ -100,11 +133,16 @@ interface Desenho {
   principal: Sprite;
   cocho: Sprite | null;
   readonly bichos: { corpo: Sprite; sombra: Sprite }[];
+  /** Quantos moram ali, quando não cabem todos no desenho. */
+  conta?: Text;
 }
 
 const cantoDe = (q: EnderecoQuadrado, lote: EnderecoLote): Ponto => ({ x: q.x - lote.x * 12, y: q.y - lote.y * 12 });
 
-export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, parados: (estado: Estado) => readonly AvisoDeBicho[], esterqueira: Ponto) {
+const ePredio = (o: string): o is IdPredio => (PREDIOS as readonly string[]).includes(o);
+const desenhoDoPredio = (o: IdPredio): NomeDaFigura => (o === 'paiol' ? 'cenario/paiol1' : o === 'alojamento' ? 'cenario/alojamento' : 'cenario/esterqueira');
+
+export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => boolean, parados: (estado: Estado) => readonly AvisoDeBicho[], esterqueira: () => Ponto) {
   const desenhos = new Map<string, Desenho>();
   const chao = new Graphics();
   const fantasma = new Container();
@@ -176,11 +214,17 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     }
   }
 
-  function doLugar(estado: Estado, cena: CenaDosBichos, qual: DoLugar): boolean {
+  function dosLugares(estado: Estado, cena: CenaDosBichos, qual: DoLugar): boolean {
+    let mudou = false;
+    const todos = lugaresNoMapa(estado.bichos!, qual.lugar);
+    for (const l of todos) mudou = doLugar(estado, cena, qual, l) || mudou;
+    const vivos = new Set(todos.map((l) => l.chave));
+    for (const chave of [...desenhos.keys()]) if ((chave === qual.lugar || chave.startsWith(`${qual.lugar}@`)) && !vivos.has(chave)) mudou = tirar(chave) || mudou;
+    return mudou;
+  }
+
+  function doLugar(estado: Estado, cena: CenaDosBichos, qual: DoLugar, { chave, quarto, moram }: LugarNoMapa): boolean {
     const bichos = estado.bichos!;
-    const quarto = bichos.lugares[qual.lugar];
-    const chave = qual.lugar;
-    if (!quarto) return tirar(chave);
     const zero = quadradoDoQuarto(quarto, 0);
     const lote = loteDoQuadrado(zero);
     const item = cena.lote(lote);
@@ -202,7 +246,22 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       if (obras.delete(chave)) subir(d, d.pecas);
       mudou = true;
     }
-    const lista = bichos[qual.lista];
+    const daqui = moram.map((i) => bichos[qual.lista][i]!);
+    const lista = daqui.slice(0, BICHOS_DESENHADOS);
+    const sobram = daqui.length > lista.length ? `${daqui.length} ${qual.lista}` : '';
+    if ((d.conta?.text ?? '') !== sobram) {
+      d.conta?.destroy();
+      delete d.conta;
+      if (sobram) {
+        const conta = new Text({ text: sobram, style: { fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: 34, fontWeight: '700', fill: '#4a342a', stroke: { color: '#fbf5e8', width: 9, join: 'round' } } });
+        conta.anchor.set(0.5, 1);
+        const p = paraMundo(ABRIGO);
+        conta.position.set(p.x, p.y - 165);
+        conta.zIndex = LADO_DO_QUARTO * 2;
+        d.conta = d.casa.addChild(conta);
+      }
+      mudou = true;
+    }
     const cocho = figuras.enfeite(lista.some((b) => b.comeu !== null && cena.tempo - b.comeu < MASTIGA_MS) ? 'cenario/cochoCheio' : 'cenario/cocho');
     if (cocho && d.cocho && d.cocho.texture !== cocho.textura) {
       vestir(d.cocho, cocho);
@@ -232,7 +291,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       corpo.zIndex = lugar.x + lugar.y;
       vestir(sombra, peca.sombra ?? figuras.miudeza('vazio'));
       sombra.position.set(p.x, p.y);
-      if (novo && obras.delete(`${qual.lugar}:${i}`)) subir(d, [corpo]);
+      if (novo && obras.delete(`${qual.lugar}:${moram[i]}`)) subir(d, [corpo]);
     });
     return mudou;
   }
@@ -293,7 +352,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     for (const aviso of avisos) {
       const { o, quadrado } = aviso;
       const texto = dizer(aviso);
-      const em = o === 'esterqueira' ? esterqueira : o === 'colmeia' ? noQuadrado(quadrado) : noLugar(quadrado);
+      const em = o === 'esterqueira' ? esterqueira() : o === 'colmeia' ? noQuadrado(quadrado) : noLugar(quadrado);
       ondeDoBalao.push({ o, quadrado, em, texto, sobe: o === 'curral' || o === 'chiqueiro' ? 170 : 130, largo: texto.length * 17 + 36, alto: 56 });
     }
 
@@ -353,7 +412,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
 
   /** A prévia do que vai ser posto: o chão marcado, o desenho meio apagado e, na abelha, o alcance. */
   function mostrarPrevia(cena: CenaDosBichos): boolean {
-    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite(previa.o === 'colmeia' || previa.o === 'curral' || previa.o === 'chiqueiro' ? 'cenario/colmeia' : 'cenario/moinho')}` : '';
+    const chave = previa ? `${previa.o}:${previa.quadrado.x},${previa.quadrado.y}:${previa.serve}:${cena.ancora}:${!!figuras.enfeite(previa.o === 'colmeia' || previa.o === 'curral' || previa.o === 'chiqueiro' ? 'cenario/colmeia' : ePredio(previa.o) ? desenhoDoPredio(previa.o) : 'cenario/moinho')}` : '';
     if (chave === previaDesenhada) return false;
     previaDesenhada = chave;
     chao.clear();
@@ -368,7 +427,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       const n = ALCANCE_DA_ABELHA * 2 + 1;
       chao.poly(losango(cena, q.x - ALCANCE_DA_ABELHA, q.y - ALCANCE_DA_ABELHA, n, n)).fill({ color: 0xefc65f, alpha: 0.2 }).stroke({ color: 0xd9981c, width: 6 });
     }
-    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : o === 'chiqueiro' ? 'cenario/abrigoChiqueiro' : (`cenario/${o}` as const);
+    const nome = o === 'colmeia' ? 'cenario/colmeia' : o === 'curral' ? 'cenario/abrigoCurral' : o === 'chiqueiro' ? 'cenario/abrigoChiqueiro' : ePredio(o) ? desenhoDoPredio(o) : (`cenario/${o}` as const);
     const peca = figuras.enfeite(nome);
     if (peca) {
       const em = !eLugar ? { x: q.x + lado / 2, y: q.y + lado / 2 } : { x: q.x + ABRIGO.x, y: q.y + ABRIGO.y };
@@ -393,14 +452,14 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
         ondeDoBalao = [];
         return mudou;
       }
-      for (const qual of LUGARES) mudou = doLugar(estado, cena, qual) || mudou;
+      for (const qual of LUGARES) mudou = dosLugares(estado, cena, qual) || mudou;
       mudou = dasColmeias(estado, cena) || mudou;
       return avisar(estado, cena) || mudou;
     },
     previa(nova: PreviaDeBicho | null): void {
       previa = nova;
     },
-    /** `onde`: o lugar; para a caixa, `colmeia:x,y`; para um bicho novo, `curral:numero`. */
+    /** `onde`: a chave do lugar (`LugarNoMapa`); para a caixa, `colmeia:x,y`; para um bicho novo, `curral:numero`. */
     construir(onde: string): void {
       obras.add(onde);
     },
@@ -421,10 +480,10 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       }
       const q = { x: Math.floor(noChao.x), y: Math.floor(noChao.y) };
       for (const { lugar } of LUGARES) {
-        const quarto = b.lugares[lugar];
-        if (!quarto) continue;
-        const z = quadradoDoQuarto(quarto, 0);
-        if (q.x >= z.x && q.x < z.x + LADO_DO_QUARTO && q.y >= z.y && q.y < z.y + LADO_DO_QUARTO) return { o: lugar, quadrado: z };
+        for (const { quarto } of lugaresNoMapa(b, lugar)) {
+          const z = quadradoDoQuarto(quarto, 0);
+          if (q.x >= z.x && q.x < z.x + LADO_DO_QUARTO && q.y >= z.y && q.y < z.y + LADO_DO_QUARTO) return { o: lugar, quadrado: z };
+        }
       }
       const caixa = b.colmeias.find((c) => c.x === q.x && c.y === q.y);
       return caixa ? { o: 'colmeia', quadrado: caixa } : null;
@@ -432,7 +491,11 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
     /** A figura principal, para o contorno. */
     figura(o: Onde, quadrado: EnderecoQuadrado): Sprite | null {
       if (o === 'esterqueira') return null;
-      const d = desenhos.get(o === 'colmeia' ? `colmeia:${quadrado.x},${quadrado.y}` : o);
+      const noQuarto = (d: Desenho) => {
+        const z = quadradoDoQuarto(d.onde as ChaveQuarto, 0);
+        return z.x === quadrado.x && z.y === quadrado.y;
+      };
+      const d = o === 'colmeia' ? desenhos.get(`colmeia:${quadrado.x},${quadrado.y}`) : [...desenhos].find(([chave, d]) => (chave === o || chave.startsWith(`${o}@`)) && noQuarto(d))?.[1];
       return d && !d.casa.destroyed ? d.principal : null;
     },
     /** Os lugares com coisa esperando, para o contorno que chama. */

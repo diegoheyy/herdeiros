@@ -224,6 +224,9 @@ async function paraFotografar(page: Page) {
   if (page.viewportSize()!.width > 1280) await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // nada se mexe, nem as galinhas: dá para comparar as fotos
   await abrirInteira(page);
+  // Os canteiros e as árvores do quintal baixam com o jogo já aberto, e o mapa os põe em até meio segundo.
+  await page.waitForFunction(() => ['folha-10.webp', 'folha-15.webp'].every((f) => performance.getEntriesByType('resource').some((r) => r.name.includes(f) && (r as PerformanceResourceTiming).responseEnd > 0)));
+  await page.waitForTimeout(2000);
   // O relógio do jogo parado: o anel de quanto falta andaria entre uma foto e outra.
   await page.clock.setFixedTime(Date.now());
   await page.addStyleTag({ content: '#tela { display: none !important }' });
@@ -357,10 +360,10 @@ test('a um milhão de lotes, o toque acerta o quadrado que está debaixo do dedo
 test('25 lotes comprados e plantados: poucos desenhos por quadro', async ({ page, viewport }, info) => {
   await abrir(page, 'teste&fps');
   await montarFazenda(page, 5, 'milho');
-  await page.evaluate(() => window.herdeiros.mundo.irPara({ x: 2, y: 2 }));
   await page.mouse.move(viewport!.width / 2, viewport!.height / 2);
-  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 1000);
-  await expect.poll(async () => (await camera(page)).zoom, { timeout: 20_000 }).toBe(0.175); // a placa do GitHub é lenta
+  // A fazenda inteira na tela, com o mato em volta.
+  await page.evaluate(() => window.herdeiros.mundo.verDeLonge());
+  await doisQuadros(page);
   await page.locator('#medidor').click();
   await usar(page, 'cesto');
   // São sempre os mesmos lotes: poucos quadros já dão a conta, e a placa simulada demora em cada um.

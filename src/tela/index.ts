@@ -25,24 +25,28 @@ import { type IdMelhoria,
   type IdCultura,
   type IdFabrica,
   type IdFerramenta,
+  type IdFuncao,
   type Mudanca,
   type TempoDeJogo,
   type Toque,
 } from '../contratos';
+import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { tocarSom } from '../som';
 import { criarRenomeio } from './nome';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto } from './contas';
-import { criarDesenho, nomeDoSetor, ondeAjudar, semServico } from './campo';
+import { criarDesenho, mandaNoCampo, nomeDoSetor, semServico, type PedidoDeDesenho } from './campo';
+import { criarLicoes, type IdLicao } from './licoes';
 import { detalheDaSemente, fichaEmIcones } from './ficha';
-import { NOME_DO_LUGAR, criarColocacao, criarRegas, quartoDe, type Posta, type Posto } from './bichos';
+import { NOME_DO_LUGAR, NOME_DO_PREDIO, criarColocacao, criarRegas, ePredio, quartoDe, type Posta, type Posto } from './bichos';
 import { eFabrica } from './industria';
 import { criarApresentacoes, jaAdiantada } from './apresentar';
 import { marcaDoRelogio, nomeDoProduto } from './negocio';
+import { nomeDoGrupo, partesDaFazenda, type Parte } from './menus';
 import { DICAS, aprendidas, escolherDica, type AlvoDaDica, type Dica, type IdDica, type Momento } from './dicas';
 import { caber, el, escrever } from './elementos';
-import { icone } from './icones';
+import { icone, type NomeDoIcone } from './icones';
 import { guardar, lembrar } from './memoria';
 import { criarMenu } from './menu';
 import { NOME_DA_CULTURA, NOME_DA_FABRICA, NOME_DA_FERRAMENTA, RECUSAS, SITUACOES, USO_DA_FERRAMENTA, duracao, faltaParaComprar, moedas, numero } from './textos';
@@ -77,6 +81,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   let comAdubo = false;
   let regasAbertas = false;
   let assunto: Assunto | null = null;
+  /** Os painéis por onde se passou para chegar neste: o "Voltar" segue por eles. */
+  let antesDeste: Assunto[] = [];
+  let ultimaPessoa = 0;
 
   // ---------------------------------------------------------------- em cima
   const numeros = el('span', { id: 'numeros', class: 'so-leitor' });
@@ -95,7 +102,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   const faixaDaPausa = el(
     'div',
     { class: 'pausado papel', id: 'pausado', role: 'status' },
-    el('strong', {}, 'Jogo pausado'),
+    el('strong', {}, 'Pausado: organize com calma'),
     el('button', { type: 'button', class: 'forte', id: 'continuar', aoClicar: () => alternarPausa() }, 'Continuar'),
   );
 
@@ -127,6 +134,29 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   botoes.semente.append(etiqueta);
   const ferramentas = el('div', { class: 'ferramentas papel', id: 'ferramentas', role: 'toolbar', 'aria-label': 'Ferramentas' }, ...FERRAMENTAS.map((id) => botoes[id]));
 
+  /** Em pausa a mão não trabalha: no lugar das ferramentas ficam os botões de organizar. */
+  const deOrganizar = (id: string, desenho: NomeDoIcone, nome: string, aoClicar: () => void) =>
+    el('button', { type: 'button', class: 'ferramenta', id: `organizar-${id}`, aoClicar }, icone(desenho), el('span', { class: 'nome' }, nome));
+  const organizar = {
+    areas: deOrganizar('areas', 'setor', 'Áreas', () => abrirPainel(assunto?.tipo === 'areas' ? null : { tipo: 'areas' })),
+    estrada: deOrganizar('estrada', 'estrada', 'Estrada', () => desenharEstrada()),
+    gente: deOrganizar('gente', 'livre', 'Ajudantes', () => {
+      if (assunto?.tipo === 'ajudante') return abrirPainel(null);
+      // Direto na pessoa: a última em que se mexeu, ou alguém sem serviço. As outras estão na fileira de cima.
+      const [semNada] = semServico(jogo.estado);
+      const quem = semNada ?? (jogo.estado.gente?.ajudantes[ultimaPessoa] ? ultimaPessoa : 0);
+      assunto = null;
+      if (jogo.estado.gente?.ajudantes.length) return abrirPainel({ tipo: 'ajudante', ajudante: quem });
+      verGente();
+    }),
+    casa: deOrganizar('casa', 'casa', 'Prédios', () => abrirPainel(assunto?.tipo === 'predios' ? null : { tipo: 'predios' })),
+    longe: deOrganizar('longe', 'cheia', 'Ver tudo', () => {
+      if (assunto?.tipo !== 'areas') abrirPainel(null);
+      mundo.verDeLonge();
+    }),
+  };
+  const barraDeOrganizar = el('div', { class: 'ferramentas organizar papel', id: 'organizar', role: 'toolbar', 'aria-label': 'Organizar a fazenda' }, ...Object.values(organizar));
+
   const cartoes = TODAS_AS_CULTURAS.map((id) => {
     const dados = el('span', { class: 'ficha' });
     const botao = el(
@@ -143,7 +173,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   const regas = criarRegas({ jogo, regras, hora, aoEscolher: escolherRega });
 
-  const botaoMelhorar = el('button', { type: 'button', class: 'acao papel', id: 'melhorar', title: 'Melhorias (M)', aoClicar: () => abrirPainel(assunto?.tipo === 'melhorias' ? null : { tipo: 'melhorias' }) }, icone('melhorar'), el('span', {}, 'Melhorar'));
+  const botaoMelhorar = el('button', { type: 'button', class: 'acao menu-de-baixo papel', id: 'melhorar', title: 'Loja (M)', aoClicar: () => (assunto?.tipo === 'melhorias' ? abrirPainel(null) : abrirLoja(null)) }, icone('melhorar'), el('span', {}, 'Loja'));
+  const botaoFazenda = el('button', { type: 'button', class: 'acao menu-de-baixo papel', id: 'fazenda', title: 'Minha fazenda (F)', aoClicar: () => (daFazenda(assunto) ? abrirPainel(null) : abrirFazenda(parteDaVez)) }, icone('livre'), el('span', {}, 'Minha fazenda'));
   const ganhoDaVenda = el('b');
   const setaDaVenda = el('span', { class: 'seta-da-venda' });
   const nomeDaVenda = el('span', {}, 'Vender');
@@ -151,7 +182,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   // Só o traço curvo já se entende, mas a palavra ajuda quem nunca viu. Muda de lugar com o painel, e nunca some por causa dele.
   const botaoDesfazer = el('button', { type: 'button', class: 'acao desfazer papel sumido', id: 'desfazer', title: 'Desfazer (Ctrl+Z)', aoClicar: desfazer }, icone('desfazer'), el('span', {}, 'Desfazer'));
   const renomear = el('div', { class: 'renomear-lugar' });
-  const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoDesfazer, botaoVender);
+  const linha = el('div', { class: 'linha' }, botaoMelhorar, botaoFazenda, botaoDesfazer, botaoVender);
   const lugarDoPainel = el('div', { class: 'lugar-do-painel' });
 
   const camada = el(
@@ -159,7 +190,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     { class: 'tela', id: 'tela' },
     barra,
     el('div', { class: 'avisos' }, faixaDaPausa, recado, versaoNova),
-    el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas),
+    el('div', { class: 'baixo' }, lugarDoPainel, linha, sementes, regas.barra, ferramentas, barraDeOrganizar),
     renomear,
   );
   // O que acontece num botão é só do botão, mesmo que o mapa escute os gestos na raiz.
@@ -173,14 +204,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     (e) => {
       const alvo = e.target instanceof Element ? e.target : null;
       const lista = alvo?.closest('.rolagem');
-      const rola = alvo?.closest('dialog') || (lista && lista.scrollHeight > lista.clientHeight);
+      const tira = alvo?.closest('.tira');
+      const rola = alvo?.closest('dialog') || (tira && tira.scrollWidth > tira.clientWidth) || (lista && lista.scrollHeight > lista.clientHeight);
       if (e.cancelable && !rola) e.preventDefault();
     },
     { passive: false },
   );
   raiz.append(camada);
 
-  const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda, aoRever: () => rever() });
+  const menu = criarMenu({ camada, regras, salvamento, hora, aoAtualizar: () => void atualizar(), aoTrocarFazenda, aoRever: () => rever(), licoes: () => licoes.lista(), aoVerLicao: (id) => licoes.comecar(id as IdLicao) });
   const tutorial = criarTutorial({
     raiz,
     jogo,
@@ -206,7 +238,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     regador: botoes.regador,
     assunto: () => assunto?.tipo ?? null,
     sementesAbertas: () => sementesAbertas,
-    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || desenho.ativo || resumo.aberto || colocacao.ativa,
+    ocupada: () => menu.aberto || tutorial.ativo || pintura.ativa || desenho.ativo || resumo.aberto || colocacao.ativa || licoes.ativa,
   });
   camada.querySelector('.avisos')!.prepend(apresentacoes.cartao);
 
@@ -215,7 +247,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mundo,
     hora,
     lugar: camada.querySelector<HTMLElement>('.avisos')!,
-    aoMudarPintura: () => apresentacoes.conferir([]),
+    aoMudarPintura: aoMudarDesenho,
+    aoPintar: (ajudante) => abrirPainel({ tipo: 'ajudante', ajudante }),
   });
   const desenho = criarDesenho({
     jogo,
@@ -224,8 +257,9 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     hora,
     lugar: camada.querySelector<HTMLElement>('.avisos')!,
     fazer: (acao) => !fazer(acao).some((e) => e.tipo === 'recusou'),
-    aoMudar: () => apresentacoes.conferir([]),
+    aoMudar: aoMudarDesenho,
     aoCriarSetor: (id) => abrirPainel({ tipo: 'setor', setor: id }),
+    reorganizar,
   });
 
   /** O aviso de quem está parado sem serviço: fica na tela mesmo de longe, com o botão que resolve. */
@@ -240,30 +274,133 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   camada.querySelector('.avisos')!.append(avisoDeParado);
   function mostrarParados(): void {
     const quantos = jogo.estado.campo ? semServico(jogo.estado).length : 0;
-    avisoDeParado.hidden = !quantos || assunto !== null || resumo.aberto || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa;
+    avisoDeParado.hidden = !quantos || assunto !== null || resumo.aberto || desenho.ativo || pintura.ativa || colocacao.ativa || tutorial.ativo || apresentacoes.ativa || licoes.ativa;
     if (quantos) escrever(textoDoParado, quantos === 1 ? '1 ajudante sem serviço' : `${quantos} ajudantes sem serviço`);
   }
-  /** Põe cada parado onde mais faz falta; sem setor precisando, abre o painel dele para escolher. */
+  /** Contratar e alojamento, na Loja. */
+  function verGente(): void {
+    abrirLoja('gente');
+  }
+  /** Mudança grande: diz o que aconteceu, e o Desfazer fica à mão. */
+  function reorganizar(acao: Acao): void {
+    const antes = jogo.estado;
+    const doTrator = assunto?.tipo === 'trator';
+    const eventos = fazer(acao);
+    if (eventos.some((e) => e.tipo === 'recusou')) return;
+    const { campo, gente } = jogo.estado;
+    if (acao.tipo === 'arrancarPlantas') {
+      const e = eventos.find((v) => v.tipo === 'arrancouPlantas');
+      return responder(e ? `${numero(e.plantas)} plantas saíram, e voltaram ${moedas(e.moedas)}.` : 'Não havia planta ali.');
+    }
+    const parados = (e: typeof antes) => e.gente?.ajudantes.filter((a) => a.funcao === null).length ?? 0;
+    if (acao.tipo === 'pararTodos') return responder(`${numero(parados(jogo.estado) - parados(antes))} pessoas largaram o serviço. Bichos, vendas e fábricas seguem.`);
+    const repartiu = eventos.find((e) => e.tipo === 'repartiu');
+    if (repartiu) {
+      const { mudaram, tratores } = repartiu;
+      return responder(mudaram ? `${numero(mudaram)} ${mudaram === 1 ? 'pessoa mudou' : 'pessoas mudaram'} de lugar${tratores > 0 ? `, e ${numero(tratores)} ${tratores === 1 ? 'trator foi trabalhar' : 'tratores foram trabalhar'}` : ''}. Não gostou? Desfazer.` : 'Já está tudo bem repartido.');
+    }
+    if (acao.tipo === 'ajudanteNoSetor') {
+      // O trator saiu do pátio, e o painel dele fechou: segue no da área.
+      if (doTrator) abrirPainel({ tipo: 'setor', setor: acao.setor });
+      return contarQuemMudou(antes, acao);
+    }
+    if (acao.tipo === 'arrumarSetores') return responder(`De ${antes.campo?.setores.length ?? 0} para ${campo!.setores.length} áreas, com as pessoas repartidas. Não gostou? Desfazer.`);
+    if (acao.tipo === 'apagarSetores') {
+      if (acao.setores) abrirPainel({ tipo: 'areas' });
+      responder(`${acao.setores ? 'Área apagada.' : 'Áreas apagadas.'}${gente ? ' Quem trabalhava nelas continua no mesmo chão.' : ''}`);
+    }
+  }
+
+  /** O jogo escolheu a pessoa: diz quem foi e de onde veio, para não parecer que alguém sumiu. */
+  function contarQuemMudou(antes: typeof jogo.estado, { setor, quem, muda }: Extract<Acao, { tipo: 'ajudanteNoSetor' }>): void {
+    const areas = jogo.estado.campo!.setores;
+    const i = jogo.estado.gente!.ajudantes.findIndex((a, n) => a !== antes.gente?.ajudantes[n]);
+    const era = antes.gente?.ajudantes[i];
+    if (!era) return;
+    const nome = nomeDoAjudante(jogo.estado, i);
+    const aqui = nomeDoSetor(areas.find((s) => s.id === setor)!);
+    const veio = era.setor !== undefined && era.setor !== setor ? areas.find((s) => s.id === era.setor) : undefined;
+    if (muda < 0) return responder(quem === 'trator' ? `${nome} desceu do trator e ficou na equipe da ${aqui}.` : `${nome} saiu da ${aqui} e está sem serviço.`);
+    const deOnde = veio ? ` Veio da ${nomeDoSetor(veio)}.` : '';
+    if (quem === 'equipe') return responder(`${nome} entrou na equipe da ${aqui}.${deOnde}`);
+    responder(`${nome} vai dirigir o trator na ${aqui}.${deOnde}`);
+  }
+
+  /** Põe cada parado onde mais faz falta; sem área nenhuma, abre o painel dele para escolher. */
   function resolverParados(): void {
-    jogo.comecarGesto();
-    const postos: string[] = [];
-    for (const i of semServico(jogo.estado)) {
-      const onde = ondeAjudar(regras, jogo.estado, tempoDeJogo(jogo.estado.relogio, hora()));
-      if (!onde) break;
-      if (jogo.executar({ tipo: 'ajudanteNoSetor', em: hora(), setor: onde.setor, funcao: onde.funcao, muda: 1 }).some((e) => e.tipo === 'recusou')) break;
-      const setor = jogo.estado.campo!.setores.find((s) => s.id === onde.setor)!;
-      postos.push(`${nomeDoAjudante(jogo.estado, i)} foi ${onde.funcao === 'colher' ? 'colher' : 'plantar'} em ${nomeDoSetor(setor)}`);
+    if (jogo.estado.campo?.setores.some((s) => s.tipo !== 'pasto')) {
+      reorganizar({ tipo: 'repartirPessoas', em: hora(), soParados: true });
+      return mostrarParados();
     }
-    if (postos.length) responder(`${postos.join('. ')}.`);
-    else {
-      const [primeiro] = semServico(jogo.estado);
-      if (primeiro !== undefined) abrirPainel({ tipo: 'ajudante', ajudante: primeiro });
-    }
+    const [primeiro] = semServico(jogo.estado);
+    if (primeiro !== undefined) abrirPainel({ tipo: 'ajudante', ajudante: primeiro });
     mostrarParados();
   }
   const resumo = criarResumo(camada);
-  const colocacao = criarColocacao({ jogo, regras, mundo, hora, aoPor: porNoMapa, aoMudar: () => apresentacoes.conferir([]) });
+  const colocacao = criarColocacao({ jogo, regras, mundo, hora, aoPor: porNoMapa, aoMudar: aoMudarDesenho });
   camada.querySelector('.avisos')!.prepend(colocacao.cartao);
+
+  const licoes = criarLicoes({
+    raiz,
+    camada,
+    jogo,
+    regras,
+    mundo,
+    assunto: () => assunto,
+    desenhando: () => desenho.agora,
+    colocando: () => colocacao.ativa,
+    ocupada: () => menu.aberto || tutorial.ativo || resumo.aberto || apresentacoes.ativa || pintura.ativa,
+    limpar() {
+      largarDesenho();
+      sementesAbertas = regasAbertas = false;
+      if (ferramenta !== 'livre') usar('livre');
+      abrirPainel(null);
+    },
+  });
+  camada.querySelector('.avisos')!.prepend(licoes.cartao);
+
+  const desenhando = () => desenho.ativo || pintura.ativa || colocacao.ativa;
+  function largarDesenho(): void {
+    desenho.parar();
+    pintura.parar();
+    colocacao.parar();
+  }
+  /** Desenhar com tudo andando é bagunça: o tempo para enquanto se desenha, e volta sozinho no fim. */
+  let parouParaDesenhar = false;
+  function aoMudarDesenho(): void {
+    // Fora daqui: quem chama pode estar no meio de um aviso do jogo, e lá não se manda ação.
+    queueMicrotask(() => {
+      if (desenhando() && !emPausa()) {
+        parouParaDesenhar = true;
+        jogo.executar({ tipo: 'pausar', em: hora() });
+      } else if (!desenhando() && parouParaDesenhar) {
+        parouParaDesenhar = false;
+        if (emPausa()) jogo.executar({ tipo: 'continuar', em: hora() });
+      }
+      mostrarPausa();
+      apresentacoes.conferir([]);
+      licoes.conferir([]);
+      mostrarParados();
+    });
+  }
+  function desenharEstrada(): void {
+    const { campo, lotes } = jogo.estado;
+    if (campo && !campo.estradas.length && Object.keys(lotes).length < LOTES_PARA_A_ESTRADA) return avisar(RECUSAS.faltaLote);
+    comecarDesenho({ o: 'estrada' });
+  }
+  function comecarDesenho(pedido: PedidoDeDesenho): void {
+    comecarNoMapa();
+    desenho.comecar(pedido);
+  }
+  /** Guarda a ferramenta, fecha o que está aberto: o dedo agora é do mapa. */
+  function comecarNoMapa(): void {
+    abrirPainel(null);
+    sementesAbertas = false;
+    if (ferramenta !== 'livre') usar('livre');
+    mostrarEscolhas();
+    pintura.parar();
+    colocacao.parar();
+  }
 
   let depoisDaObra: ReturnType<typeof setTimeout> | undefined;
   function porFabrica(fabrica: IdFabrica, canto: EnderecoQuadrado): void {
@@ -284,19 +421,25 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (produto === 'leite' && bichos?.lugares.curral) return cuidar('curral');
     const setor = campo?.setores.find((s) => s.tipo === 'horta' && s.cultura === produto);
     if (setor) return abrirPainel({ tipo: 'setor', setor: setor.id });
-    abaDaVez = 'campo';
-    abrirPainel({ tipo: 'melhorias' });
-    avisar(`Nenhum setor planta ${nomeDoProduto(produto).toLowerCase()}. Abra um setor e troque a cultura.`);
+    abrirFazenda('areas');
+    avisar(`Nenhuma área planta ${nomeDoProduto(produto).toLowerCase()}. Abra uma área e troque a cultura.`);
   }
 
-  function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, colmeia?: number): void {
+  function porNoMapa(o: Posta, quadrado: EnderecoQuadrado, qual?: number | 'outro'): void {
     if (eFabrica(o)) return porFabrica(o, quadrado);
+    if (ePredio(o)) {
+      if (!fazer({ tipo: 'mudarPredio', em: hora(), predio: o, canto: quadrado }).some((e) => e.tipo === 'recusou')) responder(`${NOME_DO_PREDIO[o]} no lugar novo.`);
+      return;
+    }
     const atual = jogo.estado.bichos;
-    const mudou = o === 'colmeia' ? colmeia !== undefined : Boolean(atual?.lugares[o]);
+    const mudou = typeof qual === 'number' || (o !== 'colmeia' && qual === undefined && Boolean(atual?.lugares[o]));
+    const quarto = quartoDe(quadrado).chave;
     const eventos = fazer(
       o === 'colmeia'
-        ? { tipo: 'porColmeia', em: hora(), quadrado, ...(colmeia !== undefined && { colmeia }) }
-        : { tipo: 'porLugar', em: hora(), lugar: o, quarto: quartoDe(quadrado).chave },
+        ? { tipo: 'porColmeia', em: hora(), quadrado, ...(typeof qual === 'number' && { colmeia: qual }) }
+        : qual === 'outro'
+          ? { tipo: 'porOutroLugar', em: hora(), lugar: o, quarto }
+          : { tipo: 'porLugar', em: hora(), lugar: o, quarto, ...(qual !== undefined && { outro: qual }) },
     );
     if (eventos.some((e) => e.tipo === 'recusou')) return;
     responder(mudou ? 'Mudado de lugar.' : o === 'colmeia' ? 'A caixa de abelha está no lugar.' : `${NOME_DO_LUGAR[o]} pronto.`);
@@ -304,7 +447,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (!mudou && o !== 'colmeia') {
       clearTimeout(depoisDaObra);
       depoisDaObra = setTimeout(() => {
-        if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.bichos?.lugares[o]) cuidar(o);
+        if (!assunto && !colocacao.ativa && !menu.aberto && jogo.estado.bichos?.lugares[o]) cuidar(o, qual === 'outro' ? quadradoDoQuarto(quarto, 0) : undefined);
       }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : OBRA_DO_LUGAR_MS);
     }
   }
@@ -378,7 +521,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       recadoAte = 0;
       recado.hidden = true;
     }
-    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || desenho.ativo || colocacao.ativa || resumo.aberto) return esconderDica();
+    if (document.visibilityState !== 'visible' || menu.aberto || assunto || tutorial.ativo || apresentacoes.ativa || pintura.ativa || desenho.ativo || colocacao.ativa || resumo.aberto || licoes.ativa || emPausa()) return esconderDica();
     if (feitas.size >= DICAS.length) return;
 
     const cansadas = [...descanso].filter(([, d]) => d.vezes >= VEZES_DA_DICA || agora < d.voltaEm).map(([id]) => id);
@@ -541,7 +684,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   /** Com a sede fora da tela não se vê a caminhonete sair: o botão conta. Com ela à vista, basta olhar. */
   function mostrarCaminhonete(): void {
     const vazio = quantosParaVender() === 0;
-    const { naEstrada, aVista } = mundo.caminhonete;
+    const { aVista, ...caminhonete } = mundo.caminhonete;
+    const naEstrada = caminhonete.naEstrada && !carretaNoLugarDela();
     const conta = vazio && naEstrada && !aVista;
     botaoVender.classList.toggle('sumido', vazio && !conta);
     // Com o cesto cheio e ela fora, o botão também diz por que não vende.
@@ -652,17 +796,21 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (sementesAbertas) escrever(detalhe, detalheDe(cultura));
     regas.mostrar(regasAbertas && ferramenta === 'regador' && assunto === null, comAdubo);
     camada.classList.toggle('comprando', assunto !== null);
+    botaoFazenda.hidden = !partesDaFazenda(jogo.estado).length;
     apresentacoes.conferir([]); // abriu um painel: a mãozinha sai da frente
+    licoes.conferir([]);
   }
 
-  let realcado = false;
+  let realcado = '';
   /** Com o painel de um setor aberto, o mapa mostra qual é. */
   function realcarSetor(): void {
-    if (desenho.ativo) return void (realcado = false);
+    if (desenho.ativo) return void (realcado = '');
     const setor = assunto?.tipo === 'setor' ? jogo.estado.campo?.setores.find((s) => s.id === (assunto as { setor: number }).setor) : undefined;
-    if (!setor && !realcado) return;
-    realcado = Boolean(setor);
-    mundo.campo(setor ? { traco: null, estrada: [], setores: false, marcas: setor.quartos.map((q) => ({ quadrado: quadradoDoQuarto(q, 0), lado: LADO_DO_QUARTO, cor: 0xfbf5e8 })) } : null);
+    const todas = assunto?.tipo === 'areas';
+    const chave = setor ? setor.quartos.join() : todas ? 'todas' : '';
+    if (chave === realcado) return;
+    realcado = chave;
+    mundo.campo(todas ? { traco: null, estrada: [], setores: true, marcas: [] } : setor ? { traco: null, estrada: [], setores: false, marcas: setor.quartos.map((q) => ({ quadrado: quadradoDoQuarto(q, 0), lado: LADO_DO_QUARTO, cor: 0xfbf5e8 })) } : null);
   }
 
   /** O que o relógio muda no painel aberto. */
@@ -682,21 +830,33 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           abaDaVez = aba;
           mostrarPainel();
         },
+        aoTrocarMenu: (qual) => (qual === 'loja' ? abrirLoja(null) : abrirFazenda(parteDaVez)),
+        aoTrocarParte: abrirFazenda,
+        aoEscolherGente: (escolha) => {
+          tocarSom('botao');
+          assunto = { tipo: 'gente', ...escolha };
+          mostrarPainel();
+        },
+        aoMudarVarios: mudarVarios,
+        aoVerPaiol: () => abrirPainel({ tipo: 'paiol' }),
         campo: {
           fazer: (acao) => !fazer(acao).some((e) => e.tipo === 'recusou'),
           comprar: (acao, recado) => {
             if (!fazer(acao).some((e) => e.tipo === 'recusou')) responder(recado);
           },
-          desenhar: (pedido) => {
-            abrirPainel(null);
-            sementesAbertas = false;
-            if (ferramenta !== 'livre') usar('livre');
-            mostrarEscolhas();
-            pintura.parar();
-            colocacao.parar();
-            desenho.comecar(pedido);
+          desenhar: comecarDesenho,
+          reorganizar,
+          modoDoSetor: (id, modo) => {
+            tocarSom('botao');
+            assunto = { tipo: 'setor', setor: id, ...(modo && { modo }) };
+            mostrarPainel();
+          },
+          mudarPredio: (predio) => {
+            comecarNoMapa();
+            colocacao.comecar(predio);
           },
           abrirSetor: (id) => abrirPainel({ tipo: 'setor', setor: id }),
+          verMaquinas: () => abrirLoja('maquinas'),
           renomear: (inicial, salvar) => renomeio.abrirTexto(inicial, salvar),
           verDeLonge: () => {
             abrirPainel(null);
@@ -725,14 +885,13 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
           },
           abrir: (fabrica) => abrirFabrica(fabrica),
           ver: (qual) => abrirPainel({ tipo: qual }),
-          aba: () => {
-            abaDaVez = 'fabricas';
-            abrirPainel({ tipo: 'melhorias' });
-          },
+          aba: () => abrirLoja('fabricas'),
           irAoCampo,
           renomear: (inicial, letras, salvar) => renomeio.abrirTexto(inicial, salvar, letras),
         },
         aoFechar: () => abrirPainel(null),
+        aoVoltar: antesDeste.length ? voltar : undefined,
+        aoVerGente: verGente,
         aoComprarLote: (lote) => comprar({ tipo: 'comprarLote', em: hora(), lote }),
         aoComprarMelhoria: (melhoria) => comprar({ tipo: 'comprarMelhoria', em: hora(), melhoria }),
         aoComprarQuarto: (quarto) => comprar({ tipo: 'comprarQuarto', em: hora(), quarto }),
@@ -781,16 +940,16 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         },
         aoRecolher: () => recolherDosBichos(),
         aoCuidar: (posto, quadrado) => cuidar(posto, quadrado),
-        aoPor: (posto, colmeia) => {
+        aoPor: (posto, qual) => {
           abrirPainel(null);
           sementesAbertas = false;
           if (ferramenta !== 'livre') usar('livre');
           mostrarEscolhas();
-          colocacao.comecar(posto, colmeia);
+          colocacao.comecar(posto, qual);
         },
-        aoVenderLugar: (posto, colmeia) => {
+        aoVenderLugar: (posto, qual) => {
           abrirPainel(null);
-          fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: colmeia! } : { tipo: 'venderLugar', em: hora(), lugar: posto });
+          fazer(posto === 'colmeia' ? { tipo: 'venderColmeia', em: hora(), colmeia: qual! } : { tipo: 'venderLugar', em: hora(), lugar: posto, ...(qual !== undefined && { outro: qual }) });
           responder('Vendido pela metade. Toque em Desfazer se foi sem querer.');
         },
         aoRenomear: (ajudante) => renomeio.abrir(ajudante),
@@ -804,18 +963,36 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       });
     if (!painel) assunto = null;
     const velho = lugarDoPainel.firstElementChild;
+    const tiraVelha = velho?.querySelector<HTMLElement>('.tira');
+    const [qualTira, rolou] = [tiraVelha?.dataset['tira'], tiraVelha?.scrollLeft ?? 0];
     const oMesmo = Boolean(painel) && velho?.getAttribute('aria-label') === painel!.getAttribute('aria-label');
     // Com ajudantes o tempo anda sozinho: painel igual não se refaz, senão o botão foge debaixo do dedo.
     if (!(oMesmo && velho!.innerHTML === painel!.innerHTML)) {
       const lista = velho?.querySelector('.rolagem');
       if (oMesmo && lista && velho!.getAttribute('data-aba') === painel!.getAttribute('data-aba')) {
         // A lista que rola continua a mesma: trocá-la cortaria o arrasto no meio e voltaria ao começo.
-        const abas = painel!.querySelector('.abas');
-        if (abas) velho!.querySelector('.abas')?.replaceWith(abas);
+        for (const parte of ['header', '.abas', '.pe']) {
+          const [antes, depois] = [velho!.querySelector(parte), painel!.querySelector(parte)];
+          if (antes && depois && antes.innerHTML !== depois.innerHTML) antes.replaceWith(depois);
+          else if (antes && !depois) antes.remove();
+          else if (!antes && depois) velho!.append(depois);
+        }
+        const nova = painel!.querySelector('.tira');
+        if (nova) velho!.querySelector('.tira')?.replaceWith(nova);
         lista.replaceChildren(...painel!.querySelector('.rolagem')!.childNodes);
       } else {
         if (oMesmo) painel!.style.animation = 'none';
         lugarDoPainel.replaceChildren(...(painel ? [painel] : []));
+      }
+    }
+    const tira = lugarDoPainel.querySelector<HTMLElement>('.tira');
+    if (tira && tira !== tiraVelha) {
+      // A fileira fica onde estava; recém-aberta, mostra logo quem está escolhido.
+      if (tira.dataset['tira'] === qualTira) tira.scrollLeft = rolou;
+      const marcada = tira.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (marcada) {
+        const [m, t] = [marcada.getBoundingClientRect(), tira.getBoundingClientRect()];
+        if (m.left < t.left || m.right > t.right) tira.scrollLeft += m.left - t.left - (t.width - m.width) / 2;
       }
     }
     marca = marcaDoRelogio({ regras, estado: jogo.estado, hora });
@@ -894,8 +1071,45 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     return detalheDaSemente(NOME_DA_CULTURA[id], regras.fichaDaCultura(estado, id, tempoDeJogo(estado.relogio, hora())), (estado.bichos?.adubo ?? 0) > 0);
   }
 
-  /** A aba das melhorias em que se mexeu por último. */
-  let abaDaVez: Aba = 'ferramentas';
+  /** O assunto aberto na Loja (`null` é a lista deles) e a aba em que se ficou em "Minha fazenda". */
+  let abaDaVez: Aba | null = null;
+  let parteDaVez: Parte = 'gente';
+
+  const daFazenda = (a: Assunto | null) => a?.tipo === 'gente' || a?.tipo === 'areas' || a?.tipo === 'pedidos' || a?.tipo === 'cuidar' || a?.tipo === 'totais';
+
+  function abrirLoja(aba: Aba | null): void {
+    abaDaVez = aba;
+    if (assunto?.tipo === 'melhorias') {
+      mostrarPainel();
+      return mostrarEscolhas();
+    }
+    if (daFazenda(assunto)) assunto = null; // de um menu para o outro é troca, e não passo
+    abrirPainel({ tipo: 'melhorias' });
+  }
+
+  function abrirFazenda(parte: Parte): void {
+    const partes = partesDaFazenda(jogo.estado);
+    parteDaVez = partes.includes(parte) ? parte : (partes[0] ?? 'gente');
+    if (assunto) assunto = null;
+    abrirPainel({ tipo: parteDaVez });
+  }
+
+  /** Os marcados mudam de uma vez, num gesto só: um Desfazer volta todos. */
+  function mudarVarios(quem: readonly number[], mudanca: { readonly funcao: IdFuncao } | { readonly setor: number }): void {
+    jogo.comecarGesto();
+    let mudaram = 0;
+    for (const ajudante of quem) {
+      const acao: Acao = 'funcao' in mudanca ? { tipo: 'darFuncao', em: hora(), ajudante, funcao: mudanca.funcao } : { tipo: 'mandarParaSetor', em: hora(), ajudante, setor: mudanca.setor };
+      if (!jogo.executar(acao).some((e) => e.tipo === 'recusou')) mudaram++;
+    }
+    assunto = { tipo: 'gente', grupo: 'funcao' in mudanca ? mudanca.funcao : 'equipe' };
+    mostrarPainel();
+    mostrarEscolhas();
+    if (!mudaram) return;
+    const setor = 'setor' in mudanca ? jogo.estado.campo?.setores.find((s) => s.id === mudanca.setor) : undefined;
+    const para = 'funcao' in mudanca ? nomeDoGrupo(mudanca.funcao) : setor ? nomeDoSetor(setor) : '';
+    responder(`${numero(mudaram)} ${mudaram === 1 ? 'pessoa foi' : 'pessoas foram'} para ${para}.`);
+  }
 
   function abrirPainel(novo: Assunto | null): void {
     renomeio.fechar();
@@ -906,8 +1120,24 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       regasAbertas = false;
     }
     if (novo?.tipo === 'melhorias') aprender(['melhorar']);
+    if (novo) resumo.fechar();
     if (novo || assunto) tocarSom('botao');
+    // De um painel para outro, guarda o caminho. Entre duas pessoas (ou duas áreas) é troca, e não passo.
+    if (!novo || !assunto) antesDeste = [];
+    else if (novo.tipo !== assunto.tipo) {
+      const ja = antesDeste.findIndex((a) => a.tipo === novo.tipo);
+      if (ja >= 0) antesDeste = antesDeste.slice(0, ja);
+      else antesDeste.push(assunto);
+    }
+    if (novo?.tipo === 'ajudante') ultimaPessoa = novo.ajudante;
     assunto = novo;
+    mostrarPainel();
+    mostrarEscolhas();
+  }
+
+  function voltar(): void {
+    tocarSom('botao');
+    assunto = antesDeste.pop() ?? null;
     mostrarPainel();
     mostrarEscolhas();
   }
@@ -923,7 +1153,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   function mostrarPausa(): void {
     const parado = emPausa();
-    faixaDaPausa.hidden = !parado;
+    faixaDaPausa.hidden = !parado || desenhando();
+    camada.classList.toggle('organizando', parado);
+    camada.classList.toggle('desenhando', desenhando());
+    organizar.areas.hidden = organizar.estrada.hidden = !mandaNoCampo(jogo.estado);
+    organizar.gente.hidden = !regras.situacaoDaGente(jogo.estado);
+    organizar.casa.hidden = !regras.situacaoDaSede(jogo.estado);
+    organizar.longe.hidden = !jogo.estado.campo?.setores.length;
+    barraDeOrganizar.hidden = !parado || desenhando() || Object.values(organizar).every((b) => b.hidden);
+    ferramentas.hidden = parado;
     const nome = parado ? 'Continuar' : 'Pausar';
     if (botaoDePausa.getAttribute('aria-label') === nome) return;
     botaoDePausa.setAttribute('aria-label', nome);
@@ -932,13 +1170,19 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
 
   function alternarPausa(): void {
-    desenho.parar();
-    pintura.parar();
-    colocacao.parar();
+    largarDesenho();
+    parouParaDesenhar = false;
+    abrirPainel(null);
+    if (!emPausa()) {
+      // A mão não trabalha com o tempo parado: guarda a ferramenta.
+      sementesAbertas = regasAbertas = false;
+      usar('livre');
+      mostrarEscolhas();
+    }
     jogo.executar({ tipo: emPausa() ? 'continuar' : 'pausar', em: hora() });
   }
 
-  /** Tentou agir em pausa: a faixa pisca, com o botão de continuar. */
+  /** Tentou trabalhar na horta em pausa: a faixa pisca, com o botão de continuar. */
   function lembrarDaPausa(): void {
     faixaDaPausa.classList.remove('chama');
     void faixaDaPausa.offsetWidth; // recomeça a animação
@@ -946,7 +1190,6 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   }
 
   function desfazer(): void {
-    if (emPausa()) return lembrarDaPausa();
     jogo.desfazer(hora());
   }
 
@@ -972,9 +1215,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     if (acao.tipo === 'comprarGalinha') responder('Chegou mais uma galinha.');
     if (acao.tipo === 'comprarBicho') responder(acao.bicho === 'vaca' ? 'Chegou mais uma vaca.' : 'Chegou mais um porco.');
     if (acao.tipo === 'comprarLicencaDeBicho') {
-      // Já abre na aba onde se põe o bicho.
-      abaDaVez = 'bichos';
-      abrirPainel({ tipo: 'melhorias' });
+      // Já abre onde se põe o bicho.
+      abrirLoja('bichos');
       responder('Licença sua! Agora escolha o lugar.');
     }
     if (acao.tipo === 'melhorarPaiol') responder('O paiol cresceu!');
@@ -988,8 +1230,14 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
+  /** A caminhonete está em viagem, e a carreta pode vir buscar. */
+  function carretaNoLugarDela(): boolean {
+    const { viagem, campo } = jogo.estado;
+    return viagem !== null && !!campo && campo.carreta !== null && !campo.viagemDaCarreta && !!regras.situacaoDoCampo(jogo.estado)?.temEstrada;
+  }
+
   function vender(): void {
-    if (mundo.caminhonete.naEstrada) {
+    if (mundo.caminhonete.naEstrada && !carretaNoLugarDela()) {
       const volta = regras.viagemVoltaEm(jogo.estado);
       const falta = volta === null ? 0 : volta - tempoDeJogo(jogo.estado.relogio, hora());
       return avisar(falta > 0 ? `A caminhonete foi vender e volta em ${duracao(falta)}.` : 'A caminhonete foi vender e já volta.');
@@ -1011,6 +1259,8 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   function aoEncostarNoMapa(e: PointerEvent): void {
     if (e.target instanceof Node && camada.contains(e.target)) return;
+    // A lista das áreas fica: é com ela aberta que se vê a cor de cada uma, e dá para andar com o mapa.
+    if (assunto?.tipo === 'areas') return void (fechouAgora = false);
     fechouAgora = assunto !== null;
     if (!assunto && !sementesAbertas) return;
     assunto = null;
@@ -1019,7 +1269,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarEscolhas();
   }
 
-  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor, fabrica }: Toque): void {
+  function aoTocarNoMapa({ quadrado, lote, coisa, ajudante, bicho, setor, fabrica, trator }: Toque): void {
     if (pintura.ativa || desenho.ativo) return;
     if (setor != null && !colocacao.ativa) return abrirPainel({ tipo: 'setor', setor });
     if (colocacao.ativa) return colocacao.tocar(quadrado);
@@ -1032,6 +1282,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
     if (ajudante !== null) return abrirPainel({ tipo: 'ajudante', ajudante });
     if (fabrica) return abrirPainel({ tipo: 'fabrica', fabrica });
+    if (trator != null) return abrirPainel({ tipo: 'trator', trator });
     if (coisa) return void tocarNaSede(coisa);
     if (ferramenta !== 'livre') return;
     if (jogo.estado.campo?.arvores.some((a) => quadrado.x >= a.x && quadrado.x < a.x + 2 && quadrado.y >= a.y && quadrado.y < a.y + 2)) return abrirPainel({ tipo: 'arvore', quadrado });
@@ -1052,17 +1303,27 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       else abrirPainel({ tipo: 'lote', lote });
       return;
     }
-    // Tocou fora só para fechar o painel: não mexer na horta sem querer.
-    if (!fechouAgora) proximoPasso(quadrado, lote);
+    const { chave } = quartoDe(quadrado);
+    if (jogo.estado.sede?.quintal.includes(chave)) {
+      if (!fechouAgora) avisar('Aqui é o quintal. Cabe prédio, fábrica, árvore e caixa de abelha.');
+      return;
+    }
+    if (emPausa()) {
+      const area = jogo.estado.campo?.setores.find((s) => s.quartos.includes(chave));
+      if (area) return abrirPainel({ tipo: 'setor', setor: area.id });
+      if (!fechouAgora) avisar(mandaNoCampo(jogo.estado) ? 'Esta terra não está em nenhuma área. Toque em Áreas para criar uma.' : RECUSAS.pausado);
+      return;
+    }
+    // Tocou fora só para fechar o painel: não precisa de recado.
+    if (!fechouAgora) dizerOQueE(quadrado, lote);
   }
 
   function tocarNaSede(coisa: CoisaDaSede): void {
     const { estado } = jogo;
     const { arrumado } = estado.galinheiro;
     if (coisa === 'casa') {
-      // Com um convite para a casa na tela, abre direto na aba dele.
-      abaDaVez = apresentacoes.qual === 'licenca' ? 'licencas' : apresentacoes.qual === 'contratar' ? 'gente' : 'casa';
-      return abrirPainel({ tipo: 'melhorias' });
+      // Com um convite para a casa na tela, abre direto no assunto dele.
+      return abrirLoja(apresentacoes.qual === 'licenca' ? 'fabricas' : apresentacoes.qual === 'contratar' ? 'gente' : apresentacoes.qual?.startsWith('bicho') ? 'bichos' : 'casa');
     }
     if (coisa === 'caminhonete') return vender();
     if (coisa === 'quadro') return abrirPainel({ tipo: 'pedidos' });
@@ -1106,18 +1367,15 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     }
   }
 
-  function proximoPasso(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
-    const em = hora();
-    const alvos = [alvo];
+  /** A mão não trabalha na terra: ela diz o que é aquilo e, se há o que fazer, com que ferramenta. */
+  function dizerOQueE(alvo: EnderecoQuadrado, lote: EnderecoLote): void {
     const { chao, tralha, planta } = quadradoNoLote(regras.lote(jogo.estado, lote), alvo);
-    if (chao === 'mato' || tralha) fazer({ tipo: 'limpar', em, alvos });
-    else if (chao === 'limpo') fazer({ tipo: 'preparar', em, alvos });
-    else if (!planta) fazer({ tipo: 'plantar', em, alvos, cultura });
-    else {
-      const agora = tempoDeJogo(jogo.estado.relogio, em);
-      if (regras.faseDaPlanta(planta, agora) === 3) fazer({ tipo: 'colher', em, alvos });
-      else avisar(`${NOME_DA_CULTURA[planta.cultura]}: pronta em ${duracao(regras.prontaEm(planta) - agora)}`);
-    }
+    if (chao === 'mato' || tralha) return avisar('Para limpar, pegue a Foice.');
+    if (chao === 'limpo') return avisar('Terra limpa. Para preparar, pegue a Enxada.');
+    if (!planta) return avisar('Terra pronta. Para plantar, pegue a Semente.');
+    const agora = tempoDeJogo(jogo.estado.relogio, hora());
+    const nome = NOME_DA_CULTURA[planta.cultura];
+    avisar(regras.faseDaPlanta(planta, agora) === 3 ? `${nome} no ponto. Para colher, pegue o Cesto.` : `${nome}: pronta em ${duracao(regras.prontaEm(planta) - agora)}`);
   }
 
   // ---------------------------------------------------------------- o que o jogo conta
@@ -1142,8 +1400,12 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
         responder('Melhoria comprada!');
         pulsar(evento.melhoria);
       }
-      // Em pausa a faixa já diz (e pisca): não precisa de um segundo aviso igual.
-      if (evento.tipo === 'recusou' && evento.motivo !== 'pausado') responder(textoDaRecusa(evento, acao));
+      if (evento.tipo === 'recusou') responder(textoDaRecusa(evento, acao));
+      if (evento.tipo === 'abriuEstrada') {
+        const { setores, soltos } = regras.previaDaEstrada(antes, evento.quadrados);
+        const ganhou = setores.filter((s) => s.depois > s.antes).map((s) => `${nomeDoSetor(estado.campo!.setores.find((c) => c.id === s.id)!)} +${s.depois}%`);
+        responder(ganhou.length ? `Rua aberta! ${ganhou.slice(0, 3).join(', ')}${ganhou.length > 3 ? ` e mais ${ganhou.length - 3}` : ''}.${soltos ? ' Mas ela está cortada por alguma coisa no caminho: a parte apagada não chega na casa.' : ''}` : soltos ? 'Esta rua ainda não chega na casa. Continue até a estrada da caminhonete.' : 'Rua aberta. Ela ainda não encosta em nenhuma área.');
+      }
       if (evento.tipo === 'pedidoPago') avisar(`Pedido entregue! +${numero(evento.experiencia)} de experiência.`);
       if (evento.tipo === 'subiuDeNivel') avisar(`Nível ${evento.nivel}!`);
     }
@@ -1166,9 +1428,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarDesfazer();
     tutorial.conferir(eventos);
     apresentacoes.conferir(eventos);
-    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria;
+    licoes.conferir(eventos);
+    const obra = estado.gente?.alojamento !== antes.gente?.alojamento || estado.gente?.ajudantes.length !== antes.gente?.ajudantes.length || estado.negocio !== antes.negocio || estado.casa !== antes.casa || estado.quartos !== antes.quartos || estado.galinheiro !== antes.galinheiro || estado.bichos !== antes.bichos || estado.industria !== antes.industria || estado.sede !== antes.sede || estado.campo !== antes.campo;
     if (obra) mostrarEscolhas();
-    if (assunto && (obra || (assunto.tipo === 'ajudante' && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
+    if (assunto && (obra || (['ajudante', 'gente', 'areas', 'setor', 'trator'].includes(assunto.tipo) && estado.gente !== antes.gente) || estado.moedas !== antes.moedas || estado.melhorias !== antes.melhorias || estado.cesto !== antes.cesto)) {
       mostrarPainel();
       mostrarEscolhas();
     }
@@ -1242,6 +1505,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     // O que este aparelho já tinha visto era de outra fazenda: a que chega é olhada de novo ao abrir.
     guardar('dicas', null);
     guardar('novidades', null);
+    guardar('licoes', null);
     if (nova) guardar('tutorial', null);
     location.reload();
   }
@@ -1257,6 +1521,10 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       return desfazer();
     }
     const daVez = FERRAMENTAS[Number(e.key) - 1];
+    if (daVez && emPausa()) {
+      avisar(RECUSAS.pausado);
+      return lembrarDaPausa();
+    }
     if (daVez === 'semente' && ferramenta === 'semente') {
       // De novo no 4: passa para a próxima cultura.
       const liberadas = regras.culturasLiberadas(jogo.estado);
@@ -1268,6 +1536,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     } else if (e.key === 'v' || e.key === 'V') vender();
     else if (e.key === 'p' || e.key === 'P') alternarPausa();
     else if (e.key === 'm' || e.key === 'M') botaoMelhorar.click();
+    else if ((e.key === 'f' || e.key === 'F') && !botaoFazenda.hidden) botaoFazenda.click();
     else if (e.key === 'Escape') {
       e.preventDefault(); // senão o mesmo Esc que abre o menu já o fecha
       if (desenho.ativo) desenho.parar();
@@ -1285,6 +1554,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   window.addEventListener('resize', aoMudarTamanho);
   const relogio = setInterval(() => {
     apresentacoes.conferir([]);
+    licoes.conferir([]);
     cuidarDosRecados();
     tutorial.conferir(); // a planta fica pronta sem ação nenhuma
     mostrarParados();
@@ -1314,6 +1584,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
   mostrarEscolhas();
   tutorial.abrir();
   apresentacoes.conferir([]);
+  licoes.conferir([]);
   mostrarParados();
   cuidarDosRecados();
 
@@ -1333,6 +1604,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
       menu.destruir();
       tutorial.destruir();
       apresentacoes.destruir();
+      licoes.destruir();
       camada.remove();
     },
   };
