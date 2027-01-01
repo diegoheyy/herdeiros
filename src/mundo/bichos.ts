@@ -20,6 +20,7 @@ import {
   type NomeDaSequencia,
   type Ponto,
   type PreviaDeBicho,
+  type IdObra,
   type TempoDeJogo,
   PREDIOS,
   type IdPredio,
@@ -139,6 +140,8 @@ interface Desenho {
 
 const cantoDe = (q: EnderecoQuadrado, lote: EnderecoLote): Ponto => ({ x: q.x - lote.x * 12, y: q.y - lote.y * 12 });
 
+/** A prévia das obras de água e energia é desenhada em `natureza.ts`. */
+export type PreviaSemObra = PreviaDeBicho & { readonly o: Exclude<PreviaDeBicho['o'], IdObra> };
 const ePredio = (o: string): o is IdPredio => (PREDIOS as readonly string[]).includes(o);
 const desenhoDoPredio = (o: IdPredio): NomeDaFigura => (o === 'paiol' ? 'cenario/paiol1' : o === 'alojamento' ? 'cenario/alojamento' : 'cenario/esterqueira');
 
@@ -147,7 +150,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
   const chao = new Graphics();
   const fantasma = new Container();
   const baloes = new Container();
-  let previa: PreviaDeBicho | null = null;
+  let previa: PreviaSemObra | null = null;
   let previaDesenhada = '';
   /** O que foi comprado agora e ainda não apareceu: sobe do chão. */
   const obras = new Set<string>();
@@ -456,7 +459,7 @@ export function montarBichos(figuras: Figuras, efeitos: Efeitos, calmo: () => bo
       mudou = dasColmeias(estado, cena) || mudou;
       return avisar(estado, cena) || mudou;
     },
-    previa(nova: PreviaDeBicho | null): void {
+    previa(nova: PreviaSemObra | null): void {
       previa = nova;
     },
     /** `onde`: a chave do lugar (`LugarNoMapa`); para a caixa, `colmeia:x,y`; para um bicho novo, `curral:numero`. */

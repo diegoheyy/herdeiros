@@ -61,6 +61,8 @@ export interface Figuras {
   chamar(nome: NomeDaFigura): void;
   /** Fábricas, café e produtos feitos: só baixa quando a fazenda usa. */
   chamarFabricas(): void;
+  /** Obras de água e energia (Etapa 7): só baixa quando há obra, ou a prévia de uma. */
+  chamarNatureza(): void;
   destruir(): void;
 }
 
@@ -105,7 +107,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       fontesDaArte[i] = fonte(imagem);
     });
   };
-  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso' | 'campo' | 'fabricas') =>
+  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso' | 'campo' | 'fabricas' | 'natureza') =>
     daArte?.folhas.forEach((folha, i) => {
       if (folha.depois && (folha.grupo ?? (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite')) === de) baixarUma(i);
     });
@@ -115,6 +117,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   let chamouASede = false;
   let chamouOCampo = false;
   let chamouAsFabricas = false;
+  let chamouANatureza = false;
 
   /** O recorte da folha, guardado para não refazer a cada quadro. */
   const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
@@ -195,6 +198,10 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     chamarFabricas() {
       if (!chamouAsFabricas) baixarDepois('fabricas');
       chamouAsFabricas = true;
+    },
+    chamarNatureza() {
+      if (!chamouANatureza) baixarDepois('natureza');
+      chamouANatureza = true;
     },
     destruir() {
       for (const f of [...fontesDaArte, fonteDaEmergencia, fonteMiuda]) f?.destroy();

@@ -414,7 +414,9 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
   let contadoEm = 0;
   function porMarcas(estado: Estado, cena: CenaDoCampo): boolean {
     const longe = cena.zoom < ZOOM_DE_LONGE;
-    const comNomes = longe || !!vista?.setores;
+    // No mapa colorido, as cores e placas das áreas saem da frente.
+    const mapa = vista?.mapa !== undefined && vista.mapa !== 'setores';
+    const comNomes = !mapa && (longe || !!vista?.setores);
     const setores = estado.campo?.setores ?? [];
     // A conta de cada setor é cara numa fazenda grande: um de cada vez, para nenhum quadro carregar todas.
     if (comNomes && contados !== setores) [contados, paineis] = [setores, setores.map((s) => cena.painel(s.id))];
