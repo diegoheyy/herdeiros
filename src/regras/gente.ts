@@ -51,12 +51,13 @@ import {
   segundosDaViagem,
   SEGUNDOS_DE_ESPERA,
   SUBIDA_DA_VELOCIDADE,
-  SUBIDA_DO_AJUDANTE,
-  SUBIDA_DO_ALOJAMENTO,
+  PASSO_DO_AJUDANTE, POTENCIA_DO_AJUDANTE,
+  PASSO_DO_ALOJAMENTO, POTENCIA_DO_ALOJAMENTO,
   SUCATA,
   vagasDaCasa,
   VAGAS_POR_ALOJAMENTO,
 } from '../dados';
+import { precoQueCresce } from './precos';
 import { alimentarBichos, comMel, curtir, produzir, proximoDosBichos, rendimento } from './bichos';
 import { foraDoUso, frutasDaArvore, ligacao, sobraDaEstrada, type Ligacao } from './campo';
 import { comFama, comServicoNaFila, oQueFazer, proximaFornada, trabalharNasFabricas } from './industria';
@@ -117,9 +118,9 @@ export function situacaoDaGente(estado: Estado): SituacaoDaGente {
   const vagas = vagasDeAjudante(estado);
   return {
     vagas,
-    precoDoAjudante: tem < vagas ? preco(PRECO_DO_AJUDANTE, SUBIDA_DO_AJUDANTE, tem) : null,
+    precoDoAjudante: tem < vagas ? precoQueCresce(PRECO_DO_AJUDANTE, PASSO_DO_AJUDANTE, POTENCIA_DO_AJUDANTE, tem) : null,
     precoDoAlojamento:
-      estado.casa < 3 ? null : preco(PRECO_DO_ALOJAMENTO, SUBIDA_DO_ALOJAMENTO, estado.gente?.alojamento ?? 0),
+      estado.casa < 3 ? null : precoQueCresce(PRECO_DO_ALOJAMENTO, PASSO_DO_ALOJAMENTO, POTENCIA_DO_ALOJAMENTO, estado.gente?.alojamento ?? 0),
   };
 }
 

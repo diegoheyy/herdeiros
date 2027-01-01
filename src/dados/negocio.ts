@@ -16,8 +16,8 @@ export const SEGUNDOS_ATE_NOVO_PEDIDO = { entregue: 30, trocado: 120 } as const;
 export const SEGUNDOS_ATE_OS_PRIMEIROS: readonly number[] = [210, 240, 270];
 /** Quantos produtos diferentes, no máximo. */
 export const PRODUTOS_POR_PEDIDO = 3;
-/** Unidades de cada produto: de `menor` a `menor + varia`, e `porNivelDoPaiol` a mais (em partes) a cada nível dele. */
-export const TAMANHO_DO_PEDIDO = { menor: 8, varia: 10, porNivelDoPaiol: 0.1 } as const;
+/** Unidades de cada produto: de `menor` a `menor + varia`, e `porNivelDoPaiol` a mais (em partes) a cada nível dele, até `ateONivel`. */
+export const TAMANHO_DO_PEDIDO = { menor: 8, varia: 10, porNivelDoPaiol: 0.1, ateONivel: 60 } as const;
 /** A experiência do pedido para de crescer aqui, para o paiol grande não disparar os níveis. */
 export const UNIDADES_QUE_DAO_XP = 40;
 /** Ovo sai devagar: pede bem menos. */
@@ -31,10 +31,11 @@ export const PARTE_DAS_FABRICAS = 0.25;
 export const FOLGA_DO_PAIOL = 0.05;
 
 export const PAIOL_NO_COMECO = 60;
-export const PAIOL_POR_NIVEL = 20;
-export const NIVEIS_DO_PAIOL = 60;
+export const PAIOL_POR_NIVEL = 40;
+/** O paiol não tem nível máximo. Preço do próximo nível = PRECO x (1 + nível / PASSO) ^ POTENCIA */
 export const PRECO_DO_PAIOL = 150;
-export const SUBIDA_DO_PAIOL = 0.2;
+export const PASSO_DO_PAIOL = 4;
+export const POTENCIA_DO_PAIOL = 2;
 /** A partir desta parte, a tela avisa. */
 export const PAIOL_QUASE_CHEIO = 0.85;
 

@@ -72,7 +72,7 @@ function gerarPedido(estado: Estado, negocio: Negocio, numero: number): Pedido {
     const [produto] = restam.splice(Math.floor(sorte(1, i) * restam.length), 1) as [IdProduto];
     const cheio =
       (TAMANHO_DO_PEDIDO.menor + sorte(2, i) * TAMANHO_DO_PEDIDO.varia) *
-      (1 + TAMANHO_DO_PEDIDO.porNivelDoPaiol * negocio.nivelDoPaiol) *
+      (1 + TAMANHO_DO_PEDIDO.porNivelDoPaiol * Math.min(negocio.nivelDoPaiol, TAMANHO_DO_PEDIDO.ateONivel)) *
       (1 + PEDIDO_COM_FAMA * bonusDaFama(estado.industria));
     const n = Math.max(1, Math.min(teto, Math.round(cheio * (produto === 'ovo' || produto === 'leite' || produto === 'trufa' || produto === 'mel' || eFeito(produto) ? PARTE_DO_OVO_NO_PEDIDO : 1))));
     itens[produto] = n;

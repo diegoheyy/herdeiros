@@ -1,12 +1,13 @@
 import { PRODUTOS, type Estado, type IdProduto, type Negocio, type Produtos, type SituacaoDoPaiol } from '../contratos';
 import {
-  NIVEIS_DO_PAIOL,
   PAIOL_NO_COMECO,
   PAIOL_POR_NIVEL,
   PAIOL_QUASE_CHEIO,
+  PASSO_DO_PAIOL,
+  POTENCIA_DO_PAIOL,
   PRECO_DO_PAIOL,
-  SUBIDA_DO_PAIOL,
 } from '../dados';
+import { precoQueCresce } from './precos';
 
 /** Contas do paiol e de quantidades. Nada aqui joga produto fora. */
 export function somar(quantidades: Readonly<Record<string, number>>): number {
@@ -17,9 +18,8 @@ export function somar(quantidades: Readonly<Record<string, number>>): number {
 
 export const cabeNoPaiol = ({ nivelDoPaiol }: Negocio): number => PAIOL_NO_COMECO + PAIOL_POR_NIVEL * nivelDoPaiol;
 
-export function precoDoPaiol({ nivelDoPaiol }: Negocio): number | null {
-  return nivelDoPaiol >= NIVEIS_DO_PAIOL ? null : Math.round(PRECO_DO_PAIOL * (1 + SUBIDA_DO_PAIOL) ** nivelDoPaiol);
-}
+export const precoDoPaiol = ({ nivelDoPaiol }: Negocio): number =>
+  precoQueCresce(PRECO_DO_PAIOL, PASSO_DO_PAIOL, POTENCIA_DO_PAIOL, nivelDoPaiol);
 
 export function situacaoDoPaiol({ negocio }: Estado): SituacaoDoPaiol | null {
   if (!negocio) return null;

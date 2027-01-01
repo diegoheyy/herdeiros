@@ -108,6 +108,10 @@ export function precoDaMelhoria(estado: Estado, melhoria: IdMelhoria): number | 
   return Math.round(PRECO_DA_MELHORIA[melhoria] * (1 + SUBIDA_POR_NIVEL) ** nivel);
 }
 
+/** Preço que cresce por potência: `n` é quantos já tem. Sobe sempre, cada vez mais devagar em proporção. */
+export const precoQueCresce = (base: number, passo: number, potencia: number, n: number): number =>
+  redondo(base * (1 + n / passo) ** potencia);
+
 /** Preço de placa: só os três primeiros algarismos contam (1213 vira 1210). */
 function redondo(preco: number): number {
   const casa = 10 ** Math.max(0, Math.floor(Math.log10(preco)) - 2);
