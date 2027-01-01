@@ -121,7 +121,7 @@ describe('ajudantes', () => {
     const aberto = desempacotar(antigo, FORMATO_ATUAL);
     expect(aberto.gente).toBeUndefined();
     const regravado = empacotar(aberto, COMECO, FORMATO_ATUAL);
-    expect(regravado).toMatchObject({ versao: 12, cabecalho: antigo.cabecalho, lotes: antigo.lotes });
+    expect(regravado).toMatchObject({ versao: 13, cabecalho: antigo.cabecalho, lotes: antigo.lotes });
   });
 
   it.each([

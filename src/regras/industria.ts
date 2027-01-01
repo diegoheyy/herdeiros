@@ -29,6 +29,7 @@ import {
   POR_NIVEL_DA_FABRICA,
   POTENCIA_DA_FABRICA,
   RECEITAS,
+  RENDE_COM_ENERGIA,
   SEGUNDOS_DA_FORNADA,
 } from '../dados';
 import { guardadoAgora } from './guardado';
@@ -86,6 +87,8 @@ export function trabalharNasFabricas(
   t: number,
   pedidos: Paiol,
   avisar?: (fabrica: IdFabrica, receita: IdFeito, quantidade: number) => void,
+  /** Etapa 7: tira a energia de uma fornada que começa, se houver. */
+  ligar?: (t: number) => boolean,
 ): Industria {
   let { fabricas } = industria;
   let cheio = -1;
@@ -96,7 +99,9 @@ export function trabalharNasFabricas(
       if (f.fornada) {
         if (f.fornada.terminaEm > t) continue;
         if (cheio < 0) cheio = somar(paiol);
-        const { receita, vezes } = f.fornada;
+        const { receita } = f.fornada;
+        // A energia rende na hora de sair, uma vez só: o que espera lugar no paiol já está contado.
+        const vezes = f.fornada.vezes + (f.fornada.energia && !f.fornada.pronta ? Math.ceil(f.fornada.vezes * RENDE_COM_ENERGIA) : 0);
         const entra = Math.min(vezes, Math.max(0, cabe - cheio));
         if (entra) {
           paiol[receita] = (paiol[receita] ?? 0) + entra;
@@ -112,7 +117,7 @@ export function trabalharNasFabricas(
         continue;
       }
       if (f.reserva === null || !f.fila.length) continue;
-      const comecou = comecarFornada(f, paiol, t, pedidos);
+      const comecou = comecarFornada(f, paiol, t, pedidos, ligar);
       if (!comecou) continue;
       cheio = -1;
       fabricas = fabricas.with(i, comecou);
@@ -123,7 +128,7 @@ export function trabalharNasFabricas(
 }
 
 /** O primeiro da fila que der para fazer: o que está sem ingrediente não segura os outros. */
-function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number, pedidos: Paiol): Fabrica | null {
+function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number, pedidos: Paiol, ligar?: (t: number) => boolean): Fabrica | null {
   for (let n = 0; n < f.fila.length; n++) {
     const pedido = f.fila[n]!;
     const { vezes: da, usa } = daPara(pedido.receita, paiol, f.reserva!, pedidos);
@@ -136,7 +141,7 @@ function comecarFornada(f: Fabrica, paiol: Record<string, number>, t: number, pe
       if (!paiol[produto]) delete paiol[produto];
     }
     const fila = pedido.vezes > vezes ? f.fila.with(n, { ...pedido, vezes: pedido.vezes - vezes }) : f.fila.filter((_, i) => i !== n);
-    const fornada: Fornada = { receita: pedido.receita, vezes, usou, terminaEm: comoTempoDeJogo(t + DURA) };
+    const fornada: Fornada = { receita: pedido.receita, vezes, usou, terminaEm: comoTempoDeJogo(t + DURA), ...(ligar?.(t) && { energia: true as const }) };
     return { ...f, fila, fornada };
   }
   return null;

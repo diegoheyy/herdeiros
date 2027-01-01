@@ -1,4 +1,5 @@
 import {
+  LADO_DA_OBRA,
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
   LADO_DO_PREDIO,
@@ -12,6 +13,7 @@ import {
   type ChaveQuarto,
   type EnderecoQuadrado,
   type Estado,
+  type Obra,
   type Setor,
 } from '../contratos';
 import {
@@ -51,17 +53,26 @@ export const casasDaArvore = ({ x, y }: EnderecoQuadrado): readonly EnderecoQuad
 export const arvoreEm = (arvores: readonly Arvore[], q: EnderecoQuadrado): number =>
   arvores.findIndex((a) => q.x >= a.x && q.x <= a.x + 1 && q.y >= a.y && q.y <= a.y + 1);
 
-type ComObras = Pick<Estado, 'bichos' | 'campo' | 'industria' | 'sede'>;
+type ComObras = Pick<Estado, 'bichos' | 'campo' | 'industria' | 'natureza' | 'sede'>;
 
 /** Onde não se planta: tudo o que está construído, e os pedaços a mais do quintal (o da casa nem é terra do jogador). */
 export function foraDoUso(estado: ComObras): ReadonlySet<string> {
   // Pergunta-se isto a cada painel, e a resposta só muda com obra: guarda a última. Bicho que come, fruta colhida e fornada não contam.
-  const { bichos, campo, industria, sede } = estado;
-  const de = [bichos?.lugares, bichos?.mais, bichos?.colmeias, campo?.estradas, sede, campo?.arvores.map((a) => `${a.x},${a.y}`).join(' '), industria?.fabricas.map((f) => `${f.tipo}${f.x},${f.y}`).join(' ')];
+  const { bichos, campo, industria, natureza, sede } = estado;
+  const de = [posicoesDasObras(natureza?.obras), bichos?.lugares, bichos?.mais, bichos?.colmeias, campo?.estradas, sede, campo?.arvores.map((a) => `${a.x},${a.y}`).join(' '), industria?.fabricas.map((f) => `${f.tipo}${f.x},${f.y}`).join(' ')];
   if (!ultimoFora?.de.every((x, i) => x === de[i])) ultimoFora = { de, casas: contarFora(estado) };
   return ultimoFora!.casas;
 }
 let ultimoFora: { readonly de: readonly unknown[]; readonly casas: ReadonlySet<string> } | null = null;
+
+/** Só o lugar conta: subir o nível da obra não tira terra de ninguém. */
+const posicoes = new WeakMap<readonly Obra[], string>();
+function posicoesDasObras(obras: readonly Obra[] | undefined): string {
+  if (!obras?.length) return '';
+  let texto = posicoes.get(obras);
+  if (texto === undefined) posicoes.set(obras, (texto = obras.map((o) => `${o.tipo}${o.x},${o.y}`).join(' ')));
+  return texto;
+}
 
 function contarFora(estado: ComObras): ReadonlySet<string> {
   const obras = ocupadosPorObra(estado);
@@ -71,13 +82,15 @@ function contarFora(estado: ComObras): ReadonlySet<string> {
   return casas;
 }
 
-/** Onde não se constrói: bichos, caixas, fábricas, prédios da casa, estradas e árvores. Nos pedaços a mais do quintal pode. */
-export function ocupadosPorObra({ bichos, campo, industria, sede }: ComObras): ReadonlySet<string> {
+/** Onde não se constrói: bichos, caixas, fábricas, obras de água e energia, prédios da casa, estradas e árvores. Nos pedaços a mais do quintal pode. */
+export function ocupadosPorObra({ bichos, campo, industria, natureza, sede }: ComObras): ReadonlySet<string> {
   const dosBichos = ocupados(bichos);
   const dasFabricas = quadradosDasFabricas(industria);
   const predios = Object.values(sede?.predios ?? {});
-  if (!predios.length && !dasFabricas.length && !campo?.estradas.length && !campo?.arvores.length) return dosBichos;
+  const obras = natureza?.obras ?? [];
+  if (!predios.length && !dasFabricas.length && !obras.length && !campo?.estradas.length && !campo?.arvores.length) return dosBichos;
   const casas = new Set(dosBichos);
+  for (const o of obras) for (let i = 0; i < LADO_DA_OBRA[o.tipo] ** 2; i++) casas.add(`${o.x + (i % LADO_DA_OBRA[o.tipo])},${o.y + Math.floor(i / LADO_DA_OBRA[o.tipo])}`);
   for (const c of dasFabricas) casas.add(chaveDoQuadrado(c));
   for (const p of predios) for (let i = 0; i < LADO_DO_PREDIO ** 2; i++) casas.add(`${p.x + (i % LADO_DO_PREDIO)},${p.y + Math.floor(i / LADO_DO_PREDIO)}`);
   for (const e of campo?.estradas ?? []) casas.add(e);

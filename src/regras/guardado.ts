@@ -33,6 +33,8 @@ export function produzindo(estado: Estado): ReadonlySet<IdProduto> {
   // Quem é de uma equipe ajuda as outras áreas: havendo uma, todas são cuidadas.
   if (gente.some(daEquipe)) for (const s of setores) if (s.tipo === 'horta') faz.add(s.cultura);
   for (const a of gente) if (a.funcao === 'trator' || (a.funcao === 'plantar' && !daEquipe(a))) faz.add(a.cultura);
+  // Horta em rotação também dá as outras da lista.
+  if (gente.some((a) => daEquipe(a) || a.funcao === 'trator' || a.funcao === 'plantar')) for (const s of setores) if (s.tipo === 'horta') for (const c of s.rotacao ?? []) faz.add(c);
   if (gente.some((a) => a.funcao !== null && DA_EQUIPE.includes(a.funcao))) for (const a of campo?.arvores ?? []) faz.add(a.tipo);
   if (gente.some((a) => a.funcao === 'galinhas')) {
     if (galinheiro.galinhas.length) faz.add('ovo');

@@ -16,7 +16,7 @@ import { guardadoAgora, lugarPara } from './guardado';
 import { cabeNoPaiol, somar } from './paiol';
 
 /** O que a área rende por minuto, mais ou menos, quantas pessoas ela pede e o que mais a segura. */
-export function painelDoSetor(estado: Estado, id: number, agora: number, prontaEm: (cultura: IdCultura, plantadaEm: number, regadaEm: number | null) => number): PainelDoSetor | null {
+export function painelDoSetor(estado: Estado, id: number, agora: number, prontaEm: (cultura: IdCultura, plantadaEm: number, regadaEm: number | null, irrigada?: true) => number): PainelDoSetor | null {
   const setor = estado.campo?.setores.find((s) => s.id === id);
   if (!setor) return null;
   const fora = foraDoUso(estado);
@@ -37,7 +37,7 @@ export function painelDoSetor(estado: Estado, id: number, agora: number, prontaE
       casas++;
       if (q.planta) {
         plantadas++;
-        if (prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm) <= agora) prontas++;
+        if (prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm, q.planta.irrigada) <= agora) prontas++;
       } else if (q.chao === 'preparado') vazias++;
     }
   }
