@@ -79,7 +79,7 @@ export interface Folha {
   /** Vaca, porco, abelha e o que é deles: só se baixa quando há bicho. */
   readonly bichos?: true;
   /** A casa grande, o caminhão e os detalhes (`sede`), ou o descanso dos ajudantes: só se baixa quando a fazenda usa. `campo` é o que é da Etapa 5. */
-  readonly grupo?: 'sede' | 'descanso' | 'campo' | 'fabricas';
+  readonly grupo?: 'sede' | 'descanso' | 'campo' | 'fabricas' | 'natureza';
 }
 
 /** Um pedaço da folha, em pixels dela. */
