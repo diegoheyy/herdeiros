@@ -273,7 +273,6 @@ class Conta {
   /** De qual área é cada quarto, para quem ajuda fora da sua. */
   private readonly donos = new Map<ChaveQuarto, Setor>();
   /** O chão de todas as áreas, aberto só se alguém for ajudar. */
-  private deTodas: Pedaco[] | null = null;
   private readonly faz: ReadonlySet<IdProduto>;
   /** O que o paiol guarda agora: refeito quando o paiol ou o quadro mudam, ou quando chega um pedido. */
   private guarda: Guardado = NADA_GUARDADO;
@@ -644,16 +643,11 @@ class Conta {
     return arvore !== undefined ? this.arvores[arvore]!.tipo : (grade.mexidos.get(i) ?? grade.lote.quadrados[i]!).planta!.cultura;
   }
 
-  /** O que a equipe planta ali: na própria área, a cultura dela; ajudando em outra, a da outra. */
-  private culturaEm(vivo: Vivo, quarto: ChaveQuarto): IdCultura {
-    return vivo.base.area.includes(quarto) ? vivo.base.cultura : (this.donos.get(quarto)?.cultura ?? vivo.base.cultura);
-  }
-
   /** O que vai para a terra neste quadrado: em rotação, a seguinte à última do quarto. */
   private oQuePlanta(vivo: Vivo, quarto: ChaveQuarto): IdCultura {
     const lista = this.rodam?.get(quarto);
     if (lista) return proximaDaRotacao(lista, this.natureza!.ultima(quarto));
-    return vivo.equipe ? this.culturaEm(vivo, quarto) : vivo.base.cultura;
+    return vivo.base.cultura;
   }
 
   private lugar(): number {
@@ -683,14 +677,12 @@ class Conta {
     if (vivo.funcao === 'trator' && this.campo?.tratores[vivo.base.trator ?? -1] === undefined) return;
     if (!vivo.equipe) return this.procurar(vivo, vivo.area, t);
 
-    // A equipe: colhe, planta e limpa a sua área, nesta ordem; com ela em dia, ajuda as outras.
-    this.deTodas ??= this.pedacos([...this.donos.keys()]);
-    for (const area of [vivo.area, this.deTodas]) {
-      for (const funcao of ['colher', 'plantar', 'limpar'] as const) {
-        vivo.funcao = funcao;
-        this.procurar(vivo, area, t);
-        if (vivo.tarefa) return;
-      }
+    // A equipe colhe, planta e limpa a sua área, nesta ordem, e só ela. Sem serviço ali, espera: até 2027-01-01 ia
+    // ajudar as outras, e com o paiol cheio largava a colheita pronta para plantar no canto de ninguém.
+    for (const funcao of ['colher', 'plantar', 'limpar'] as const) {
+      vivo.funcao = funcao;
+      this.procurar(vivo, vivo.area, t);
+      if (vivo.tarefa) return;
     }
   }
 

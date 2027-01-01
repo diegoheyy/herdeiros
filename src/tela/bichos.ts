@@ -247,6 +247,7 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     },
     tocar(quadrado) {
       if (!posto) return;
+      cartao.classList.toggle('obra', eObra(posto.o));
       if (eObra(posto.o)) {
         const obra = posto.o;
         const id = typeof posto.qual === 'number' ? posto.qual : undefined;

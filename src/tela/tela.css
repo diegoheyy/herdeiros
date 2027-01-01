@@ -363,7 +363,8 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* As lições: o título diz qual é, e no meio de um desenho o cartão dela fala pelos dois. */
 .titulo-da-licao { font-size: 13px; color: #7a5a48; }
-.avisos:has(> .licao:not([hidden])) > :is(#desenho, #colocando) > p { display: none; }
+/* Menos nas obras: ali o texto diz quanto rende naquele lugar, e a lição não sabe disso. */
+.avisos:has(> .licao:not([hidden])) > :is(#desenho, #colocando:not(.obra)) > p { display: none; }
 @media (max-width: 379px) {
   .redondo { width: 44px; height: 44px; }
   .topo { gap: 4px; }

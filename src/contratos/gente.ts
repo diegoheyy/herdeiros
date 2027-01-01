@@ -85,8 +85,8 @@ export interface SituacaoDaGente {
 export const paradoSemMoeda = ({ funcao, tarefa }: Ajudante, moedas: number, salario: number): boolean => funcao !== null && tarefa === null && moedas < salario;
 
 /**
- * Quem está numa área é da EQUIPE dela: colhe, planta e limpa, o que houver, e ajuda as outras áreas quando a sua está
- * em dia. A função guardada não importa. Fora de área, cada um faz só a sua função.
+ * Quem está numa área é da EQUIPE dela: colhe, planta e limpa, o que houver, e não sai dela. A função guardada não
+ * importa. Fora de área, cada um faz só a sua função.
  */
 export const daEquipe = ({ funcao, setor }: Ajudante): boolean => setor !== undefined && funcao !== null && DA_EQUIPE.includes(funcao);
 

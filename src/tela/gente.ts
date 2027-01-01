@@ -30,7 +30,7 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   if (semSemente(a, estado, regras)) return 'Parado: sem moeda livre para a semente';
   if (!a.tarefa && a.funcao === 'fabrica') return !estado.industria?.fabricas.length ? 'Descansando: ainda não há fábrica' : estado.industria.fabricas.every((f) => f.reserva === null) ? 'Descansando: diga o que as fábricas podem usar' : 'De olho nas fábricas: nada para pôr agora';
   const setor = estado.campo?.setores.find((s) => s.id === a.setor);
-  if (daEquipe(a) && setor) return daEquipeEm(a, setor, estado);
+  if (daEquipe(a) && setor) return daEquipeEm(a, setor, estado, regras);
   if (!a.tarefa) return a.funcao === 'trator' ? 'No trator: esperando a planta crescer' : 'Descansando: nada para fazer agora';
   return {
     trator: `No trator ${(a.trator ?? 0) + 1}: colhe, prepara e planta em faixas`,
@@ -43,14 +43,14 @@ function oQueFaz(a: Ajudante, estado: Estado, regras: Regras): string {
   }[a.funcao];
 }
 
-/** O que alguém da equipe faz agora, e se está ajudando outra área. */
-function daEquipeEm(a: Ajudante, setor: Setor, estado: Estado): string {
-  if (!a.tarefa) return `Equipe da ${nomeDoSetor(setor)}: tudo em dia, esperando crescer`;
-  const { onde } = a.tarefa;
-  const outra = a.area.some((q) => q === onde) ? undefined : estado.campo!.setores.find((s) => s.quartos.some((q) => q === onde));
-  const la = outra ?? setor;
-  const faz = { colher: 'Colhendo', plantar: `Plantando ${NOME_DA_CULTURA[la.cultura].toLowerCase()}`, limpar: 'Preparando a terra' }[servicoDeAgora(a, estado) as 'colher' | 'plantar' | 'limpar'];
-  return outra ? `${faz} na ${nomeDoSetor(outra)}: a sua área está em dia, e foi ajudar` : `${faz} na ${nomeDoSetor(setor)}`;
+/** O que alguém da equipe faz agora. Ninguém sai da própria área: parado, diz pelo que espera. */
+function daEquipeEm(a: Ajudante, setor: Setor, estado: Estado, regras: Regras): string {
+  if (!a.tarefa) {
+    const cheio = regras.painelDoSetor(estado, setor.id, tempoDeJogo(estado.relogio, estado.relogio.ultimaHora))?.gargalo === 'paiolCheio';
+    return `Equipe da ${nomeDoSetor(setor)}: ${cheio ? 'esperando lugar no paiol para colher' : 'tudo em dia, esperando crescer'}`;
+  }
+  const faz = { colher: 'Colhendo', plantar: `Plantando ${NOME_DA_CULTURA[setor.cultura].toLowerCase()}`, limpar: 'Preparando a terra' }[servicoDeAgora(a, estado) as 'colher' | 'plantar' | 'limpar'];
+  return `${faz} na ${nomeDoSetor(setor)}`;
 }
 
 function termina(a: Ajudante, { estado, hora }: OpcoesDoPainel): string {
