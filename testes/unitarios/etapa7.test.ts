@@ -81,6 +81,13 @@ function por(m: ReturnType<typeof mesa>, obra: IdObra, canto = livre(m.estado, o
   return m.estado.natureza!.obras.at(-1)!.id;
 }
 
+/** A energia só aparece para quem já tem fábrica e poço. */
+function comEnergia(m: ReturnType<typeof mesa>): void {
+  const canto = terra(m.estado).find((c) => regras.podeFabrica(m.estado, 'moinho', c))!;
+  expect(recusa(m.fazer({ tipo: 'porFabrica', fabrica: 'moinho', canto }))).toBeUndefined();
+  por(m, 'poco');
+}
+
 /** Um quadrado vazio e preparado no alcance de um irrigador em `centro`. */
 function canteiro(m: ReturnType<typeof mesa>, q: EnderecoQuadrado, planta: Quadrado['planta'] = null): void {
   const chave = `${Math.floor(q.x / 12)},${Math.floor(q.y / 12)}` as const;
@@ -149,13 +156,14 @@ describe('obras', () => {
   it('placa colada e cata-vento perto de outro aproveitam menos, e a prévia diz antes', () => {
     const m = mesa();
     // Um canto com folga em volta.
+    comEnergia(m);
     const limpo = (c: EnderecoQuadrado) => regras.previaDaObra(m.estado, 'placa', c).aproveita === 1 && regras.previaDaObra(m.estado, 'catavento', c).aproveita === 1 && regras.previaDaObra(m.estado, 'catavento', { x: c.x + 3, y: c.y }).pode;
     const canto = livre(m.estado, 'catavento', limpo);
     por(m, 'catavento', canto);
     expect(regras.previaDaObra(m.estado, 'placa', { x: canto.x + 2, y: canto.y }).aproveita).toBeLessThan(1);
     expect(regras.previaDaObra(m.estado, 'catavento', { x: canto.x + 3, y: canto.y }).aproveita).toBeLessThan(1);
     // Ele não atrapalha a si mesmo quando muda de lugar.
-    expect(regras.previaDaObra(m.estado, 'catavento', canto, m.estado.natureza!.obras[0]!.id).aproveita).toBe(1);
+    expect(regras.previaDaObra(m.estado, 'catavento', canto, m.estado.natureza!.obras.at(-1)!.id).aproveita).toBe(1);
   });
 });
 
@@ -196,11 +204,97 @@ describe('água', () => {
   });
 });
 
+describe('pouca água', () => {
+  it('abaixo de metade, só nasce irrigada a planta que demora; da metade para cima, todas', () => {
+    const m = mesa();
+    por(m, 'poco');
+    const centro = livre(m.estado, 'irrigador', (c) => regras.previaDaObra(m.estado, 'irrigador', c).alcanca.length === 25);
+    por(m, 'irrigador', centro);
+    const alvo = regras.previaDaObra(m.estado, 'irrigador', centro).alcanca.find((q) => (q.x !== centro.x || q.y !== centro.y) && regras.previaDaObra(m.estado, 'irrigador', q).pode)!;
+    const cabe = regras.situacaoDaNatureza(m.estado, em as never)!.agua.cabe;
+    const plantar = (quanto: number, cultura: IdCultura) => {
+      canteiro(m, alvo);
+      m.estado = { ...m.estado, natureza: { ...m.estado.natureza!, agua: { quanto, em: comoTempoDeJogo(regras.aplicar(m.estado, { tipo: 'passarTempo', em: m.hora }).estado.relogio.ultimaHora + m.estado.relogio.ajuste) } } };
+      m.fazer({ tipo: 'plantar', cultura, alvos: [alvo] });
+      return !!quadrado(m.estado, alvo).planta!.irrigada;
+    };
+    expect(plantar(cabe / 2 - 1, 'alface')).toBe(false);
+    expect(m.estado.natureza!.agua.quanto).toBe(cabe / 2 - 1);
+    expect(plantar(cabe / 2 - 1, 'cenoura')).toBe(false);
+    expect(plantar(cabe / 2 - 1, 'batata')).toBe(true); // 120 s
+    expect(plantar(cabe / 2, 'alface')).toBe(true);
+  });
+});
+
+describe('poços perto um do outro', () => {
+  it('dividem a água, a prévia avisa, e o mapa manda mudar', () => {
+    const m = mesa();
+    const canto = livre(m.estado, 'poco', (c) => regras.previaDaObra(m.estado, 'poco', { x: c.x + 3, y: c.y }).pode);
+    por(m, 'poco', canto);
+    const sozinho = regras.situacaoDaNatureza(m.estado, em as never)!.agua.porMinuto;
+    const perto = { x: canto.x + 3, y: canto.y };
+    const previa = regras.previaDaObra(m.estado, 'poco', perto);
+    expect(previa.aproveita).toBe(0.75);
+    expect(previa.faz).toBeLessThan(sozinho);
+    const id = por(m, 'poco', perto);
+    const s = regras.situacaoDaNatureza(m.estado, em as never)!;
+    expect(s.obras.map((o) => o.aproveita)).toEqual([0.75, 0.75]);
+    expect(s.agua.porMinuto).toBe(sozinho * 1.5);
+    expect(regras.mapaColorido(m.estado, 'agua').pior!.conselho).toMatchObject({ tipo: 'mudarObra' });
+    const longe = livre(m.estado, 'poco', (c) => regras.previaDaObra(m.estado, 'poco', c, id).aproveita === 1);
+    m.fazer({ tipo: 'porObra', obra: 'poco', canto: longe, qual: id });
+    expect(regras.situacaoDaNatureza(m.estado, em as never)!.agua.porMinuto).toBe(sozinho * 2);
+  });
+});
+
+describe('uma novidade por vez', () => {
+  const ofertas = (e: Estado) => regras.situacaoDaNatureza(e, em as never)!.ofertas.map((o) => o.tipo);
+  const comLotes = (n: number): Estado => {
+    const meus = lotesDoJogador(parada);
+    const lotes = { ...parada.lotes };
+    for (const l of meus.slice(n)) lotes[`${l.x},${l.y}`] = { ...lotes[`${l.x},${l.y}`]!, dono: false };
+    return { ...parada, lotes };
+  };
+
+  it('água com 12 lotes; energia com fábrica e poço; quem já tem continua mandando', () => {
+    expect(ofertas(comLotes(11))).toEqual([]);
+    expect(ofertas(comLotes(12))).toEqual(['poco', 'caixa', 'irrigador']);
+    const pouca = mesa(comLotes(11));
+    expect(recusa(pouca.fazer({ tipo: 'porObra', obra: 'poco', canto: livre(parada, 'poco') }))).toBe('licencaNaoOferecida');
+    expect(regras.mapaColorido(pouca.estado, 'agua').pior).toBeNull();
+
+    const m = mesa();
+    const id = por(m, 'poco');
+    expect(ofertas(m.estado)).toEqual(['poco', 'caixa', 'irrigador']);
+    expect(recusa(m.fazer({ tipo: 'porObra', obra: 'placa', canto: livre(m.estado, 'placa') }))).toBe('licencaNaoOferecida');
+    const canto = terra(m.estado).find((c) => regras.podeFabrica(m.estado, 'moinho', c))!;
+    m.fazer({ tipo: 'porFabrica', fabrica: 'moinho', canto });
+    expect(ofertas(m.estado)).toHaveLength(6);
+    const placa = por(m, 'placa');
+    m.fazer({ tipo: 'venderFabrica', fabrica: 'moinho' });
+    expect(recusa(m.fazer({ tipo: 'melhorarObra', obra: placa }))).toBeUndefined();
+    expect(recusa(m.fazer({ tipo: 'porObra', obra: 'placa', canto: livre(m.estado, 'placa'), qual: placa }))).toBeUndefined();
+    expect(recusa(m.fazer({ tipo: 'venderObra', obra: placa }))).toBeUndefined();
+    expect(recusa(m.fazer({ tipo: 'melhorarObra', obra: id }))).toBeUndefined();
+  });
+
+  it('rotação pede duas hortas e três culturas; desligar vale sempre', () => {
+    const hortas = parada.campo!.setores.filter((s) => s.tipo === 'horta');
+    const uma = { ...parada, campo: { ...parada.campo!, setores: [{ ...hortas[0]!, rotacao: ['milho', 'feijao'] as const }] } };
+    const m = mesa(uma);
+    expect(recusa(m.fazer({ tipo: 'mudarRotacao', setor: hortas[0]!.id, culturas: ['trigo', 'feijao'] }))).toBe('licencaNaoOferecida');
+    expect(regras.mapaColorido(m.estado, 'solo').pior).toBeNull();
+    m.fazer({ tipo: 'mudarRotacao', setor: hortas[0]!.id, culturas: [] });
+    expect(m.estado.campo!.setores[0]!.rotacao).toBeUndefined();
+    const semLicenca = mesa({ ...parada, casa: 1, negocio: { ...parada.negocio!, licencas: [] } });
+    expect(recusa(semLicenca.fazer({ tipo: 'mudarRotacao', setor: hortas[0]!.id, culturas: ['alface', 'milho'] }))).toBe('licencaNaoOferecida');
+  });
+});
+
 describe('energia', () => {
   function comMoinho(energia: number) {
     const m = mesa();
-    const canto = terra(m.estado).find((c) => regras.podeFabrica(m.estado, 'moinho', c))!;
-    expect(recusa(m.fazer({ tipo: 'porFabrica', fabrica: 'moinho', canto }))).toBeUndefined();
+    comEnergia(m);
     por(m, 'bateria');
     m.estado = { ...m.estado, natureza: { ...m.estado.natureza!, energia: { quanto: energia, em: comoTempoDeJogo(0) } }, negocio: { ...m.estado.negocio!, paiol: { milho: 12 } } };
     m.fazer({ tipo: 'reservarFabrica', fabrica: 'moinho', reserva: 0 });
@@ -358,6 +452,7 @@ describe('tudo junto', () => {
     por(m, 'poco');
     expect(regras.mapaColorido(m.estado, 'agua').pior!.conselho).toMatchObject({ tipo: 'porObra', obra: 'irrigador' });
     expect(regras.mapaColorido(m.estado, 'solo').pior!.conselho).toMatchObject({ tipo: 'ligarRotacao' });
+    comEnergia(m);
     const placa = por(m, 'placa', livre(m.estado, 'placa', (c) => regras.previaDaObra(m.estado, 'placa', c).aproveita < 1));
     expect(regras.mapaColorido(m.estado, 'energia').pior!.conselho).toEqual({ tipo: 'mudarObra', obra: placa });
   });

@@ -43,8 +43,8 @@ const terra = (e: Estado) => lotesDoJogador(e).filter((l) => l.x !== 0 || l.y !=
 export function comNatureza(salvo: Estado, em: number): Estado {
   let e = fazer(salvo, em, [{ tipo: 'passarTempo' }]);
   const por = (obra: IdObra, candidatos = terra(e)): boolean => {
-    const oferta = regras.situacaoDaNatureza(e, em as never)!.ofertas.find((o) => o.tipo === obra)!;
-    const canto = oferta.preco <= e.moedas - regras.reservado(e) ? cantoBom(e, obra, candidatos) : null;
+    const oferta = regras.situacaoDaNatureza(e, em as never)!.ofertas.find((o) => o.tipo === obra);
+    const canto = oferta && oferta.preco <= e.moedas - regras.reservado(e) ? cantoBom(e, obra, candidatos) : null;
     if (canto) e = fazer(e, em, [{ tipo: 'porObra', obra, canto }]);
     return !!canto;
   };

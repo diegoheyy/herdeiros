@@ -799,7 +799,7 @@ class Conta {
           adubo = COLHEITAS_ADUBADAS;
         }
       }
-      const irrigada = grade.molhado?.[i] === 1 && this.natureza!.molhar(t);
+      const irrigada = grade.molhado?.[i] === 1 && this.natureza!.molhar(t, cultura);
       novo = { chao: 'preparado', tralha: null, planta: { cultura, plantadaEm: hora, regadaEm: hora, ...(irrigada && { irrigada: true }) }, ...(adubo && { adubo }) };
       grade.pronta[i] = prontaEm(cultura, t, t, irrigada || undefined);
       this.ultimaPronta = Math.max(this.ultimaPronta, grade.pronta[i]!);

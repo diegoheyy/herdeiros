@@ -11,7 +11,7 @@ import {
 } from '../contratos';
 import { DADOS_DAS_CULTURAS, SUCATA } from '../dados';
 import { reservaCheia } from './gente';
-import { acertada, naturezaNova, podeObra, precoDaObra, precoDoNivelDaObra, quantasHa, ritmo } from './natureza';
+import { acertada, naturezaNova, obraLiberada, podeObra, rotacaoLiberada, precoDaObra, precoDoNivelDaObra, quantasHa, ritmo } from './natureza';
 import { culturasLiberadas } from './niveis';
 import { Rascunho } from './rascunho';
 
@@ -42,6 +42,7 @@ export function executarNatureza(estado: Estado, acao: AcaoDaNatureza, t: number
       const atual = natureza.obras[n];
       if (qual !== undefined && (!atual || atual.tipo !== tipo)) return recusar('semObra');
       if (atual && atual.x === canto.x && atual.y === canto.y) return estado;
+      if (!atual && !obraLiberada(estado, tipo)) return recusar('licencaNaoOferecida');
       const custo = atual ? 0 : precoDaObra(tipo, quantasHa(natureza.obras, tipo));
       if (!podeObra(estado, tipo, canto, atual?.id)) return recusar('lugarOcupado');
       if (!paga(custo)) return recusar('faltaDinheiro');
@@ -87,6 +88,7 @@ function mudarRotacao(estado: Estado, id: number, culturas: Extract<Acao, { tipo
   if (!campo || setor?.tipo !== 'horta') return recusar('semArea');
   const liberadas = culturasLiberadas(estado);
   if (culturas.length && (culturas.length < 2 || culturas.length > CULTURAS_NA_ROTACAO || new Set(culturas).size < culturas.length)) return estado;
+  if (culturas.length && !rotacaoLiberada(estado)) return recusar('licencaNaoOferecida');
   if (culturas.some((c) => !liberadas.includes(c))) return recusar('culturaNaoLiberada');
   if (culturas.join() === (setor.rotacao?.join() ?? '')) return estado;
   const { rotacao: _, ...sem } = setor;

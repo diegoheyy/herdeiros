@@ -4,6 +4,8 @@ import {
   LADO_DO_LOTE,
   LADO_DO_QUARTO,
   OBRAS,
+  OBRAS_DA_AGUA,
+  lotesDoJogador,
   TODAS_AS_CULTURAS,
   abrirChave,
   casasDaObra,
@@ -30,15 +32,22 @@ import {
   type Solo,
 } from '../contratos';
 import {
+  AGUA_PARA_TODOS,
   ALCANCE_DO_IRRIGADOR,
+  ALCANCE_DO_POCO,
   ALCANCE_DO_VENTO,
   ALCANCE_POR_NIVEL,
   DADOS_DAS_CULTURAS,
+  CULTURAS_PARA_A_ROTACAO,
   ENERGIA_DA_FORNADA,
+  FABRICAS_PARA_A_ENERGIA,
   GUARDA_DA_OBRA,
+  HORTAS_PARA_A_ROTACAO,
+  LOTES_PARA_A_AGUA,
   MENOS_QUE_ISTO_NAO_CAI,
   PARTE_DO_NIVEL_DA_OBRA,
   PERDA_POR_VIZINHO,
+  POCOS_PARA_A_ENERGIA,
   POTENCIA_DA_OBRA,
   POTENCIA_DO_NIVEL_DA_OBRA,
   PRECO_DA_OBRA,
@@ -46,6 +55,7 @@ import {
   PRODUCAO_DA_OBRA,
   PRODUCAO_POR_NIVEL,
   SEGUNDOS_DA_FORNADA,
+  SEGUNDOS_DE_QUEM_DEMORA,
   SEM_BATERIA,
   SEM_CAIXA,
   SOLO,
@@ -74,8 +84,18 @@ export function fazDaObra(tipo: IdObra, nivel: number, aproveita = 1): number {
   return Math.round(PRODUCAO_DA_OBRA[tipo] * (1 + PRODUCAO_POR_NIVEL * nivel) * aproveita * 100) / 100;
 }
 
-// ---------------------------------------------------------------- sol e vento
-/** O que faz sombra ou tira vento: árvores, fábricas e obras. */
+// ---------------------------------------------------------------- uma novidade por vez
+/** Se esta obra já aparece para comprar. Quem já tem muda, melhora e vende sempre. */
+export function obraLiberada(estado: Estado, tipo: IdObra): boolean {
+  if ((OBRAS_DA_AGUA as readonly IdObra[]).includes(tipo)) return lotesDoJogador(estado).length >= LOTES_PARA_A_AGUA;
+  return (estado.industria?.fabricas.length ?? 0) >= FABRICAS_PARA_A_ENERGIA && quantasHa(estado.natureza?.obras ?? SEM_OBRAS, 'poco') >= POCOS_PARA_A_ENERGIA;
+}
+
+export const rotacaoLiberada = (estado: Estado): boolean =>
+  (estado.campo?.setores.filter((s) => s.tipo === 'horta').length ?? 0) >= HORTAS_PARA_A_ROTACAO && culturasLiberadas(estado).length >= CULTURAS_PARA_A_ROTACAO;
+
+// ---------------------------------------------------------------- sol, vento e água do chão
+/** O que faz sombra, tira vento ou divide a água: árvores, fábricas e obras. */
 interface Caixa {
   readonly x: number;
   readonly y: number;
@@ -94,13 +114,14 @@ const vao = (a: Caixa, b: Caixa): number => Math.max(a.x - (b.x + b.lado), b.x -
 
 /** De 0 a 1. `menos` é o id da própria obra. `coisas` pronto poupa montar a lista a cada obra. */
 export function aproveitaEm(estado: Estado, tipo: IdObra, canto: EnderecoQuadrado, menos?: number, coisas = coisasEmVolta(estado)): number {
-  if (tipo !== 'placa' && tipo !== 'catavento') return 1;
+  if (tipo !== 'placa' && tipo !== 'catavento' && tipo !== 'poco') return 1;
   const eu: Caixa = { x: canto.x, y: canto.y, lado: LADO_DA_OBRA[tipo] };
-  const alcance = tipo === 'placa' ? 0 : ALCANCE_DO_VENTO;
+  const alcance = tipo === 'placa' ? 0 : tipo === 'poco' ? ALCANCE_DO_POCO : ALCANCE_DO_VENTO;
   let vizinhos = 0;
   for (const c of coisas) {
-    // Para o vento, das obras só os outros cata-ventos contam.
-    if (c.id !== undefined && (c.id === menos || (tipo === 'catavento' && c.tipo !== 'catavento'))) continue;
+    // A placa pega sombra de tudo; o vento só disputa com cata-vento, árvore e fábrica; a água do chão, só com outro poço.
+    if (c.id !== undefined && (c.id === menos || (tipo !== 'placa' && c.tipo !== tipo))) continue;
+    if (c.id === undefined && tipo === 'poco') continue;
     const d = vao(eu, c);
     if (d >= 0 && d <= alcance) vizinhos++;
   }
@@ -132,7 +153,7 @@ export function ritmo(estado: Estado): Ritmo {
   for (const o of obras) {
     if (o.tipo === 'caixa') cabeAgua += fazDaObra(o.tipo, o.nivel);
     else if (o.tipo === 'bateria') cabeEnergia += fazDaObra(o.tipo, o.nivel);
-    else if (o.tipo === 'poco') agua += fazDaObra(o.tipo, o.nivel);
+    else if (o.tipo === 'poco') agua += fazDaObra(o.tipo, o.nivel, aproveitaEm(estado, o.tipo, o, o.id, coisas));
     else if (o.tipo === 'placa' || o.tipo === 'catavento') energia += fazDaObra(o.tipo, o.nivel, aproveitaEm(estado, o.tipo, o, o.id, coisas));
   }
   const novo = { agua, energia, cabeAgua, cabeEnergia };
@@ -259,7 +280,8 @@ export class Caderno {
     return this.base?.obras;
   }
 
-  private gastar(qual: 'agua' | 'energia', n: number, t: number): boolean {
+  /** `minimo`: só gasta se o estoque tiver pelo menos esta parte do que cabe. */
+  private gastar(qual: 'agua' | 'energia', n: number, t: number, minimo = 0): boolean {
     if (!this.base?.obras.length) return false;
     const e = this[qual];
     const r = (this.contado ??= ritmo(this.estado));
@@ -270,15 +292,16 @@ export class Caderno {
     let em = e.em + (juntou ? juntou * dura : 0);
     if (quanto >= cabe || !Number.isFinite(dura)) [quanto, em] = [Math.min(cabe, quanto), Math.max(e.em, t)];
     // Sem o bastante, não se toca em nada: a conta fica igual para quem olhou e para quem não olhou.
-    if (quanto < n) return false;
+    if (quanto < n || quanto < cabe * minimo) return false;
     e.quanto = quanto - n;
     e.em = em;
     this.mudouEstoque = true;
     return true;
   }
 
-  molhar(t: number): boolean {
-    return this.gastar('agua', 1, t);
+  /** Com pouca água, só bebe quem demora: é onde ela rende. */
+  molhar(t: number, cultura: IdCultura): boolean {
+    return this.gastar('agua', 1, t, DADOS_DAS_CULTURAS[cultura].segundos < SEGUNDOS_DE_QUEM_DEMORA ? AGUA_PARA_TODOS : 0);
   }
 
   ligar(t: number): boolean {
@@ -426,7 +449,7 @@ export function situacaoDaNatureza(estado: Estado, agora: number): SituacaoDaNat
       const aproveita = aproveitaEm(estado, obra.tipo, obra, obra.id, coisas);
       return { obra, precoDoNivel: precoDoNivelDaObra(obra), faz: fazDaObra(obra.tipo, obra.nivel, aproveita), fazDepois: fazDaObra(obra.tipo, obra.nivel + 1, aproveita), aproveita };
     }),
-    ofertas: OBRAS.map((tipo) => ({ tipo, preco: precoDaObra(tipo, quantasHa(natureza.obras, tipo)), faz: fazDaObra(tipo, 0) })),
+    ofertas: OBRAS.filter((tipo) => obraLiberada(estado, tipo)).map((tipo) => ({ tipo, preco: precoDaObra(tipo, quantasHa(natureza.obras, tipo)), faz: fazDaObra(tipo, 0) })),
     tetoDoSolo: SOLO.teto,
   };
 }
@@ -456,7 +479,19 @@ function mapaDaAgua(estado: Estado): MapaColorido {
   if (!quartos.length) return { manchas, pior: null };
   const pior = quartos.reduce((m, q) => (q.valor < m.valor ? q : m));
   const r = ritmo(estado);
-  if (!r.agua) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'poco', canto: null } } };
+  // Conselho só do que se pode comprar agora.
+  const liberada = obraLiberada(estado, 'poco');
+  if (!r.agua) return { manchas, pior: liberada ? { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'poco', canto: null } } : null };
+  const coisas = coisasEmVolta(estado);
+  let apertado: Obra | null = null;
+  let menos = 1;
+  for (const o of estado.natureza!.obras) {
+    if (o.tipo !== 'poco') continue;
+    const a = aproveitaEm(estado, o.tipo, o, o.id, coisas);
+    if (a < menos) [apertado, menos] = [o, a];
+  }
+  if (apertado) return { manchas, pior: { onde: { x: apertado.x, y: apertado.y }, conselho: { tipo: 'mudarObra', obra: apertado.id } } };
+  if (!liberada) return { manchas, pior: null };
   if (pior.valor < 0.99) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'irrigador', canto: melhorCantoNoQuarto(estado, pior.quarto, fora) } } };
   if (gastos(estado).agua > r.agua) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'poco', canto: null } } };
   return { manchas, pior: null };
@@ -478,7 +513,7 @@ function mapaDaEnergia(estado: Estado): MapaColorido {
   });
   const sombra = ruim as { o: Obra } | null;
   if (sombra) return { manchas, pior: { onde: { x: sombra.o.x, y: sombra.o.y }, conselho: { tipo: 'mudarObra', obra: sombra.o.id } } };
-  if (fabricas.length && (parte < 1 || !r.energia)) {
+  if (fabricas.length && (parte < 1 || !r.energia) && obraLiberada(estado, 'placa')) {
     return { manchas, pior: { onde: { x: fabricas[0]!.x, y: fabricas[0]!.y }, conselho: { tipo: 'porObra', obra: 'placa', canto: null } } };
   }
   return { manchas, pior: null };
@@ -488,8 +523,9 @@ function mapaDoSolo(estado: Estado): MapaColorido {
   const quartos = quartosDeHorta(estado).map(({ quarto, setor }) => ({ canto: quadradoDoQuarto(quarto, 0), setor, forca: estado.natureza?.solo[quarto]?.forca ?? 0 }));
   const manchas: ManchaDoMapa[] = quartos.map(({ canto, forca }) => ({ canto, lado: LADO_DO_QUARTO, valor: forca / SOLO.teto }));
   const liberadas = culturasLiberadas(estado);
+  const pode = rotacaoLiberada(estado);
   let pior: (typeof quartos)[number] | null = null;
-  for (const q of quartos) if (q.forca < SOLO.teto && liberadas.length > 1 && !rotacaoDe(q.setor, liberadas) && (!pior || q.forca < pior.forca)) pior = q;
+  for (const q of quartos) if (pode && q.forca < SOLO.teto && !rotacaoDe(q.setor, liberadas) && (!pior || q.forca < pior.forca)) pior = q;
   return { manchas, pior: pior && { onde: pior.canto, conselho: { tipo: 'ligarRotacao', setor: pior.setor.id } } };
 }
 
@@ -502,7 +538,7 @@ export function mapaColorido(estado: Estado, qual: Mapa): MapaColorido {
   const de =
     qual === 'solo'
       ? [campo?.setores, natureza?.solo, estado.negocio?.licencas, estado.casa]
-      : [campo?.setores, natureza?.obras, campo?.arvores, foraDoUso(estado), qual === 'energia' ? estado.industria?.fabricas : null];
+      : [campo?.setores, natureza?.obras, campo?.arvores, foraDoUso(estado), estado.lotes, qual === 'energia' ? estado.industria?.fabricas : null];
   const antes = vistos.get(qual);
   if (antes && antes.de.every((x, i) => x === de[i])) return antes.mapa;
   const novo = DESENHAR[qual](estado);

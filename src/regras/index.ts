@@ -788,7 +788,7 @@ function noQuadrado(
       if (!podeSemear(rascunho.moedas, custo, rascunho.reserva)) return 'faltaDinheiro';
       rascunho.moedas -= custo;
       if (ganhas > 0) rascunho.sementes[cultura] = ganhas - 1;
-      const irrigada = natureza !== null && alcancado(natureza.obras, alvo) && natureza.molhar(agora);
+      const irrigada = natureza !== null && alcancado(natureza.obras, alvo) && natureza.molhar(agora, cultura);
       rascunho.gravar(alvo, { chao, tralha: null, planta: irrigada ? { cultura, plantadaEm: agora, regadaEm: agora, irrigada: true } : { cultura, plantadaEm: agora, regadaEm: null }, ...terra });
       eventos.push({ tipo: 'plantou', alvo, cultura, custo });
       return null;

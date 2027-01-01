@@ -31,8 +31,20 @@ export const RENDE_COM_ENERGIA = 0.25;
 /** A placa colada em alguma coisa, e o cata-vento perto de outro, árvore ou fábrica, perdem isto por vizinho. */
 export const PERDA_POR_VIZINHO = 0.25;
 export const MENOS_QUE_ISTO_NAO_CAI = 0.25;
-/** A quantos quadrados o cata-vento ainda rouba vento. */
+/** A quantos quadrados o cata-vento ainda rouba vento, e o poço ainda divide a água do chão. */
 export const ALCANCE_DO_VENTO = 3;
+export const ALCANCE_DO_POCO = 6;
+
+/** Com o estoque abaixo desta parte do que cabe, só bebe quem demora isto (em segundos) ou mais para crescer. */
+export const AGUA_PARA_TODOS = 0.5;
+export const SEGUNDOS_DE_QUEM_DEMORA = 120;
+
+/** Uma novidade por vez: quando cada uma aparece. */
+export const LOTES_PARA_A_AGUA = 12;
+export const FABRICAS_PARA_A_ENERGIA = 1;
+export const POCOS_PARA_A_ENERGIA = 1;
+export const HORTAS_PARA_A_ROTACAO = 2;
+export const CULTURAS_PARA_A_ROTACAO = 3;
 
 export const SOLO = {
   /** Em %. */
