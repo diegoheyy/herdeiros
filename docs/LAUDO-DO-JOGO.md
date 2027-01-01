@@ -31,7 +31,7 @@ As travadas ao arrastar e afastar já foram tratadas: a tabela de antes e depois
 | 5 | De longe, áreas vizinhas dividem um sinal só, com o número | cinco "!" amontoados escondem os ícones das hortas (`src/mundo/campo.ts:476`). O mapa colorido da etapa 7 depende disto | o problema se acha olhando | médio | nenhum |
 | 6 | O mato de longe sem parecer carimbo | o mesmo trecho se repete em fileiras bem visíveis (`src/mundo/mato-de-longe.ts`): manchas grandes e suaves de tom por cima | visual | baixo | custo mínimo, uma figura a mais |
 
-O item 1 é estimativa pela conta das folhas; só vale depois de medido.
+Medido depois: o item 1 deu 220 MB perto e 229 MB de longe (antes, 265 e 311). O item 2 daria 154 MB, e **o Diego escolheu não usar** em 2027-01-01: o jogo vai em breve para outras plataformas.
 
 ## Visual: pergunta por pergunta
 

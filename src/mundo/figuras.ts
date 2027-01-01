@@ -79,7 +79,7 @@ const PASTA = 'figuras/';
  * MEMÓRIA: cada folha de 2048 custa 21 MB na placa. As de coisa rápida ou pequena vão para ela em metade do
  * tamanho, reduzidas ao abrir (o arquivo é o mesmo): o giro dos veículos, a casa grande e o descanso.
  */
-/** As quatro folhas do começo também em metade (menos 64 MB). Desligado: perde nitidez bem de perto, e quem escolhe é o Diego. */
+/** As quatro folhas do começo também em metade (menos 66 MB). Desligado por escolha do Diego em 2027-01-01: o jogo vai para outras plataformas, e terra e planta ficam nítidas. */
 const BASE_EM_METADE = false;
 
 /** Como a folha vai para a placa: inteira, em metade, ou só um pedaço dela. */
