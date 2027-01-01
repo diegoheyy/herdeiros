@@ -149,7 +149,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const tela = app.canvas;
   raiz.append(tela);
 
-  const figuras = await abrirFiguras(indice);
+  const figuras = await abrirFiguras(indice, jogo.estado.casa >= NIVEL_DO_CAMINHAO);
   arrumarPara(jogo.estado);
   // Os canteiros e as árvores do quintal, que toda fazenda tem desde o primeiro dia.
   for (const { figura } of [...aqui.enfeites, ...GUARDA_DA_CASINHA]) figuras.chamar(figura);
@@ -525,7 +525,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (desfeita && t - desfeita.saiu < fimDaViagem(desfeita.dura, desfeita.aos)) [viagem, aos] = [desfeita, desfeita.aos];
     else desfeita = null;
     if (viagem && destino?.saiu !== viagem.saiu) destino = { saiu: viagem.saiu, longe: longeDaTela() };
-    const cavalo = !calmo() && figuras.giro(0) !== null;
+    const cavalo = !calmo() && figuras.giro(0, jogo.estado.casa >= NIVEL_DO_CAMINHAO) !== null;
     let onde = ondeVai(viagem ? t - viagem.saiu : -1, viagem?.dura ?? 1, aos, destino?.longe, cavalo);
     if (aos !== null || calmo()) manobraEm = null;
     else if (viagem && cavalo) manobraEm = viagem.saiu + inicioDaManobra(viagem.dura);

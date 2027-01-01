@@ -18,6 +18,7 @@ import {
   type NomeDaFigura,
   type Quadro,
 } from '../../src/contratos';
+import { cortesDasFolhas } from '../../src/mundo/figuras';
 
 // A arte de verdade, gerada por `npm run figuras`. Aqui só se confere o que foi gravado.
 const pasta = join(process.cwd(), 'public/figuras');
@@ -202,6 +203,29 @@ describe('figuras da etapa 1', () => {
         const quadros = Array.from({ length: 8 }, (_, i) => escolherQuadro(galinha, { ms: i * 260, sequencia, direcao }));
         expect(new Set(quadros.map((q) => `${q.x},${q.y}`)).size, `${sequencia} ${direcao}`).toBeGreaterThan(1);
       }
+    }
+  });
+});
+
+describe('o que vai para a placa em metade do tamanho', () => {
+  const metades = (cortes: ReturnType<typeof cortesDasFolhas>) => cortes.flatMap((c, i) => (c.metade ? [i] : []));
+  const folhaDe = (nome: NomeDaFigura) => indice.figuras[nome]!.folha;
+
+  it('o giro dos veículos, a casa grande e o descanso; o resto vai inteiro', () => {
+    const quais = metades(cortesDasFolhas(indice, false));
+    for (const nome of ['movel/caminhoneteGirando', 'movel/caminhaoGirando', 'cenario/sobrado', 'cenario/detalhe1', 'movel/descanso1'] as const) expect(quais, nome).toContain(folhaDe(nome));
+    expect(quais).toHaveLength(5);
+  });
+
+  it('com o caminhão, da folha da caminhonete girando só vem a poeira', () => {
+    const giro = folhaDe('movel/caminhoneteGirando');
+    expect(cortesDasFolhas(indice, false)[giro]!.pedaco).toBeNull();
+    const pedaco = cortesDasFolhas(indice, true)[giro]!.pedaco!;
+    expect(pedaco.largura * pedaco.altura).toBeLessThan(512 * 1024);
+    for (const q of quadrosFixos('cenario/poeira')) {
+      expect(q.x).toBeGreaterThanOrEqual(pedaco.x);
+      expect(q.x + q.largura).toBeLessThanOrEqual(pedaco.x + pedaco.largura);
+      expect(q.y + q.altura).toBeLessThanOrEqual(pedaco.y + pedaco.altura);
     }
   });
 });
