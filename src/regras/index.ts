@@ -179,7 +179,6 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         const { negocio } = estado;
         if (!etapa2 || !negocio) return recusar('pedidoIndisponivel');
         const custo = precoDoPaiol(negocio);
-        if (custo === null) return recusar('paiolNoMaximo');
         if (estado.moedas - reservaCheia(estado) < custo) return recusar('faltaDinheiro');
         const nivel = negocio.nivelDoPaiol + 1;
         eventos.push({ tipo: 'melhorouPaiol', nivel, custo });
