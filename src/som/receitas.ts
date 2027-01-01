@@ -265,7 +265,34 @@ export function vento(ctx: BaseAudioContext, saida: AudioNode, t: number): () =>
   };
 }
 
-export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, martelo, recusa, presente, botao, desfazer, motor, chegada, serra } as const;
+/** Obra de água no lugar: duas bombadas e a água que sobe. */
+const bomba: Receita = (ctx, saida, t) => {
+  for (let i = 0; i < 2; i++) {
+    const inicio = t + i * 0.19;
+    tom(ctx, saida, inicio, { forma: 'sine', de: 150, ate: 95, pico: 0.4, subida: 0.01, descida: 0.11 });
+    sopro(ctx, saida, inicio, { filtro: 'bandpass', de: 500, ate: 1500, q: 2.5, pico: 0.3, subida: 0.06, descida: 0.1 });
+  }
+  for (let i = 0; i < 5; i++) {
+    const de = 430 * pouco(0.4) + i * 70;
+    tom(ctx, saida, t + 0.36 + i * 0.055, { forma: 'sine', de, ate: de * 1.8, pico: 0.15, subida: 0.004, descida: 0.06 });
+  }
+};
+
+/** Obra de energia no lugar: um estalo e o vento que passa. */
+const estalo: Receita = (ctx, saida, t) => {
+  sopro(ctx, saida, t, { filtro: 'highpass', de: 3800, pico: 0.4, subida: 0.001, descida: 0.03 });
+  tom(ctx, saida, t, { forma: 'square', de: 1300, ate: 380, pico: 0.12, subida: 0.002, descida: 0.05 });
+  sopro(ctx, saida, t + 0.06, { filtro: 'bandpass', de: 350, ate: 1300, q: 3, pico: 0.28, subida: 0.25, descida: 0.4 });
+  tom(ctx, saida, t + 0.1, { forma: 'triangle', de: 220, ate: 440, pico: 0.14, subida: 0.2, descida: 0.25 });
+};
+
+/** Festa baixinha, ao receber uma meta: umas notas que sobem e o chiado de um confete. */
+const festa: Receita = (ctx, saida, t) => {
+  [0, 4, 7, 12, 7, 12].forEach((semitons, i) => tom(ctx, saida, t + i * 0.09, { forma: 'triangle', de: hertz(523.3, semitons), pico: 0.16, subida: 0.006, descida: 0.22 }));
+  sopro(ctx, saida, t + 0.5, { filtro: 'highpass', de: 5000, pico: 0.1, subida: 0.03, descida: 0.3 });
+};
+
+export const RECEITAS = { foice, enxada, semente, agua, colher, moeda, compra, martelo, recusa, presente, botao, desfazer, motor, chegada, serra, bomba, estalo, festa } as const;
 export type NomeDoSom = keyof typeof RECEITAS;
 
 /** Junta tudo e segura os picos, para trinta sons num arrasto não estourarem. */

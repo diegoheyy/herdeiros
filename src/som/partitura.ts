@@ -1,4 +1,4 @@
-import type { Evento } from '../contratos';
+import { OBRAS_DA_AGUA, type Evento, type IdObra } from '../contratos';
 import type { NomeDoSom } from './receitas';
 
 /** O que tocar por causa de uma ação. Separado do Web Audio para poder ser testado. */
@@ -118,6 +118,12 @@ export function criarPartitura(): (eventos: readonly Evento[], agoraMs: number) 
           notas.push({ som: 'serra', depois: 0.1 }, { som: 'martelo', depois: 1 }, { som: 'serra', depois: 1.3 });
         }
         // Um "pop" por ovo, no tempo em que cada um voa.
+        // A obra de água ou de energia se ouve pegando, além do martelo.
+        if (evento.tipo === 'posObra') {
+          const dela = (OBRAS_DA_AGUA as readonly IdObra[]).includes(evento.obra) ? 'bomba' : 'estalo';
+          if (pode(dela, INTERVALO_MS)) notas.push({ som: dela, depois: 0.25 });
+        }
+        if (evento.tipo === 'recebeuMeta' && pode('festa', INTERVALO_MS)) notas.push({ som: 'festa', depois: 0.25 });
         if (evento.tipo === 'recolheuOvos') for (let i = 1; i < Math.min(6, evento.quantidade); i++) notas.push({ som: 'colher', depois: i * 0.18, passo: i });
         // Tralha que vira sucata: uma moedinha por cima do corte.
         if (evento.tipo === 'limpou' && evento.moedas > 0 && pode('moeda', 150)) notas.push({ som: 'moeda', depois: 0.06, passo: 1 });
