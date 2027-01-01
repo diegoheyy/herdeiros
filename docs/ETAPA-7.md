@@ -14,7 +14,7 @@ Seis obras pequenas, postas com o dedo em terra do jogador, pela mesma escolha d
 
 | Obra | Ocupa | Faz |
 |---|---|---|
-| Poço | 2 x 2 | enche a água, tanto por minuto |
+| Poço | 2 x 2 | enche a água, tanto por minuto; **dois poços perto um do outro dividem a água do chão e rendem menos** |
 | Caixa-d'água | 2 x 2 | guarda mais água |
 | Irrigador | 1 x 1 | molha sozinho quem é plantado em volta; o alcance cresce com o nível |
 | Placa de sol | 1 x 1 | dá energia; **colada em árvore, fábrica ou outra obra, pega sombra e rende menos** |
@@ -28,6 +28,7 @@ Sem caixa e sem bateria já cabe um pouco, para o primeiro poço e a primeira pl
 ### Água
 - Planta posta (por gente, trator ou mão) no alcance de um irrigador, com água guardada, gasta 1 de água e nasce **irrigada**: cresce mais depressa do que a regada. A conta é feita na hora de plantar, e vale igual com o jogo fechado.
 - A água é uma só para a fazenda toda: não se puxa cano.
+- **Com menos da metade da água, só bebe quem demora** (2 minutos ou mais para crescer). Um café irrigado ganha cerca de 140 vezes mais, por água gasta, do que uma alface: sem esta regra, um irrigador perto da alface secava a fazenda sem o jogador entender.
 
 ### Energia
 - Cada fornada que começa com energia guardada gasta um tanto e rende 25% a mais, com os mesmos ingredientes. Sem energia, a fornada é a de hoje.
@@ -41,6 +42,15 @@ Sem caixa e sem bateria já cabe um pouco, para o primeiro poço e a primeira pl
 - No painel "Áreas", uma fileira troca a vista entre **Áreas**, **Água**, **Energia** e **Solo**, com legenda de uma linha.
 - Água: verde irrigada, laranja fora do alcance, e as obras em destaque. Energia: cada placa, cata-vento e fábrica com a cor do quanto aproveita. Solo: do laranja (0) ao verde (30%).
 - Em cada mapa, o pior ponto ganha um sinal. Tocar nele abre o que resolve: "Pôr irrigador aqui", "Mudar de lugar", "Ligar rotação".
+
+## Uma novidade por vez
+São seis obras, rotação e três mapas: juntos, afogam. Cada um só aparece quando serve, com uma lição curta.
+
+| Aparece | Quando |
+|---|---|
+| Água: poço, caixa, irrigador e o mapa dela | 12 lotes |
+| Energia: placa, cata-vento, bateria e o mapa dela | tem uma fábrica e já pôs um poço |
+| Solo: rotação e o mapa dele | tem duas hortas e três culturas liberadas |
 
 ## Regras que não mudam
 - Celular em pé primeiro; nenhum botão novo na barra de baixo; nada acontece do nada. Desfazer, pausa e "quanto falta" valem para tudo que é novo.
