@@ -99,9 +99,9 @@ function profundidade(indice: number): number {
 export class LoteNoMapa {
   readonly chave: ChaveLote;
   readonly canto: Ponto;
-  readonly chao = new Container();
-  readonly sombras = new Container();
-  readonly coisas = new Container();
+  readonly chao = new Container({ isRenderGroup: true });
+  readonly sombras = new Container({ isRenderGroup: true });
+  readonly coisas = new Container({ isRenderGroup: true });
   /** Os avisos que balançam por cima do mapa: pronto para colher e, na sede, ovo e conserto. */
   readonly alerta = new Container();
   /** O brilho curto dos avisos de colheita: acende e apaga o grupo de uma vez. */
@@ -175,7 +175,9 @@ export class LoteNoMapa {
     if (coisa.parent === this.coisas) {
       const eu = this.coisas.getChildIndex(coisa);
       const ele = antes ? this.coisas.getChildIndex(antes.coisa) : this.coisas.children.length;
-      this.coisas.setChildIndex(coisa, eu < ele ? ele - 1 : ele);
+      const certo = eu < ele ? ele - 1 : ele;
+      // Mudar de lugar na lista refaz o desenho do lote: só quando a ordem muda de verdade.
+      if (certo !== eu) this.coisas.setChildIndex(coisa, certo);
     } else if (antes) this.coisas.addChildAt(coisa, this.coisas.getChildIndex(antes.coisa));
     else this.coisas.addChild(coisa);
   }

@@ -105,6 +105,14 @@ const PARTE_DO_ENFEITE = 0.2;
 const FOLHAS_JUNTAS = 4;
 const CRESCIMENTO_MS = 500;
 const POEIRA_MS = 95;
+/** Com o dedo no mapa, quanto de cada quadro vai para montar terra nova. O resto dela entra nos quadros seguintes. */
+const MONTAR_MS = 6;
+/** Quantos lotes fora da tela ficam prontos para entrar: os que acabaram de sair e os vizinhos, montados com o mapa parado. */
+const LOTES_GUARDADOS = 24;
+/** Com o mapa parado por este tempo, adianta os vizinhos, um por vez. */
+const ADIANTAR_MS = 200;
+/** Contado de quando a página abriu. */
+const ESPERA_DO_LONGE_MS = 6000;
 /** Um desenho que custa mais que isto é de aparelho lento. A 30 quadros por segundo são 33. */
 const SEM_FOLEGO_MS = 45;
 /** Depois de comer, a galinha fica este tempo bicando no comedouro. */
@@ -208,6 +216,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const industria = montarIndustria(figuras, efeitos, calmo, caminhonete.rua, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
   alertas.addChild(industria.baloes);
   const desenhados = new Map<ChaveLote, LoteNoMapa>();
+  /** Montados e fora da tela, do mais antigo para o mais novo. Voltam conferidos, sem montar de novo. */
+  const guardados = new Map<ChaveLote, LoteNoMapa>();
+  /** O dedo está levando o mapa: a terra que falta entra aos poucos, da mais perto do meio para a beira. */
+  let aosPoucos = false;
+  let faltaMontar = false;
+  /** Os vizinhos que ainda dá para adiantar, e desde quando a câmera está neste lugar. */
+  let vizinhos: EnderecoLote[] = [];
+  let paradaDesde = 0;
+  let parada = '';
   const mato = montarMatoDeLonge(app.renderer, (lote) => new LoteNoMapa({ figuras, regras, semente: jogo.estado.semente }, regras.lote(jogo.estado, lote), arredoresDe(lote), tempo()));
   mato.camada.tint = TOM;
   app.stage.addChildAt(mato.camada, 0);
@@ -259,12 +276,41 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
   function posicionar(item: LoteNoMapa): void {
     const { x, y } = naCamada(item.canto);
-    for (const camada of [item.chao, item.sombras, item.coisas, item.alerta, item.relogios]) camada.position.set(x, y);
+    for (const camada of camadasDe(item)) camada.position.set(x, y);
   }
 
-  function tirar(item: LoteNoMapa): void {
-    item.destruir();
+  /** Saiu da tela: fica guardado, e o mais antigo dá o lugar. */
+  function guardar(item: LoteNoMapa): void {
     desenhados.delete(item.chave);
+    for (const camada of camadasDe(item)) camada.removeFromParent();
+    guardados.delete(item.chave);
+    guardados.set(item.chave, item);
+    for (const [chave, velho] of guardados) {
+      if (guardados.size <= LOTES_GUARDADOS) break;
+      velho.destruir();
+      guardados.delete(chave);
+    }
+  }
+
+  /** Cerca, placa ou preço mudou: nenhum lote montado vale mais, nem os que estão fora da tela. */
+  function tirarTodos(): void {
+    for (const item of [...desenhados.values(), ...guardados.values()]) item.destruir();
+    desenhados.clear();
+    guardados.clear();
+    aosPoucos = false;
+  }
+
+  const montar = (endereco: EnderecoLote): LoteNoMapa => new LoteNoMapa({ figuras, regras, semente: jogo.estado.semente }, regras.lote(jogo.estado, endereco), arredoresDe(endereco), tempo());
+
+  /** Com o mapa parado, deixa pronto o que o próximo arrasto vai mostrar: um lote por quadro. */
+  function adiantar(): void {
+    if (gesto.dedos > 0 || agora() - paradaDesde < ADIANTAR_MS) return;
+    const endereco = vizinhos.shift();
+    // Os vizinhos prontos, adianta a vista de longe. Primeiro o jogo abre e responde ao dedo.
+    if (!endereco) return void (agora() > ESPERA_DO_LONGE_MS && mato.adiantar());
+    const chave = chaveDoLote(endereco);
+    if (desenhados.has(chave) || guardados.has(chave) || guardados.size >= LOTES_GUARDADOS) return;
+    guardados.set(chave, montar(endereco));
   }
 
   /** De quantos lotes dele, e de que tela, é a conta do mais longe. */
@@ -304,13 +350,29 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // Quem desenha o quintal todo é o lote da casa, mesmo com só a beira dele na tela.
     if (visiveis.some((v) => LOTES_DO_QUINTAL.has(chaveDoLote(v))) && !visiveis.some((v) => mesmoLugar(v, LOTE_DA_SEDE))) visiveis.push(LOTE_DA_SEDE);
     const ficam = new Set(visiveis.map(chaveDoLote));
-    for (const item of desenhados.values()) if (!ficam.has(item.chave)) tirar(item);
+    for (const item of [...desenhados.values()]) if (!ficam.has(item.chave)) guardar(item);
 
     let entrou = false;
-    const ctx = { figuras, regras, semente: jogo.estado.semente };
-    for (const endereco of visiveis) {
-      if (desenhados.has(chaveDoLote(endereco))) continue;
-      const item = new LoteNoMapa(ctx, regras.lote(jogo.estado, endereco), arredoresDe(endereco), tempo());
+    const faltam = visiveis.filter((l) => !desenhados.has(chaveDoLote(l)));
+    const devagar = aosPoucos && desenhados.size > 0;
+    if (devagar) {
+      // O quintal é desenhado pelo lote da casa: ele vem antes dos vizinhos.
+      const longe = (l: EnderecoLote) => (mesmoLugar(l, LOTE_DA_SEDE) ? -1 : Math.hypot(l.x - meio.x, l.y - meio.y));
+      faltam.sort((a, b) => longe(a) - longe(b));
+    }
+    const ate = agora() + MONTAR_MS;
+    faltaMontar = false;
+    for (const endereco of faltam) {
+      if (devagar && entrou && agora() > ate) {
+        faltaMontar = true;
+        break;
+      }
+      const pronto = guardados.get(chaveDoLote(endereco));
+      const item = pronto ?? montar(endereco);
+      if (pronto) {
+        guardados.delete(pronto.chave);
+        pronto.atualizar(regras.lote(jogo.estado, endereco), tempo());
+      }
       posicionar(item);
       item.ajustarPlaca(zoom);
       desenhados.set(item.chave, item);
@@ -332,6 +394,15 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       // As peças novas já saem com o anel e o contorno: esperar a próxima conta era aparecerem depois.
       contar();
     }
+    if (!faltaMontar) aosPoucos = false;
+    const onde = `${centro.x},${centro.y},${zoom},${camera.largura},${camera.altura}`;
+    if (onde !== parada) {
+      parada = onde;
+      paradaDesde = agora();
+      const [largura, altura] = [camera.largura / zoom, camera.altura / zoom];
+      vizinhos = deLonge ? [] : lotesVisiveis(centro, largura * 1.7, altura * 1.5, ALTURA_DAS_COISAS).filter((l) => !ficam.has(chaveDoLote(l)));
+      if (vizinhos.length > LOTES_GUARDADOS) vizinhos = [];
+    }
     if (zoom !== zoomDasPlacas) {
       zoomDasPlacas = zoom;
       for (const item of desenhados.values()) item.ajustarPlaca(zoom);
@@ -348,7 +419,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const t = agora();
     if (deslize.ativo) {
       camera.mover({ x: 0, y: 0 }, deslize.avancar(t));
-      sujo = true;
+      sujo = aosPoucos = true;
     }
     if (roda) {
       const parte = Math.abs(roda.resta) < 0.002 ? roda.resta : roda.resta * (1 - falta(t - roda.quando, RODA.demora));
@@ -356,13 +427,14 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       camera.mover(roda.em, roda.em, Math.exp(parte));
       const noLimite = camera.zoom === antes && parte !== 0;
       roda = parte === roda.resta || noLimite ? null : { ...roda, resta: roda.resta - parte, quando: t };
-      sujo = true;
+      sujo = aosPoucos = true;
     }
   }
 
   function pararOMapa(): void {
     deslize.parar();
     roda = null;
+    aosPoucos = false;
   }
 
   // ---------- a sede e a caminhonete ----------
@@ -525,6 +597,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const antes = seguido;
     seguido = null;
     if (!sujo) {
+      adiantar();
       if (!luva.ativa && !ruaMudou) return;
       // Aparelho sem fôlego: a luva que termina de chegar e a caminhonete cedem a vez ao dedo. Elas são conta do
       // tempo, então não se atrasam: só aparecem em menos quadros.
@@ -559,7 +632,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     app.render();
     ruaMudou = false;
     // Depois do último passo de um efeito ainda falta um quadro, com tudo no lugar.
-    sujo = efeitos.ativos;
+    sujo = efeitos.ativos || faltaMontar;
   }
 
   let gentes = 0;
@@ -628,7 +701,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     // A folha chegou: o café que a cana guardava o lugar aparece.
     if (!comCafe && figuras.enfeite('planta/cafe/0')) {
       comCafe = true;
-      if (Object.values(jogo.estado.lotes).some((l) => l.quadrados.some((q) => q.planta?.cultura === 'cafe'))) for (const item of [...desenhados.values()]) tirar(item);
+      if (Object.values(jogo.estado.lotes).some((l) => l.quadrados.some((q) => q.planta?.cultura === 'cafe'))) tirarTodos();
       sujo = true;
     }
     caminhonete.marcar(jogo.estado.industria?.marca ?? null);
@@ -889,12 +962,12 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     if (comprouTerra || (mudouABeira && !calmo() && !voltou)) refazerComObra();
     else if (estado.quartos !== antes.quartos || mudouABeira) {
       efeitos.limpar();
-      for (const item of [...desenhados.values()]) tirar(item);
+      tirarTodos();
     } else if (estado.lotes !== antes.lotes) {
       if (terrasMudaram(antes, estado)) {
         // Cercas, placas e preços mudam em volta. É raro: refaz os que estão na tela.
         efeitos.limpar();
-        for (const item of [...desenhados.values()]) tirar(item);
+        tirarTodos();
       } else {
         const visuais = eventos.map(oQueHavia);
         const t = tempo();
@@ -1031,7 +1104,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
         antes.set(chave, marco);
       }
     }
-    for (const item of [...desenhados.values()]) tirar(item);
+    tirarTodos();
     arrumarLotes();
     const entram: Marco[] = [];
     const ficam = new Set<string>();
@@ -1228,6 +1301,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       aoMoverMapa(de, para, fator) {
         apontar(null);
         camera.mover(de, para, fator);
+        aosPoucos = true;
         deslize.anotar(de, para, fator, momento);
         marcarAlvo(null);
       },
@@ -1488,6 +1562,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
 
 /** Lugar da sede, em ponto do mundo. */
 const naSede = (p: Ponto): Ponto => paraMundo({ x: LOTE_DA_SEDE.x * LADO_DO_LOTE + p.x, y: LOTE_DA_SEDE.y * LADO_DO_LOTE + p.y });
+const camadasDe = (item: LoteNoMapa) => [item.chao, item.sombras, item.coisas, item.alerta, item.relogios];
 const centroDo = (q: EnderecoQuadrado): Ponto => paraMundo({ x: q.x + 0.5, y: q.y + 0.5 });
 const LOTES_DO_QUINTAL: ReadonlySet<ChaveLote> = new Set(QUINTAL_PADRAO.map((q) => q.split(':')[0] as ChaveLote));
 /** As ruas do jogador que encostam na cerca do quintal, por dentro ou por fora. */

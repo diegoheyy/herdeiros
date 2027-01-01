@@ -42,7 +42,8 @@ export function montarMatoDeLonge(renderer: Renderer, criar: (lote: EnderecoLote
     return textura;
   }
 
-  function preparar(): TilingSprite {
+  /** Uma cópia por passo: inteira de uma vez, trava o celular por meio segundo. */
+  function* preparar(): Generator<void, void> {
     const modelos = new Map<string, Texture>();
     const trecho = new Container();
     // Todos os lotes que encostam no trecho, do fundo para a frente. Os que se repetem usam a mesma cópia.
@@ -51,8 +52,11 @@ export function montarMatoDeLonge(renderer: Renderer, criar: (lote: EnderecoLote
         if (resto(soma, 2) !== resto(dif, 2)) continue;
         const [a, b] = [resto(dif, 4), resto(soma, 4)];
         const qual = `${a},${b}`;
-        const modelo = modelos.get(qual) ?? copiar({ x: LONGE + (a + b) / 2, y: LONGE + (b - a) / 2 });
-        modelos.set(qual, modelo);
+        if (!modelos.has(qual)) {
+          modelos.set(qual, copiar({ x: LONGE + (a + b) / 2, y: LONGE + (b - a) / 2 }));
+          yield;
+        }
+        const modelo = modelos.get(qual)!;
         const s = trecho.addChild(new Sprite(modelo));
         s.position.set((dif * LARGO) / 2 + QUADRO.x, (soma * ALTO) / 2 + QUADRO.y);
       }
@@ -62,9 +66,15 @@ export function montarMatoDeLonge(renderer: Renderer, criar: (lote: EnderecoLote
     textura.source.updateMipmaps();
     trecho.destroy({ children: true });
     for (const modelo of modelos.values()) modelo.destroy(true);
-    daEstrada = Array.from({ length: MODELOS_DA_ESTRADA }, (_, i) => copiar({ x: LONGE + i, y: LOTE_DA_SEDE.y }));
-    return new TilingSprite({ texture: textura, width: 1, height: 1 });
+    for (let i = 0; i < MODELOS_DA_ESTRADA; i++) {
+      yield;
+      daEstrada.push(copiar({ x: LONGE + i, y: LOTE_DA_SEDE.y }));
+    }
+    mato = new TilingSprite({ texture: textura, width: 1, height: 1 });
+    camada.addChild(mato, estrada);
   }
+  let passos: Generator<void, void> | null = null;
+  const passo = (): boolean => !(passos ??= preparar()).next().done;
 
   return {
     camada,
@@ -72,7 +82,7 @@ export function montarMatoDeLonge(renderer: Renderer, criar: (lote: EnderecoLote
     mostrar(camera: CameraDoMapa | null, daRua: readonly EnderecoLote[] = []): void {
       camada.visible = camera !== null;
       if (!camera) return;
-      if (!mato) camada.addChild((mato = preparar()), estrada);
+      while (!mato) passo();
       const { zoom } = camera;
       mato.width = camera.largura;
       mato.height = camera.altura;
@@ -96,8 +106,11 @@ export function montarMatoDeLonge(renderer: Renderer, criar: (lote: EnderecoLote
         figura.scale.set(zoom);
       }
     },
+    /** Com o mapa parado, deixa pronta mais uma cópia. Devolve se ainda falta. */
+    adiantar: (): boolean => mato === null && passo(),
     /** A placa de vídeo perdeu as cópias: refaz na próxima vez. */
     esquecer(): void {
+      passos = null;
       for (const { figura } of postos.values()) figura.destroy();
       postos.clear();
       for (const textura of daEstrada) textura.destroy(true);
