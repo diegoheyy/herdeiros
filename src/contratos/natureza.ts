@@ -90,6 +90,8 @@ export interface SituacaoDaNatureza {
   readonly energia: SituacaoDoEstoque;
   readonly obras: readonly SituacaoDaObra[];
   readonly ofertas: readonly OfertaDeObra[];
+  /** Os mapas que já servem para esta fazenda, além do das áreas. */
+  readonly mapas: readonly Exclude<IdMapa, 'setores'>[];
   /** O máximo da força do solo, em %. */
   readonly tetoDoSolo: number;
 }

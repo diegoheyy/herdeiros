@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { LADO_DO_QUARTO, OBRAS, lotesDoJogador, quadradoDoQuarto, type Acao, type Estado, type IdCultura, type IdObra } from '../src/contratos';
+import { OBRAS, lotesDoJogador, type Acao, type Estado, type IdCultura, type IdObra } from '../src/contratos';
 import { gerarLote } from '../src/mundo/gerador';
 import { criarRegras } from '../src/regras';
 import { FORMATO_ATUAL } from '../src/salvar';
@@ -61,15 +61,13 @@ export function comNatureza(salvo: Estado, em: number): Estado {
   por('caixa');
   por('caixa');
   subir('poco', 12);
-  // Um irrigador no meio de cada quarto de horta, até onde o dinheiro vai.
-  for (const setor of e.campo!.setores) {
-    if (setor.tipo !== 'horta') continue;
-    for (const quarto of setor.quartos) {
-      const casas = Array.from({ length: LADO_DO_QUARTO ** 2 }, (_, i) => quadradoDoQuarto(quarto, i));
-      const meio = [14, 15, 20, 21, 7, 28].map((i) => casas[i]!);
-      por('irrigador', meio);
-    }
+  // Poucos e grandes: um no meio de cada lote de horta, com alcance para o lote todo. Um por quarto custa dezenas de vezes mais.
+  const lotesDeHorta = new Set(e.campo!.setores.flatMap((setor) => (setor.tipo === 'horta' ? setor.quartos.map((q) => q.split(':')[0]!) : [])));
+  for (const lote of lotesDeHorta) {
+    const [x, y] = lote.split(',').map(Number) as [number, number];
+    por('irrigador', [5, 6, 4, 7].flatMap((dy) => [5, 6, 4, 7].map((dx) => ({ x: x * 12 + dx, y: y * 12 + dy }))));
   }
+  subir('irrigador', 4);
   for (let i = 0; i < 3; i++) por('catavento');
   for (let i = 0; i < 3; i++) por('placa');
   por('bateria');
@@ -104,6 +102,7 @@ function medirDele(): void {
   const pronta = comNatureza(salvo, em);
   const o = pronta.natureza!.obras;
   console.log(`  obras: ${OBRAS.map((t) => `${o.filter((x) => x.tipo === t).length} ${t}`).join(', ')}; gastou ${antes.moedas - pronta.moedas}`);
+  const gasto = antes.moedas - pronta.moedas;
   // A força do solo leva umas safras para subir: mede a 1a hora e a 5a.
   let sem = antes;
   let com = pronta;
@@ -114,7 +113,7 @@ function medirDele(): void {
     sem = andar(hoje, sem, em, de, de + 3600);
     com = andar(regras, com, em, de, de + 3600);
     const [x, y] = [(riqueza(sem) - riqueza(s0)) / 60, (riqueza(com) - riqueza(c0)) / 60];
-    console.log(`  ${nome}: ${x.toFixed(0)} hoje, ${y.toFixed(0)} com tudo (${((y / x - 1) * 100).toFixed(0)}%, alvo 30% a 60%)`);
+    console.log(`  ${nome}: ${x.toFixed(0)} hoje, ${y.toFixed(0)} com tudo (${((y / x - 1) * 100).toFixed(0)}%, alvo 30% a 60%); paga-se em ${(gasto / (y - x)).toFixed(0)} min`);
   }
   const forcas = Object.values(com.natureza!.solo).map((x) => x!.forca);
   const s = regras.situacaoDaNatureza(com, com.relogio.ultimaHora as never)!;

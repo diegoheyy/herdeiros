@@ -5,6 +5,7 @@ import {
   LADO_DO_QUARTO,
   OBRAS,
   OBRAS_DA_AGUA,
+  OBRAS_DA_ENERGIA,
   lotesDoJogador,
   TODAS_AS_CULTURAS,
   abrirChave,
@@ -93,6 +94,16 @@ export function obraLiberada(estado: Estado, tipo: IdObra): boolean {
 
 export const rotacaoLiberada = (estado: Estado): boolean =>
   (estado.campo?.setores.filter((s) => s.tipo === 'horta').length ?? 0) >= HORTAS_PARA_A_ROTACAO && culturasLiberadas(estado).length >= CULTURAS_PARA_A_ROTACAO;
+
+/** Quem já tem a obra ou a rotação continua vendo o mapa dela. */
+function mapasQueServem(estado: Estado): readonly Mapa[] {
+  const tem = (tipos: readonly IdObra[]) => tipos.some((t) => quantasHa(estado.natureza?.obras ?? SEM_OBRAS, t) > 0);
+  return [
+    ...(obraLiberada(estado, 'poco') || tem(OBRAS_DA_AGUA) ? (['agua'] as const) : []),
+    ...(obraLiberada(estado, 'placa') || tem(OBRAS_DA_ENERGIA) ? (['energia'] as const) : []),
+    ...(rotacaoLiberada(estado) || estado.campo?.setores.some((s) => s.rotacao) ? (['solo'] as const) : []),
+  ];
+}
 
 // ---------------------------------------------------------------- sol, vento e água do chão
 /** O que faz sombra, tira vento ou divide a água: árvores, fábricas e obras. */
@@ -426,6 +437,27 @@ function gastoDeAgua(estado: Estado): number {
   return ultimaAgua.quanto;
 }
 
+/** Menos de metade na última vez que se gastou. A conta do gasto exagera, porque nem toda terra está sempre plantada: quem diz se falta é o estoque. */
+const faltaAgua = (estado: Estado): boolean => (estado.natureza?.agua.quanto ?? 0) < ritmo(estado).cabeAgua * AGUA_PARA_TODOS;
+
+const regados = new WeakMap<Setor, { readonly obras: unknown; readonly fora: unknown; readonly parte: number }>();
+/** Que parte do que se planta na área nasce irrigada, mais ou menos: o que os irrigadores alcançam, até onde a água dá. */
+export function parteIrrigada(estado: Estado, setor: Setor, fora: ReadonlySet<string>): number {
+  const obras = estado.natureza?.obras;
+  if (!obras?.length || !setor.quartos.length) return 0;
+  const antes = regados.get(setor);
+  let parte = antes?.parte ?? 0;
+  if (antes?.obras !== obras || antes.fora !== fora) {
+    parte = setor.quartos.reduce((s, q) => s + irrigadoDoQuarto(estado, q, fora), 0) / setor.quartos.length;
+    regados.set(setor, { obras, fora, parte });
+  }
+  return parte && parte * (faltaAgua(estado) ? Math.min(1, ritmo(estado).agua / Math.max(1, gastoDeAgua(estado))) : 1);
+}
+
+/** A média da força do solo da área, em %. */
+export const forcaDaArea = (estado: Estado, { quartos }: Setor): number =>
+  quartos.length ? quartos.reduce((s, q) => s + (estado.natureza?.solo[q]?.forca ?? 0), 0) / quartos.length : 0;
+
 /** Água e energia por minuto que a fazenda gastaria agora, mais ou menos. */
 function gastos(estado: Estado): { agua: number; energia: number } {
   const ligadas = (estado.industria?.fabricas ?? []).filter((f) => f.reserva !== null).length;
@@ -450,6 +482,7 @@ export function situacaoDaNatureza(estado: Estado, agora: number): SituacaoDaNat
       return { obra, precoDoNivel: precoDoNivelDaObra(obra), faz: fazDaObra(obra.tipo, obra.nivel, aproveita), fazDepois: fazDaObra(obra.tipo, obra.nivel + 1, aproveita), aproveita };
     }),
     ofertas: OBRAS.filter((tipo) => obraLiberada(estado, tipo)).map((tipo) => ({ tipo, preco: precoDaObra(tipo, quantasHa(natureza.obras, tipo)), faz: fazDaObra(tipo, 0) })),
+    mapas: mapasQueServem(estado),
     tetoDoSolo: SOLO.teto,
   };
 }
@@ -493,7 +526,7 @@ function mapaDaAgua(estado: Estado): MapaColorido {
   if (apertado) return { manchas, pior: { onde: { x: apertado.x, y: apertado.y }, conselho: { tipo: 'mudarObra', obra: apertado.id } } };
   if (!liberada) return { manchas, pior: null };
   if (pior.valor < 0.99) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'irrigador', canto: melhorCantoNoQuarto(estado, pior.quarto, fora) } } };
-  if (gastos(estado).agua > r.agua) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'poco', canto: null } } };
+  if (faltaAgua(estado) && gastos(estado).agua > r.agua) return { manchas, pior: { onde: pior.canto, conselho: { tipo: 'porObra', obra: 'poco', canto: null } } };
   return { manchas, pior: null };
 }
 
@@ -538,7 +571,7 @@ export function mapaColorido(estado: Estado, qual: Mapa): MapaColorido {
   const de =
     qual === 'solo'
       ? [campo?.setores, natureza?.solo, estado.negocio?.licencas, estado.casa]
-      : [campo?.setores, natureza?.obras, campo?.arvores, foraDoUso(estado), estado.lotes, qual === 'energia' ? estado.industria?.fabricas : null];
+      : [campo?.setores, natureza?.obras, campo?.arvores, foraDoUso(estado), estado.lotes, qual === 'energia' ? estado.industria?.fabricas : faltaAgua(estado)];
   const antes = vistos.get(qual);
   if (antes && antes.de.every((x, i) => x === de[i])) return antes.mapa;
   const novo = DESENHAR[qual](estado);

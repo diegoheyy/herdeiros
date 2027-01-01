@@ -48,7 +48,7 @@ São seis obras, rotação e três mapas: juntos, afogam. Cada um só aparece qu
 
 | Aparece | Quando |
 |---|---|
-| Água: poço, caixa, irrigador e o mapa dela | 12 lotes |
+| Água: poço, caixa, irrigador e o mapa dela | 10 lotes |
 | Energia: placa, cata-vento, bateria e o mapa dela | tem uma fábrica e já pôs um poço |
 | Solo: rotação e o mapa dele | tem duas hortas e três culturas liberadas |
 

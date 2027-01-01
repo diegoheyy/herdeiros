@@ -16,9 +16,11 @@ import {
   type MotivoDaRecusa,
   type Quadrado,
 } from '../../src/contratos';
-import { ENERGIA_DA_FORNADA, SOLO } from '../../src/dados';
+import { ENERGIA_DA_FORNADA, LOTES_PARA_A_AGUA, SOLO } from '../../src/dados';
 import { gerarLote } from '../../src/mundo/gerador';
 import { criarRegras } from '../../src/regras';
+import { quartoDe } from '../../src/regras/campo';
+import { servicoDaArea } from '../../src/regras/equipe';
 import { acertar, anotarColheita, sobraDoSolo, type SoloVivo } from '../../src/regras/natureza';
 import { FORMATO_ATUAL } from '../../src/salvar';
 import { desempacotar, empacotar, type ProgressoBruto } from '../../src/salvar/formato';
@@ -256,12 +258,13 @@ describe('uma novidade por vez', () => {
     return { ...parada, lotes };
   };
 
-  it('água com 12 lotes; energia com fábrica e poço; quem já tem continua mandando', () => {
-    expect(ofertas(comLotes(11))).toEqual([]);
-    expect(ofertas(comLotes(12))).toEqual(['poco', 'caixa', 'irrigador']);
-    const pouca = mesa(comLotes(11));
+  it('água com os primeiros lotes; energia com fábrica e poço; quem já tem continua mandando', () => {
+    expect(ofertas(comLotes(LOTES_PARA_A_AGUA - 1))).toEqual([]);
+    expect(ofertas(comLotes(LOTES_PARA_A_AGUA))).toEqual(['poco', 'caixa', 'irrigador']);
+    const pouca = mesa(comLotes(LOTES_PARA_A_AGUA - 1));
     expect(recusa(pouca.fazer({ tipo: 'porObra', obra: 'poco', canto: livre(parada, 'poco') }))).toBe('licencaNaoOferecida');
     expect(regras.mapaColorido(pouca.estado, 'agua').pior).toBeNull();
+    expect(regras.situacaoDaNatureza(pouca.estado, em as never)!.mapas).not.toContain('agua');
 
     const m = mesa();
     const id = por(m, 'poco');
@@ -270,6 +273,7 @@ describe('uma novidade por vez', () => {
     const canto = terra(m.estado).find((c) => regras.podeFabrica(m.estado, 'moinho', c))!;
     m.fazer({ tipo: 'porFabrica', fabrica: 'moinho', canto });
     expect(ofertas(m.estado)).toHaveLength(6);
+    expect(regras.situacaoDaNatureza(m.estado, em as never)!.mapas).toEqual(expect.arrayContaining(['agua', 'energia']));
     const placa = por(m, 'placa');
     m.fazer({ tipo: 'venderFabrica', fabrica: 'moinho' });
     expect(recusa(m.fazer({ tipo: 'melhorarObra', obra: placa }))).toBeUndefined();
@@ -333,6 +337,33 @@ describe('energia', () => {
   });
 });
 
+describe('o painel da área conta a água e a rotação', () => {
+  const painel = (e: Estado, id: number) => regras.painelDoSetor(e, id, em as never)!;
+  const lenta = parada.campo!.setores.find((s) => s.tipo === 'horta' && s.cultura === 'cafe')!;
+
+  it('com irrigação a área rende mais e pede mais gente', () => {
+    const m = mesa();
+    const antes = painel(m.estado, lenta.id);
+    por(m, 'poco', livre(m.estado, 'poco', (c) => !lenta.quartos.includes(quartoDe(c))));
+    expect(painel(m.estado, lenta.id).porMinuto).toBe(antes.porMinuto);
+    for (const q of lenta.quartos.slice(0, 2)) por(m, 'irrigador', livre(m.estado, 'irrigador', (c) => quartoDe(c) === q));
+    expect(servicoDaArea(m.estado, lenta)).toBeGreaterThan(servicoDaArea(parada, lenta));
+    // Com a água no fim, menos gente basta do que com ela cheia.
+    const cheia = { ...m.estado, natureza: { ...m.estado.natureza!, agua: { ...m.estado.natureza!.agua, quanto: 100 } } };
+    expect(servicoDaArea(cheia, lenta)).toBeGreaterThanOrEqual(servicoDaArea(m.estado, lenta));
+  });
+
+  it('escolher uma cultura desliga a rotação; mudar o nome, não', () => {
+    const m = mesa();
+    m.fazer({ tipo: 'mudarRotacao', setor: lenta.id, culturas: ['cafe', 'feijao'] });
+    const dela = () => m.estado.campo!.setores.find((s) => s.id === lenta.id)!;
+    expect(servicoDaArea(m.estado, dela())).toBeGreaterThan(servicoDaArea(parada, lenta));
+    m.fazer({ tipo: 'mudarSetor', setor: lenta.id, nome: 'Café bom' });
+    expect(dela().rotacao).toEqual(['cafe', 'feijao']);
+    m.fazer({ tipo: 'mudarSetor', setor: lenta.id, cultura: 'cafe' });
+    expect(dela().rotacao).toBeUndefined();
+  });
+});
 describe('solo e rotação', () => {
   const colher = (s: SoloVivo, cultura: IdCultura, n: number) => {
     for (let i = 0; i < n; i++) anotarColheita(s, cultura);

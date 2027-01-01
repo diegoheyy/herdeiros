@@ -40,7 +40,7 @@ export const AGUA_PARA_TODOS = 0.5;
 export const SEGUNDOS_DE_QUEM_DEMORA = 120;
 
 /** Uma novidade por vez: quando cada uma aparece. */
-export const LOTES_PARA_A_AGUA = 12;
+export const LOTES_PARA_A_AGUA = 10;
 export const FABRICAS_PARA_A_ENERGIA = 1;
 export const POCOS_PARA_A_ENERGIA = 1;
 export const HORTAS_PARA_A_ROTACAO = 2;

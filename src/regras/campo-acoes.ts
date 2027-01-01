@@ -159,8 +159,11 @@ export function executarCampo(estado: Estado, acao: AcaoDoCampo, eventos: Evento
       if (!atual) return estado;
       if (acao.cultura && !culturasLiberadas(estado).includes(acao.cultura)) return recusar('culturaNaoLiberada');
       const quartos = acao.quartos ? [...new Set(acao.quartos)].filter((q) => quartoDoJogador(estado, q)) : atual.quartos;
+      // Escolher uma cultura desliga a rotação: senão ela continuaria mandando, e a escolha não faria nada.
+      const { rotacao, ...resto } = atual;
       const novo: Setor = {
-        ...atual,
+        ...resto,
+        ...(rotacao && !acao.cultura && { rotacao }),
         quartos,
         nome: acao.nome === undefined ? atual.nome : limparNome(acao.nome),
         cor: acao.cor === undefined ? atual.cor : acao.cor % CORES_DE_SETOR,
