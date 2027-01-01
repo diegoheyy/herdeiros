@@ -217,6 +217,11 @@ describe('o que vai para a placa em metade do tamanho', () => {
     expect(quais).toHaveLength(5);
   });
 
+  it('as quatro folhas do começo só com a chave ligada', () => {
+    expect(metades(cortesDasFolhas(indice, false, true))).toEqual(expect.arrayContaining([0, 1, 2, 3]));
+    expect(metades(cortesDasFolhas(indice, false, false))).not.toContain(0);
+  });
+
   it('com o caminhão, da folha da caminhonete girando só vem a poeira', () => {
     const giro = folhaDe('movel/caminhoneteGirando');
     expect(cortesDasFolhas(indice, false)[giro]!.pedaco).toBeNull();

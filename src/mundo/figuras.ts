@@ -79,6 +79,9 @@ const PASTA = 'figuras/';
  * MEMÓRIA: cada folha de 2048 custa 21 MB na placa. As de coisa rápida ou pequena vão para ela em metade do
  * tamanho, reduzidas ao abrir (o arquivo é o mesmo): o giro dos veículos, a casa grande e o descanso.
  */
+/** As quatro folhas do começo também em metade (menos 64 MB). Desligado: perde nitidez bem de perto, e quem escolhe é o Diego. */
+const BASE_EM_METADE = false;
+
 /** Como a folha vai para a placa: inteira, em metade, ou só um pedaço dela. */
 interface Corte {
   readonly metade: boolean;
@@ -86,13 +89,13 @@ interface Corte {
 }
 
 /** Quem já tem o caminhão nunca mais vê a caminhonete girar: da folha dela só vem a poeira da manobra. */
-export function cortesDasFolhas(indice: IndiceDeFiguras, temCaminhao: boolean): readonly Corte[] {
+export function cortesDasFolhas(indice: IndiceDeFiguras, temCaminhao: boolean, baseEmMetade = BASE_EM_METADE): readonly Corte[] {
   const folhaDe = (nome: NomeDaFigura) => indice.figuras[nome]?.folha;
   const giros = [folhaDe('movel/caminhoneteGirando'), folhaDe('movel/caminhaoGirando')];
   const poeira = indice.figuras['cenario/poeira'];
   return indice.folhas.map((folha, i) => {
     const metade =
-      giros.includes(i) || folha.grupo === 'descanso' || (folha.grupo === 'sede' && folha.pixelsPorQuadrado >= 256);
+      giros.includes(i) || folha.grupo === 'descanso' || (folha.grupo === 'sede' && folha.pixelsPorQuadrado >= 256) || (baseEmMetade && !folha.depois);
     const soPoeira = temCaminhao && i === giros[0] && poeira && poeira.modo !== 'movel' && poeira.folha === i;
     return { metade, pedaco: soPoeira ? emVolta(poeira.quadros.flatMap((q) => (q.sombra ? [q, q.sombra] : [q]))) : null };
   });
