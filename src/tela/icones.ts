@@ -172,6 +172,27 @@ const DESENHOS = {
     '<ellipse cx="16" cy="15" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="30" cy="14" rx="8" ry="10" fill="#c3d6da"/><ellipse cx="24" cy="30" rx="18" ry="13" fill="#efc65f"/><path d="M20 18Q16 30 20 42M30 18Q27 30 30 42" stroke-width="4"/><path d="M36 27L36 28" stroke-width="4"/>',
   adubo:
     '<path d="M13 14Q24 18 35 14L40 40Q24 47 8 40Z" fill="#987252"/><path d="M15 7L24 11L33 7L35 14Q24 18 13 14Z" fill="#c8a076"/><path d="M24 37L24 26M24 30Q16 30 16 23Q24 22 24 30M24 29Q24 21 32 22Q32 29 24 29" fill="#b8c981"/>',
+  // Água e energia (Etapa 7).
+  poco:
+    '<path d="M11 22L13 8L35 8L37 22" fill="none" stroke-width="3.600"/><path d="M6 12L24 3L42 12Z" fill="#cf6f5c"/>' +
+    '<path d="M24 8L24 22" stroke-width="2.200"/><path d="M20 20L28 20L27 27L21 27Z" fill="#c8a076"/>' +
+    '<path d="M8 28L40 28L37 44L11 44Z" fill="#c9bba6"/><ellipse cx="24" cy="28" rx="16" ry="4.500" fill="#9bb9c2"/>' +
+    '<g stroke-width="1.600"><path d="M11 36L37 36"/><path d="M20 33L20 36M30 36L30 44"/></g>',
+  caixa:
+    '<path d="M13 30L9 45M35 30L39 45M24 31L24 45" stroke-width="4"/><path d="M9 11L9 30Q24 37 39 30L39 11Z" fill="#9bb9c2"/>' +
+    '<path d="M31 13L39 11L39 30L31 33Z" fill="#7c9fab" stroke="none"/><path d="M9 11L9 30Q24 37 39 30L39 11"/><ellipse cx="24" cy="11" rx="15" ry="5.500" fill="#c3d6da"/>',
+  irrigador:
+    '<path d="M24 44L24 24" stroke-width="7"/><path d="M24 44L24 24" stroke="#9bb9c2" stroke-width="2.400"/><path d="M14 44L34 44" stroke-width="4"/>' +
+    '<circle cx="24" cy="22" r="5.500" fill="#cf6f5c"/><g stroke="#4f8aa6" stroke-width="3"><path d="M17 17Q9 9 4 18"/><path d="M31 17Q39 9 44 18"/><path d="M24 13L24 4"/></g>',
+  placa:
+    '<path d="M24 32L24 44M15 44L33 44" stroke-width="3.600"/><path d="M12 10L44 10L36 33L4 33Z" fill="#5f7f9e"/>' +
+    '<g stroke="#c3d6da" stroke-width="1.800"><path d="M23 11L15 32M34 11L26 32M9 22L40 22"/></g><path d="M12 10L44 10L36 33L4 33Z"/>',
+  catavento:
+    '<path d="M21 22L18 45L30 45L27 22Z" fill="#f3e5c9"/><g fill="#fbf5e8"><path d="M24 19Q17 10 22 3Q30 8 24 19Z"/><path d="M24 19Q36 18 40 27Q30 31 24 19Z"/><path d="M24 19Q17 29 8 27Q10 17 24 19Z"/></g>' +
+    '<circle cx="24" cy="19" r="3.500" fill="#cf6f5c"/>',
+  bateria:
+    '<path d="M18 7L30 7L30 12L18 12Z" fill="#9bb9c2"/><path d="M11 12L37 12L37 43L11 43Z" fill="#b8c981"/>' +
+    '<path d="M31 12L37 12L37 43L31 43Z" fill="#92a968" stroke="none"/><path d="M11 12L37 12L37 43L11 43Z"/><path d="M26 17L17 30L23 30L21 39L31 25L25 25Z" fill="#efc65f"/>',
   lapis: '<path d="M9 39L12 28L31 9L39 17L20 36Z" fill="#efc65f"/><path d="M9 39L12 28L20 36Z" fill="#f3e5c9"/>',
   pausa: '<path d="M13 10L20 10L20 38L13 38Z" fill="#fbf5e8"/><path d="M28 10L35 10L35 38L28 38Z" fill="#fbf5e8"/>',
   continuar: '<path d="M15 9L38 24L15 39Z" fill="#b8c981"/>',

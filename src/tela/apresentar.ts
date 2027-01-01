@@ -1,5 +1,6 @@
 import { LUGAR_DO_BICHO, PRODUTOS, quadradoDoQuarto, tempoDeJogo, type ChaveQuarto, type CriarTela, type Estado, type Evento, type Ponto } from '../contratos';
 import type { Assunto } from './compras';
+import { situacao } from './natureza';
 import { el } from './elementos';
 import { icone } from './icones';
 import { guardar, lembrar } from './memoria';
@@ -21,7 +22,7 @@ export interface OpcoesDaApresentacao extends Pick<Opcoes, 'raiz' | 'jogo' | 're
   ocupada(): boolean;
 }
 
-type Id = 'bicho-licenca' | 'bicho-por' | 'bicho-racao' | 'bicho-recolher' | 'bicho-adubo' | 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area' | DaEtapa5 | DaEtapa6;
+type Id = 'agua-irrigador' | 'energia' | 'mapa' | 'bicho-licenca' | 'bicho-por' | 'bicho-racao' | 'bicho-recolher' | 'bicho-adubo' | 'quadro' | 'paiol' | 'licenca' | 'semente-nova' | 'preco' | 'contratar' | 'funcao' | 'area' | DaEtapa5 | DaEtapa6;
 
 interface Novidade {
   readonly id: Id;
@@ -183,7 +184,20 @@ export function criarApresentacoes(o: OpcoesDaApresentacao) {
   const etapa6: readonly Novidade[] = [
     { id: 'ajudante-fabrica', texto: 'Um ajudante na função Fábrica enche as filas sozinho. Toque num ajudante para trocar.', serve: (e) => Boolean(e.gente?.ajudantes.length && (e.industria?.fabricas.length ?? 0) > 1 && !e.gente.ajudantes.some((a) => a.funcao === 'fabrica')), feita: (ev) => o.assunto() === 'ajudante' || ev.some((x) => x.tipo === 'ajudanteFez' && x.funcao === 'fabrica'), alvo: daCasa },
   ];
-  const TODAS = [...NOVIDADES, ...etapa5, ...etapa6];
+  // Etapa 7. O primeiro poço, a rotação e as metas têm lição própria (`licoes.ts`).
+  const ofertaQueCabe = (e: Estado, qual: 'irrigador' | 'placa') => {
+    const oferta = situacao(o.regras, e, o.hora)?.ofertas.find((x) => x.tipo === qual);
+    return Boolean(oferta && oferta.preco <= e.moedas - o.regras.reservado(e));
+  };
+  const tem = (e: Estado, ...tipos: string[]) => Boolean(e.natureza?.obras.some((x) => tipos.includes(x.tipo)));
+  const pos = (ev: readonly Evento[], ...tipos: string[]) => ev.some((x) => x.tipo === 'posObra' && tipos.includes(x.obra));
+  const noBotao = (id: string) => () => meioDe(document.getElementById(id)!);
+  const etapa7: readonly Novidade[] = [
+    { id: 'agua-irrigador', texto: 'Agora o irrigador: quem é plantado em volta dele cresce bem mais depressa. Está na Loja, em Água e energia.', serve: (e) => tem(e, 'poco') && !tem(e, 'irrigador') && ofertaQueCabe(e, 'irrigador'), feita: (ev) => pos(ev, 'irrigador'), alvo: noBotao('melhorar') },
+    { id: 'energia', texto: 'Já dá para ter energia: com ela, as fábricas rendem 25% a mais. Está na Loja, em Água e energia.', serve: (e) => tem(e, 'poco') && Boolean(e.industria?.fabricas.length) && !tem(e, 'placa', 'catavento') && ofertaQueCabe(e, 'placa'), feita: (ev) => pos(ev, 'placa', 'catavento'), alvo: noBotao('melhorar') },
+    { id: 'mapa', texto: 'Dá para ver a água no mapa: Minha fazenda, Áreas, Água.', serve: (e) => tem(e, 'irrigador') && Boolean(e.campo?.setores.length), feita: () => o.assunto() === 'areas', alvo: noBotao('fazenda') },
+  ];
+  const TODAS = [...NOVIDADES, ...etapa5, ...etapa6, ...etapa7];
 
   let atual: Novidade | null = null;
   let quadro = 0;

@@ -13,6 +13,7 @@ import {
   type IdCriacao,
   type IdCultura,
   type IdFuncao,
+  type IdMapa,
   type IdProduto,
   type Estado,
   type IdMelhoria,
@@ -29,7 +30,8 @@ import { painelDoBicho, type Posto } from './bichos';
 import { painelDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { painelDaFabrica, painelDaMarca, painelDaProducao, type AcoesDaIndustria } from './industria';
-import { painelDosTotais } from './totais';
+import { painelDasMetas, type AcoesDasMetas } from './metas';
+import { painelDaObra, fileiraDeMapas, vistaDoMapa, type AcoesDaNatureza } from './natureza';
 import { comAbasDaFazenda, painelDaGente, painelDaLoja, painelDaProducaoDaFazenda, type Aba, type EscolhaDeGente, type Parte } from './menus';
 import { painelDoPaiol, painelDosPedidos } from './negocio';
 import { DETALHES, nomeDaCasa, NOME_DA_CULTURA, faltaParaComprar, moedas, numero } from './textos';
@@ -46,7 +48,7 @@ export type Assunto =
   | ({ readonly tipo: 'gente' } & EscolhaDeGente)
   /** A aba "Produção" de "Minha fazenda". */
   | { readonly tipo: 'cuidar' }
-  /** A aba "Totais": o que já se produziu e vendeu. */
+  /** A aba "Metas": as três metas e o que já se produziu e vendeu. */
   | { readonly tipo: 'totais' }
   | { readonly tipo: 'predios' }
   | { readonly tipo: 'lote'; readonly lote: EnderecoLote }
@@ -55,9 +57,11 @@ export type Assunto =
   | { readonly tipo: 'paiol' }
   | { readonly tipo: 'ajudante'; readonly ajudante: number }
   | { readonly tipo: 'galinheiro' }
-  | { readonly tipo: 'areas' }
-  /** `modo`: escolhendo com qual área juntar, ou quem trazer para esta. */
-  | { readonly tipo: 'setor'; readonly setor: number; readonly modo?: 'juntar' | 'trazer' }
+  /** `mapa`: a vista colorida escolhida (Etapa 7). */
+  | { readonly tipo: 'areas'; readonly mapa?: IdMapa }
+  | { readonly tipo: 'obra'; readonly obra: number }
+  /** `modo`: escolhendo com qual área juntar, quem trazer para esta, ou as culturas da rotação (`escolha`). */
+  | { readonly tipo: 'setor'; readonly setor: number; readonly modo?: 'juntar' | 'trazer' | 'rotacao'; readonly escolha?: readonly IdCultura[] }
   | { readonly tipo: 'trator'; readonly trator: number }
   | { readonly tipo: 'fabrica'; readonly fabrica: IdFabrica }
   | { readonly tipo: 'marca' }
@@ -116,6 +120,8 @@ export interface OpcoesDoPainel {
   aoRecolher(): void;
   readonly campo: AcoesDoCampo;
   readonly industria: AcoesDaIndustria;
+  readonly natureza: AcoesDaNatureza;
+  readonly metas: AcoesDasMetas;
 }
 
 /** Por que este lote não pode ser comprado agora. `null` se pode. */
@@ -126,17 +132,22 @@ export function impedimentoDoLote(regras: Regras, estado: Estado, lote: Endereco
 
 /** `null` quando não há mais o que comprar ali, e o painel deve fechar. */
 export function montarPainel(assunto: Assunto, o: OpcoesDoPainel): HTMLElement | null {
-  if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o, assunto.modo);
+  if (assunto.tipo === 'setor') return painelDoSetorNaTela(assunto.setor, o, assunto.modo, assunto.escolha);
+  if (assunto.tipo === 'obra') return painelDaObra(assunto.obra, o);
   if (assunto.tipo === 'trator') return painelDoTrator(assunto.trator, o);
   if (assunto.tipo === 'areas') {
-    const areas = painelDasAreas(o);
+    const mapa = assunto.mapa ?? 'setores';
+    // Com uma vista colorida o painel fica curto: quem fala é o mapa.
+    const areas = mapa === 'setores' ? painelDasAreas(o) : moldura('Áreas', o, ...vistaDoMapa(o, mapa));
+    const fileira = areas && fileiraDeMapas(o, mapa);
+    if (fileira) areas!.querySelector('.rolagem')!.prepend(fileira);
     return areas && comAbasDaFazenda(areas, 'areas', o);
   }
   if (assunto.tipo === 'gente') return painelDaGente(assunto, o);
   if (assunto.tipo === 'cuidar') return painelDaProducaoDaFazenda(o);
   if (assunto.tipo === 'totais') {
-    const totais = painelDosTotais(o);
-    return totais && comAbasDaFazenda(totais, 'totais', o);
+    const metas = painelDasMetas(o);
+    return metas && comAbasDaFazenda(metas, 'totais', o);
   }
   if (assunto.tipo === 'predios') return painelDosPredios(o);
   if (assunto.tipo === 'arvore') return painelDaArvore(assunto.quadrado, o);

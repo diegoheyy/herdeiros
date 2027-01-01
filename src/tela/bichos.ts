@@ -9,6 +9,8 @@ import {
   type IdCriacao,
   type IdFabrica,
   type IdLugar,
+  type IdObra,
+  LADO_DA_OBRA,
   type Jogo,
   type Mundo,
   type PreviaDeBicho,
@@ -22,6 +24,7 @@ import { el } from './elementos';
 import { vendePor } from './ficha';
 import { icone, type NomeDoIcone } from './icones';
 import { eFabrica } from './industria';
+import { ARTIGO_DA_OBRA, NOME_DA_OBRA, dependeDoLugar, eObra, motivoDoAproveito, porcento } from './natureza';
 import { NOME_DA_CULTURA, NOME_DA_FABRICA, duracao, numero } from './textos';
 
 /**
@@ -30,8 +33,8 @@ import { NOME_DA_CULTURA, NOME_DA_FABRICA, duracao, numero } from './textos';
  * A aba Bichos das melhorias, o painel de cada lugar, a escolha de onde pôr e, no Regador, água ou adubo.
  */
 export type Posto = IdLugar | 'colmeia';
-/** O que se põe no mapa tocando: dos bichos ou uma fábrica. */
-export type Posta = Posto | IdFabrica | IdPredio;
+/** O que se põe no mapa tocando: dos bichos, uma fábrica, um prédio ou uma obra de água e energia. */
+export type Posta = Posto | IdFabrica | IdPredio | IdObra;
 export const ePredio = (o: string): o is IdPredio => (PREDIOS as readonly string[]).includes(o);
 export const NOME_DO_PREDIO: Readonly<Record<IdPredio, string>> = { paiol: 'Paiol', alojamento: 'Alojamento', esterqueira: 'Esterqueira' };
 /** O que ocupa 3 x 3 e pode ir por cima da planta. */
@@ -195,7 +198,8 @@ export function painelDoBicho(posto: Posto, quadrado: EnderecoQuadrado, o: Opcoe
 export interface Colocacao {
   readonly cartao: HTMLElement;
   readonly ativa: boolean;
-  comecar(o: Posta, qual?: number | 'outro'): void;
+  /** `sugerido`: já mostra a prévia ali (o canto), para quem veio do mapa colorido. */
+  comecar(o: Posta, qual?: number | 'outro', sugerido?: EnderecoQuadrado): void;
   /** O toque no mapa, enquanto se escolhe. */
   tocar(quadrado: EnderecoQuadrado): void;
   parar(): void;
@@ -232,16 +236,31 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     get ativa() {
       return posto !== null;
     },
-    comecar(o, qual) {
+    comecar(o, qual, sugerido) {
       parar();
       posto = { o, ...(qual !== undefined && { qual }) };
-      texto.textContent = eDeTres(o) ? `Toque onde quer: ${(ePredio(o) ? NOME_DO_PREDIO[o] : NOME_DA_FABRICA[o]).toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}. Ocupa 6 x 6; planta sai, com a semente de volta.`}`;
+      texto.textContent = eObra(o) ? comoPorObra(o, qual) : eDeTres(o) ? `Toque onde quer: ${(ePredio(o) ? NOME_DO_PREDIO[o] : NOME_DA_FABRICA[o]).toLowerCase()}. Ocupa 3 x 3; planta sai, com a semente de volta.` : `Toque onde quer ${o === 'colmeia' ? 'a caixa de abelha. Em amarelo, até onde as abelhas vão.' : `o ${NOME_DO_LUGAR[o].toLowerCase()}. Ocupa 6 x 6; planta sai, com a semente de volta.`}`;
       confirmar.disabled = true;
       cartao.hidden = false;
       c.aoMudar();
+      if (sugerido) this.tocar(sugerido);
     },
     tocar(quadrado) {
       if (!posto) return;
+      if (eObra(posto.o)) {
+        const obra = posto.o;
+        const id = typeof posto.qual === 'number' ? posto.qual : undefined;
+        const previa = c.regras.previaDaObra(c.jogo.estado, obra, quadrado, id);
+        escolhido = { o: obra, quadrado, serve: previa.pode, ...(id !== undefined && { qual: id }) };
+        let frase = 'Aqui serve. Confirme ou toque em outro lugar.';
+        if (!previa.pode) frase = `Aqui não dá: precisa de ${LADO_DA_OBRA[obra] === 2 ? '2 x 2' : 'um quadrado'} de terra sua, sem estrada nem construção.`;
+        else if (obra === 'irrigador') frase = `Molha ${numero(previa.alcanca.length)} canteiros${previa.repetidos ? `, ${numero(previa.repetidos)} já molhados` : ''}.`;
+        else if (dependeDoLugar(obra)) frase = previa.aproveita >= 1 ? 'Aproveita 100%. Confirme ou toque em outro lugar.' : `Aproveita ${porcento(previa.aproveita)}: ${motivoDoAproveito(c.regras, c.jogo.estado, obra, quadrado, id)}.`;
+        texto.textContent = frase;
+        confirmar.disabled = !previa.pode;
+        c.mundo.previa(escolhido);
+        return;
+      }
       if (eDeTres(posto.o)) {
         // O dedo marca o meio dela.
         const canto = { x: quadrado.x - 1, y: quadrado.y - 1 };
@@ -260,6 +279,12 @@ export function criarColocacao(c: { jogo: Jogo; regras: Regras; mundo: Mundo; ho
     },
     parar,
   };
+}
+
+function comoPorObra(o: IdObra, qual: number | 'outro' | undefined): string {
+  const nome = `${ARTIGO_DA_OBRA[o]} ${NOME_DA_OBRA[o].toLowerCase()}`;
+  const ocupa = LADO_DA_OBRA[o] === 2 ? 'Ocupa 2 x 2; planta sai, com a semente de volta.' : 'Planta sai, com a semente de volta.';
+  return `Toque onde quer ${nome}.${typeof qual === 'number' ? ' Mudar é de graça.' : ''} ${o === 'irrigador' ? 'Em azul, o que ele molha.' : ocupa}`;
 }
 
 /** No Regador, quando há esterco ou adubo: água ou adubo, como a Semente escolhe a cultura. */

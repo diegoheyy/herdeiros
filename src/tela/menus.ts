@@ -7,6 +7,7 @@ import { el } from './elementos';
 import { ICONE_DA_FUNCAO, NOME_DA_FUNCAO, linhasDaGente, motivoDeParado, nomeDoAjudante } from './gente';
 import { icone, type NomeDoIcone } from './icones';
 import { linhasDaIndustria } from './industria';
+import { linhasDaNatureza } from './natureza';
 import { linhasDoNivel } from './negocio';
 import { NOME_DA_CULTURA, NOME_DA_MELHORIA, numero } from './textos';
 
@@ -26,6 +27,7 @@ const ASSUNTOS = [
   ['plantas', 'Árvores e estrada', 'laranja'],
   ['bichos', 'Bichos', 'leite'],
   ['fabricas', 'Fábricas e licenças', 'fabrica'],
+  ['natureza', 'Água e energia', 'poco'],
 ] as const satisfies readonly (readonly [string, string, NomeDoIcone])[];
 export type Aba = (typeof ASSUNTOS)[number][0];
 
@@ -38,7 +40,7 @@ const PARTES: readonly (readonly [Parte, string])[] = [
   ['areas', 'Áreas'],
   ['pedidos', 'Pedidos'],
   ['cuidar', 'Produção'],
-  ['totais', 'Totais'],
+  ['totais', 'Metas'],
 ];
 
 const ICONE_DA_MELHORIA: Record<IdMelhoria, NomeDoIcone> = { mao: 'livre', cesto: 'cesto', regador: 'regador' };
@@ -68,6 +70,7 @@ function aVenda(o: OpcoesDoPainel, daFazenda: HTMLElement[]): Record<Aba, HTMLEl
     plantas: linhasDasPlantas(o),
     bichos: [...linhasDosBichos(o).comprar, ...linhasDosLugares(o)],
     fabricas: [...linhasDaIndustria(o).comprar, ...linhasDoNivel(o)],
+    natureza: linhasDaNatureza(o),
   };
 }
 
@@ -87,13 +90,14 @@ export function temParte(e: Estado, parte: Parte): boolean {
   if (parte === 'gente') return Boolean(e.gente?.ajudantes.length);
   if (parte === 'areas') return Boolean(e.campo) && mandaNoCampo(e);
   if (parte === 'pedidos') return Boolean(e.negocio);
-  if (parte === 'totais') return Object.keys(e.totais?.produzido ?? {}).length > 0;
+  if (parte === 'totais') return Boolean(e.metas) || Object.keys(e.totais?.produzido ?? {}).length > 0;
   return Boolean(e.industria?.fabricas.length || e.bichos?.colmeias.length || Object.keys(e.bichos?.lugares ?? {}).length);
 }
 
 /** As abas de "Minha fazenda"; vazia enquanto não há menu. O quadro de pedidos sozinho não faz um: ele está no mapa. */
 export function partesDaFazenda(e: Estado): Parte[] {
-  if (!temParte(e, 'gente') && !temParte(e, 'areas') && !temParte(e, 'cuidar')) return [];
+  // As metas também fazem menu: sem ele, não haveria como recebê-las.
+  if (!temParte(e, 'gente') && !temParte(e, 'areas') && !temParte(e, 'cuidar') && !e.metas) return [];
   return PARTES.map(([p]) => p).filter((p) => temParte(e, p));
 }
 

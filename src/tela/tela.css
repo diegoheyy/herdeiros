@@ -551,5 +551,34 @@ body:has(#medidor) .topo { margin-top: 88px; }
 .espera[hidden] { display: none; }
 .espera .papel { width: min(280px, 80vw); padding: 16px 18px; text-align: center; font-size: 17px; font-weight: 700; }
 .espera p { margin: 0 0 10px; }
-.andamento { height: 12px; border: 2px solid var(--traco); border-radius: 8px; overflow: hidden; background: #fbf5e8; }
-.andamento span { display: block; width: 0; height: 100%; background: #7fa35a; transition: width .1s linear; }
+.barra-da-volta { height: 14px; border: 2px solid var(--traco); border-radius: 8px; overflow: hidden; background: var(--creme); }
+.barra-da-volta span { display: block; width: 0; height: 100%; background: #7fa35a; transition: width .1s linear; }
+
+/* ---------- Etapa 7: água, energia, solo e metas ---------- */
+.mapas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 5px 0 4px; }
+.tela .mapa { min-height: 44px; padding: 0 2px; border: 2.5px solid #4a342a59; border-radius: 12px; background: none; font-size: 15px; }
+.tela .mapa[aria-pressed="true"] { border-color: var(--traco); background: #fbe3a4; }
+.tela .legenda { margin: 0 0 3px; font-size: 14px; font-weight: 600; }
+.painel .rolagem > #resolver-mapa { flex: none; width: 100%; margin-top: 5px; }
+.rotacao { display: grid; gap: 2px; padding: 5px 0 2px; border-top: 2px dashed #4a342a33; }
+.rotacao p { font-size: 15px; }
+.rotacao .dupla { margin-top: 2px; }
+.rotacao .forte { min-height: 44px; }
+.dupla > .trocar, .dupla > .forte { min-width: 0; line-height: 1.15; }
+.dupla small { display: block; font-size: 13px; font-weight: 600; }
+.meta { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.meta + .meta { border-top: 2px dashed #4a342a33; }
+.meta .ganho strong { white-space: normal; }
+.meta > button { flex: none; min-width: 82px; }
+.meta.pronta .enchimento { background: #6f9a45; }
+.progresso { display: flex; align-items: center; gap: 6px; }
+.progresso .trilho { flex: 1; height: 10px; }
+.progresso .quanto { flex: none; font-variant-numeric: tabular-nums; }
+.meta .premio { display: flex; flex: none; align-items: center; gap: 3px; }
+.premio .icone { width: 16px; height: 16px; }
+.tela .totais-de-tudo { margin-top: 12px; padding-top: 6px; border-top: 2px solid var(--traco); font-size: 18px; }
+/* Há meta para receber: um ponto no canto do botão. */
+.premio-esperando { position: relative; }
+.premio-esperando::after { content: ""; position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; border: 2.5px solid var(--traco); border-radius: 50%; background: #e38d4f; }
+/* Milhões de moedas com o salário guardado passavam 6 px da borda no celular de 390: as caixas apertam a folga. */
+@media (max-width: 400px) { .tela .conta { gap: 4px; padding: 0 7px 0 5px; } }
