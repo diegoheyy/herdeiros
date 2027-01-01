@@ -88,7 +88,7 @@ test('o lote roda com o jogo fechado, e a volta tem resumo', async ({ page }) =>
 test('o salário se vê trabalhando, e a falta dele avisa e leva até o ajudante', async ({ page }) => {
   const agora = () => ajudante({ funcao: 'limpar', terminaEm: Date.now() as Ajudante['terminaEm'] });
   await comCasinha(page, { gente: { ajudantes: [agora(), agora()], alojamento: 1 } });
-  await expect(page.locator('#gasto')).toHaveText('−12/min');
+  await expect(page.locator('#gasto')).toHaveText('salário 12/min');
 
   await comProgresso(page, { moedas: 0, gente: { ajudantes: [ajudante({ funcao: 'limpar' }), ajudante({ funcao: 'colher' })], alojamento: 1 } });
   await naSede(page);
