@@ -79,6 +79,21 @@ Partida, neste computador com o processador freado 6 vezes (2027-01-01):
 
 No celular do Diego, antes da arrumação (vídeo de 2027-01-01): média de 54 a 81 quadros por segundo, com travadas de 67 a 256 ms.
 
+## Entrou também, a pedido do Diego
+- **Metas da fazenda:** três por vez, do tamanho dela, e uma bandeirinha no quintal por meta recebida. `src/regras/metas.ts`.
+- **A volta depois de horas em fatias:** 12 horas fora são uns 4 s de conta; agora a tela não trava. `Jogo.passarAosPoucos`.
+- **Cada pessoa fica na sua área.** O porquê está em [ORGANIZAR.md](ORGANIZAR.md).
+- Consertos do [laudo](LAUDO-DO-JOGO.md), menos a redução das folhas de terra e planta, que ele não quis.
+
+## O que se mediu no fim (2027-01-01)
+| O quê | Alvo | Deu |
+|---|---|---|
+| Sem usar nada novo | igual | igual, antes de as pessoas passarem a ficar na sua área |
+| Com irrigação, energia e rotação | 30% a 60% a mais | 38% na 1ª hora, 47% na 5ª; custa 13 milhões |
+| Primeiro poço | 110 a 230 min | 116 (distraído), 228 (aplicado) |
+| Cada um na sua área, fazenda de 35 pessoas | | 5% menos venda por minuto; 2% depois de "Repartir" |
+| Peso: parado, arrastar, afastar, longe | não piorar | 55, 52, 22 e 45 quadros por segundo (antes 42, 25, 11 e 22) |
+
 ## Partes, uma de cada vez
 1. Regras, números, salvamento v13, robô e testes de regras. Dono de `src/regras/`, `src/dados/`, `src/salvar/`, `robo/`, `testes/unitarios/`, `testes/progressos/`.
 2. Desenhos e mapa. Dono de `arte/mvp/`, `public/figuras/`, `src/mundo/`.

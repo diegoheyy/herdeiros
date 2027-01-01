@@ -2,7 +2,7 @@
 
 Jogo de fazenda para celular e computador, direto no navegador. Começa num terreno abandonado que você arruma com a mão e cresce sem limite, lote por lote.
 
-**Estado:** etapa 1 jogável do começo ao fim, com a arte definitiva. Falta o Diego jogar no celular e aprovar.
+**Estado:** etapas 1 a 6 publicadas. A 7 (água, energia e solo) está pronta no ramo `e7-agua`, à espera do ok do Diego. Faltam a 8, a 9 e a 10.
 
 - [Plano e as 10 etapas](docs/PLANO.md)
 - [Etapa 1, o MVP, dividida em tarefas](docs/ETAPA-1.md)
