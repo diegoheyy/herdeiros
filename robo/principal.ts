@@ -7,6 +7,7 @@ import { PERFIS } from './perfis';
 import { medirCampo } from './campo';
 import { medirADele } from './dele';
 import { medirFabricas } from './fabricas';
+import { medirNatureza } from './natureza';
 import {
   LINHAS_BICHOS,
   PARTIDAS_BICHOS,
@@ -49,6 +50,10 @@ if (process.argv.includes('dele')) {
 }
 if (process.argv.includes('fabricas')) {
   medirFabricas(process.argv.at(-1)!);
+  process.exit(0);
+}
+if (process.argv.includes('natureza')) {
+  medirNatureza(process.argv.at(-1)!);
   process.exit(0);
 }
 const soBichos = process.argv.includes('bichos');

@@ -72,6 +72,8 @@ export interface OpcoesDaPartida {
   readonly comCampo?: boolean;
   /** Etapa 6: compra as fábricas, a mais barata primeiro, assim que o dinheiro dá. */
   readonly comFabricas?: boolean;
+  /** Etapa 7: põe o primeiro poço assim que o dinheiro dá. */
+  readonly comObras?: boolean;
 }
 
 /** Tempos em segundos desde que o jogo abriu; `null` se não aconteceu. */
@@ -80,6 +82,8 @@ export interface Partida {
   readonly campo: { readonly estrada?: number; readonly trator?: number };
   /** Quando pôs a primeira fábrica e quando fechou a primeira cadeia de três passos. */
   readonly fabricas: { readonly primeira?: number; readonly cadeia?: number };
+  /** Quando pôs o primeiro poço. */
+  readonly obras: { readonly poco?: number };
   readonly estado: Estado;
   readonly segundos: number;
   readonly primeiraLimpeza: number | null;
@@ -187,6 +191,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
   const doBicho: Partial<Record<'colmeia' | 'curral' | 'chiqueiro' | 'adubo', number>> = {};
   const doCampo: { estrada?: number; trator?: number } = {};
   const dasFabricas: { primeira?: number; cadeia?: number } = {};
+  const dasObras: { poco?: number } = {};
   /** O quarto que o robô deixou de plantar para pôr o lugar de um bicho. */
   let esvaziando: ChaveQuarto | null = null;
   let fora: ReadonlySet<string> = new Set();
@@ -835,6 +840,22 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     return false;
   }
 
+  /** O primeiro poço, assim que o dinheiro dá. */
+  function cuidarDasObras(): boolean {
+    if (dasObras.poco !== undefined) return false;
+    const e = jogo.estado;
+    const oferta = regras.situacaoDaNatureza(e, tempo())?.ofertas.find((o) => o.tipo === 'poco');
+    if (!oferta || oferta.preco > livre()) return false;
+    const canto = meus()
+      .flatMap((l) => Array.from({ length: LADO_DO_LOTE ** 2 }, (_, i) => quadradoDoIndice(l, i)))
+      .find((c) => regras.previaDaObra(e, 'poco', c).pode);
+    if (!canto) return false;
+    gastar(perfil.decidir + perfil.comprar);
+    executar({ tipo: 'porObra', em: agora, obra: 'poco', canto });
+    dasObras.poco = segundos();
+    return true;
+  }
+
   /** Uma decisão. Devolve `false` se não havia nada para fazer. */
   function trabalhar(): boolean {
     // A tela mostra a moeda assim que a caminhonete volta: o robô tem de saber dela antes de decidir.
@@ -904,6 +925,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     if (opcoes.comGente && darServico()) return true;
     if (opcoes.comBichos && cuidarDosBichos()) return true;
     if (opcoes.comCampo && cuidarDoCampo()) return true;
+    if (opcoes.comObras && cuidarDasObras()) return true;
     if (opcoes.comFabricas && cuidarDasFabricas()) return true;
     if (cuidarDasGalinhas()) return true;
     // O que sobrou no paiol só se vende voltando ao cesto.
@@ -998,6 +1020,7 @@ export function jogar(opcoes: OpcoesDaPartida): Partida {
     bichos: doBicho,
     campo: doCampo,
     fabricas: dasFabricas,
+    obras: dasObras,
   };
 }
 
