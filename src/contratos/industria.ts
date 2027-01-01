@@ -36,6 +36,8 @@ export interface Fornada {
   /** O que saiu do paiol: volta se a fábrica for vendida no meio. */
   readonly usou: Produtos;
   readonly terminaEm: TempoDeJogo;
+  /** Começou com energia (Etapa 7): rende a mais. */
+  readonly energia?: true;
   /** Já terminou e espera lugar no paiol. */
   readonly pronta?: true;
 }

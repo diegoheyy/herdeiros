@@ -1,3 +1,4 @@
+import type { IdObra } from './natureza';
 import type { Chao } from './lote';
 import { FERRAMENTAS, type IdFerramenta } from './melhorias';
 import type { Ponto } from './medidas';
@@ -258,7 +259,12 @@ const CENARIO_DO_CAMPO = [
   'abrigoCurralGrande', 'abrigoChiqueiroGrande', 'esterqueiraGrande',
 ] as const;
 
+/** As obras da Etapa 7, e as pás do cata-vento, com o mesmo apoio dele. */
+export const CENARIO_DA_NATUREZA = ['poco', 'caixaDagua', 'irrigador', 'placaDeSol', 'catavento', 'pasDoCatavento', 'bateria'] as const;
+export const FIGURA_DA_OBRA = { poco: 'cenario/poco', caixa: 'cenario/caixaDagua', irrigador: 'cenario/irrigador', placa: 'cenario/placaDeSol', catavento: 'cenario/catavento', bateria: 'cenario/bateria' } as const satisfies Readonly<Record<IdObra, string>>;
+
 export type NomeDaFigura =
+  | `cenario/${(typeof CENARIO_DA_NATUREZA)[number]}`
   | `cenario/${IdFabrica | 'pas'}`
   | 'movel/trator'
   | 'movel/carreta'
@@ -338,6 +344,9 @@ export const FIGURAS_DA_ETAPA_6: readonly NomeDaFigura[] = [
   ...FASES.map((f) => `planta/cafe/${f}` as const),
   ...(['cafe', ...FEITOS] as const).map((i) => `colheita/${i}` as const),
 ];
+
+/** Água e energia (Etapa 7), em folha à parte (grupo `natureza`). */
+export const FIGURAS_DA_ETAPA_7: readonly NomeDaFigura[] = CENARIO_DA_NATUREZA.map((c) => `cenario/${c}` as const);
 
 /** Onde sai a fumaça de cada fábrica, em px do zoom 1 a partir do apoio (o meio dela). O moinho não tem. */
 export const BOCA_DA_FABRICA: Readonly<Partial<Record<IdFabrica, Ponto>>> = {

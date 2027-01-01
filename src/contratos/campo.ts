@@ -26,6 +26,8 @@ export interface Setor {
   readonly quartos: readonly ChaveQuarto[];
   /** O que se planta na horta. */
   readonly cultura: IdCultura;
+  /** As culturas que a horta alterna, na ordem (Etapa 7). Ausente: só `cultura`. */
+  readonly rotacao?: readonly IdCultura[];
 }
 
 export const ARVORES = ['laranja', 'banana'] as const;

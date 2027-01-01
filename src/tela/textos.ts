@@ -87,6 +87,7 @@ export const RECUSAS: Record<MotivoDaRecusa, string> = {
   semVeiculo: 'Ainda não há esse veículo',
   filaCheia: 'A fila está cheia. Tire algo ou espere.',
   semFabrica: 'Ponha uma fábrica primeiro',
+  semObra: 'Essa obra não está mais aí',
   semNome: 'Escreva um nome para a marca',
 };
 

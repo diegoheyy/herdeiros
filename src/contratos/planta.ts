@@ -28,6 +28,8 @@ export interface Planta {
   readonly plantadaEm: TempoDeJogo;
   /** Última rega desta planta. O efeito no crescimento é decisão de `src/regras/`. */
   readonly regadaEm: TempoDeJogo | null;
+  /** Nasceu no alcance de um irrigador com água (Etapa 7): cresce mais depressa que a regada. */
+  readonly irrigada?: true;
 }
 
 /** O que cabe no cesto e se vende: as culturas e o que a galinha bota. */
