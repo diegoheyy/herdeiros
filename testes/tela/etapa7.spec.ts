@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Estado, IdObra } from '../../src/contratos';
 import { paraCodigo } from '../../src/salvar/codigo';
-import { abrir, comProgresso, doisQuadros, expect, naFazenda, naLoja, ondeEsta, test } from './apoio';
+import { abrir, arrastar, comProgresso, doisQuadros, expect, naFazenda, naLoja, ondeEsta, test } from './apoio';
 
 /** A fazenda grande, já com seis fábricas, doze áreas e dinheiro, na versão antes da Etapa 7. */
 const BRUTO = JSON.parse(readFileSync('testes/progressos/v12-exemplo.json', 'utf8')) as { salvoEm: number };
@@ -260,15 +260,25 @@ test('os três mapas, com o botão do pior ponto', async ({ page }) => {
   await naFazenda(page, 'areas');
   await page.locator('[data-mapa="solo"]').click();
   await doisQuadros(page);
-  const sinal = await page.evaluate(() => {
-    const { jogo, regras, mundo } = window.herdeiros;
-    const { x, y } = regras.mapaColorido(jogo.estado, 'solo').pior!.onde;
-    mundo.irAteQuadrado({ x: x + 2, y: y + 2 });
-    const p = mundo.pontoNaTela({ x: x + 2.5, y: y + 2.5 });
-    const { zoom } = mundo.camera;
-    return { x: p.x, y: p.y - 34 * Math.min(11, Math.max(1.3, 0.65 / zoom)) * zoom };
-  });
+  const ondeEstaOSinal = (centrar: boolean) =>
+    page.evaluate((centrar) => {
+      const { jogo, regras, mundo } = window.herdeiros;
+      const { x, y } = regras.mapaColorido(jogo.estado, 'solo').pior!.onde;
+      if (centrar) mundo.irAteQuadrado({ x: x + 2, y: y + 2 });
+      const p = mundo.pontoNaTela({ x: x + 2.5, y: y + 2.5 });
+      const { zoom } = mundo.camera;
+      const em = { x: p.x, y: p.y - 34 * Math.min(11, Math.max(1.3, 0.65 / zoom)) * zoom };
+      return { ...em, livre: document.elementFromPoint(em.x, em.y)?.tagName === 'CANVAS' };
+    }, centrar);
+  let sinal = await ondeEstaOSinal(true);
   await doisQuadros(page);
+  // Deitado, a folha cobre o meio da tela: o dedo leva o sinal para o lado do mapa.
+  if (!sinal.livre) {
+    await arrastar(page, true, { x: 330, y: 250 }, { x: 330 - (sinal.x - 150), y: 250 });
+    await doisQuadros(page);
+    sinal = await ondeEstaOSinal(false);
+  }
+  expect(sinal.livre).toBe(true);
   await page.mouse.click(sinal.x, sinal.y);
   await expect(page.locator('#painel')).toContainText('Alternar quais?');
 });
