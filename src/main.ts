@@ -60,7 +60,27 @@ async function iniciar(): Promise<void> {
     tela.avisar('Os desenhos não baixaram inteiros. Dá para jogar; recarregue quando a internet voltar.');
   }
 
-  const passarTempo = () => jogo.executar({ tipo: 'passarTempo', em: hora() });
+  let voltando = false;
+  const passarTempo = () => {
+    // A conta da volta já está chegando a agora: mandar outra no meio a faria terminar de uma vez, com a tela travada.
+    if (!voltando) jogo.executar({ tipo: 'passarTempo', em: hora() });
+  };
+  /** Ao abrir e ao voltar para o jogo: depois de uma noite, são segundos de conta. */
+  const voltar = async (): Promise<void> => {
+    if (voltando) return;
+    voltando = true;
+    try {
+      await jogo.passarAosPoucos(hora(), (parte) => {
+        tela.esperar(parte);
+        // Um temporizador, e não um quadro: com a aba escondida os quadros param, e a conta ficaria pela metade.
+        return new Promise((ok) => setTimeout(ok));
+      });
+    } finally {
+      voltando = false;
+      tela.esperar(null);
+      passarTempo();
+    }
+  };
   // A moeda da venda entra quando a caminhonete volta, mesmo sem o jogador tocar em nada.
   let volta: ReturnType<typeof setTimeout> | undefined;
   const esperarAVolta = () => {
@@ -80,13 +100,13 @@ async function iniciar(): Promise<void> {
     turno = setTimeout(passarTempo, Math.max(TURNO_MS, em - tempoDeJogo(jogo.estado.relogio, hora()) + 50));
   };
   jogo.aoMudar(esperarOTurno);
-  passarTempo();
+  void voltar();
   esperarAVolta();
   esperarOTurno();
   document.addEventListener('visibilitychange', () => {
     // No celular, sair do jogo costuma ser só isto: não há aviso de fechamento.
     if (document.visibilityState === 'hidden') void salvamento.salvarAgora();
-    else passarTempo();
+    else void voltar();
   });
   window.addEventListener('pagehide', () => void salvamento.salvarAgora());
 

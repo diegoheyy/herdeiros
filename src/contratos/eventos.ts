@@ -93,6 +93,10 @@ export type Evento =
   | { readonly tipo: 'vendeuObra'; readonly obra: IdObra; readonly id: number; readonly onde: EnderecoQuadrado; readonly moedas: number }
   | { readonly tipo: 'melhorouObra'; readonly obra: IdObra; readonly id: number; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'mudouRotacao'; readonly setor: number }
+  /** Cumpriu: falta o jogador tocar para receber. */
+  | { readonly tipo: 'metaPronta'; readonly numero: number }
+  | { readonly tipo: 'recebeuMeta'; readonly numero: number; readonly moedas: number; readonly feitas: number }
+  | { readonly tipo: 'trocouMeta'; readonly numero: number }
   | { readonly tipo: 'posFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly custo: number; readonly mudou: boolean }
   | { readonly tipo: 'vendeuFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly moedas: number }
   | { readonly tipo: 'melhorouFabrica'; readonly fabrica: IdFabrica; readonly nivel: number; readonly custo: number }
@@ -162,6 +166,9 @@ export type MotivoDaRecusa =
   | 'filaCheia'
   | 'semFabrica'
   | 'semObra'
+  | 'semMeta'
+  | 'metaNaoCumprida'
+  | 'metaPronta'
   | 'semNome';
 
 export type TipoDeEvento = Evento['tipo'];

@@ -113,7 +113,7 @@ describe('etapa desligada', () => {
     expect(b.moedas).toBe(a.moedas);
     expect(b.negocio).toEqual(a.negocio);
     expect(b.lotes).toEqual(a.lotes);
-    const { natureza: _, ...resto } = b;
+    const { natureza: _, metas: __, ...resto } = b;
     expect(resto).toEqual(a);
   }, 60_000);
 });

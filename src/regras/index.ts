@@ -80,7 +80,7 @@ import { podeEmPausa } from './pausa';
 import { comTotais, type Producao } from './totais';
 import { executarSede, podePredio, situacaoDaSede } from './sede';
 import { Rascunho } from './rascunho';
-import { levarRelogio } from './relogio';
+import { emFatias, levarRelogio } from './relogio';
 import { executarSetores, previaDaLimpeza } from './setores';
 import { carretaLivre, comCaminhoneteDeVolta, comCarretaDeVolta, duracaoDaCarreta, voltaEm } from './viagem';
 import { arvoreEm, comCampo, foraDoUso, frutasDaArvore, ligacao, quartoDe, ruasSoltas, sobraDaEstrada } from './campo';
@@ -88,6 +88,7 @@ import { cadeias, fichaDaReceita, situacaoDaIndustria, trabalharNasFabricas } fr
 import { executarIndustria, podeFabrica } from './industria-acoes';
 import { executarCampo, podeArvore, previaDaEstrada, situacaoDoCampo } from './campo-acoes';
 import { Caderno, acertada, alcancado, mapaColorido, previaDaObra, situacaoDaNatureza, sobraDoSolo } from './natureza';
+import { avisarMetas, comMetas, executarMetas, situacaoDasMetas } from './metas';
 import { executarNatureza } from './natureza-acoes';
 
 /**
@@ -269,6 +270,10 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       case 'porFabrica':
       case 'venderFabrica':
         return etapa6 ? comEnergiaAcertada(estado, executarIndustria(estado, acao, eventos, recusar), acao.em) : recusar('licencaNaoOferecida');
+
+      case 'receberMeta':
+      case 'trocarMeta':
+        return etapa7 ? executarMetas(estado, acao, tempoDeJogo(estado.relogio, acao.em), eventos, recusar) : recusar('licencaNaoOferecida');
 
       case 'porObra':
       case 'venderObra':
@@ -514,6 +519,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
         }
         // Organizar vale na hora; ajudante, bicho e fábrica só começam quando o tempo voltar.
         const arrumado = executar(etapa5 ? comCampo(estado) : estado, acao, eventos);
+        if (etapa7) avisarMetas(estado, arrumado, eventos);
         return { estado: arrumado, eventos };
       }
       const noHorario = { ...estado, relogio: levarRelogio(estado.relogio, acao.em) };
@@ -524,11 +530,14 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
       const doGesto = eventos.length;
       const comMoeda = comCarretaDeVolta(comCaminhoneteDeVolta(comAduboPronto(trabalhado, agora), agora, duracaoDaViagem(estado), eventos), agora, duracaoDaViagem(estado), eventos);
       const depois = comFabricasTrabalhando(comBichosComendo(comPedidosAbertos(executar(etapa5 ? comCampo(comMoeda) : comMoeda, acao, eventos), acao.em, eventos), agora, eventos), agora, etapa7, eventos);
-      const fim = comTotais(comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos), producao, eventos, doGesto);
+      const contado = comTotais(comAjudaDaVizinha(etapa5 ? comCampo(depois) : depois, eventos), producao, eventos, doGesto);
+      if (etapa7) avisarMetas(estado, contado, eventos);
+      const fim = etapa7 ? comMetas(contado, agora) : contado;
       // Pausa depois de tudo o que já venceu até agora.
       return { estado: acao.tipo === 'pausar' ? { ...fim, relogio: { ...fim.relogio, pausadoEm: agora } } : fim, eventos };
     },
 
+    emFatias,
     lote,
     ...crescimento,
     precoDaSemente: (cultura) => DADOS_DAS_CULTURAS[cultura].semente,
@@ -586,6 +595,7 @@ export const criarRegras: CriarRegras = ({ gerarLote, etapa2 = false, etapa3 = f
     podeFabrica,
     situacaoDaSede: (estado) => (etapa5 ? situacaoDaSede(estado) : null),
     podePredio,
+    metas: (estado) => (etapa7 ? situacaoDasMetas(estado) : null),
     situacaoDaNatureza: (estado, agora) => (etapa7 ? situacaoDaNatureza(estado, agora) : null),
     previaDaObra: (estado, obra, canto, qual) => (etapa7 ? previaDaObra(estado, obra, canto, qual) : { pode: false, aproveita: 0, faz: 0, alcanca: [], repetidos: 0 }),
     irrigado: (estado, quadrado) => etapa7 && alcancado(estado.natureza?.obras, quadrado),

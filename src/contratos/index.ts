@@ -14,6 +14,7 @@ export * from './jogo';
 export * from './lote';
 export * from './medidas';
 export * from './melhorias';
+export * from './metas';
 export * from './natureza';
 export * from './negocio';
 export * from './planta';

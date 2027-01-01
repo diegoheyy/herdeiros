@@ -123,6 +123,10 @@ export type Acao =
   | (AcaoSimples<'melhorarObra'> & { readonly obra: number })
   /** De 2 a `CULTURAS_NA_ROTACAO`, já liberadas e sem repetir. Vazio: desliga, e a horta volta à cultura dela. */
   | (AcaoSimples<'mudarRotacao'> & { readonly setor: number; readonly culturas: readonly IdCultura[] })
+  /** O prêmio de uma meta cumprida; outra toma o lugar. */
+  | (AcaoSimples<'receberMeta'> & { readonly numero: number })
+  /** De graça: outra meta do mesmo tamanho. */
+  | (AcaoSimples<'trocarMeta'> & { readonly numero: number })
   /** `com` entra em `setor`, com o chão e as pessoas. Do mesmo tipo. */
   | (AcaoSimples<'juntarSetores'> & { readonly setor: number; readonly com: number })
   /** Sem `setores`, todas. Quem trabalhava nelas continua no mesmo chão. */

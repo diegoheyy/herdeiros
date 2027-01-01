@@ -153,6 +153,8 @@ export type CriarMundo = (opcoes: OpcoesDoMundo) => Promise<Mundo>;
 export interface Tela {
   /** Recado curto para o jogador, que some sozinho. */
   avisar(texto: string): void;
+  /** A conta do tempo fora está andando: de 0 a 1, e `null` quando acaba. Cobre o mapa, para o dedo esperar. */
+  esperar(parte: number | null): void;
   destruir(): void;
 }
 

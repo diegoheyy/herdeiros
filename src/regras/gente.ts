@@ -285,7 +285,10 @@ class Conta {
   private folgado = 0;
   /** Muda junto com o que cabe no paiol. */
   private vezDoPaiol = 1;
-  private dosBichos: { readonly de: Bichos; readonly quando: number } | null = null;
+  private dosBichos: { readonly vacas: Bichos['vacas']; readonly porcos: Bichos['porcos']; readonly quando: number } | null = null;
+  /** A última vez que ninguém comeu, e que nenhuma fábrica andou: com o mesmo paiol e a mesma fome, a resposta é a mesma. */
+  private semComer: { readonly vacas: Bichos['vacas']; readonly porcos: Bichos['porcos']; readonly pronto: Bichos['pronto']; readonly vez: number } | null = null;
+  private semFazer: { readonly industria: Industria; readonly vez: number; readonly ate: number } | null = null;
   /** Água, energia e solo; `null` sem a Etapa 7. */
   private readonly natureza: Caderno | null;
   /** Os quartos de horta em rotação; `null` se nenhum. */
@@ -404,18 +407,25 @@ class Conta {
 
   private proximoBicho(): number {
     if (!this.bichos) return Infinity;
-    if (this.dosBichos?.de !== this.bichos) this.dosBichos = { de: this.bichos, quando: proximoDosBichos(this.bichos) };
+    const { vacas, porcos } = this.bichos;
+    // O adubo também muda `bichos`, a cada canteiro: o que conta aqui é só quem comeu e quando.
+    if (this.dosBichos?.vacas !== vacas || this.dosBichos.porcos !== porcos) this.dosBichos = { vacas, porcos, quando: proximoDosBichos(this.bichos) };
     return this.dosBichos.quando;
   }
 
   private fabricar(t: number): void {
     if (!this.industria?.fabricas.length || !this.negocio) return;
     this.conferirGuarda(t);
+    const { semFazer } = this;
+    if (semFazer && semFazer.industria === this.industria && semFazer.vez === this.vezDoPaiol && t < semFazer.ate) return;
     const depois = trabalharNasFabricas(this.industria, this.negocio.paiol as Record<string, number>, this.cabeNoPaiol, t, this.guarda.pedidos, (fabrica, receita, quantidade) => {
       produziu(this.producao, receita, quantidade);
       if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade });
     }, this.ligar);
-    if (depois === this.industria) return;
+    if (depois === this.industria) {
+      this.semFazer = { industria: depois, vez: this.vezDoPaiol, ate: proximaFornada(depois) };
+      return;
+    }
     this.industria = depois;
     this.comeram = true;
     this.mexeu();
@@ -450,10 +460,16 @@ class Conta {
   private alimentar(t: number): void {
     if (!this.bichos || !this.negocio) return;
     this.conferirGuarda(t);
+    const { vacas, porcos, pronto } = this.bichos;
+    const { semComer } = this;
+    if (semComer && semComer.vez === this.vezDoPaiol && semComer.vacas === vacas && semComer.porcos === porcos && semComer.pronto === pronto) return;
     const depois = alimentarBichos(this.bichos, this.negocio.paiol as Record<string, number>, t, this.guarda.pedidos, (bicho, numero, comida) => {
       if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'bichoComeu', bicho, numero, comida });
     });
-    if (depois === this.bichos) return;
+    if (depois === this.bichos) {
+      this.semComer = { vacas, porcos, pronto, vez: this.vezDoPaiol };
+      return;
+    }
     this.bichos = depois;
     this.comeram = true;
     this.mexeu();

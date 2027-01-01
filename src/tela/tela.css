@@ -545,3 +545,11 @@ body:has(#medidor) .topo { margin-top: 88px; }
 
 /* O nome do menu nunca se espreme quando a venda ao lado fica larga. */
 .linha .menu-de-baixo { flex: none; }
+
+/* A volta depois de horas: a fazenda pondo o serviço em dia. */
+.espera { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #3b2a2033; pointer-events: auto; }
+.espera[hidden] { display: none; }
+.espera .papel { width: min(280px, 80vw); padding: 16px 18px; text-align: center; font-size: 17px; font-weight: 700; }
+.espera p { margin: 0 0 10px; }
+.andamento { height: 12px; border: 2px solid var(--traco); border-radius: 8px; overflow: hidden; background: #fbf5e8; }
+.andamento span { display: block; width: 0; height: 100%; background: #7fa35a; transition: width .1s linear; }

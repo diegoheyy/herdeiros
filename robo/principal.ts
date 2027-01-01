@@ -1,3 +1,4 @@
+import { medirVolta } from './volta';
 import { readFileSync } from 'node:fs';
 import { FORMATO_ATUAL } from '../src/salvar';
 import { desempacotar } from '../src/salvar/formato';
@@ -40,6 +41,10 @@ import {
 const linha = (nome: string, ...colunas: string[]) =>
   console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
 
+if (process.argv.includes('volta')) {
+  medirVolta();
+  process.exit();
+}
 if (process.argv.includes('campo')) {
   medirCampo();
   process.exit(0);

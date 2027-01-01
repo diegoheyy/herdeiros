@@ -38,6 +38,11 @@ export interface Jogo {
   readonly estado: Estado;
   /** Aplica na hora e devolve o que aconteceu. Não chame de dentro de um `aoMudar`. */
   executar(acao: Acao): readonly Evento[];
+  /**
+   * `passarTempo` até `em` sem travar a tela: a noite inteira da fazenda em fatias, com o navegador respirando entre uma
+   * e outra: `respirar` devolve a vez a ele, e recebe de 0 a 1 quanto já andou. Quem ouve recebe um aviso só, no fim, como se fosse de uma vez. Ação que chegue no meio espera a conta acabar.
+   */
+  passarAosPoucos(em: HoraDoAparelho, respirar: (parte: number) => Promise<void>): Promise<void>;
   /** Marca o início de um gesto. Gesto que não muda nada não ocupa lugar na lista. */
   comecarGesto(): void;
   /** Volta a fazenda para antes do último gesto e avisa quem ouve. `false` se não havia o que voltar. */
@@ -66,7 +71,10 @@ export interface Mudanca {
 
 export type OuvinteDoJogo = (mudanca: Mudanca) => void;
 
-export function criarJogo(regras: Pick<Regras, 'aplicar'>, inicio: Estado): Jogo {
+/** Nas fatias que já ficaram para trás, estes são só movimento na tela: ninguém viu. */
+const SO_DE_VER: ReadonlySet<Evento['tipo']> = new Set<Evento['tipo']>(['ajudanteFez', 'bichoDeu', 'bichoComeu', 'fabricou', 'entregouPedido', 'caminhoneteSaiu']);
+
+export function criarJogo(regras: Pick<Regras, 'aplicar'> & Partial<Pick<Regras, 'emFatias'>>, inicio: Estado): Jogo {
   let estado = inicio;
   let avisando = false;
   const ouvintes = new Set<OuvinteDoJogo>();
@@ -95,12 +103,43 @@ export function criarJogo(regras: Pick<Regras, 'aplicar'>, inicio: Estado): Jogo
     avisando = false;
   }
 
+  /** A volta em andamento: cada passo é uma fatia, e o último avisa. */
+  let volta: Generator<number, void> | null = null;
+  function* voltar(em: HoraDoAparelho, fatias: NonNullable<ReturnType<Regras['emFatias']>>): Generator<number, void> {
+    const antes = estado;
+    const eventos: Evento[] = [];
+    let depois = fatias.estado;
+    for (const [i, hora] of fatias.horas.entries()) {
+      const r = regras.aplicar(depois, { tipo: 'passarTempo', em: hora });
+      depois = r.estado;
+      const ultima = i === fatias.horas.length - 1;
+      for (const e of r.eventos) if (ultima || !SO_DE_VER.has(e.tipo)) eventos.push(e);
+      if (!ultima) yield (i + 1) / fatias.horas.length;
+    }
+    estado = depois;
+    volta = null;
+    avisar({ acao: { tipo: 'passarTempo', em }, antes, estado, eventos });
+  }
+  const terminarAVolta = (): void => {
+    while (volta && !volta.next().done);
+  };
+
   return {
     get estado() {
       return estado;
     },
+    async passarAosPoucos(em, respirar) {
+      conferir('passarTempo', em);
+      terminarAVolta();
+      const fatias = regras.emFatias?.(estado, em);
+      if (!fatias) return void this.executar({ tipo: 'passarTempo', em });
+      const minha = (volta = voltar(em, fatias));
+      await respirar(0);
+      for (let r = minha.next(); !r.done; r = minha.next()) await respirar(r.value);
+    },
     executar(acao) {
       conferir(acao.tipo, acao.em);
+      terminarAVolta();
       const antes = estado;
       const resultado = regras.aplicar(antes, acao);
       estado = resultado.estado;
@@ -121,6 +160,7 @@ export function criarJogo(regras: Pick<Regras, 'aplicar'>, inicio: Estado): Jogo
     },
     desfazer(em) {
       conferir('desfazer', em);
+      terminarAVolta();
       const volta = anteriores.pop();
       if (!volta) return false;
       const antes = estado;

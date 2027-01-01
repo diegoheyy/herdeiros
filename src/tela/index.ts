@@ -33,6 +33,7 @@ import { type IdMelhoria,
 import { LOTES_PARA_A_ESTRADA } from '../dados';
 import { tocarSom } from '../som';
 import { criarRenomeio } from './nome';
+import { criarEspera } from './espera';
 import { POR_MINUTO, criarPintura, criarResumo, nomeDoAjudante, parado, resumoDaVolta } from './gente';
 import { type Aba, impedimentoDoLote, montarPainel, type Assunto } from './compras';
 import { quantosNoCesto } from './contas';
@@ -337,6 +338,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
     mostrarParados();
   }
   const resumo = criarResumo(camada);
+  const esperar = criarEspera(camada);
   const colocacao = criarColocacao({ jogo, regras, mundo, hora, aoPor: porNoMapa, aoMudar: aoMudarDesenho });
   camada.querySelector('.avisos')!.prepend(colocacao.cartao);
 
@@ -1590,6 +1592,7 @@ export const criarTela: CriarTela = ({ raiz, jogo, regras, mundo, salvamento, ho
 
   return {
     avisar,
+    esperar,
     destruir() {
       for (const parar of cancelar) parar();
       guarda.parar();
