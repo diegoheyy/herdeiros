@@ -24,6 +24,7 @@ import {
 } from '../contratos';
 import { DADOS_DAS_ARVORES } from '../dados';
 import type { Figuras } from './figuras';
+import type { Caixa as CaixaDaPlaca } from './industria';
 import { sprite, vestir, type LoteNoMapa } from './lote-no-mapa';
 import { erguer } from './obras';
 import { CAMINHONETE } from './caminhonete';
@@ -39,6 +40,62 @@ import type { Efeitos } from './efeitos';
 
 /** Mais longe que isto é a vista da fazenda: setores em cor, com nome. */
 export const ZOOM_DE_LONGE = 0.24;
+
+/** O que o sinal de parado sobra da placa, em unidades do mundo no tamanho 1. */
+const SOBRA_DO_SINAL = 20;
+/** Placas a menos que isto uma da outra continuam coladas. */
+const SOBRA_COLADA = 6;
+/** Quanto uma placa anda, no máximo, para os lados e para cima ou para baixo, em vezes o tamanho dela. */
+const LONGE_NO_MAXIMO = { x: 0.8, y: 1.6 };
+
+/**
+ * Afasta as caixas que se cobrem, cada par pelo lado em que menos falta, sem levar nenhuma para longe do lugar
+ * dela. Dá sempre o mesmo resultado para a mesma entrada.
+ */
+export function afastar(caixas: readonly CaixaDaPlaca[]): CaixaDaPlaca[] {
+  const postas = caixas.map((c) => ({ ...c }));
+  const preso = (v: number, de: number, ate: number) => Math.min(de + ate, Math.max(de - ate, v));
+  for (let volta = 0; volta < 40; volta++) {
+    let mexeu = false;
+    for (let i = 0; i < postas.length; i++) {
+      for (let j = i + 1; j < postas.length; j++) {
+        const [a, b] = [postas[i]!, postas[j]!];
+        const fx = (a.largo + b.largo) / 2 - Math.abs(a.x - b.x);
+        const fy = (a.alto + b.alto) / 2 - Math.abs(a.y - b.y);
+        if (fx <= 0.5 || fy <= 0.5) continue;
+        mexeu = true;
+        // Quem pode andar menos manda: a altura é o lado curto de uma placa.
+        if (fy / a.alto <= fx / a.largo) {
+          const passo = (fy / 2) * (a.y <= b.y ? -1 : 1);
+          a.y += passo;
+          b.y -= passo;
+        } else {
+          const passo = (fx / 2) * (a.x <= b.x ? -1 : 1);
+          a.x += passo;
+          b.x -= passo;
+        }
+        for (const [c, n] of [[a, i], [b, j]] as const) {
+          c.x = preso(c.x, caixas[n]!.x, caixas[n]!.largo * LONGE_NO_MAXIMO.x);
+          c.y = preso(c.y, caixas[n]!.y, caixas[n]!.alto * LONGE_NO_MAXIMO.y);
+        }
+      }
+    }
+    if (!mexeu) break;
+  }
+  return postas;
+}
+
+/** Os índices em grupos: quem se cobre, ou quase (`sobra`), fica no mesmo, e também quem cobre um deles. */
+export function juntar(caixas: readonly CaixaDaPlaca[], sobra: number): number[][] {
+  const grupos: number[][] = [];
+  const cola = (a: CaixaDaPlaca, b: CaixaDaPlaca) => Math.abs(a.x - b.x) < (a.largo + b.largo) / 2 - 1 + sobra && Math.abs(a.y - b.y) < (a.alto + b.alto) / 2 - 1 + sobra;
+  caixas.forEach((c, i) => {
+    const perto = grupos.filter((g) => g.some((j) => cola(c, caixas[j]!)));
+    for (const g of perto) grupos.splice(grupos.indexOf(g), 1);
+    grupos.push([...perto.flat(), i].sort((a, b) => a - b));
+  });
+  return grupos;
+}
 /** Mais longe que isto os nomes se cobririam: fica só o desenho do que a área planta. */
 const ZOOM_SEM_NOME = 0.13;
 export const COR_DO_SETOR = [0xd9694f, 0x4f82bd, 0x6f9e3f, 0xd99a2b, 0x8d63a8, 0x2f9a90, 0xc25683, 0x86705c] as const;
@@ -408,6 +465,10 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
 
   let marcado = '';
   const sinais: Container[] = [];
+  /** As placas de área como ficaram no mapa, para o toque achar a certa mesmo afastada do seu lugar. */
+  let placas: { setor: number; em: Ponto; caixa: CaixaDaPlaca }[] = [];
+  /** Índices das placas que continuaram coladas: dividem um sinal. */
+  let coladas: readonly (readonly number[])[] = [];
   let paineis: readonly (PainelDoSetor | null)[] = [];
   let contados: readonly Setor[] | null = null;
   let proximo = 0;
@@ -436,16 +497,27 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     // O sinal de parado só aparece e some pela transparência: refazer a placa remontaria o mapa inteiro.
     const sinalizar = (): boolean => {
       let mudou = false;
-      sinais.forEach((sinal, i) => {
-        const alfa = paineis[i] && PARADO.has(paineis[i]!.gargalo) ? 1 : 0;
-        if (sinal.alpha !== alfa) [sinal.alpha, mudou] = [alfa, true];
-      });
+      for (const grupo of coladas) {
+        const parados = grupo.filter((i) => paineis[i] && PARADO.has(paineis[i]!.gargalo));
+        for (const i of grupo) {
+          const sinal = sinais[i]!;
+          const alfa = i === parados[0] ? 1 : 0;
+          if (sinal.alpha !== alfa) [sinal.alpha, mudou] = [alfa, true];
+          if (!alfa) continue;
+          // Um sinal só pelo grupo, com quantas estão paradas.
+          const letra = sinal.children[1] as Text;
+          const texto = parados.length > 1 ? `${parados.length}` : '!';
+          if (letra.text !== texto) [letra.text, mudou] = [texto, true];
+        }
+      }
       return mudou;
     };
     if (chave === marcado) return sinalizar();
     marcado = chave;
     marcas.clear();
     sinais.length = 0;
+    placas = [];
+    coladas = [];
     for (const velho of nomes.removeChildren()) velho.destroy({ children: true });
     if (comNomes) {
       setores.forEach((setor) => {
@@ -459,6 +531,7 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
         }
         porNome(setor, cena);
       });
+      arrumarPlacas(cena);
     }
     for (const m of vista?.marcas ?? []) marcas.poly(losango(cena, m.quadrado.x, m.quadrado.y, m.lado)).fill({ color: m.cor, alpha: 0.4 }).stroke({ color: m.cor, width: 5 });
     sinalizar();
@@ -473,6 +546,18 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     });
     const meio = { x: meios.reduce((s, m) => s + m.x, 0) / meios.length, y: meios.reduce((s, m) => s + m.y, 0) / meios.length };
     return meios.reduce((a, b) => (Math.hypot(b.x - meio.x, b.y - meio.y) < Math.hypot(a.x - meio.x, a.y - meio.y) ? b : a));
+  }
+
+  /** Placas que se cobrem se afastam; as que continuam coladas dividem um sinal. */
+  function arrumarPlacas(cena: CenaDoCampo): void {
+    const caixas = afastar(placas.map((p) => p.caixa));
+    placas.forEach((p, i) => {
+      const [dx, dy] = [caixas[i]!.x - p.caixa.x, caixas[i]!.y - p.caixa.y];
+      const placa = nomes.children[i]!;
+      placa.position.set(placa.x + dx, placa.y + dy);
+      p.em = { x: p.em.x + dx, y: p.em.y + dy };
+    });
+    coladas = juntar(caixas, SOBRA_COLADA * Math.min(11, Math.max(1, 0.5 / cena.zoom)));
   }
 
   function porNome(setor: Setor, cena: CenaDoCampo): void {
@@ -503,7 +588,9 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     const p = cena.naCamada(paraMundo(em));
     placa.position.set(p.x, p.y);
     // Do tamanho de se ler até a fazenda caber no celular; mais longe, encolhe junto com ela.
-    placa.scale.set(Math.min(11, Math.max(1, 0.5 / cena.zoom)));
+    const escala = Math.min(11, Math.max(1, 0.5 / cena.zoom));
+    placa.scale.set(escala);
+    placas.push({ setor: setor.id, em: paraMundo(em), caixa: { x: p.x, y: p.y, largo: (largo + SOBRA_DO_SINAL) * escala, alto: 64 * escala } });
   }
 
   return {
@@ -530,6 +617,18 @@ export function montarCampo(figuras: Figuras, efeitos: Efeitos, calmo: () => boo
     /** Uma rua abriu: cada área que ganhou diz quanto, por alguns segundos. */
     ganhou(setores: readonly { readonly id: number; readonly depois: number }[]): void {
       ganhos = setores.map((s) => ({ setor: s.id, texto: `Rua ligada: +${s.depois}%`, ate: performance.now() + GANHO_MS }));
+    },
+    /** De que área é a placa debaixo do dedo. */
+    placaEm(toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): number | null {
+      let achada: number | null = null;
+      let menor = Infinity;
+      for (const { setor, em, caixa } of placas) {
+        const p = naTela(em);
+        const [dx, dy] = [Math.abs(toque.x - p.x), Math.abs(toque.y - p.y)];
+        const d = Math.hypot(dx, dy);
+        if (dx <= Math.max(22, (caixa.largo / 2) * zoom) && dy <= Math.max(22, (caixa.alto / 2) * zoom) && d < menor) [achada, menor] = [setor, d];
+      }
+      return achada;
     },
     /** Em qual trator sem motorista (ou no balão dele) está o dedo. */
     tratorParado: (toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): number | null => {

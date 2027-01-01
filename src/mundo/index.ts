@@ -1397,15 +1397,18 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const fabrica = ajudante === null && !bicho ? fabricaEm(naTela) : null;
     const trator = ajudante === null && !bicho && !fabrica ? campo.tratorParado(naTela, (p) => camera.naTela(p), camera.zoom) : null;
     let setor: number | null = null;
+    // A placa de uma área pode ter andado para não cobrir a vizinha: quem toca nela quer a dela.
+    const placa = camera.zoom < ZOOM_DE_LONGE && ajudante === null ? campo.placaEm(naTela, (p) => camera.naTela(p), camera.zoom) : null;
     if (camera.zoom < ZOOM_DE_LONGE && ajudante === null) {
       const quarto = chaveDoQuarto(quadrado);
-      setor = jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
+      setor = placa ?? jogo.estado.campo?.setores.find((s) => s.quartos.includes(quarto))?.id ?? null;
     }
     const obra = ajudante === null && !bicho && !fabrica && !coisa && trator === null ? obraEm(naTela) : null;
     // O sinal é desenhado por cima de tudo: quem toca nele quer o conselho, e não o que está atrás.
     const pior = noPior(naTela);
     const achados: Toque = { quadrado, setor, lote: noQuintalDaCasa(quadrado) ? LOTE_DA_SEDE : loteDoQuadrado(quadrado), naTela, coisa: ajudante === null && !bicho && !fabrica?.balao ? coisa : null, ajudante, bicho, fabrica: fabrica && (fabrica.balao || !coisa) ? fabrica.fabrica : null, trator, obra };
-    const toque: Toque = pior ? { ...achados, coisa: null, ajudante: null, bicho: null, fabrica: null, trator: null, obra: null, setor: null, pior } : achados;
+    const livre = { coisa: null, ajudante: null, bicho: null, fabrica: null, trator: null, obra: null };
+    const toque: Toque = pior ? { ...achados, ...livre, setor: null, pior } : placa !== null ? { ...achados, ...livre } : achados;
     for (const ouvinte of [...ouvintesDoToque]) ouvinte(toque);
   }
 
