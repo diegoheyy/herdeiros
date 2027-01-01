@@ -104,13 +104,34 @@ describe('equipe da área', () => {
     expect(e.gente!.ajudantes.some((a) => a.funcao === null)).toBe(false);
   });
 
-  it('uma pessoa só planta e colhe a área, e ajuda a vizinha', () => {
-    const so = (setor: number): Estado => ({ ...dele, gente: { ...dele.gente!, ajudantes: dele.gente!.ajudantes.map((a, i) => (i === 24 ? { ...a, setor, area: dele.campo!.setores.find((s) => s.id === setor)!.quartos, cultura: dele.campo!.setores.find((s) => s.id === setor)!.cultura } : a.funcao === 'vender' ? a : { ...a, funcao: null, tarefa: null })) } });
+  it('uma pessoa só planta e colhe a área, e não vai para as outras', () => {
+    const so = (setor: number): Estado => ({ ...dele, gente: { ...dele.gente!, ajudantes: dele.gente!.ajudantes.map((a, i) => (i === 24 ? { ...a, setor, tarefa: null, area: dele.campo!.setores.find((s) => s.id === setor)!.quartos, cultura: dele.campo!.setores.find((s) => s.id === setor)!.cultura } : a.funcao === 'vender' ? a : { ...a, funcao: null, tarefa: null })) } });
     const fim = passar(so(4), 1800, 60);
     const produziu = (p: 'tomate') => (fim.totais!.produzido[p] ?? 0) - (dele.totais!.produzido[p] ?? 0);
     expect(produziu('tomate')).toBeGreaterThan(100); // plantou e colheu
     const doCafe = passar(so(11), 1800, 60);
-    expect(['alface', 'batata', 'cenoura', 'milho', 'feijao', 'abobora', 'cana'].some((p) => (doCafe.totais!.produzido[p as 'milho'] ?? 0) > (dele.totais!.produzido[p as 'milho'] ?? 0))).toBe(true);
+    for (const p of ['alface', 'batata', 'cenoura', 'milho', 'feijao', 'abobora', 'cana'] as const) expect(doCafe.totais!.produzido[p] ?? 0, p).toBe(dele.totais!.produzido[p] ?? 0);
+  });
+
+  it('com o paiol cheio cada um espera na sua área, e a que não tem ninguém fica como está', () => {
+    // A fazenda do Diego em 2027-01-01: Alface e Cenoura com uma pessoa cada, e o Milho sem ninguém.
+    const bruto = JSON.parse(readFileSync('testes/progressos/v12-areas.json', 'utf8')) as ProgressoBruto & { salvoEm: number };
+    const salvo = desempacotar(bruto, FORMATO_ATUAL);
+    let em = salvo.relogio.ultimaHora + 1000;
+    let e = regras.aplicar(salvo, { tipo: 'continuar', em } as Acao).estado;
+    const plantado = (x: Estado) => x.lotes['0,0']!.quadrados.filter((q) => q.planta?.cultura === 'milho').length;
+    const milho = plantado(e);
+    let esperou = false;
+    for (let s = 0; s < 1200; s += 5) {
+      em += 5000;
+      e = regras.aplicar(e, { tipo: 'passarTempo', em } as Acao).estado;
+      for (const a of e.gente!.ajudantes.filter(daEquipe)) {
+        if (a.tarefa) expect(a.area).toContain(a.tarefa.onde);
+        else esperou = true;
+      }
+    }
+    expect(esperou).toBe(true);
+    expect(plantado(e)).toBe(milho);
   });
 
   it('o desenho sabe se ela está colhendo ou plantando, e no pomar ninguém planta', () => {

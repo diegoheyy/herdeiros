@@ -52,6 +52,36 @@ interface Desenho {
   viva: Sprite | null;
 }
 
+/** O balão fica a esta altura da fábrica, e os que se cobririam sobem. */
+const ALTURA_DO_BALAO = 215;
+const FOLGA_DO_BALAO = 6;
+
+/** Um balão visto de frente: o meio dele e o tamanho. */
+export interface Caixa {
+  readonly x: number;
+  readonly y: number;
+  readonly largo: number;
+  readonly alto: number;
+}
+
+/** A altura de cada caixa sem nenhuma cobrir outra: a da frente (mais baixa na tela) fica, e a de trás sobe. */
+export function empilhar(caixas: readonly Caixa[]): number[] {
+  const alturas = caixas.map((c) => c.y);
+  const postas: Caixa[] = [];
+  for (const i of caixas.map((_, i) => i).sort((a, b) => caixas[b]!.y - caixas[a]!.y || a - b)) {
+    const c = caixas[i]!;
+    let y = c.y;
+    for (;;) {
+      const em = postas.find((o) => Math.abs(o.x - c.x) < (o.largo + c.largo) / 2 && Math.abs(o.y - y) < (o.alto + c.alto) / 2);
+      if (!em) break;
+      y = em.y - (em.alto + c.alto) / 2 - FOLGA_DO_BALAO;
+    }
+    alturas[i] = y;
+    postas.push({ ...c, y });
+  }
+  return alturas;
+}
+
 const meioDa = (f: Pick<Fabrica, 'x' | 'y'>): Ponto => ({ x: f.x + LADO_DA_FABRICA / 2, y: f.y + LADO_DA_FABRICA / 2 });
 const dizer: Record<Exclude<SituacaoDaFabrica['motivo'], 'andando'>, string> = { escolher: 'Pode usar o paiol?', semFila: 'O que fazer?', falta: 'Falta', guardado: 'Guardado para pedido', paiolCheio: 'Paiol cheio' };
 
@@ -72,7 +102,7 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
   const obras = new Set<IdFabrica>();
   let visto: Estado | null = null;
   let lista: readonly SituacaoDaFabrica[] = [];
-  let ondeDoBalao: { fabrica: IdFabrica; em: Ponto; largo: number }[] = [];
+  let ondeDoBalao: { fabrica: IdFabrica; em: Ponto; largo: number; sobe: number }[] = [];
   let placa: { casa: Container; marca: Marca } | null = null;
 
   const tirar = (tipo: IdFabrica): boolean => {
@@ -132,7 +162,7 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
       sobra.destroy({ children: true });
       mudou = true;
     }
-    ondeDoBalao = parados.map((s, i) => {
+    const montados = parados.map((s, i) => {
       const { motivo, falta } = s;
       const produto = motivo === 'falta' && falta ? figuras.enfeite(`colheita/${falta satisfies IdProduto}` as NomeDaFigura) : null;
       const chave = `${motivo}:${produto ? falta : ''}`;
@@ -154,12 +184,15 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
         mudou = true;
       }
       const em = paraMundo(meioDa(s.fabrica));
-      const p = cena.naCamada(em);
-      const y = p.y - 215;
+      return { fabrica: s.fabrica.tipo, em, balao, p: cena.naCamada(em), largo: balao.children[0]!.width };
+    });
+    const alturas = empilhar(montados.map(({ p, largo }) => ({ x: p.x, y: p.y - ALTURA_DO_BALAO, largo: largo * tamanho, alto: 60 * tamanho })));
+    ondeDoBalao = montados.map(({ fabrica, em, balao, p, largo }, i) => {
+      const y = alturas[i]!;
       if (balao.x !== p.x || balao.y !== y || balao.scale.x !== tamanho) mudou = true;
       balao.position.set(p.x, y);
       balao.scale.set(tamanho);
-      return { fabrica: s.fabrica.tipo, em, largo: balao.children[0]!.width };
+      return { fabrica, em, largo, sobe: p.y - y };
     });
     return mudou;
   }
@@ -207,10 +240,15 @@ export function montarIndustria(figuras: Figuras, efeitos: Efeitos, calmo: () =>
     },
     quemEsta(noChao: Ponto, toque: Ponto, naTela: (p: Ponto) => Ponto, zoom: number): { fabrica: IdFabrica; balao: boolean } | null {
       const tamanho = Math.min(2.2, Math.max(1, 0.55 / zoom));
-      for (const { fabrica, em, largo } of ondeDoBalao) {
+      // Empilhados, os dedos se confundem: vale o que está mais perto.
+      let tocado: IdFabrica | null = null;
+      let menor = Infinity;
+      for (const { fabrica, em, largo, sobe } of ondeDoBalao) {
         const p = naTela(em);
-        if (Math.abs(toque.x - p.x) <= Math.max(26, (largo / 2) * tamanho * zoom) && Math.abs(toque.y - (p.y - 215 * zoom)) <= Math.max(22, 28 * tamanho * zoom)) return { fabrica, balao: true };
+        const [dx, dy] = [Math.abs(toque.x - p.x), Math.abs(toque.y - (p.y - sobe * zoom))];
+        if (dx <= Math.max(26, (largo / 2) * tamanho * zoom) && dy <= Math.max(22, 28 * tamanho * zoom) && dy < menor) [tocado, menor] = [fabrica, dy];
       }
+      if (tocado) return { fabrica: tocado, balao: true };
       const [x, y] = [Math.floor(noChao.x), Math.floor(noChao.y)];
       const noPe = lista.find(({ fabrica: f }) => x >= f.x && x < f.x + LADO_DA_FABRICA && y >= f.y && y < f.y + LADO_DA_FABRICA);
       if (noPe) return { fabrica: noPe.fabrica.tipo, balao: false };

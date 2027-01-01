@@ -7,6 +7,7 @@ import type { IdFuncao } from './gente';
 import type { IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
+import type { IdObra } from './natureza';
 import type { IdCultura, IdFeito, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { IdPredio } from './sede';
@@ -88,6 +89,14 @@ export type Evento =
   | { readonly tipo: 'colheuFruta'; readonly arvore: IdArvore; readonly onde: EnderecoQuadrado; readonly quantidade: number }
   | { readonly tipo: 'comprouVeiculo'; readonly veiculo: 'trator' | 'carreta'; readonly nivel: number; readonly custo: number }
   | { readonly tipo: 'melhorouLugar'; readonly lugar: IdLugar | 'esterqueira'; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'posObra'; readonly obra: IdObra; readonly id: number; readonly onde: EnderecoQuadrado; readonly custo: number; readonly mudou: boolean }
+  | { readonly tipo: 'vendeuObra'; readonly obra: IdObra; readonly id: number; readonly onde: EnderecoQuadrado; readonly moedas: number }
+  | { readonly tipo: 'melhorouObra'; readonly obra: IdObra; readonly id: number; readonly nivel: number; readonly custo: number }
+  | { readonly tipo: 'mudouRotacao'; readonly setor: number }
+  /** Cumpriu: falta o jogador tocar para receber. */
+  | { readonly tipo: 'metaPronta'; readonly numero: number }
+  | { readonly tipo: 'recebeuMeta'; readonly numero: number; readonly moedas: number; readonly feitas: number }
+  | { readonly tipo: 'trocouMeta'; readonly numero: number }
   | { readonly tipo: 'posFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly custo: number; readonly mudou: boolean }
   | { readonly tipo: 'vendeuFabrica'; readonly fabrica: IdFabrica; readonly onde: EnderecoQuadrado; readonly moedas: number }
   | { readonly tipo: 'melhorouFabrica'; readonly fabrica: IdFabrica; readonly nivel: number; readonly custo: number }
@@ -156,6 +165,10 @@ export type MotivoDaRecusa =
   | 'semArea'
   | 'filaCheia'
   | 'semFabrica'
+  | 'semObra'
+  | 'semMeta'
+  | 'metaNaoCumprida'
+  | 'metaPronta'
   | 'semNome';
 
 export type TipoDeEvento = Evento['tipo'];

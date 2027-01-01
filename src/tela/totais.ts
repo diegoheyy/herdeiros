@@ -1,11 +1,11 @@
 import { FEITOS, PRODUTOS, TODAS_AS_CULTURAS, type IdProduto } from '../contratos';
-import { linha, moldura, type OpcoesDoPainel } from './compras';
+import { linha, type OpcoesDoPainel } from './compras';
 import { el } from './elementos';
 import { icone } from './icones';
 import { iconeDoProduto, nomeDoProduto } from './negocio';
 import { numero } from './textos';
 
-/** OS TOTAIS: a aba de "Minha fazenda" com tudo o que já se produziu e vendeu. */
+/** OS TOTAIS: a parte de baixo da aba "Metas", com tudo o que já se produziu e vendeu. */
 const daTerra: ReadonlySet<IdProduto> = new Set<IdProduto>([...TODAS_AS_CULTURAS, 'laranja', 'banana']);
 const daFabrica: ReadonlySet<IdProduto> = new Set<IdProduto>(FEITOS);
 const GRUPOS: readonly (readonly [string, (p: IdProduto) => boolean])[] = [
@@ -14,9 +14,9 @@ const GRUPOS: readonly (readonly [string, (p: IdProduto) => boolean])[] = [
   ['Das fábricas', (p) => daFabrica.has(p)],
 ];
 
-export function painelDosTotais(o: OpcoesDoPainel): HTMLElement | null {
+export function linhasDosTotais(o: OpcoesDoPainel): HTMLElement[] {
   const { totais } = o.estado;
-  if (!totais) return null;
+  if (!totais || !Object.keys(totais.produzido).length) return [];
   const quanto = (p: IdProduto) => totais.produzido[p] ?? 0;
   const vendidos = (p: IdProduto) => totais.vendido[p] ?? 0;
   const tudo = PRODUTOS.reduce((s, p) => s + quanto(p), 0);
@@ -40,5 +40,5 @@ export function painelDosTotais(o: OpcoesDoPainel): HTMLElement | null {
       }),
     ];
   });
-  return moldura('Totais', o, resumo, ...grupos);
+  return [resumo, ...grupos];
 }

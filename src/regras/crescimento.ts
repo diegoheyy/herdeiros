@@ -1,5 +1,5 @@
 import { comoTempoDeJogo, type IdCultura, type Planta, type Regras, type TempoDeJogo } from '../contratos';
-import { PRESSA_DA_REGA, VIRA_BROTO, VIRA_GRANDINHA, type DadosDaCultura } from '../dados';
+import { PRESSA_DA_IRRIGACAO, PRESSA_DA_REGA, VIRA_BROTO, VIRA_GRANDINHA, type DadosDaCultura } from '../dados';
 
 /** Tudo sobre uma planta é conta em cima de duas horas: quando foi plantada e quando foi regada. */
 
@@ -12,7 +12,7 @@ export function criarCrescimento(
     const semRegar = planta.plantadaEm + crescimento(planta);
     if (planta.regadaEm === null) return comoTempoDeJogo(semRegar);
     const faltava = Math.max(0, semRegar - planta.regadaEm);
-    return comoTempoDeJogo(Math.round(semRegar - faltava * PRESSA_DA_REGA));
+    return comoTempoDeJogo(Math.round(semRegar - faltava * (planta.irrigada ? PRESSA_DA_IRRIGACAO : PRESSA_DA_REGA)));
   }
 
   const faseDaPlanta: Regras['faseDaPlanta'] = (planta, agora) => {

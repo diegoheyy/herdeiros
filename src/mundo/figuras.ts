@@ -61,6 +61,8 @@ export interface Figuras {
   chamar(nome: NomeDaFigura): void;
   /** Fábricas, café e produtos feitos: só baixa quando a fazenda usa. */
   chamarFabricas(): void;
+  /** Obras de água e energia (Etapa 7): só baixa quando há obra, ou a prévia de uma. */
+  chamarNatureza(): void;
   destruir(): void;
 }
 
@@ -73,8 +75,42 @@ const PULSO_DA_EMERGENCIA: Ponto = { x: 48, y: -74 };
 /** Onde ficam as folhas da arte, ao lado de `indice.json`. */
 const PASTA = 'figuras/';
 
-export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figuras> {
-  const imagens = indice ? await baixarFolhas(indice) : null;
+/**
+ * MEMÓRIA: cada folha de 2048 custa 21 MB na placa. As de coisa rápida ou pequena vão para ela em metade do
+ * tamanho, reduzidas ao abrir (o arquivo é o mesmo): o giro dos veículos, a casa grande e o descanso.
+ */
+/** As quatro folhas do começo também em metade (menos 66 MB). Desligado por escolha do Diego em 2027-01-01: o jogo vai para outras plataformas, e terra e planta ficam nítidas. */
+const BASE_EM_METADE = false;
+
+/** Como a folha vai para a placa: inteira, em metade, ou só um pedaço dela. */
+interface Corte {
+  readonly metade: boolean;
+  readonly pedaco: Recorte | null;
+}
+
+/** Quem já tem o caminhão nunca mais vê a caminhonete girar: da folha dela só vem a poeira da manobra. */
+export function cortesDasFolhas(indice: IndiceDeFiguras, temCaminhao: boolean, baseEmMetade = BASE_EM_METADE): readonly Corte[] {
+  const folhaDe = (nome: NomeDaFigura) => indice.figuras[nome]?.folha;
+  const giros = [folhaDe('movel/caminhoneteGirando'), folhaDe('movel/caminhaoGirando')];
+  const poeira = indice.figuras['cenario/poeira'];
+  return indice.folhas.map((folha, i) => {
+    const metade =
+      giros.includes(i) || folha.grupo === 'descanso' || (folha.grupo === 'sede' && folha.pixelsPorQuadrado >= 256) || (baseEmMetade && !folha.depois);
+    const soPoeira = temCaminhao && i === giros[0] && poeira && poeira.modo !== 'movel' && poeira.folha === i;
+    return { metade, pedaco: soPoeira ? emVolta(poeira.quadros.flatMap((q) => (q.sombra ? [q, q.sombra] : [q]))) : null };
+  });
+}
+
+/** O menor retângulo que guarda todos os recortes. */
+function emVolta(recortes: readonly Recorte[]): Recorte {
+  const x = Math.min(...recortes.map((r) => r.x));
+  const y = Math.min(...recortes.map((r) => r.y));
+  return { x, y, largura: Math.max(...recortes.map((r) => r.x + r.largura)) - x, altura: Math.max(...recortes.map((r) => r.y + r.altura)) - y, apoio: { x: 0, y: 0 } };
+}
+
+export async function abrirFiguras(indice: IndiceDeFiguras | null, temCaminhao = false): Promise<Figuras> {
+  const cortes = indice ? cortesDasFolhas(indice, temCaminhao) : [];
+  const imagens = indice ? await baixarFolhas(indice, cortes) : null;
   // Folha que não baixou não impede o jogo: o que era dela sai em formas lisas.
   const daArte = indice && imagens ? indice : null;
   const faltam = [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2].filter((nome) => {
@@ -99,13 +135,13 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     const folha = daArte?.folhas[i];
     if (!folha?.depois || pedidas.has(i)) return;
     pedidas.add(i);
-    void baixarFolha(folha.arquivo).then((imagem) => {
+    void baixarFolha(folha, cortes[i]).then((imagem) => {
       if (!imagem) return;
       imagens![i] = imagem;
       fontesDaArte[i] = fonte(imagem);
     });
   };
-  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso' | 'campo' | 'fabricas') =>
+  const baixarDepois = (de: 'enfeite' | 'gente' | 'bichos' | 'sede' | 'descanso' | 'campo' | 'fabricas' | 'natureza') =>
     daArte?.folhas.forEach((folha, i) => {
       if (folha.depois && (folha.grupo ?? (folha.bichos ? 'bichos' : folha.gente ? 'gente' : 'enfeite')) === de) baixarUma(i);
     });
@@ -115,12 +151,14 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   let chamouASede = false;
   let chamouOCampo = false;
   let chamouAsFabricas = false;
+  let chamouANatureza = false;
 
   /** O recorte da folha, guardado para não refazer a cada quadro. */
-  const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource): PecaComSombra => {
+  const pronta = (quadro: Quadro, folha: Folha, imagem: ImageSource, corte?: Corte): PecaComSombra => {
     let peca = prontas.get(quadro);
     if (!peca) {
-      peca = { ...recortar(imagem, folha, quadro), sombra: quadro.sombra ? recortar(imagem, folha, quadro.sombra) : null, sobre: (quadro.sobre ?? []).map((r) => recortar(imagem, folha, r)) };
+      const um = (r: Recorte) => recortar(imagem, folha, r, corte);
+      peca = { ...um(quadro), sombra: quadro.sombra ? um(quadro.sombra) : null, sobre: (quadro.sobre ?? []).map(um) };
       prontas.set(quadro, peca);
     }
     return peca;
@@ -133,7 +171,7 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       const figura = origem.figuras[nome];
       if (!figura) throw new Error(`Figura sem desenho: ${nome}`);
       const quadro = escolherQuadro(figura, { ms: 0, ...pedido });
-      return pronta(quadro, origem.folhas[figura.folha]!, semArte ? fonteDaEmergencia! : fontesDaArte[figura.folha]!);
+      return pronta(quadro, origem.folhas[figura.folha]!, semArte ? fonteDaEmergencia! : fontesDaArte[figura.folha]!, semArte ? undefined : cortes[figura.folha]);
     },
     miudeza(nome) {
       let peca = miudas.get(nome);
@@ -159,7 +197,8 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
     giro(volta, caminhao) {
       const figura = daArte?.figuras[caminhao ? 'movel/caminhaoGirando' : 'movel/caminhoneteGirando'];
       const imagem = figura && fontesDaArte[figura.folha];
-      return figura && figura.modo !== 'movel' && imagem ? pronta(quadroDoGiro(figura, volta), daArte!.folhas[figura.folha]!, imagem) : null;
+      // Da folha cortada não veio o giro.
+      return figura && figura.modo !== 'movel' && imagem && !cortes[figura.folha]?.pedaco ? pronta(quadroDoGiro(figura, volta), daArte!.folhas[figura.folha]!, imagem, cortes[figura.folha]) : null;
     },
     caminhonete(cheia, pedido, caminhao) {
       const nome = caminhao && figuras.enfeite('movel/caminhao') ? 'movel/caminhao' : 'movel/caminhonete';
@@ -196,6 +235,10 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
       if (!chamouAsFabricas) baixarDepois('fabricas');
       chamouAsFabricas = true;
     },
+    chamarNatureza() {
+      if (!chamouANatureza) baixarDepois('natureza');
+      chamouANatureza = true;
+    },
     destruir() {
       for (const f of [...fontesDaArte, fonteDaEmergencia, fonteMiuda]) f?.destroy();
     },
@@ -203,12 +246,15 @@ export async function abrirFiguras(indice: IndiceDeFiguras | null): Promise<Figu
   return figuras;
 }
 
-function recortar(fonteDaFolha: ImageSource, folha: Pick<Folha, 'pixelsPorQuadrado'>, r: Recorte): Peca {
+function recortar(fonteDaFolha: ImageSource, folha: Pick<Folha, 'pixelsPorQuadrado'> & Partial<Pick<Folha, 'largura'>>, r: Recorte, corte?: Corte): Peca {
+  // A folha pode ter ido para a placa reduzida ou cortada: o recorte acompanha, e o tamanho no mapa não muda.
+  const k = corte?.metade ? 0.5 : 1;
+  const [x0, y0] = [corte?.pedaco?.x ?? 0, corte?.pedaco?.y ?? 0];
   return {
-    textura: new Texture({ source: fonteDaFolha, frame: new Rectangle(r.x, r.y, r.largura, r.altura) }),
+    textura: new Texture({ source: fonteDaFolha, frame: new Rectangle((r.x - x0) * k, (r.y - y0) * k, r.largura * k, r.altura * k) }),
     ax: r.apoio.x / r.largura,
     ay: r.apoio.y / r.altura,
-    escala: LARGURA_DO_QUADRADO / folha.pixelsPorQuadrado,
+    escala: LARGURA_DO_QUADRADO / (folha.pixelsPorQuadrado * k),
   };
 }
 
@@ -247,17 +293,22 @@ async function baixar(arquivo: string): Promise<Response> {
   }
 }
 
-async function baixarFolhas(indice: IndiceDeFiguras): Promise<(ImageBitmap | null)[]> {
-  return Promise.all(indice.folhas.map(({ arquivo, depois }) => (depois ? null : baixarFolha(arquivo))));
+async function baixarFolhas(indice: IndiceDeFiguras, cortes: readonly Corte[]): Promise<(ImageBitmap | null)[]> {
+  return Promise.all(indice.folhas.map((folha, i) => (folha.depois ? null : baixarFolha(folha, cortes[i]))));
 }
 
-async function baixarFolha(arquivo: string): Promise<ImageBitmap | null> {
+async function baixarFolha(folha: Folha, corte?: Corte): Promise<ImageBitmap | null> {
   try {
-    const resposta = await baixar(PASTA + arquivo);
-    // A placa espera a cor já multiplicada pela transparência; sem isto, a borda fica escura.
-    return await createImageBitmap(await resposta.blob(), { premultiplyAlpha: 'premultiply' });
+    const imagem = await (await baixar(PASTA + folha.arquivo)).blob();
+    const p = corte?.pedaco;
+    const opcoes: ImageBitmapOptions = {
+      // A placa espera a cor já multiplicada pela transparência; sem isto, a borda fica escura.
+      premultiplyAlpha: 'premultiply',
+      ...(corte?.metade && { resizeWidth: Math.ceil((p?.largura ?? folha.largura) / 2), resizeHeight: Math.ceil((p?.altura ?? folha.altura) / 2), resizeQuality: 'high' as const }),
+    };
+    return await (p ? createImageBitmap(imagem, p.x, p.y, p.largura, p.altura, opcoes) : createImageBitmap(imagem, opcoes));
   } catch (erro) {
-    console.warn(`Folha de figuras ${arquivo} não abriu`, erro);
+    console.warn(`Folha de figuras ${folha.arquivo} não abriu`, erro);
     return null;
   }
 }

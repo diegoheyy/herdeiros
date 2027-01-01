@@ -5,6 +5,7 @@ import type { ChaveQuarto, IdFuncao } from './gente';
 import type { IdDesenhoDaMarca, IdFabrica } from './industria';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdMelhoria } from './melhorias';
+import type { IdObra } from './natureza';
 import type { IdCultura, IdFeito, IdProduto, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
 import type { IdPredio } from './sede';
@@ -115,6 +116,17 @@ export type Acao =
   | (AcaoSimples<'tirarDaFila'> & { readonly fabrica: IdFabrica; readonly posicao: number })
   | (AcaoSimples<'reservarFabrica'> & { readonly fabrica: IdFabrica; readonly reserva: number | null })
   | (AcaoSimples<'porMarca'> & { readonly nome: string; readonly cor: number; readonly desenho: IdDesenhoDaMarca })
+  /** Etapa 7. Obra nova com o canto de cima ali; com `qual` (o id dela), muda essa de lugar, de graça. Planta sai, com a semente de volta. */
+  | (AcaoSimples<'porObra'> & { readonly obra: IdObra; readonly canto: EnderecoQuadrado; readonly qual?: number })
+  /** Devolve metade. `obra` é o id. */
+  | (AcaoSimples<'venderObra'> & { readonly obra: number })
+  | (AcaoSimples<'melhorarObra'> & { readonly obra: number })
+  /** De 2 a `CULTURAS_NA_ROTACAO`, já liberadas e sem repetir. Vazio: desliga, e a horta volta à cultura dela. */
+  | (AcaoSimples<'mudarRotacao'> & { readonly setor: number; readonly culturas: readonly IdCultura[] })
+  /** O prêmio de uma meta cumprida; outra toma o lugar. */
+  | (AcaoSimples<'receberMeta'> & { readonly numero: number })
+  /** De graça: outra meta do mesmo tamanho. */
+  | (AcaoSimples<'trocarMeta'> & { readonly numero: number })
   /** `com` entra em `setor`, com o chão e as pessoas. Do mesmo tipo. */
   | (AcaoSimples<'juntarSetores'> & { readonly setor: number; readonly com: number })
   /** Sem `setores`, todas. Quem trabalhava nelas continua no mesmo chão. */

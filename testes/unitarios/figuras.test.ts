@@ -5,7 +5,7 @@ import {
   CAVALO_DE_PAU_MS,
   DIRECOES_DO_CHAO,
   FERRAMENTAS,
-  FIGURAS_DA_ETAPA_1, FIGURAS_DA_ETAPA_2, FIGURAS_DA_ETAPA_3, FIGURAS_DA_ETAPA_4, FIGURAS_DA_ETAPA_5, FIGURAS_DA_ETAPA_6,
+  FIGURAS_DA_ETAPA_1, FIGURAS_DA_ETAPA_2, FIGURAS_DA_ETAPA_3, FIGURAS_DA_ETAPA_4, FIGURAS_DA_ETAPA_5, FIGURAS_DA_ETAPA_6, FIGURAS_DA_ETAPA_7,
   FIGURAS_DO_COMECO_NOVO,
   TRALHAS,
   arrumarNoCesto,
@@ -18,6 +18,7 @@ import {
   type NomeDaFigura,
   type Quadro,
 } from '../../src/contratos';
+import { cortesDasFolhas } from '../../src/mundo/figuras';
 
 // A arte de verdade, gerada por `npm run figuras`. Aqui só se confere o que foi gravado.
 const pasta = join(process.cwd(), 'public/figuras');
@@ -38,7 +39,7 @@ function medidaDoWebp(arquivo: string): { largura: number; altura: number } {
 
 describe('figuras da etapa 1', () => {
   it('tem todas as figuras, sem problema nenhum no índice', () => {
-    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2, ...FIGURAS_DA_ETAPA_3, ...FIGURAS_DA_ETAPA_4, ...FIGURAS_DA_ETAPA_5, ...FIGURAS_DA_ETAPA_6])).toEqual([]);
+    expect(conferirIndice(indice, [...FIGURAS_DA_ETAPA_1, ...FIGURAS_DO_COMECO_NOVO, ...FIGURAS_DA_ETAPA_2, ...FIGURAS_DA_ETAPA_3, ...FIGURAS_DA_ETAPA_4, ...FIGURAS_DA_ETAPA_5, ...FIGURAS_DA_ETAPA_6, ...FIGURAS_DA_ETAPA_7])).toEqual([]);
   });
 
   it('para abrir, baixa até cinco folhas e 2,3 MB; o que só enfeita o movimento vem depois, em até 0,5 MB', () => {
@@ -54,11 +55,16 @@ describe('figuras da etapa 1', () => {
     expect(peso([...abrir, ...depois, ...daGente, 'indice.json'])).toBeLessThanOrEqual(3_450_000);
 
     // A casa grande, o caminhão e o descanso: só quando a fazenda usa, até 1,3 MB.
-    expect(peso(indice.folhas.filter((f) => f.grupo && f.grupo !== 'campo' && f.grupo !== 'fabricas').map((f) => f.arquivo))).toBeLessThanOrEqual(1_300_000);
+    expect(peso(indice.folhas.filter((f) => f.grupo && f.grupo !== 'campo' && f.grupo !== 'fabricas' && (f.grupo as string) !== 'natureza').map((f) => f.arquivo))).toBeLessThanOrEqual(1_300_000);
     // Setores e estradas (Etapa 5): só baixa quem usa, até 1,2 MB.
     expect(peso(indice.folhas.filter((f) => f.grupo === 'campo').map((f) => f.arquivo))).toBeLessThanOrEqual(1_200_000);
     // Fábricas, café e produtos feitos (Etapa 6): idem.
     expect(peso(indice.folhas.filter((f) => f.grupo === 'fabricas').map((f) => f.arquivo))).toBeLessThanOrEqual(1_200_000);
+    // Água e energia (Etapa 7): folha própria, pequena, para não gastar memória de quem não usa.
+    const daNatureza = indice.folhas.filter((f) => (f.grupo as string) === 'natureza');
+    expect(daNatureza).toHaveLength(1);
+    expect(peso(daNatureza.map((f) => f.arquivo))).toBeLessThanOrEqual(400_000);
+    expect(daNatureza[0]!.largura * daNatureza[0]!.altura).toBeLessThanOrEqual(1024 * 1024);
     // Os bichos também: só baixa quem tem bicho, e somam até 1 MB.
     expect(peso(indice.folhas.filter((f) => f.bichos).map((f) => f.arquivo))).toBeLessThanOrEqual(1_000_000);
 
@@ -197,6 +203,34 @@ describe('figuras da etapa 1', () => {
         const quadros = Array.from({ length: 8 }, (_, i) => escolherQuadro(galinha, { ms: i * 260, sequencia, direcao }));
         expect(new Set(quadros.map((q) => `${q.x},${q.y}`)).size, `${sequencia} ${direcao}`).toBeGreaterThan(1);
       }
+    }
+  });
+});
+
+describe('o que vai para a placa em metade do tamanho', () => {
+  const metades = (cortes: ReturnType<typeof cortesDasFolhas>) => cortes.flatMap((c, i) => (c.metade ? [i] : []));
+  const folhaDe = (nome: NomeDaFigura) => indice.figuras[nome]!.folha;
+
+  it('o giro dos veículos, a casa grande e o descanso; o resto vai inteiro', () => {
+    const quais = metades(cortesDasFolhas(indice, false));
+    for (const nome of ['movel/caminhoneteGirando', 'movel/caminhaoGirando', 'cenario/sobrado', 'cenario/detalhe1', 'movel/descanso1'] as const) expect(quais, nome).toContain(folhaDe(nome));
+    expect(quais).toHaveLength(5);
+  });
+
+  it('as quatro folhas do começo só com a chave ligada', () => {
+    expect(metades(cortesDasFolhas(indice, false, true))).toEqual(expect.arrayContaining([0, 1, 2, 3]));
+    expect(metades(cortesDasFolhas(indice, false, false))).not.toContain(0);
+  });
+
+  it('com o caminhão, da folha da caminhonete girando só vem a poeira', () => {
+    const giro = folhaDe('movel/caminhoneteGirando');
+    expect(cortesDasFolhas(indice, false)[giro]!.pedaco).toBeNull();
+    const pedaco = cortesDasFolhas(indice, true)[giro]!.pedaco!;
+    expect(pedaco.largura * pedaco.altura).toBeLessThan(512 * 1024);
+    for (const q of quadrosFixos('cenario/poeira')) {
+      expect(q.x).toBeGreaterThanOrEqual(pedaco.x);
+      expect(q.x + q.largura).toBeLessThanOrEqual(pedaco.x + pedaco.largura);
+      expect(q.y + q.altura).toBeLessThanOrEqual(pedaco.y + pedaco.altura);
     }
   });
 });

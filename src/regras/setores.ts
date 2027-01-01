@@ -109,11 +109,15 @@ function arrumar(estado: Estado, em: number): Estado {
   const setores: Setor[] = campo.setores.filter((s) => s.tipo !== 'horta');
   // O nome que ele deu fica com a área que ficou com mais daquele chão.
   const nomes = campo.setores.filter((s) => s.tipo === 'horta' && s.nome);
+  // A rotação ligada segue o chão, como o nome.
+  const rodam = campo.setores.filter((s) => s.tipo === 'horta' && s.rotacao);
   const novos = grupos.map((g): Setor => {
     const id = proximoId(setores);
     const dono = nomes.reduce<Setor | null>((m, s) => (emComum(s.quartos, g.quartos) > (m ? emComum(m.quartos, g.quartos) : 0) ? s : m), null);
     if (dono) nomes.splice(nomes.indexOf(dono), 1);
-    const setor: Setor = { id, tipo: 'horta', nome: dono?.nome ?? '', cor: corNova(id), quartos: g.quartos, cultura: g.cultura };
+    const roda = rodam.reduce<Setor | null>((m, s) => (emComum(s.quartos, g.quartos) > (m ? emComum(m.quartos, g.quartos) : 0) ? s : m), null);
+    if (roda) rodam.splice(rodam.indexOf(roda), 1);
+    const setor: Setor = { id, tipo: 'horta', nome: dono?.nome ?? '', cor: corNova(id), quartos: g.quartos, cultura: g.cultura, ...(roda && { rotacao: roda.rotacao! }) };
     setores.push(setor);
     return setor;
   });
@@ -169,7 +173,7 @@ export function executarSetores(estado: Estado, acao: AcaoDeSetores, eventos: Ev
       const fica = campo.setores.find((s) => s.id === acao.setor);
       const entra = campo.setores.find((s) => s.id === acao.com);
       if (!fica || !entra || fica === entra || fica.tipo !== entra.tipo) return estado;
-      const junto: Setor = { ...fica, quartos: [...new Set([...fica.quartos, ...entra.quartos])] };
+      const junto: Setor = { ...fica, quartos: [...new Set([...fica.quartos, ...entra.quartos])], ...(!fica.rotacao && entra.rotacao && { rotacao: entra.rotacao }) };
       let novo: Estado = { ...estado, campo: { ...campo, setores: campo.setores.filter((s) => s !== entra).map((s) => (s === fica ? junto : s)) } };
       (estado.gente?.ajudantes ?? []).forEach((a, i) => {
         if (a.setor === fica.id || a.setor === entra.id) novo = comServico(novo, i, { setor: junto.id, area: junto.quartos, cultura: junto.cultura }, false, acao.em);

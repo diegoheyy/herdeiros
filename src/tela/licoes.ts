@@ -1,7 +1,8 @@
-import { LOTES_PARA_A_ESTRADA } from '../dados';
+import { HORTAS_PARA_A_ROTACAO, LOTES_PARA_A_AGUA, LOTES_PARA_A_ESTRADA } from '../dados';
 import type { Estado, Evento, Ponto, TipoDeSetor } from '../contratos';
 import type { Aba, Assunto } from './compras';
 import type { PedidoDeDesenho } from './campo';
+import { situacao } from './natureza';
 import { jaAdiantada, type OpcoesDaApresentacao } from './apresentar';
 import { el, escrever } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -15,9 +16,9 @@ import { guardar, lembrar } from './memoria';
  * O passo não se guarda: é o ÚLTIMO da lista que já vale agora. Fechou o painel no meio? A lição volta para o passo
  * que abre ele de novo, e ninguém fica preso.
  */
-export type IdLicao = 'pausa' | 'areas' | 'equipe' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca';
+export type IdLicao = 'pausa' | 'areas' | 'equipe' | 'ajudantes' | 'estrada' | 'trator' | 'pomar' | 'carreta' | 'fabrica' | 'marca' | 'agua' | 'rotacao' | 'metas';
 
-export interface OpcoesDasLicoes extends Pick<OpcoesDaApresentacao, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'camada'> {
+export interface OpcoesDasLicoes extends Pick<OpcoesDaApresentacao, 'raiz' | 'jogo' | 'regras' | 'mundo' | 'camada' | 'hora'> {
   assunto(): Assunto | null;
   /** O que se desenha no mapa agora, e se já há algo marcado. */
   desenhando(): { readonly pedido: PedidoDeDesenho; readonly marcado: boolean } | null;
@@ -88,6 +89,11 @@ export function criarLicoes(o: OpcoesDasLicoes) {
   const comprou = (veiculo: 'trator' | 'carreta') => (ev: readonly Evento[]) => ev.some((x) => x.tipo === 'comprouVeiculo' && x.veiculo === veiculo);
   const campoDe = (e: Estado) => (e.campo ? o.regras.situacaoDoCampo(e) : null);
   const livre = (e: Estado) => e.moedas - o.regras.reservado(e);
+
+  const daAgua = (e: Estado) => situacao(o.regras, e, o.hora);
+  const temPoco = (e: Estado) => Boolean(e.natureza?.obras.some((x) => x.tipo === 'poco'));
+  // A conta barata primeiro: isto roda a cada meio segundo enquanto a lição não é vista.
+  const rotacaoSolta = (e: Estado) => (e.campo?.setores.filter((s) => s.tipo === 'horta').length ?? 0) >= HORTAS_PARA_A_ROTACAO && !e.campo?.setores.some((s) => s.rotacao) && Boolean(daAgua(e)?.mapas.includes('solo'));
 
   const LICOES: readonly Licao[] = [
     {
@@ -243,6 +249,53 @@ export function criarLicoes(o: OpcoesDasLicoes) {
       ],
       feita: comprou('carreta'),
       fim: 'Ela vem pela estrada, carrega e vai embora. Com a caminhonete fora, toque em Vender: a carreta leva.',
+    },
+    {
+      id: 'agua',
+      nome: 'Água e energia',
+      icone: 'poco',
+      convite: 'Agora dá para ter água na fazenda. Planta irrigada cresce bem mais depressa.',
+      cabe: (e) => temPoco(e) || Boolean(daAgua(e)?.ofertas.some((x) => x.tipo === 'poco')),
+      oferece: (e) => !temPoco(e) && Object.keys(e.lotes).length >= LOTES_PARA_A_AGUA && Boolean(daAgua(e)?.ofertas.some((x) => x.tipo === 'poco' && x.preco <= livre(e))),
+      passos: [
+        abrirLoja,
+        naLoja('natureza', 'Água e energia'),
+        { quando: noAssunto('natureza'), texto: 'O poço enche a água. Toque no preço dele.', alvo: em('#painel [data-foco="Comprar poço"]') },
+        { quando: o.colocando, texto: 'Toque na terra onde ele vai ficar e depois em Pôr aqui. Dois poços perto dividem a água.', alvo: em('#por-aqui:not(:disabled)') },
+      ],
+      feita: (ev) => ev.some((x) => x.tipo === 'posObra' && x.obra === 'poco'),
+      fim: 'Agora ponha um irrigador no meio da horta, que é quem leva a água às plantas. Toque numa obra para melhorar ou mudar.',
+    },
+    {
+      id: 'rotacao',
+      nome: 'Rotação',
+      icone: 'feijao',
+      convite: 'A horta pode alternar culturas: o solo fica forte e a colheita rende mais.',
+      cabe: (e) => Boolean(daAgua(e)?.mapas.includes('solo')),
+      oferece: rotacaoSolta,
+      passos: [
+        { quando: () => true, texto: 'Toque em Minha fazenda.', alvo: em('#fazenda') },
+        { quando: () => ['gente', 'pedidos', 'totais', 'cuidar'].includes(o.assunto()?.tipo ?? ''), texto: 'Toque em Áreas.', alvo: em('#painel [data-parte="areas"]') },
+        { quando: assunto('areas'), texto: 'Abra uma horta.', alvo: em('#painel [data-campo^="setor-"]') },
+        { quando: assunto('setor'), texto: 'Toque em Alternar culturas.', alvo: em('#painel [data-campo="alternar"]') },
+        { quando: () => assunto('setor')() && Boolean(achar('#ligar-rotacao')), texto: 'Escolha 2 ou 3, na ordem, e toque em Ligar rotação.', alvo: () => em('#ligar-rotacao:not(:disabled)')() ?? em('#painel [data-rotacao][aria-pressed="false"]')() },
+      ],
+      feita: (ev) => ev.some((x) => x.tipo === 'mudouRotacao'),
+      fim: 'Ligada! Quem trabalha ali alterna sozinho, e a força do solo sobe aos poucos.',
+    },
+    {
+      id: 'metas',
+      nome: 'Metas',
+      icone: 'estrela',
+      convite: 'A fazenda agora tem metas. Cada uma cumprida dá moedas e uma bandeirinha no quintal.',
+      cabe: (e) => Boolean(e.metas),
+      oferece: (e) => e.metas?.feitas === 0,
+      passos: [
+        { quando: () => true, texto: 'Toque em Minha fazenda.', alvo: em('#fazenda') },
+        { quando: () => ['gente', 'areas', 'pedidos', 'cuidar'].includes(o.assunto()?.tipo ?? ''), texto: 'Toque em Metas.', alvo: em('#painel [data-parte="totais"]') },
+      ],
+      feita: () => assunto('totais')(),
+      fim: 'São três de cada vez. Pronta, toque em Receber. Não gostou de uma, toque em Trocar.',
     },
   ];
 

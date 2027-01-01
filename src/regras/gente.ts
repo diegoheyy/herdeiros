@@ -41,6 +41,7 @@ import {
   PRECO_DA_VELOCIDADE,
   PRECO_DO_AJUDANTE,
   PRECO_DO_ALOJAMENTO,
+  PRESSA_DA_IRRIGACAO,
   PRESSA_DA_REGA,
   QUADRADOS_POR_TAREFA,
   RENDE_RACAO,
@@ -65,7 +66,8 @@ import { duracaoDaCarreta } from './viagem';
 import { NADA_GUARDADO, guardado, lugarPara, produzindo, type Guardado } from './guardado';
 import { COM_FOME, botaEm, ovosDa, ovosNoNinho, situacaoDaGalinha } from './galinhas';
 import { comBonus, precoComum, valorDaVenda, vendasDepois } from './mercado';
-import { comExperiencia } from './niveis';
+import { Caderno, molhadoDoLote, proximaDaRotacao, rotacaoDe, sobraDoSolo } from './natureza';
+import { comExperiencia, culturasLiberadas } from './niveis';
 import { cabeNoPaiol, semOsItens, somar } from './paiol';
 import { comPedidoNovo } from './pedidos';
 import { tamanhoDoCesto } from './precos';
@@ -154,6 +156,8 @@ interface Grade {
   readonly paiol: Float64Array;
   /** Posição do canto de cada árvore e qual é ela na lista. */
   readonly arvores: Map<number, number>;
+  /** O que algum irrigador alcança (Etapa 7); `null` se nada. */
+  readonly molhado: Uint8Array | null;
 }
 
 const TIPOS = 5;
@@ -183,7 +187,7 @@ function abrirLote(lote: Lote, fora: ReadonlySet<string>, quartos: Estado['quart
     const q = lote.quadrados[i]!;
     tipo[i] = tipoDe(q);
     if (q.planta) {
-      pronta[i] = prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm);
+      pronta[i] = prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm, q.planta.irrigada);
       ultima = Math.max(ultima, pronta[i]!);
     }
   }
@@ -221,12 +225,12 @@ interface Vivo {
 }
 
 /** `producao` recebe o que se colheu, recolheu e fabricou neste tempo, tenha virado evento ou não. */
-export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[], producao: Producao = {}): Estado {
+export function avancarGente(estado: Estado, agora: TempoDeJogo, eventos: Evento[], producao: Producao = {}, etapa7 = false): Estado {
   const { bichos } = estado;
   const gente = estado.gente ?? SEM_GENTE;
   const haBicho = bichos !== undefined && proximoDosBichos(bichos) <= agora;
   if (!haBicho && proximaFornada(estado.industria) > agora && !gente.ajudantes.some((a) => a.terminaEm <= agora)) return estado;
-  const conta = new Conta(estado, gente, producao);
+  const conta = new Conta(estado, gente, producao, etapa7);
   const novo = conta.ate(agora, eventos);
   if (conta.semSalarioDesde !== null) eventos.push({ tipo: 'faltouSalario', desde: comoTempoDeJogo(conta.semSalarioDesde) });
   return novo;
@@ -269,7 +273,6 @@ class Conta {
   /** De qual área é cada quarto, para quem ajuda fora da sua. */
   private readonly donos = new Map<ChaveQuarto, Setor>();
   /** O chão de todas as áreas, aberto só se alguém for ajudar. */
-  private deTodas: Pedaco[] | null = null;
   private readonly faz: ReadonlySet<IdProduto>;
   /** O que o paiol guarda agora: refeito quando o paiol ou o quadro mudam, ou quando chega um pedido. */
   private guarda: Guardado = NADA_GUARDADO;
@@ -281,12 +284,29 @@ class Conta {
   private folgado = 0;
   /** Muda junto com o que cabe no paiol. */
   private vezDoPaiol = 1;
-  private dosBichos: { readonly de: Bichos; readonly quando: number } | null = null;
+  private dosBichos: { readonly vacas: Bichos['vacas']; readonly porcos: Bichos['porcos']; readonly quando: number } | null = null;
+  /** A última vez que ninguém comeu, e que nenhuma fábrica andou: com o mesmo paiol e a mesma fome, a resposta é a mesma. */
+  private semComer: { readonly vacas: Bichos['vacas']; readonly porcos: Bichos['porcos']; readonly pronto: Bichos['pronto']; readonly vez: number } | null = null;
+  private semFazer: { readonly industria: Industria; readonly vez: number; readonly ate: number } | null = null;
+  /** Água, energia e solo; `null` sem a Etapa 7. */
+  private readonly natureza: Caderno | null;
+  /** Os quartos de horta em rotação; `null` se nenhum. */
+  private readonly rodam: ReadonlyMap<ChaveQuarto, readonly IdCultura[]> | null = null;
 
-  constructor(private readonly estado: Estado, private readonly gente: Gente, private readonly producao: Producao) {
+  constructor(private readonly estado: Estado, private readonly gente: Gente, private readonly producao: Producao, etapa7: boolean) {
+    this.natureza = etapa7 ? new Caderno(estado) : null;
     this.reserva = reservaCheia(estado);
     this.faz = produzindo(estado);
     for (const s of estado.campo?.setores ?? []) if (s.tipo !== 'pasto') for (const q of s.quartos) if (!this.donos.has(q)) this.donos.set(q, s);
+    if (etapa7 && estado.campo?.setores.some((s) => s.rotacao)) {
+      const liberadas = culturasLiberadas(estado);
+      const rodam = new Map<ChaveQuarto, readonly IdCultura[]>();
+      for (const [quarto, setor] of this.donos) {
+        const lista = rotacaoDe(setor, liberadas);
+        if (lista) rodam.set(quarto, lista);
+      }
+      if (rodam.size) this.rodam = rodam;
+    }
     this.moedas = estado.moedas;
     this.cesto = { ...estado.cesto };
     this.sementes = { ...estado.sementes };
@@ -386,18 +406,25 @@ class Conta {
 
   private proximoBicho(): number {
     if (!this.bichos) return Infinity;
-    if (this.dosBichos?.de !== this.bichos) this.dosBichos = { de: this.bichos, quando: proximoDosBichos(this.bichos) };
+    const { vacas, porcos } = this.bichos;
+    // O adubo também muda `bichos`, a cada canteiro: o que conta aqui é só quem comeu e quando.
+    if (this.dosBichos?.vacas !== vacas || this.dosBichos.porcos !== porcos) this.dosBichos = { vacas, porcos, quando: proximoDosBichos(this.bichos) };
     return this.dosBichos.quando;
   }
 
   private fabricar(t: number): void {
     if (!this.industria?.fabricas.length || !this.negocio) return;
     this.conferirGuarda(t);
+    const { semFazer } = this;
+    if (semFazer && semFazer.industria === this.industria && semFazer.vez === this.vezDoPaiol && t < semFazer.ate) return;
     const depois = trabalharNasFabricas(this.industria, this.negocio.paiol as Record<string, number>, this.cabeNoPaiol, t, this.guarda.pedidos, (fabrica, receita, quantidade) => {
       produziu(this.producao, receita, quantidade);
       if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'fabricou', fabrica, receita, quantidade });
-    });
-    if (depois === this.industria) return;
+    }, this.ligar);
+    if (depois === this.industria) {
+      this.semFazer = { industria: depois, vez: this.vezDoPaiol, ate: proximaFornada(depois) };
+      return;
+    }
     this.industria = depois;
     this.comeram = true;
     this.mexeu();
@@ -405,6 +432,8 @@ class Conta {
     const sai = proximaFornada(depois);
     if (sai !== Infinity) this.ultimaPronta = Math.max(this.ultimaPronta, sai);
   }
+
+  private readonly ligar = (t: number): boolean => this.natureza?.ligar(t) ?? false;
 
   private haNasFabricas(): boolean {
     return this.negocio !== undefined && !!this.industria?.fabricas.some((f) => oQueFazer(f, this.negocio!.paiol, this.guarda.pedidos) !== null);
@@ -430,10 +459,16 @@ class Conta {
   private alimentar(t: number): void {
     if (!this.bichos || !this.negocio) return;
     this.conferirGuarda(t);
+    const { vacas, porcos, pronto } = this.bichos;
+    const { semComer } = this;
+    if (semComer && semComer.vez === this.vezDoPaiol && semComer.vacas === vacas && semComer.porcos === porcos && semComer.pronto === pronto) return;
     const depois = alimentarBichos(this.bichos, this.negocio.paiol as Record<string, number>, t, this.guarda.pedidos, (bicho, numero, comida) => {
       if (this.agora - t <= RECENTE) this.eventos.push({ tipo: 'bichoComeu', bicho, numero, comida });
     });
-    if (depois === this.bichos) return;
+    if (depois === this.bichos) {
+      this.semComer = { vacas, porcos, pronto, vez: this.vezDoPaiol };
+      return;
+    }
     this.bichos = depois;
     this.comeram = true;
     this.mexeu();
@@ -505,7 +540,8 @@ class Conta {
         quantos[q * TIPOS + tipo[i]!]!++;
         if (tipo[i] === PLANTADO) cedo[q] = Math.min(cedo[q]!, pronta[i]!);
       }
-      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo, nada: new Float64Array(4), paiol: new Float64Array(4), arvores };
+      const molhado = this.natureza ? molhadoDoLote(this.natureza.obras, x, y) : null;
+      grade = { lote, tipo, pronta, reservado: new Uint8Array(tipo.length), mexidos: new Map(), quantos, cedo, nada: new Float64Array(4), paiol: new Float64Array(4), arvores, molhado };
     }
     this.grades.set(chave, grade);
     return grade;
@@ -607,9 +643,11 @@ class Conta {
     return arvore !== undefined ? this.arvores[arvore]!.tipo : (grade.mexidos.get(i) ?? grade.lote.quadrados[i]!).planta!.cultura;
   }
 
-  /** O que a equipe planta ali: na própria área, a cultura dela; ajudando em outra, a da outra. */
-  private culturaEm(vivo: Vivo, quarto: ChaveQuarto): IdCultura {
-    return vivo.base.area.includes(quarto) ? vivo.base.cultura : (this.donos.get(quarto)?.cultura ?? vivo.base.cultura);
+  /** O que vai para a terra neste quadrado: em rotação, a seguinte à última do quarto. */
+  private oQuePlanta(vivo: Vivo, quarto: ChaveQuarto): IdCultura {
+    const lista = this.rodam?.get(quarto);
+    if (lista) return proximaDaRotacao(lista, this.natureza!.ultima(quarto));
+    return vivo.base.cultura;
   }
 
   private lugar(): number {
@@ -639,27 +677,26 @@ class Conta {
     if (vivo.funcao === 'trator' && this.campo?.tratores[vivo.base.trator ?? -1] === undefined) return;
     if (!vivo.equipe) return this.procurar(vivo, vivo.area, t);
 
-    // A equipe: colhe, planta e limpa a sua área, nesta ordem; com ela em dia, ajuda as outras.
-    this.deTodas ??= this.pedacos([...this.donos.keys()]);
-    for (const area of [vivo.area, this.deTodas]) {
-      for (const funcao of ['colher', 'plantar', 'limpar'] as const) {
-        vivo.funcao = funcao;
-        this.procurar(vivo, area, t);
-        if (vivo.tarefa) return;
-      }
+    // A equipe colhe, planta e limpa a sua área, nesta ordem, e só ela. Sem serviço ali, espera: até 2027-01-01 ia
+    // ajudar as outras, e com o paiol cheio largava a colheita pronta para plantar no canto de ninguém.
+    for (const funcao of ['colher', 'plantar', 'limpar'] as const) {
+      vivo.funcao = funcao;
+      this.procurar(vivo, vivo.area, t);
+      if (vivo.tarefa) return;
     }
   }
 
   /** No pomar ninguém ara nem planta; e sem moeda para a semente dali, se deixa para depois. */
   private naoPlanta(vivo: Vivo, quarto: ChaveQuarto): boolean {
-    return this.donos.get(quarto)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.culturaEm(vivo, quarto)));
+    return this.donos.get(quarto)?.tipo === 'pomar' || (vivo.funcao === 'plantar' && !this.temSemente(this.oQuePlanta(vivo, quarto)));
   }
 
   /** O próximo pedaço de serviço da função dele nesta área. */
   private procurar(vivo: Vivo, area: readonly Pedaco[], t: number): void {
     if (vivo.funcao === 'colher' && this.lugar() <= 0) return;
     const { equipe } = vivo;
-    if (vivo.funcao === 'plantar' && !equipe && !this.temSemente(vivo.base.cultura)) return;
+    // Com rotação na fazenda, a cultura muda de um quarto para outro: confere um por um.
+    if (vivo.funcao === 'plantar' && !equipe && !this.rodam && !this.temSemente(vivo.base.cultura)) return;
     const total = area.length * NO_QUARTO;
     if (!total) return;
     let posicao = vivo.cursor % total;
@@ -668,7 +705,8 @@ class Conta {
       const { grade, indices, q } = pedaco;
       let casa = posicao % NO_QUARTO;
       const olhado = vivo.funcao === 'colher' && grade.nada[q]! > t && grade.paiol[q] === this.vezDoPaiol;
-      if (olhado || !this.temServico(vivo, grade, q, t) || (equipe && vivo.funcao !== 'colher' && this.naoPlanta(vivo, pedaco.chave))) {
+      const semMuda = !equipe && this.rodam !== null && vivo.funcao === 'plantar' && !this.temSemente(this.oQuePlanta(vivo, pedaco.chave));
+      if (olhado || semMuda || !this.temServico(vivo, grade, q, t) || (equipe && vivo.funcao !== 'colher' && this.naoPlanta(vivo, pedaco.chave))) {
         vistos += NO_QUARTO - casa;
         posicao = (posicao + NO_QUARTO - casa) % total;
         continue;
@@ -737,7 +775,7 @@ class Conta {
     };
     if (grade.tipo[i] === PLANTADO) fez = como('colher');
     else if (grade.tipo[i] === LIMPO) fez = como('limpar');
-    if (grade.tipo[i] === PREPARADO && this.temSemente(vivo.base.cultura)) fez = como('plantar') || fez;
+    if (grade.tipo[i] === PREPARADO && this.temSemente(this.oQuePlanta(vivo, vivo.pedaco!.chave))) fez = como('plantar') || fez;
     return fez;
   }
 
@@ -752,7 +790,7 @@ class Conta {
         novo = { chao: 'limpo', tralha: null, planta: null };
       } else novo = { chao: 'preparado', tralha: null, planta: null };
     } else if (vivo.funcao === 'plantar') {
-      const cultura = vivo.equipe ? this.culturaEm(vivo, vivo.pedaco!.chave) : vivo.base.cultura;
+      const cultura = this.oQuePlanta(vivo, vivo.pedaco!.chave);
       const ganhas = this.sementes[cultura] ?? 0;
       if (ganhas > 0) this.sementes[cultura] = ganhas - 1;
       else {
@@ -769,8 +807,9 @@ class Conta {
           adubo = COLHEITAS_ADUBADAS;
         }
       }
-      novo = { chao: 'preparado', tralha: null, planta: { cultura, plantadaEm: hora, regadaEm: hora }, ...(adubo && { adubo }) };
-      grade.pronta[i] = prontaEm(cultura, t, t);
+      const irrigada = grade.molhado?.[i] === 1 && this.natureza!.molhar(t, cultura);
+      novo = { chao: 'preparado', tralha: null, planta: { cultura, plantadaEm: hora, regadaEm: hora, ...(irrigada && { irrigada: true }) }, ...(adubo && { adubo }) };
+      grade.pronta[i] = prontaEm(cultura, t, t, irrigada || undefined);
       this.ultimaPronta = Math.max(this.ultimaPronta, grade.pronta[i]!);
     } else {
       const planta = quadrado.planta!;
@@ -778,9 +817,15 @@ class Conta {
       const { x, y } = quadradoDoIndice(grade.lote, i);
       const { quantidade: colhida, mel } = rendimento(this.bichos?.colmeias, planta, !!adubo, x, y);
       // Com estrada, sai uma a mais de tantas em tantas.
-      const quantidade = colhida + (sobraDaEstrada(this.ligada.bonus.get(vivo.pedaco!.chave) ?? 0, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0);
+      const chave = vivo.pedaco!.chave;
+      const forca = this.natureza?.forca(chave) ?? 0;
+      const quantidade =
+        colhida +
+        (sobraDaEstrada(this.ligada.bonus.get(chave) ?? 0, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0) +
+        (sobraDoSolo(forca, planta.plantadaEm, x, y) ? (adubo ? 2 : 1) : 0);
       if (!this.cabemMais(planta.cultura, quantidade)) return false;
       this.guardar(planta.cultura, quantidade);
+      this.natureza?.colher(chave, planta.cultura);
       if (mel && this.bichos) this.bichos = comMel(this.bichos, mel);
       novo = { chao: 'preparado', tralha: null, planta: null, ...(adubo && adubo > 1 && { adubo: adubo - 1 }) };
     }
@@ -1029,8 +1074,10 @@ class Conta {
     const trabalhou = ajudantes.some((a, i) => a.feito !== this.gente.ajudantes[i]!.feito);
     const { negocio, viagem, galinheiro, campo } = this;
     const carretaMudou = !!campo && this.carreta !== campo.viagemDaCarreta;
+    const natureza = this.natureza?.pronto();
     return {
       ...this.estado,
+      ...(natureza && { natureza }),
       ...(this.estado.gente && { gente: { ...this.gente, ajudantes } }),
       ...(this.bichos && { bichos: this.bichos }),
       ...(this.industria && { industria: this.industria }),
@@ -1053,8 +1100,8 @@ function tipoDe({ chao, tralha, planta }: Quadrado): number {
 }
 
 /** A mesma conta de `crescimento.prontaEm`, sem montar a planta. */
-function prontaEm(cultura: IdCultura, plantadaEm: number, regadaEm: number | null): number {
+function prontaEm(cultura: IdCultura, plantadaEm: number, regadaEm: number | null, irrigada?: true): number {
   const semRegar = plantadaEm + CULTURAS[cultura].segundos * 1000;
   if (regadaEm === null) return semRegar;
-  return Math.round(semRegar - Math.max(0, semRegar - regadaEm) * PRESSA_DA_REGA);
+  return Math.round(semRegar - Math.max(0, semRegar - regadaEm) * (irrigada ? PRESSA_DA_IRRIGACAO : PRESSA_DA_REGA));
 }

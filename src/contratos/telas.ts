@@ -4,6 +4,7 @@ import type { IndiceDeFiguras } from './figuras';
 import type { IdFabrica } from './industria';
 import type { ChaveQuarto } from './gente';
 import type { Jogo } from './jogo';
+import type { IdMapa, IdObra } from './natureza';
 import type { EnderecoLote, EnderecoQuadrado, Ponto } from './medidas';
 import type { IdFerramenta } from './melhorias';
 import type { IdCultura } from './planta';
@@ -78,13 +79,17 @@ export interface VistaDoCampo {
   readonly estrada: readonly EnderecoQuadrado[];
   /** Setores coloridos e com nome, de perto e de longe. Sem isto, de longe só há as placas. */
   readonly setores: boolean;
+  /** Etapa 7: em vez das cores das áreas, as de `regras.mapaColorido`, com um sinal no pior ponto. Ausente ou 'setores': como sempre. */
+  readonly mapa?: IdMapa;
 }
 
 /** `quadrado`: o da caixa, ou o canto de cima do quarto. `serve`: se as regras aceitam ali. */
 export interface PreviaDeBicho {
-  readonly o: IdLugar | 'colmeia' | IdFabrica | IdPredio;
+  readonly o: IdLugar | 'colmeia' | IdFabrica | IdPredio | IdObra;
   readonly quadrado: EnderecoQuadrado;
   readonly serve: boolean;
+  /** Obra que muda de lugar: o id dela. No irrigador, o mapa mostra o alcance em volta, pelo nível dela. */
+  readonly qual?: number;
 }
 
 /** A área de um ajudante sendo pintada: avisa cada quarto por onde o dedo passa. */
@@ -127,6 +132,10 @@ export interface Toque {
   readonly fabrica?: IdFabrica | null;
   /** Um trator sem motorista: a posição em `campo.tratores`. */
   readonly trator?: number | null;
+  /** Uma obra de água ou energia: o id dela. */
+  readonly obra?: number | null;
+  /** O sinal do pior ponto do mapa colorido. */
+  readonly pior?: boolean;
 }
 
 export type CoisaDaSede = 'casa' | 'galinheiro' | 'ninho' | 'comedouro' | 'galinha' | 'caminhonete' | 'quadro' | 'paiol' | 'esterqueira';
@@ -144,6 +153,8 @@ export type CriarMundo = (opcoes: OpcoesDoMundo) => Promise<Mundo>;
 export interface Tela {
   /** Recado curto para o jogador, que some sozinho. */
   avisar(texto: string): void;
+  /** A conta do tempo fora está andando: de 0 a 1, e `null` quando acaba. Cobre o mapa, para o dedo esperar. */
+  esperar(parte: number | null): void;
   destruir(): void;
 }
 

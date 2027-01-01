@@ -8,6 +8,8 @@ test.use({ comNovidades: true });
 // Jornadas compridas: rodam só na menor tela, onde é mais fácil uma coisa cair por cima da outra. Nas
 // outras, a placa simulada do GitHub passa de 3 minutos em cada uma.
 test.beforeEach(({ viewport }) => test.skip(viewport!.width !== 360, 'só na menor tela'));
+// Aqui se conferem as novidades. O convite de uma lição, que chega com o relógio adiantado, tomava o lugar delas.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('herdeiros.licoes', 'pausa,areas,equipe,ajudantes,estrada,trator,pomar,carreta,fabrica,marca,agua,rotacao,metas')));
 const FOTOS = process.env['FOTOS'];
 const foto = async (page: Page, nome: string) => {
   if (FOTOS) await page.waitForTimeout(400); // os painéis entram com uma animação

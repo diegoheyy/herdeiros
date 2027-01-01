@@ -45,4 +45,11 @@ describe('partitura', () => {
     const vender = (alface: number) => criarPartitura()([{ tipo: 'caminhoneteVoltou', itens: { alface }, moedas: 1 }], 0)[0]?.passo;
     expect([1, 6, 500].map(vender)).toEqual([2, 3, 6]);
   });
+
+  it('obra de água, de energia e meta recebida têm o próprio som', () => {
+    const por = (obra: 'poco' | 'placa'): Evento => ({ tipo: 'posObra', obra, id: 1, onde: alvo, custo: 1, mudou: false });
+    expect(criarPartitura()([por('poco')], 0).map((n) => n.som)).toEqual(['martelo', 'bomba']);
+    expect(criarPartitura()([por('placa')], 0).map((n) => n.som)).toEqual(['martelo', 'estalo']);
+    expect(criarPartitura()([{ tipo: 'recebeuMeta', numero: 1, moedas: 10, feitas: 1 }], 0).map((n) => n.som)).toEqual(['moeda', 'festa']);
+  });
 });

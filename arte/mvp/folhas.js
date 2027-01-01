@@ -1,6 +1,8 @@
 // Junta os quadros prontos em folhas e escreve o índice do contrato (src/contratos/figuras.ts).
 (function (g) {
   const { LISTA, K, tela, quadro } = g.MVP; const LADO = 2048, FOLGA = 4;
+  /** Largura das folhas de um grupo pequeno: menos memória na placa. As outras são de `LADO`. */
+  const LARGURA = { natureza: 1024 };
   /** Encaixe por retângulos livres: cada peça vai onde sobra menos. */
   class Encaixe {
     constructor(w, h) { this.livres = [{ x: 0, y: 0, w, h }]; this.fundo = 0; }
@@ -16,7 +18,7 @@
   const arr = v => Math.round(v * 100) / 100;
 
   /** Percorre todos os quadros de uma figura, inclusive os das móveis. */
-  function quadrosDe(nome) { const f = LISTA[nome]; return f.quadros.map((q, i) => { const r = quadro(nome, q.igual ?? i); return f.depois && (!f.grupo || f.grupo === 'giro' || f.grupo === 'campo' || f.grupo === 'fabricas') ? encolhe(r) : r; }); }
+  function quadrosDe(nome) { const f = LISTA[nome]; return f.quadros.map((q, i) => { const r = quadro(nome, q.igual ?? i); return f.depois && (!f.grupo || f.grupo === 'giro' || f.grupo === 'campo' || f.grupo === 'fabricas' || f.grupo === 'natureza') ? encolhe(r) : r; }); }
 
   function monta(nomes = Object.keys(LISTA)) {
     // peças iguais (sombra repetida, ida e volta do balanço) entram uma vez só
@@ -27,7 +29,7 @@
     // o que é `novo` (a figura toda, ou só alguns quadros dela) entra depois: assim os recortes que já existiam não saem do lugar.
     // quadro novo de figura antiga vai na frente, porque só serve a folha dela
     const vez = usos.flatMap(u => { const eNovo = (_, i) => LISTA[u.nome].novo || LISTA[u.nome].quadros[i].novo; return [{ u, novo: false, qs: u.qs.filter((q, i) => !eNovo(q, i)) }, { u, novo: true, qs: u.qs.filter(eNovo) }]; }).filter(v => v.qs.length);
-    vez.forEach(v => { [v.lado, v.area] = custo(v); }); const GRUPOS = ['sede', 'giro', 'descanso', 'campo', 'fabricas']; const inicio = {}; const ordem = v => LISTA[v.u.nome].grupo ? 6 + GRUPOS.indexOf(LISTA[v.u.nome].grupo) : LISTA[v.u.nome].bichos ? 5 : LISTA[v.u.nome].gente ? 4 : LISTA[v.u.nome].depois ? 3 : !v.novo ? 0 : LISTA[v.u.nome].novo ? 2 : 1; vez.sort((a, b) => ordem(a) - ordem(b) || (ordem(a) >= 3 ? b.area - a.area : 0) || b.lado - a.lado || b.area - a.area);
+    vez.forEach(v => { [v.lado, v.area] = custo(v); }); const GRUPOS = ['sede', 'giro', 'descanso', 'campo', 'fabricas', 'natureza']; const inicio = {}; const ordem = v => LISTA[v.u.nome].grupo ? 6 + GRUPOS.indexOf(LISTA[v.u.nome].grupo) : LISTA[v.u.nome].bichos ? 5 : LISTA[v.u.nome].gente ? 4 : LISTA[v.u.nome].depois ? 3 : !v.novo ? 0 : LISTA[v.u.nome].novo ? 2 : 1; vez.sort((a, b) => ordem(a) - ordem(b) || (ordem(a) >= 3 ? b.area - a.area : 0) || b.lado - a.lado || b.area - a.area);
     const folhas = [];
     // figura que ganhou quadro demais para a folha dela (`muda`): devolve o lugar e entra de novo, inteira, onde couber
     let deDepois = -1, daGente = -1, dosBichos = -1; const soltas = new Set(); for (const { u, qs, novo } of vez) {
@@ -40,21 +42,22 @@
       const grupo = LISTA[u.nome].grupo; if (grupo) inicio[grupo] ??= folhas.length;
       const chaves = [...new Set(qs.flatMap(({ a, b, s }) => b ? [a, b, ...s] : [a, ...s]))].sort((a, b) => pecas.get(b).im.height - pecas.get(a).im.height);
       for (let i = u.folha ?? (grupo ? inicio[grupo] : LISTA[u.nome].bichos ? dosBichos : LISTA[u.nome].gente ? daGente : LISTA[u.nome].depois ? deDepois : 0); ; i++) { if (u.folha !== undefined && i !== u.folha) throw new Error('os quadros novos não couberam na folha de ' + u.nome);
-        if (!folhas[i]) folhas[i] = { enc: new Encaixe(LADO, LADO), onde: new Map() };
-        const f = folhas[i], enc = new Encaixe(LADO, LADO); enc.livres = f.enc.livres; enc.fundo = f.enc.fundo; const novo = new Map(); let ok = true;
+        const largo = LARGURA[grupo] ?? LADO;
+        if (!folhas[i]) folhas[i] = { largo, enc: new Encaixe(largo, LADO), onde: new Map() };
+        const f = folhas[i], enc = new Encaixe(f.largo, LADO); enc.livres = f.enc.livres; enc.fundo = f.enc.fundo; const novo = new Map(); let ok = true;
         for (const k of chaves) { if (f.onde.has(k)) continue; const im = pecas.get(k).im, m = enc.melhor(im.width + FOLGA, im.height + FOLGA); if (!m) { ok = false; break; } enc.poe(m); novo.set(k, m); }
         if (ok) { f.enc = enc; for (const [k, m] of novo) f.onde.set(k, m); u.folha = i; break; } if (i > 16) throw new Error('não coube: ' + u.nome);
       }
     }
-    const telas = folhas.map(f => { const h = Math.min(LADO, Math.ceil(f.enc.fundo / 64) * 64), c = tela(LADO, h), x = c.getContext('2d'); for (const [k, m] of f.onde) x.drawImage(pecas.get(k).im, m.x + FOLGA / 2, m.y + FOLGA / 2); return c; });
-    const indice = { formato: 1, folhas: telas.map((c, i) => { const grupo = Object.keys(inicio).reverse().find(n => i >= inicio[n]); const F = { arquivo: `folha-${i + 1}.webp`, largura: c.width, altura: c.height }; if (grupo) return { ...F, pixelsPorQuadrado: 128 * K * (grupo === 'giro' || grupo === 'campo' || grupo === 'fabricas' ? MENOR : 1), depois: true, grupo: grupo === 'descanso' || grupo === 'campo' || grupo === 'fabricas' ? grupo : 'sede' }; return { ...F, ...(deDepois >= 0 && i >= deDepois ? { pixelsPorQuadrado: 128 * K * MENOR, depois: true, ...(dosBichos >= 0 && i >= dosBichos ? { bichos: true } : daGente >= 0 && i >= daGente ? { gente: true } : {}) } : { pixelsPorQuadrado: 128 * K }) }; }), figuras: {} };
+    const telas = folhas.map(f => { const h = Math.min(LADO, Math.ceil(f.enc.fundo / 64) * 64), c = tela(f.largo, h), x = c.getContext('2d'); for (const [k, m] of f.onde) x.drawImage(pecas.get(k).im, m.x + FOLGA / 2, m.y + FOLGA / 2); return c; });
+    const indice = { formato: 1, folhas: telas.map((c, i) => { const grupo = Object.keys(inicio).reverse().find(n => i >= inicio[n]); const F = { arquivo: `folha-${i + 1}.webp`, largura: c.width, altura: c.height }; if (grupo) return { ...F, pixelsPorQuadrado: 128 * K * (grupo === 'giro' || grupo === 'campo' || grupo === 'fabricas' || grupo === 'natureza' ? MENOR : 1), depois: true, grupo: grupo === 'descanso' || grupo === 'campo' || grupo === 'fabricas' || grupo === 'natureza' ? grupo : 'sede' }; return { ...F, ...(deDepois >= 0 && i >= deDepois ? { pixelsPorQuadrado: 128 * K * MENOR, depois: true, ...(dosBichos >= 0 && i >= dosBichos ? { bichos: true } : daGente >= 0 && i >= daGente ? { gente: true } : {}) } : { pixelsPorQuadrado: 128 * K }) }; }), figuras: {} };
     for (const u of usos.slice().sort((a, b) => nomes.indexOf(a.nome) - nomes.indexOf(b.nome))) {
       const { onde } = folhas[u.folha], f = LISTA[u.nome]; const rec = (k, ap) => { const m = onde.get(k), im = pecas.get(k).im; return { x: m.x + FOLGA / 2, y: m.y + FOLGA / 2, largura: im.width, altura: im.height, apoio: { x: arr(ap.x), y: arr(ap.y) } }; };
       const qs = u.qs.map(({ q, a, b, s }) => ({ ...rec(a, q.apoio), ...(b ? { sombra: rec(b, q.sombra.apoio) } : {}), ...(s.length ? { sobre: s.map((k, i) => rec(k, q.sobre[i].apoio)) } : {}) }));
       if (f.modo === 'movel') { const sequencias = {}; for (const [n, s] of Object.entries(f.sequencias)) { const { dir, ...resto } = s; sequencias[n] = { ...resto, direcoes: Object.fromEntries(Object.entries(dir).map(([d, l]) => [d, l.map(i => qs[i])])) }; } indice.figuras[u.nome] = { modo: 'movel', folha: u.folha, sequencias }; }
       else indice.figuras[u.nome] = { modo: f.modo, folha: u.folha, ...(f.ms ? { msPorQuadro: f.ms } : {}), quadros: qs };
     }
-    return { telas, indice, uso: folhas.map((f, i) => { let s = 0; for (const m of f.onde.values()) s += m.w * m.h; return s / (LADO * LADO); }) };
+    return { telas, indice, uso: folhas.map((f, i) => { let s = 0; for (const m of f.onde.values()) s += m.w * m.h; return s / (f.largo * LADO); }) };
   }
 
   /** Mostruário para conferir: figuras lado a lado, com a sombra, sobre o chão. */

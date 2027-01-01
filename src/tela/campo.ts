@@ -24,6 +24,7 @@ import { DADOS_DAS_ARVORES, PRECO_DA_ESTRADA } from '../dados';
 import { COR_DO_SETOR } from '../mundo/campo';
 import { NOME_DO_PREDIO, quartoDe } from './bichos';
 import { botaoDePreco, comTira, ficha, linha, moldura, type OpcoesDoPainel } from './compras';
+import { blocoDaRotacao, escolhaDaRotacao } from './natureza';
 import { fichaDaPessoa } from './gente';
 import { el, escrever } from './elementos';
 import { icone, type NomeDoIcone } from './icones';
@@ -49,7 +50,7 @@ export interface AcoesDoCampo {
   mudarPredio(predio: IdPredio): void;
   /** Faz e conta o que aconteceu, com o Desfazer à mão. */
   reorganizar(acao: Acao): void;
-  modoDoSetor(id: number, modo?: 'juntar' | 'trazer'): void;
+  modoDoSetor(id: number, modo?: 'juntar' | 'trazer' | 'rotacao', escolha?: readonly IdCultura[]): void;
   /** Na Loja, as máquinas. */
   verMaquinas(): void;
 }
@@ -312,13 +313,17 @@ export function painelDoTrator(trator: number, o: OpcoesDoPainel): HTMLElement |
 }
 
 // ---------------------------------------------------------------- painel do setor
-export function painelDoSetorNaTela(id: number, o: OpcoesDoPainel, modo?: 'juntar' | 'trazer'): HTMLElement | null {
+export function painelDoSetorNaTela(id: number, o: OpcoesDoPainel, modo?: 'juntar' | 'trazer' | 'rotacao', escolha?: readonly IdCultura[]): HTMLElement | null {
   const p = o.regras.painelDoSetor(o.estado, id, agora(o));
   if (!p || !o.estado.campo) return null;
   const { setor } = p;
   const { setores } = o.estado.campo;
   const tira = (painel: HTMLElement) => comTira(painel, 'areas', setores.map((s) => ({ chave: `ir-${s.id}`, desenho: iconeDoSetor(s), nome: nomeDoSetor(s), cor: corDoSetor(s), marcada: s.id === id, aoClicar: () => o.campo.abrirSetor(s.id) })));
   const gente = o.estado.gente?.ajudantes ?? [];
+  if (modo === 'rotacao' && setor.tipo === 'horta') {
+    const atual = escolha ?? setor.rotacao ?? [];
+    return escolhaDaRotacao(setor, nomeDoSetor(setor), o, atual, (nova) => o.campo.modoDoSetor(id, 'rotacao', nova), () => o.campo.modoDoSetor(id));
+  }
   if (modo) {
     const pronto = botao('Pronto', 'fim-do-modo', () => o.campo.modoDoSetor(id), true);
     if (modo === 'juntar') {
@@ -340,12 +345,13 @@ export function painelDoSetorNaTela(id: number, o: OpcoesDoPainel, modo?: 'junta
   }
   if (setor.tipo === 'horta') {
     const culturas = [...o.regras.casaLibera(o.estado.casa).culturas, ...(o.estado.negocio?.licencas ?? [])];
+    linhas.push(...blocoDaRotacao(setor, o, () => o.campo.modoDoSetor(id, 'rotacao')));
     linhas.push(
       el(
         'div',
         { class: 'culturas-do-setor', role: 'group', 'aria-label': 'O que plantar aqui' },
         ...[...new Set<IdCultura>(culturas)].map((c) =>
-          el('button', { type: 'button', class: 'trocar', 'data-foco': `cultura-${c}`, 'data-campo': `cultura-${c}`, 'aria-label': `Plantar ${c}`, 'aria-pressed': String(c === setor.cultura), aoClicar: () => void o.campo.fazer({ tipo: 'mudarSetor', em: o.hora(), setor: id, cultura: c }) }, icone(c)),
+          el('button', { type: 'button', class: 'trocar', 'data-foco': `cultura-${c}`, 'data-campo': `cultura-${c}`, 'aria-label': `Plantar ${c}`, 'aria-pressed': String(c === setor.cultura && !setor.rotacao), aoClicar: () => void o.campo.fazer({ tipo: 'mudarSetor', em: o.hora(), setor: id, cultura: c }) }, icone(c)),
         ),
       ),
     );

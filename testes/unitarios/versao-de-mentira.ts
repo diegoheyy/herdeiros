@@ -4,14 +4,14 @@ import type { FormatoDeProgresso, ProgressoBruto } from '../../src/salvar/format
 type Dados = Record<string, unknown>;
 
 /**
- * Uma versão 13 que não existe, para provar a cadeia de conversão. Nela as moedas foram para dentro
+ * Uma versão 14 que não existe, para provar a cadeia de conversão. Nela as moedas foram para dentro
  * de `cofre`, e cada lote ganhou a qualidade do solo.
  */
-export const FORMATO_V13_DE_MENTIRA: FormatoDeProgresso = {
-  versao: 13,
+export const FORMATO_V14_DE_MENTIRA: FormatoDeProgresso = {
+  versao: 14,
   conversoes: {
     ...FORMATO_ATUAL.conversoes,
-    12: ({ cabecalho, lotes }) => paraV9(cabecalho as Dados, lotes),
+    13: ({ cabecalho, lotes }) => paraV9(cabecalho as Dados, lotes),
   },
   guardarCabecalho: (estado) => paraV9(FORMATO_ATUAL.guardarCabecalho(estado) as Dados, {}).cabecalho,
   guardarLote: (lote) => ({ ...(FORMATO_ATUAL.guardarLote(lote) as Dados), solo: 100 }),

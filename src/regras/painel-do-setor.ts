@@ -11,12 +11,13 @@ import {
 } from '../contratos';
 import { DADOS_DAS_ARVORES, DADOS_DAS_CULTURAS } from '../dados';
 import { bonusDoSetor, chaveDoQuadrado, foraDoUso, quartoDe } from './campo';
+import { forcaDaArea } from './natureza';
 import { capacidadeDaArea, equipeDaArea, servicoDaArea } from './equipe';
 import { guardadoAgora, lugarPara } from './guardado';
 import { cabeNoPaiol, somar } from './paiol';
 
 /** O que a área rende por minuto, mais ou menos, quantas pessoas ela pede e o que mais a segura. */
-export function painelDoSetor(estado: Estado, id: number, agora: number, prontaEm: (cultura: IdCultura, plantadaEm: number, regadaEm: number | null) => number): PainelDoSetor | null {
+export function painelDoSetor(estado: Estado, id: number, agora: number, prontaEm: (cultura: IdCultura, plantadaEm: number, regadaEm: number | null, irrigada?: true) => number): PainelDoSetor | null {
   const setor = estado.campo?.setores.find((s) => s.id === id);
   if (!setor) return null;
   const fora = foraDoUso(estado);
@@ -37,7 +38,7 @@ export function painelDoSetor(estado: Estado, id: number, agora: number, prontaE
       casas++;
       if (q.planta) {
         plantadas++;
-        if (prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm) <= agora) prontas++;
+        if (prontaEm(q.planta.cultura, q.planta.plantadaEm, q.planta.regadaEm, q.planta.irrigada) <= agora) prontas++;
       } else if (q.chao === 'preparado') vazias++;
     }
   }
@@ -49,8 +50,9 @@ export function painelDoSetor(estado: Estado, id: number, agora: number, prontaE
   if (setor.tipo === 'pomar') {
     for (const a of arvores) porMinuto += (parte * (DADOS_DAS_ARVORES[a.tipo].frutas * (1 + bonus / 100) * DADOS_DAS_ARVORES[a.tipo].venda)) / (DADOS_DAS_ARVORES[a.tipo].cada / 60);
   } else if (setor.tipo === 'horta') {
-    const c = DADOS_DAS_CULTURAS[setor.cultura];
-    porMinuto = ((parte * servico) / 2) * (c.venda * (1 + bonus / 100) - c.semente);
+    const culturas = setor.rotacao ?? [setor.cultura];
+    const mais = 1 + (bonus + forcaDaArea(estado, setor)) / 100;
+    for (const c of culturas) porMinuto += (((parte * servico) / 2) * (DADOS_DAS_CULTURAS[c].venda * mais - DADOS_DAS_CULTURAS[c].semente)) / culturas.length;
   }
 
   const { negocio } = estado;

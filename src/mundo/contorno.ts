@@ -68,8 +68,11 @@ export function montarContornos() {
         s.anchor.set((anchor.x * w + feito.sobra) / (w + feito.sobra * 2), (anchor.y * h + feito.sobra) / (h + feito.sobra * 2));
         const em = camada.toLocal(figura.toGlobal({ x: 0, y: 0 }));
         s.position.set(em.x, em.y);
-        // O tamanho na tela é o da figura, com o que os pais dela escalam.
-        s.scale.set(figura.worldTransform.a / camada.worldTransform.a || scale.x, figura.worldTransform.d / camada.worldTransform.d || scale.y);
+        // O tamanho na tela é o da figura, com o que os pais dela escalam. Medido por dois pontos: `worldTransform` só
+        // fica certo depois do primeiro desenho, e o contorno de um lote que acaba de entrar saía enorme.
+        const lado = camada.toLocal(figura.toGlobal({ x: 1, y: 0 }));
+        const baixo = camada.toLocal(figura.toGlobal({ x: 0, y: 1 }));
+        s.scale.set(lado.x - em.x || scale.x, baixo.y - em.y || scale.y);
         s.alpha = forca;
         s.visible = true;
         n++;

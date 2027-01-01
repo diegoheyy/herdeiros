@@ -29,6 +29,14 @@ import {
   FABRICAS,
   FEITOS,
   limparMarca,
+  CULTURAS_NA_ROTACAO,
+  METAS_POR_VEZ,
+  OBRAS,
+  TIPOS_DE_META,
+  type IdCultura,
+  type Meta,
+  type Metas,
+  type Natureza,
   type Industria,
   PREDIOS,
   type Sede,
@@ -47,11 +55,11 @@ import {
   type Totais,
   type Viagem,
 } from '../contratos';
-import { DADOS_DAS_CULTURAS, SUCATA, VENDE_ACIMA_DE } from '../dados';
+import { DADOS_DAS_CULTURAS, SOLO, SUCATA, VENDE_ACIMA_DE } from '../dados';
 import type { FormatoDeProgresso, ProgressoBruto } from './formato';
 
 /**
- * VERSÃO 12 do progresso salvo. Na 11 o motorista não dizia qual trator era o dele. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Também na 11 nasceu `totais`, que começa a contar vazio. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
+ * VERSÃO 13 do progresso salvo. Na 12 não havia `natureza` (água, energia e solo), `metas`, planta irrigada, fornada com energia nem rotação. Na 11 o motorista não dizia qual trator era o dele. Na 10 o quintal se comprava em pedaços; agora toda fazenda tem um de 18 x 18, e `sede.quintal` guarda só os pedaços fora dele. Também na 11 nasceu `totais`, que começa a contar vazio. Na 9 não havia `sede` (quintal e prédios fora do lugar). Na 8 não havia `industria` (fábricas, marca e fama) nem o que elas fazem. Na 7 não havia `campo` (setores, estradas, pomar, veículos) nem os níveis dos bichos. Na 6 a casa parava no nível 3 (a pausa e o nome trocado vieram nela). A 4 não tinha `bichos`, adubo na terra nem o ajudante que aduba. A 3 não tinha `gente` (ajudantes). A 1 não tinha `quartos`, `casa`, `galinheiro` nem `viagem`. A 2 não tinha
  * `negocio` (pedidos, paiol, preços, licenças) nem as culturas com licença; o resto é igual.
  *
  * Estes tipos descrevem o que JÁ ESTÁ guardado no aparelho de alguém. Depois de publicada, a
@@ -101,12 +109,12 @@ interface LoteV2 {
 interface QuadradoV2 {
   chao: string;
   tralha?: string;
-  planta?: { cultura: string; plantadaEm: number; regadaEm?: number };
+  planta?: { cultura: string; plantadaEm: number; regadaEm?: number; irrigada?: boolean };
   adubo?: number;
 }
 
-export const FORMATO_V12: FormatoDeProgresso = {
-  versao: 12,
+export const FORMATO_V13: FormatoDeProgresso = {
+  versao: 13,
   conversoes: {
     // Quem já jogava tinha o lote inteiro e plantava milho: continua assim, na casa maior.
     1: ({ cabecalho, lotes }) => {
@@ -156,11 +164,13 @@ export const FORMATO_V12: FormatoDeProgresso = {
       const ajudantes = gente.ajudantes.map((a) => (a.funcao !== 'trator' ? a : n < ha ? { ...a, trator: n++ } : { ...a, funcao: null, area: [], tarefa: null, cursor: 0, setor: undefined }));
       return { cabecalho: { ...(cabecalho as object), gente: { ...gente, ajudantes } }, lotes };
     },
+    // Água, energia e solo nascem nas regras: nada muda no que estava guardado.
+    12: ({ cabecalho, lotes }) => ({ cabecalho, lotes }),
   },
 
   guardarCabecalho(estado: Estado): CabecalhoV7 {
     const { semente, relogio, moedas, cesto, sementes, melhorias, lotes: _lotes, ...novos } = estado;
-    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, sede, totais, ...sobrou } = novos;
+    const { quartos, casa, galinheiro, viagem, negocio, gente, bichos, campo, industria, natureza, metas, sede, totais, ...sobrou } = novos;
     // Campo novo no Estado não compila aqui: sem isto, ele seria perdido ao salvar, em silêncio.
     sobrou satisfies Record<string, never>;
     return {
@@ -183,6 +193,8 @@ export const FORMATO_V12: FormatoDeProgresso = {
       ...(bichos && { bichos: structuredClone(bichos) }),
       ...(campo && { campo: structuredClone(campo) }),
       ...(industria && { industria: structuredClone(industria) }),
+      ...(natureza && { natureza: structuredClone(natureza) }),
+      ...(metas && { metas: structuredClone(metas) }),
       ...(sede && { sede: structuredClone(sede) }),
       ...(totais && { totais: structuredClone(totais) }),
     };
@@ -230,6 +242,8 @@ export const FORMATO_V12: FormatoDeProgresso = {
       ...(c['bichos'] !== undefined && { bichos: abrirBichos(c['bichos']) }),
       ...(c['campo'] !== undefined && { campo: abrirCampo(c['campo']) }),
       ...(c['industria'] !== undefined && { industria: abrirIndustria(c['industria']) }),
+      ...(c['natureza'] !== undefined && { natureza: abrirNatureza(c['natureza']) }),
+      ...(c['metas'] !== undefined && { metas: abrirMetas(c['metas']) }),
       ...(c['sede'] !== undefined && { sede: abrirSede(c['sede']) }),
       ...(c['totais'] !== undefined && { totais: abrirTotais(c['totais']) }),
     };
@@ -336,6 +350,7 @@ function guardarQuadrado({ chao, tralha, planta, adubo }: Quadrado): QuadradoV2 
         cultura: planta.cultura,
         plantadaEm: planta.plantadaEm,
         ...(planta.regadaEm !== null && { regadaEm: planta.regadaEm }),
+        ...(planta.irrigada && { irrigada: true }),
       },
     }),
   };
@@ -371,6 +386,7 @@ function abrirQuadrado(salvo: unknown, onde: string): Quadrado {
       cultura: umDe(TODAS_AS_CULTURAS, planta['cultura'], onde),
       plantadaEm: comoTempoDeJogo(numero(planta['plantadaEm'], onde)),
       regadaEm: planta['regadaEm'] === undefined ? null : comoTempoDeJogo(numero(planta['regadaEm'], onde)),
+      ...(planta['irrigada'] === true && { irrigada: true as const }),
     },
   };
 }
@@ -540,6 +556,7 @@ function abrirCampo(salvo: unknown): Campo {
         cor: inteiro(s['cor'], 'setor', 0, CORES_DE_SETOR - 1),
         quartos: lista(s['quartos'], 'setor').map(quarto),
         cultura: umDe(TODAS_AS_CULTURAS, s['cultura'], 'setor'),
+        ...(s['rotacao'] !== undefined && { rotacao: abrirRotacao(s['rotacao']) }),
       };
     }),
     estradas: lista(c['estradas'], 'estradas').map(casa),
@@ -578,6 +595,7 @@ function abrirIndustria(salvo: unknown): Industria {
         vezes: inteiro(fornada['vezes'], 'fornada', 1),
         usou: abrirQuantidades(PRODUTOS, fornada['usou'], 'fornada'),
         terminaEm: comoTempoDeJogo(numero(fornada['terminaEm'], 'fornada')),
+        ...(fornada['energia'] === true && { energia: true as const }),
         ...(fornada['pronta'] === true && { pronta: true as const }),
       },
       reserva: f['reserva'] === null ? null : inteiro(f['reserva'], 'fabrica'),
@@ -594,6 +612,70 @@ function abrirIndustria(salvo: unknown): Industria {
       desenho: umDe(DESENHOS_DA_MARCA, m['desenho'], 'marca'),
     },
     fama: inteiro(i['fama'], 'fama'),
+  };
+}
+
+function abrirRotacao(salvo: unknown): readonly IdCultura[] {
+  const culturas = lista(salvo, 'rotacao').map((c) => umDe(TODAS_AS_CULTURAS, c, 'rotacao'));
+  if (culturas.length < 2 || culturas.length > CULTURAS_NA_ROTACAO || new Set(culturas).size < culturas.length) falhar('rotacao');
+  return culturas;
+}
+
+function abrirNatureza(salvo: unknown): Natureza {
+  const n = objeto(salvo, 'natureza');
+  const obras = lista(n['obras'], 'obras').map((v) => {
+    const o = objeto(v, 'obra');
+    return {
+      id: inteiro(o['id'], 'obra', 1),
+      tipo: umDe(OBRAS, o['tipo'], 'obra'),
+      x: inteiro(o['x'], 'obra', -Number.MAX_SAFE_INTEGER),
+      y: inteiro(o['y'], 'obra', -Number.MAX_SAFE_INTEGER),
+      nivel: inteiro(o['nivel'], 'obra'),
+    };
+  });
+  if (new Set(obras.map((o) => o.id)).size !== obras.length) falhar('obra repetida');
+  const estoque = (v: unknown) => {
+    const e = objeto(v, 'estoque');
+    return { quanto: inteiro(e['quanto'], 'estoque'), em: comoTempoDeJogo(numero(e['em'], 'estoque')) };
+  };
+  return {
+    obras,
+    agua: estoque(n['agua']),
+    energia: estoque(n['energia']),
+    solo: Object.fromEntries(
+      Object.entries(objeto(n['solo'], 'solo')).map(([quarto, v]) => {
+        const s = objeto(v, 'solo');
+        if (!/^-?\d+,-?\d+:[0-3]$/.test(quarto)) falhar('solo');
+        return [quarto, { forca: inteiro(s['forca'], 'solo', 0, SOLO.teto), ultima: umDe(TODAS_AS_CULTURAS, s['ultima'], 'solo'), vezes: inteiro(s['vezes'], 'solo') }];
+      }),
+    ),
+  };
+}
+
+function abrirMetas(salvo: unknown): Metas {
+  const m = objeto(salvo, 'metas');
+  const ativas = lista(m['ativas'], 'metas').map((v): Meta => {
+    const a = objeto(v, 'meta');
+    const tipo = umDe(TIPOS_DE_META, a['tipo'], 'meta');
+    const comProduto = tipo === 'produzir' || tipo === 'vender';
+    return {
+      numero: inteiro(a['numero'], 'meta'),
+      tipo,
+      ...(comProduto && { produto: umDe(PRODUTOS, a['produto'], 'meta') }),
+      alvo: inteiro(a['alvo'], 'meta', 1),
+      base: inteiro(a['base'], 'meta'),
+      moedas: inteiro(a['moedas'], 'meta'),
+    };
+  });
+  const proxima = inteiro(m['proxima'], 'metas');
+  if (ativas.length !== METAS_POR_VEZ || new Set(ativas.map((a) => a.numero)).size !== METAS_POR_VEZ || ativas.some((a) => a.numero >= proxima)) falhar('metas');
+  const medida = objeto(m['medida'], 'metas');
+  return {
+    ativas,
+    feitas: inteiro(m['feitas'], 'metas'),
+    proxima,
+    ritmo: inteiro(m['ritmo'], 'metas', 1),
+    medida: { recebido: inteiro(medida['recebido'], 'metas'), em: comoTempoDeJogo(numero(medida['em'], 'metas')) },
   };
 }
 

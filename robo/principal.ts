@@ -1,3 +1,4 @@
+import { medirVolta } from './volta';
 import { readFileSync } from 'node:fs';
 import { FORMATO_ATUAL } from '../src/salvar';
 import { desempacotar } from '../src/salvar/formato';
@@ -7,6 +8,7 @@ import { PERFIS } from './perfis';
 import { medirCampo } from './campo';
 import { medirADele } from './dele';
 import { medirFabricas } from './fabricas';
+import { medirNatureza } from './natureza';
 import {
   LINHAS_BICHOS,
   PARTIDAS_BICHOS,
@@ -39,6 +41,10 @@ import {
 const linha = (nome: string, ...colunas: string[]) =>
   console.log(nome.padEnd(34) + colunas.map((c) => c.padStart(22)).join(''));
 
+if (process.argv.includes('volta')) {
+  medirVolta();
+  process.exit();
+}
 if (process.argv.includes('campo')) {
   medirCampo();
   process.exit(0);
@@ -49,6 +55,10 @@ if (process.argv.includes('dele')) {
 }
 if (process.argv.includes('fabricas')) {
   medirFabricas(process.argv.at(-1)!);
+  process.exit(0);
+}
+if (process.argv.includes('natureza')) {
+  medirNatureza(process.argv.at(-1)!);
   process.exit(0);
 }
 const soBichos = process.argv.includes('bichos');

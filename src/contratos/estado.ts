@@ -14,6 +14,8 @@ import {
   type EnderecoQuadrado,
 } from './medidas';
 import type { NiveisDasMelhorias } from './melhorias';
+import type { Metas } from './metas';
+import type { Natureza } from './natureza';
 import type { Negocio } from './negocio';
 import type { Produtos, Quantidades } from './planta';
 import type { QuartosDoJogador } from './quarto';
@@ -66,6 +68,10 @@ export interface Estado {
   readonly campo?: Campo;
   /** Fábricas e marca (Etapa 6). Ausente: nenhuma fábrica. */
   readonly industria?: Industria;
+  /** Água, energia e força do solo (Etapa 7). Ausente: nada disso ainda. */
+  readonly natureza?: Natureza;
+  /** As metas da fazenda e quantas já se cumpriram (Etapa 7). Ausente: ainda não apareceram. */
+  readonly metas?: Metas;
   /** Pedaços a mais do quintal e prédios da casa fora do lugar de nascença. Ausente: tudo como nasceu. */
   readonly sede?: Sede;
   /** O que já se produziu e vendeu. Ausente: esta fazenda não conta. */

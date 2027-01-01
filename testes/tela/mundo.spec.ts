@@ -411,10 +411,11 @@ test('parado e longe de casa, a tela não é redesenhada', async ({ page }) => {
   await abrir(page, 'teste&lote=500,500');
   expect(await quadros()).toBeGreaterThan(0);
 
-  // Sem nuvem à vista, para logo.
+  // Sem nuvem à vista, para. Antes, 6 s depois de aberto, o jogo copia uma vez só o mato da vista de longe: espera passar.
   await porNuvens('fora');
-  await page.waitForTimeout(300);
-  expect(await durante(700)).toBe(0);
+  await page.waitForFunction(() => performance.now() > 6200);
+  await expect.poll(() => durante(700), { timeout: 20_000 }).toBe(0);
+  expect(await durante(1500)).toBe(0);
 
   // Com nuvem à vista, redesenha pouco (no máximo 2 por segundo)...
   await porNuvens('naTela');

@@ -12,6 +12,8 @@ import type { Galinha, IdRacao, RendeRacao, SituacaoDaGalinha } from './galinha'
 import type { GeradorDeLote, Lote } from './lote';
 import type { EnderecoLote, EnderecoQuadrado } from './medidas';
 import type { IdFerramenta, IdMelhoria } from './melhorias';
+import type { SituacaoDasMetas } from './metas';
+import type { IdMapa, IdObra, MapaColorido, PreviaDaObra, SituacaoDaNatureza } from './natureza';
 import type { OfertaDeLicenca, PedidoNoQuadro, PrecoDeHoje, Cotacao, FichaDaCultura, SituacaoDoNivel, SituacaoDoPaiol } from './negocio';
 import type { FaseDaPlanta, IdCultura, IdFeito, IdProduto, Planta, Produtos } from './planta';
 import type { IdQuarto } from './quarto';
@@ -44,6 +46,8 @@ export interface Regras {
    * `acao.em` antes de tudo. Ação impossível não dá erro: devolve o evento `recusou`.
    */
   aplicar(estado: Estado, acao: Acao): Resultado;
+  /** Para voltar depois de horas sem travar a tela: ver `Jogo.passarAosPoucos`. `null` se cabe de uma vez. */
+  emFatias(estado: Estado, em: HoraDoAparelho): { readonly estado: Estado; readonly horas: readonly HoraDoAparelho[] } | null;
 
   /**
    * O lote como está agora: o guardado, ou o que nasce da semente se ninguém mexeu nele.
@@ -144,6 +148,20 @@ export interface Regras {
   /** Se a fábrica cabe com o canto ali. A própria, ao mudar de lugar, não atrapalha. */
   podeFabrica(estado: Estado, fabrica: IdFabrica, canto: EnderecoQuadrado): boolean;
 
+  /** `null` sem a Etapa 7 ou antes dos pedidos. */
+  situacaoDaNatureza(estado: Estado, agora: TempoDeJogo): SituacaoDaNatureza | null;
+  /** O que esta obra faria ali. `qual`: o id da que muda de lugar, que não atrapalha a si mesma. */
+  previaDaObra(estado: Estado, obra: IdObra, canto: EnderecoQuadrado, qual?: number): PreviaDaObra;
+  /** Se quem for plantado neste quadrado nasce no alcance de um irrigador. */
+  irrigado(estado: Estado, quadrado: EnderecoQuadrado): boolean;
+  /** Em %. */
+  forcaDoSolo(estado: Estado, quarto: ChaveQuarto): number;
+  /** As cores e o pior ponto de cada vista. A mesma resposta enquanto o que ela mostra não muda. */
+  mapaColorido(estado: Estado, mapa: Exclude<IdMapa, 'setores'>): MapaColorido;
+
+  /** `null` enquanto as metas não aparecem. */
+  metas(estado: Estado): SituacaoDasMetas | null;
+
   /** `null` antes dos pedidos. */
   situacaoDaSede(estado: Estado): SituacaoDaSede | null;
   podePredio(estado: Estado, predio: IdPredio, canto: EnderecoQuadrado): boolean;
@@ -166,4 +184,6 @@ export type CriarRegras = (opcoes: {
   readonly etapa5?: boolean;
   /** Fábricas, café e marca. */
   readonly etapa6?: boolean;
+  /** Água, energia e solo. */
+  readonly etapa7?: boolean;
 }) => Regras;

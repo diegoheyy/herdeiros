@@ -1,4 +1,5 @@
-import { DA_EQUIPE, daEquipe, type Estado, type IdProduto, type Industria, type Negocio, type Produtos } from '../contratos';
+import { daEquipe, type Estado, type IdProduto, type Industria, type Negocio, type Produtos, type Setor } from '../contratos';
+import { quartoDe } from './campo';
 import { DADOS_DAS_FABRICAS, PARTE_DAS_FABRICAS, PARTE_DOS_PEDIDOS, FOLGA_DO_PAIOL, POR_FORNADA, POR_NIVEL_DA_FABRICA, RECEITAS } from '../dados';
 import { cabeNoPaiol, somar } from './paiol';
 
@@ -30,10 +31,12 @@ export function produzindo(estado: Estado): ReadonlySet<IdProduto> {
   const gente = estado.gente?.ajudantes ?? [];
   const faz = new Set<IdProduto>();
   const setores = campo?.setores ?? [];
-  // Quem é de uma equipe ajuda as outras áreas: havendo uma, todas são cuidadas.
-  if (gente.some(daEquipe)) for (const s of setores) if (s.tipo === 'horta') faz.add(s.cultura);
+  // Cada equipe cuida só da sua área: a que está sem ninguém não produz.
+  const cuidada = (s: Setor) => gente.some((a) => a.setor === s.id && (daEquipe(a) || a.funcao === 'trator'));
+  for (const s of setores) if (s.tipo === 'horta' && cuidada(s)) for (const c of s.rotacao ?? [s.cultura]) faz.add(c);
   for (const a of gente) if (a.funcao === 'trator' || (a.funcao === 'plantar' && !daEquipe(a))) faz.add(a.cultura);
-  if (gente.some((a) => a.funcao !== null && DA_EQUIPE.includes(a.funcao))) for (const a of campo?.arvores ?? []) faz.add(a.tipo);
+  const colhem = gente.filter((a) => a.funcao !== null && (daEquipe(a) || a.funcao === 'colher'));
+  for (const a of campo?.arvores ?? []) if (!faz.has(a.tipo) && colhem.some((p) => p.area.includes(quartoDe(a)))) faz.add(a.tipo);
   if (gente.some((a) => a.funcao === 'galinhas')) {
     if (galinheiro.galinhas.length) faz.add('ovo');
     if (bichos?.vacas.length) faz.add('leite');

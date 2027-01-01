@@ -10,8 +10,9 @@ import {
   type Estado,
   type Setor,
 } from '../contratos';
-import { DADOS_DAS_ARVORES, DADOS_DAS_CULTURAS, FOLGA_DO_TRATOR, PRESSA_DA_REGA, QUADRADOS_DO_TRATOR, QUADRADOS_POR_TAREFA, SEGUNDOS_DA_TAREFA, TRATOR_VALE_A_PENA } from '../dados';
+import { DADOS_DAS_ARVORES, DADOS_DAS_CULTURAS, FOLGA_DO_TRATOR, PRESSA_DA_IRRIGACAO, PRESSA_DA_REGA, QUADRADOS_DO_TRATOR, QUADRADOS_POR_TAREFA, SEGUNDOS_DA_TAREFA, TRATOR_VALE_A_PENA } from '../dados';
 import { bonusDoSetor, chaveDoQuadrado, foraDoUso, quartoDe } from './campo';
+import { parteIrrigada } from './natureza';
 
 /**
  * QUANTAS PESSOAS CADA ÁREA PEDE, e quem vai para onde. Só contas: quem muda o estado é `campo-acoes.ts` e `setores.ts`.
@@ -42,13 +43,20 @@ export function tratoresParados({ campo, gente }: Estado): number[] {
 }
 const nivelDele = (estado: Estado, { trator }: Ajudante): number => estado.campo?.tratores[trator ?? -1] ?? 0;
 
+/** Segundos de uma colheita à outra. A irrigada cresce mais depressa, e em rotação vale a média das culturas. */
+function safraDaArea(estado: Estado, setor: Setor, fora: ReadonlySet<string>): number {
+  const corta = PRESSA_DA_REGA + (PRESSA_DA_IRRIGACAO - PRESSA_DA_REGA) * parteIrrigada(estado, setor, fora);
+  const culturas = setor.rotacao ?? [setor.cultura];
+  return (culturas.reduce((s, c) => s + DADOS_DAS_CULTURAS[c].segundos, 0) / culturas.length) * (1 - corta) + ENTRE_SAFRAS;
+}
+
 /** Quadrados (ou árvores) para cuidar por minuto. */
 export function servicoDaArea(estado: Estado, setor: Setor, fora: ReadonlySet<string> = foraDoUso(estado)): number {
   if (setor.tipo === 'pomar') {
     return (estado.campo?.arvores ?? []).filter((a) => setor.quartos.includes(quartoDe(a))).reduce((s, a) => s + 60 / DADOS_DAS_ARVORES[a.tipo].cada, 0);
   }
   if (setor.tipo !== 'horta') return 0;
-  return (casasDaHorta(estado, setor, fora) * 2 * 60) / (DADOS_DAS_CULTURAS[setor.cultura].segundos * (1 - PRESSA_DA_REGA) + ENTRE_SAFRAS);
+  return (casasDaHorta(estado, setor, fora) * 2 * 60) / safraDaArea(estado, setor, fora);
 }
 
 /** Quantos quadrados a área tem livres: só muda com o desenho dela ou com obra. */
