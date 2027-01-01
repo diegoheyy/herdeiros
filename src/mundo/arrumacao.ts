@@ -42,6 +42,8 @@ export interface Arrumacao {
   readonly mesa: Ponto;
   readonly sinuca: Ponto;
   readonly cadeira: Ponto;
+  /** O meio do varal de bandeirinhas das metas. */
+  readonly varal: Ponto;
   /** Os dez detalhes do nível 6 da casa em diante, na ordem. O terceiro são as luzes, no apoio da casa. */
   readonly detalhes: readonly Ponto[];
   /** O que está ali desde o primeiro dia. */
@@ -69,6 +71,7 @@ export const PRACA: Arrumacao = {
   mesa: p(5.2, 3.6),
   sinuca: p(5.2, 0.4),
   cadeira: p(6.6, 5.4),
+  varal: p(10.7, 3.9),
   detalhes: [p(1.3, 11.5), p(8.7, 11.5), p(2.2, 8), p(10.8, 5.4), p(7, 7.2), p(8.5, 0.5), p(9.8, -2.3), p(3.9, -2.6), p(10.5, 2.5), p(11.4, 11.5)],
   enfeites: [
     { ...p(6.6, 2.2), ...canteiro(0) },
@@ -151,6 +154,7 @@ const CHAO = {
   mesa: [-0.9, 0.9, -0.5, 0.5],
   sinuca: [-1.3, 1.3, -0.6, 0.6],
   cadeira: [-0.4, 0.4, -0.4, 0.4],
+  varal: [-1.5, 1.5, -0.35, 0.35],
   detalhe: [-0.6, 0.6, -0.4, 0.4],
 } as const satisfies Record<string, Chao>;
 
@@ -178,6 +182,7 @@ export function arrumar(ocupados: ReadonlySet<string>): Arrumacao {
     ...PRACA.casinhas.map((c) => area(c, CHAO.casinha)),
     area(PRACA.cadeira, CHAO.cadeira),
     ...PRACA.detalhes.map((d) => area(d, CHAO.detalhe)),
+    area(PRACA.varal, CHAO.varal),
   ].filter(desocupado);
   const postos: Chao[] = [];
   const mudados: Chao[] = [];
@@ -226,6 +231,8 @@ export function arrumar(ocupados: ReadonlySet<string>): Arrumacao {
     casinhas: PRACA.casinhas.map((c) => por(c, CHAO.casinha)),
     cadeira: por(PRACA.cadeira, CHAO.cadeira),
     detalhes: PRACA.detalhes.map((d, i) => (i === 2 ? casa : d.y > 9 ? d : por(d, CHAO.detalhe))),
+    // Por último: enfeite não tira o lugar de ninguém.
+    varal: por(PRACA.varal, CHAO.varal),
     enfeites: PRACA.enfeites.filter((e) => e.y > 9 || (desocupado(area(e, CHAO.detalhe)) && !mudados.some((b) => batem(area(e, CHAO.detalhe), b)))),
   };
 }

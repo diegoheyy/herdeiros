@@ -68,6 +68,7 @@ import { ALTURA_DO_CONSERTO, PORTEIRA, comedouro, ninho, tamanhoDoPaiol, type Co
 import { LONGE_MAXIMO, LONGE_MINIMO, VAGA, fimDaViagem, inicioDaManobra, ondeVai } from './viagem';
 import { LoteNoMapa, lugarDaPlaca, sprite, type Arredores, type Terreno } from './lote-no-mapa';
 import { montarContornos } from './contorno';
+import { montarBandeirinhas } from './bandeirinhas';
 import { montarBichos, type PreviaSemObra } from './bichos';
 import { ZOOM_DE_LONGE, montarCampo } from './campo';
 import { montarIndustria } from './industria';
@@ -220,6 +221,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   const caminhonete = montarCaminhonete(figuras);
   const industria = montarIndustria(figuras, efeitos, calmo, caminhonete.rua, (e) => regras.situacaoDaIndustria(e)?.fabricas ?? []);
   alertas.addChild(industria.baloes);
+  const bandeirinhas = montarBandeirinhas(efeitos, calmo);
   const natureza = montarNatureza(figuras, efeitos, calmo, regras);
   // Como as cores das áreas, o mapa colorido vai por cima das plantas e por baixo de anéis, contornos e avisos.
   porCima.addChildAt(natureza.cores, 0);
@@ -392,6 +394,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
       alertas.addChild(item.alerta);
       relogios.addChild(item.relogios);
       item.sede?.mostrar(vidaNaSede());
+      if (item.sede) porBandeirinhas(item);
       entrou = true;
     }
     if (entrou) {
@@ -472,7 +475,10 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
     const item = desenhados.get(chaveDoLote(LOTE_DA_SEDE));
     if (item?.sede?.mostrar(vidaNaSede())) sujo = item.avisosVelhos = true;
     if (viverPredios()) sujo = true;
+    if (item?.sede && porBandeirinhas(item)) sujo = true;
   }
+
+  const porBandeirinhas = (item: LoteNoMapa): boolean => bandeirinhas.mostrar(jogo.estado.metas?.feitas ?? 0, item);
 
   const viverPredios = (): boolean => jogo.estado.sede !== undefined && predios.mover(jogo.estado, vidaNaSede(), (endereco) => desenhados.get(chaveDoLote(endereco)) ?? null);
 
@@ -1093,6 +1099,7 @@ export const criarMundo: CriarMundo = async ({ raiz, jogo, regras, figuras: indi
   /** O que é novo no lugar dos bichos sobe do chão quando o desenho for criado. */
   function anotarObra(evento: Evento): void {
     if (evento.tipo === 'posFabrica') industria.construir(evento.fabrica);
+    if (evento.tipo === 'recebeuMeta') bandeirinhas.recebeu();
     if (evento.tipo === 'posObra' || evento.tipo === 'melhorouObra') natureza.construir(evento.id);
     if (evento.tipo === 'vendeuObra' && !calmo()) for (const q of casasDaObra({ tipo: evento.obra, x: evento.onde.x, y: evento.onde.y })) efeitos.poeira(naCamada(centroDo(q)));
     if (evento.tipo === 'mudouPredio') predios.construir(evento.predio);
